@@ -5,6 +5,9 @@ let operator = null;
 let active;
 let requestId;
 let saving = false;
+let expiresTimer;
+let recordsCursor;
+let recordsRequest;
 let currentSection = 'landing';
 const touched = new Set();
 
@@ -67,7 +70,8 @@ function renderField(field) {
 }
 
 function renderRegister(register, clear = true) {
-  if (saving) return;
+  const permission = operator?.permissions[register.tab];
+  if (saving || !permission || (!permission.write && permission.read === 'none')) return;
   if (clear && active && Object.values(readForm()).some(Boolean) &&
       !window.confirm('Discard the unsaved entries and open this register?')) return;
   active = register;
@@ -75,8 +79,15 @@ function renderRegister(register, clear = true) {
   touched.clear();
   byId('form-title').textContent = register.title;
   byId('form-description').textContent = register.description;
-  byId('mode').textContent = operator ? 'Staff workspace · ' + operator : 'Form preview · Use fictional entries only';
-  byId('save').textContent = operator ? 'Save record' : 'Check record';
+  byId('mode').textContent = 'Staff workspace · ' + operator.userId;
+  byId('entry-layout').hidden = !permission.write;
+  byId('record-panel').hidden = permission.read === 'none';
+  byId('records-list').replaceChildren();
+  byId('records-status').textContent = '';
+  byId('load-records').disabled = false;
+  byId('load-records').textContent = 'Load records';
+  recordsCursor = null;
+  recordsRequest = null;
   byId('save-status').textContent = '';
   byId('form-fields').replaceChildren(...register.groups.map(group => {
     const panel = node('fieldset', '', 'panel');
@@ -137,10 +148,8 @@ form.addEventListener('submit', event => {
     byId(firstError)?.focus();
     return;
   }
-  if (!operator) {
-    byId('save-status').textContent = 'Preview checks passed. Preview entries are discarded when you close or clear the form.';
-    return;
-  }
+  if (!operator?.permissions[active.tab]?.write) return;
+  const session = operator;
   saving = true;
   form.querySelectorAll('fieldset, button').forEach(control => control.disabled = true);
   byId('save-status').textContent = 'Saving…';
@@ -150,6 +159,7 @@ form.addEventListener('submit', event => {
   };
   const data = Object.fromEntries([...form.querySelectorAll('input, textarea, select')].map(control => [control.name, control.value]));
   google.script.run.withSuccessHandler(response => {
+    if (operator !== session) return;
     complete();
     if (response.errors) {
       displayErrors(response.errors, true);
@@ -159,10 +169,13 @@ form.addEventListener('submit', event => {
     }
     renderRegister(active, false);
     byId('save-status').textContent = 'Record saved. Receipt ' + response.id;
-  }).withFailureHandler(() => {
+  }).withFailureHandler(error => {
+    if (operator !== session) return;
     complete();
-    byId('save-status').textContent = 'Saving could not be confirmed. Retry this submission or contact your PHD administrator.';
-  }).saveRecord(active.tab, data, requestId);
+    if (!handleExpired(error)) {
+      byId('save-status').textContent = 'Saving could not be confirmed. Retry this submission or contact your PHD administrator.';
+    }
+  }).saveRecord(operator.token, active.tab, data, requestId);
 });
 
 function openLanding(event) {
@@ -184,50 +197,127 @@ function goToRegisters(event) {
   byId('registers').scrollIntoView();
 }
 byId('register-link').addEventListener('click', goToRegisters);
-byId('explore').addEventListener('click', goToRegisters);
+byId('explore').addEventListener('click', event => {
+  if (operator) goToRegisters(event);
+  else {
+    event.preventDefault();
+    byId('login-title').focus();
+  }
+});
 byId('guide-link').addEventListener('click', openGuide);
 byId('guide-section-link').addEventListener('click', openGuide);
 byId('guide-back').addEventListener('click', () => show(beforeGuide));
-byId('back').addEventListener('click', () => {
-  openLanding();
-  byId('registers').scrollIntoView();
-});
-byId('preview').addEventListener('click', () => renderRegister(schema.registers[0]));
-byId('login').addEventListener('click', () => {
-  if (!live) {
-    if (deploymentUrl) window.location.assign(deploymentUrl);
-    else byId('login-status').textContent = 'Live sign-in becomes available after your PHD administrator connects the Google Workspace deployment.';
-    return;
-  }
-  if (operator && active) {
-    show('workspace');
-    return;
-  }
-  if (active && Object.values(readForm()).some(Boolean) &&
-      !window.confirm('Discard the preview entries and open the staff workspace?')) return;
+byId('back').addEventListener('click', goToRegisters);
+
+function handleExpired(error) {
+  if (!String(error?.message).includes('Sign in again.')) return false;
+  endSession('Your session ended. Sign in again.');
+  return true;
+}
+
+function endSession(message) {
+  const token = operator?.token;
+  operator = null;
+  active = null;
+  saving = false;
+  clearTimeout(expiresTimer);
+  byId('form-fields').replaceChildren();
+  byId('records-list').replaceChildren();
+  byId('cards').replaceChildren();
+  byId('registers').hidden = true;
+  byId('register-link').hidden = true;
+  byId('logout').hidden = true;
+  byId('login-form').hidden = false;
+  byId('login-status').textContent = message;
+  byId('explore').textContent = 'Staff sign-in ↓';
+  show('landing');
+  byId('user-id').focus();
+  if (token) google.script.run.withFailureHandler(() => {}).logout(token);
+}
+
+byId('logout').addEventListener('click', () => endSession('You are signed out.'));
+byId('login-form').hidden = !live;
+byId('login-redirect').hidden = live || !deploymentUrl;
+if (!live && !deploymentUrl) {
+  byId('login-status').textContent = 'Staff sign-in will open after the PHD administrator connects Apps Script.';
+}
+byId('login-redirect').addEventListener('click', () => window.location.assign(deploymentUrl));
+
+byId('login-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!live || operator) return;
+  const userId = byId('user-id').value;
+  const password = byId('password').value;
+  byId('password').value = '';
   byId('login').disabled = true;
+  byId('login-status').textContent = 'Signing in…';
   google.script.run.withSuccessHandler(session => {
-    operator = session.email;
     byId('login').disabled = false;
-    byId('login').textContent = 'Open staff workspace';
-    byId('preview').hidden = true;
-    renderRegister(schema.registers[0], false);
+    if (!session) {
+      byId('login-status').textContent = 'Sign-in failed. Check your User ID and password or try again later.';
+      byId('password').focus();
+      return;
+    }
+    operator = session;
+    expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
+    byId('login-form').hidden = true;
+    byId('login-status').textContent = 'Signed in as ' + session.userId + ' · ' + session.role;
+    byId('logout').hidden = false;
+    byId('registers').hidden = false;
+    byId('register-link').hidden = false;
+    byId('explore').textContent = 'Open assigned registers ↓';
+    for (const register of schema.registers) {
+      const permission = session.permissions[register.tab];
+      if (!permission || (!permission.write && permission.read === 'none')) continue;
+      const card = node('button', '', 'card');
+      card.type = 'button';
+      const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
+      card.append(node('span', register.tab + ' · ' + access, 'code'), node('strong', register.title), node('span', register.description, 'muted'));
+      card.addEventListener('click', () => active === register ? show('workspace') : renderRegister(register));
+      byId('cards').append(card);
+    }
+    byId('registers').scrollIntoView();
+    byId('cards').querySelector('button')?.focus({ preventScroll: true });
   }).withFailureHandler(() => {
     byId('login').disabled = false;
-    byId('login-status').textContent = 'Access unavailable. Use your approved PHD account or contact your administrator.';
-  }).openSession();
+    byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';
+  }).login(userId, password);
 });
 
-for (const register of schema.registers) {
-  const card = node('button', '', 'card');
-  card.type = 'button';
-  card.append(node('span', register.tab, 'code'), node('strong', register.title), node('span', register.description, 'muted'));
-  card.addEventListener('click', () => {
-    if (active === register) show('workspace');
-    else renderRegister(register);
-  });
-  byId('cards').append(card);
-}
+byId('load-records').addEventListener('click', () => {
+  const session = operator;
+  const register = active;
+  const button = byId('load-records');
+  if (!session || !register || session.permissions[register.tab].read === 'none') return;
+  const request = Symbol();
+  recordsRequest = request;
+  button.disabled = true;
+  byId('records-status').textContent = 'Loading…';
+  google.script.run.withSuccessHandler(page => {
+    if (operator !== session || request !== recordsRequest) return;
+    const fields = fieldsFor(register);
+    for (const record of page.records) {
+      const details = node('details');
+      details.append(node('summary', 'Register serial ' + record.values[0] + ' · ' + record.submitted));
+      const list = node('dl');
+      list.append(node('dt', 'Submitted by'), node('dd', record.operator));
+      if (record.flags) list.append(node('dt', 'DQA flags'), node('dd', record.flags));
+      fields.forEach((field, index) => {
+        if (record.values[index]) list.append(node('dt', field.label), node('dd', record.values[index]));
+      });
+      details.append(list);
+      byId('records-list').append(details);
+    }
+    recordsCursor = page.next;
+    button.disabled = page.next === null;
+    button.textContent = page.next === null ? 'No more records' : 'Load older records';
+    byId('records-status').textContent = page.records.length ? '' : page.next === null ? 'No more matching records.' : 'No matching records on this page.';
+  }).withFailureHandler(error => {
+    if (operator !== session || request !== recordsRequest || handleExpired(error)) return;
+    button.disabled = false;
+    byId('records-status').textContent = 'Records could not be loaded.';
+  }).listRecords(session.token, register.tab, recordsCursor);
+});
 
 const guideSections = {
   status:'Patient status', consultation:'Consultation', community:'Community', sex:'Sex',

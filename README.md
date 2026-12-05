@@ -4,17 +4,45 @@ A clinical register application for Partners in Health and Development. It inclu
 
 ## Preview and build
 
-Run `node build.mjs` with Node 22, then serve this directory with `python -m http.server 8000` and open `http://localhost:8000`. The public site can validate fictional examples in memory. Preview entries are never sent to Google Sheets or saved in the browser.
+Run `node build.mjs` with Node 22, then serve this directory with `python -m http.server 8000` and open `http://localhost:8000`. The static landing page links to the Apps Script login once it has a deployment URL. Staff enter passwords only on the Apps Script page.
 
-Edit `src/schema.json` for fields and options, `src/validation.js` for shared checks, and `src/Index.html` and `src/client.js` for the interface. Run the build after changes. Generated deliverables are checked in for manual Apps Script deployment.
+Edit `src/schema.json` for fields and options, `src/validation.js` for shared checks, and `src/Index.html` and `src/client.js` for the interface. Run the build after changes. Generated files in `apps-script/` are ready to copy into Apps Script.
 
 ## Deploy for PHD staff
 
-1. In the PHD Workspace, create a new blank Google spreadsheet in a restricted Drive location. Give spreadsheet access only to staff who administer the data. The application will create register tabs on first submission. Use a blank spreadsheet because existing tabs with different headers are rejected.
-2. Create a standalone project at [Google Apps Script](https://script.google.com/) under a PHD Workspace account that can edit the spreadsheet. Replace the contents of `Code.gs` with `apps-script/Code.gs`; add the HTML file named `Index` from `apps-script/Index.html`. In Project Settings, show the manifest and copy `apps-script/appsscript.json`.
-3. Add script properties `SPREADSHEET_ID` (the ID between `/d/` and `/edit`) and `ALLOWED_EMAILS` (comma-separated lowercase Workspace staff email addresses).
-4. Deploy as a web app, executing as the deploying account with access restricted to the PHD Workspace organization. Apps Script must return the active staff email through `Session.getActiveUser()`. If Workspace settings hide it, the application denies access. Verify receipt and one stored row using fictional data and an allowlisted test account, then verify access is denied from a non-allowlisted account. Redeploy a new version after code changes.
-5. A repository administrator enables **Settings → Pages → Build and deployment → GitHub Actions**. In **Settings → Secrets and variables → Actions → Variables**, set `PHD_DEPLOYMENT_URL` to the deployed `https://script.google.com/.../exec` URL, then run **Deploy public landing page**. The URL is a public sign-in entry point. Google Workspace and the Apps Script allowlist control staff access.
+1. Create a blank Google spreadsheet in a restricted PHD Drive location. Grant direct access only to data administrators. The app creates register tabs when staff first save records.
+2. Create a standalone [Google Apps Script](https://script.google.com/) project under a PHD account that can edit the spreadsheet. Paste `apps-script/Code.gs` into `Code.gs`, create an HTML file called `Index` using `apps-script/Index.html`, and paste `apps-script/appsscript.json` into the manifest via Project Settings. Restrict script editor access to account administrators.
+3. In **Project Settings → Script Properties**, set `SPREADSHEET_ID` to the ID found between `/d/` and `/edit` in the spreadsheet URL. Set `SESSION_SECRET` to the output of `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep the secret in Script Properties.
+4. Add role and account properties using the examples below. Role names start with a lowercase letter and use lowercase letters, numbers, underscores or hyphens. User IDs are treated case-insensitively and may contain letters, numbers, periods, underscores, @ signs and hyphens.
+5. Deploy the script as a web app, executing as the deploying account. Use organization-only access for Workspace staff. If approved staff do not use Workspace accounts, the web app must be accessible to those users. The app requires a valid PHD session for every clinical operation. Test an allowed and denied register with fictional records before onboarding staff.
+6. Add the Apps Script `/exec` URL to `deployment.json`, run `node build.mjs`, and commit both the config and rebuilt files to `main`. Branch-based GitHub Pages serves the checked-in build. Repositories using the included GitHub Actions workflow can instead set the `PHD_DEPLOYMENT_URL` Actions variable. Redeploy a new Apps Script version after server changes.
+
+### Role and account examples
+
+Create a Script Property named `ROLE.opd-clerk` with value:
+
+```json
+{"registers":{"OPD":{"read":"own","write":true},"Referred Out":{"read":"none","write":true}}}
+```
+
+This role can read OPD records it submitted, add OPD and Referred Out records, and has no access to the remaining registers. A reviewer can use `{"read":"all","write":false}` for an assigned register. These are examples. Configure roles to match PHD's staff assignments.
+
+Generate a password hash locally in Bash. The input prompt hides the password and the command prints only the hash.
+
+```bash
+read -rsp 'Staff password: ' phd_password && printf '
+' &&
+  printf '%s' "$phd_password" | node scripts/hash-password.mjs
+unset phd_password
+```
+
+Create a Script Property named `USER.operator01` with value:
+
+```json
+{"enabled":true,"role":"opd-clerk","hash":"<paste the generated bcrypt hash>"}
+```
+
+Manage accounts separately from clinical rows through Apps Script Project Settings. To reset a password, replace its hash. To suspend an account, set `enabled` to `false`. Access checks use current account and role settings, and changing the password or assigned role invalidates existing sessions. Sessions expire after 30 minutes and can end sooner if Google evicts the session cache. Existing rows keep their original submitter ID. Use that same ID for staff who should retain access to their earlier records under `own` scope.
 
 ## Data quality and model
 
