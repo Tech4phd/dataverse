@@ -1,5 +1,5 @@
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('PHD Dataverse');
+  return HtmlService.createHtmlOutput(dataverseHtml).setTitle('PHD Dataverse');
 }
 
 function saveRecord(token, tab, input, requestId) {

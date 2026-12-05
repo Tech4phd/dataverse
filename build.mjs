@@ -8,12 +8,20 @@ const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || JSON.parse(read('deploym
 if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(deploymentUrl)) {
   throw new Error('PHD_DEPLOYMENT_URL must be a Google Apps Script web app URL.');
 }
-const client = 'const deploymentUrl = ' + JSON.stringify(deploymentUrl) + ';\n' + read('src/client.js');
-const page = read('src/Index.html').replace('/* APPLICATION */', () => [schema, validation, client].join('\n'));
-write('index.html', page);
-write('apps-script/Index.html', page);
+const client = read('src/client.js');
+const template = read('src/Index.html');
+const renderPage = url => template.replace('/* APPLICATION */', () =>
+  [schema, validation, 'const deploymentUrl = ' + JSON.stringify(url) + ';', client].join('\n'));
+write('index.html', renderPage(deploymentUrl));
+
+const appsScriptPage = renderPage('');
+write('apps-script/Index.html', appsScriptPage);
+// Embed the page so a deployment requires only Code.gs and the manifest.
+const pageSource = 'const dataverseHtml = [\n' +
+  appsScriptPage.split('\n').map(line => '  ' + JSON.stringify(line)).join(',\n') +
+  '\n].join("\\n");\n';
 // Apps Script lacks timers. The server uses bcrypt's synchronous API only.
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, validation, read('src/Auth.gs'), read('src/Server.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, validation, read('src/Auth.gs'), pageSource, read('src/Server.gs')].join('\n'));

@@ -11,7 +11,7 @@ Edit `src/schema.json` for fields and options, `src/validation.js` for shared ch
 ## Deploy for PHD staff
 
 1. Create a blank Google spreadsheet in a restricted PHD Drive location. Grant direct access only to data administrators. The app creates register tabs when staff first save records.
-2. Create a standalone [Google Apps Script](https://script.google.com/) project under a PHD account that can edit the spreadsheet. Paste `apps-script/Code.gs` into `Code.gs`, create an HTML file called `Index` using `apps-script/Index.html`, and paste `apps-script/appsscript.json` into the manifest via Project Settings. Restrict script editor access to account administrators.
+2. Create a standalone [Google Apps Script](https://script.google.com/) project under a PHD account that can edit the spreadsheet. Paste the complete `apps-script/Code.gs` into `Code.gs` and paste `apps-script/appsscript.json` into the manifest via Project Settings. The generated script embeds the sign-in page. Restrict script editor access to account administrators.
 3. In **Project Settings → Script Properties**, set `SPREADSHEET_ID` to the ID found between `/d/` and `/edit` in the spreadsheet URL. Set `SESSION_SECRET` to the output of `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep the secret in Script Properties.
 4. Add role and account properties using the examples below. Role names start with a lowercase letter and use lowercase letters, numbers, underscores or hyphens. User IDs are treated case-insensitively and may contain letters, numbers, periods, underscores, @ signs and hyphens.
 5. Deploy the script as a web app, executing as the deploying account. Use organization-only access for Workspace staff. If approved staff do not use Workspace accounts, the web app must be accessible to those users. The app requires a valid PHD session for every clinical operation. Test an allowed and denied register with fictional records before onboarding staff.
@@ -43,6 +43,10 @@ Create a Script Property named `USER.operator01` with value:
 ```
 
 Manage accounts separately from clinical rows through Apps Script Project Settings. To reset a password, replace its hash. To suspend an account, set `enabled` to `false`. Access checks use current account and role settings, and changing the password or assigned role invalidates existing sessions. Sessions expire after 30 minutes and can end sooner if Google evicts the session cache. Existing rows keep their original submitter ID. Use that same ID for staff who should retain access to their earlier records under `own` scope.
+
+### Fix an existing deployment with a missing Index page
+
+Replace the project's `Code.gs` with the current generated file and save. Go to **Deploy → Manage deployments**, edit the existing web app, choose **New version**, and deploy. The existing `/exec` URL stays the same. Reopen it and verify that the staff sign-in form loads.
 
 ## Data quality and model
 
