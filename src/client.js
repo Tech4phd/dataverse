@@ -81,7 +81,7 @@ function renderRegister(register, clear = true) {
   byId('form-description').textContent = register.description;
   byId('mode').textContent = 'Staff workspace · ' + operator.userId;
   byId('entry-layout').hidden = !permission.write;
-  byId('record-panel').hidden = permission.read === 'none';
+  byId('open-records').hidden = permission.read === 'none';
   byId('records-list').replaceChildren();
   byId('records-status').textContent = '';
   byId('load-records').disabled = false;
@@ -89,6 +89,12 @@ function renderRegister(register, clear = true) {
   recordsCursor = null;
   recordsRequest = null;
   byId('save-status').textContent = '';
+  if (!permission.write) {
+    byId('form-fields').replaceChildren();
+    show('workspace');
+    openRecords();
+    return;
+  }
   byId('form-fields').replaceChildren(...register.groups.map(group => {
     const panel = node('fieldset', '', 'panel');
     panel.append(node('legend', group.title));
@@ -221,6 +227,7 @@ function endSession(message) {
   active = null;
   saving = false;
   clearTimeout(expiresTimer);
+  byId('record-dialog').close();
   byId('form-fields').replaceChildren();
   byId('records-list').replaceChildren();
   byId('cards').replaceChildren();
@@ -273,7 +280,13 @@ byId('login-form').addEventListener('submit', event => {
       card.type = 'button';
       const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
       card.append(node('span', register.tab + ' · ' + access, 'code'), node('strong', register.title), node('span', register.description, 'muted'));
-      card.addEventListener('click', () => active === register ? show('workspace') : renderRegister(register));
+      card.addEventListener('click', () => {
+        if (active !== register) renderRegister(register);
+        else {
+          show('workspace');
+          if (!permission.write) openRecords();
+        }
+      });
       byId('cards').append(card);
     }
     byId('registers').scrollIntoView();
@@ -284,11 +297,31 @@ byId('login-form').addEventListener('submit', event => {
   }).login(userId, password);
 });
 
+function openRecords() {
+  if (!active || !operator || operator.permissions[active.tab]?.read === 'none') return;
+  const dialog = byId('record-dialog');
+  if (dialog.open) return;
+  byId('records-title').textContent = active.title + ' records';
+  dialog.showModal();
+  byId('load-records').click();
+}
+
+byId('open-records').addEventListener('click', openRecords);
+byId('record-dialog').addEventListener('close', () => {
+  if (byId('record-dialog').open) return;
+  recordsRequest = null;
+  recordsCursor = null;
+  byId('records-list').replaceChildren();
+  byId('records-status').textContent = '';
+  byId('load-records').disabled = false;
+  byId('load-records').textContent = 'Load records';
+});
+
 byId('load-records').addEventListener('click', () => {
   const session = operator;
   const register = active;
   const button = byId('load-records');
-  if (!session || !register || session.permissions[register.tab].read === 'none') return;
+  if (!session || !register || !byId('record-dialog').open || session.permissions[register.tab].read === 'none') return;
   const request = Symbol();
   recordsRequest = request;
   button.disabled = true;

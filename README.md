@@ -17,7 +17,17 @@ Edit `src/schema.json` for fields and options, `src/validation.js` for shared ch
 5. Deploy the script as a web app, executing as the deploying account. Use organization-only access for Workspace staff. If approved staff do not use Workspace accounts, the web app must be accessible to those users. The app requires a valid PHD session for every clinical operation. Test an allowed and denied register with fictional records before onboarding staff.
 6. Add the Apps Script `/exec` URL to `deployment.json`, run `node build.mjs`, and commit both the config and rebuilt files to `main`. Branch-based GitHub Pages serves the checked-in build. Repositories using the included GitHub Actions workflow can instead set the `PHD_DEPLOYMENT_URL` Actions variable. Redeploy a new Apps Script version after server changes.
 
-### Role and account examples
+### Initial staff accounts
+
+Create these account properties in Apps Script **Project Settings → Script Properties**. Use the account JSON format below with a fresh password hash for each user. These default roles cover all seven registers. Add the corresponding `ROLE.<name>` property if you need to narrow a role to particular registers.
+
+| User ID | Script Property | Role | Access |
+| --- | --- | --- | --- |
+| `AO-MIS-PHD` | `USER.ao-mis-phd` | `assistant-officer-mis` | Submit forms |
+| `O-MIS-PHD` | `USER.o-mis-phd` | `officer-mis` | View saved records in a read-only dialog |
+| `Prog-Cent-PHD` | `USER.prog-cent-phd` | `program-team` | View saved records in a read-only dialog |
+
+### Custom role and account examples
 
 Create a Script Property named `ROLE.opd-clerk` with value:
 

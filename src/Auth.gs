@@ -16,7 +16,13 @@ function account_(userId) {
 
 function rolePermissions_(name) {
   const role = propertyJson_('ROLE.' + name);
-  if (!role || typeof role.registers !== 'object' || !role.registers) return {};
+  if (!role && ['assistant-officer-mis', 'officer-mis', 'program-team'].includes(name)) {
+    const entry = name === 'assistant-officer-mis';
+    return Object.fromEntries(schema.registers.map(register => [
+      register.tab, { read: entry ? 'none' : 'all', write: entry }
+    ]));
+  }
+  if (!role || typeof role.registers !== 'object' || !role.registers) return Object.create(null);
   const permissions = Object.create(null);
   for (const register of schema.registers) {
     const rule = role.registers[register.tab];
