@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base target="_top">
+<title>PHD Dataverse</title>
+<style>
+:root{color-scheme:dark;--background:#071928;--surface:#0c2637;--line:#254556;--ink:#f3fafc;--muted:#adc5cd;--mint:#80efd4;--error:#ffb5af;font-family:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 79% 7%,#124959 0%,transparent 48%),var(--background);min-height:100vh}
+button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:4px}a{color:var(--mint)}button{cursor:pointer;color:inherit}button:disabled{cursor:wait;opacity:.65}[hidden]{display:none!important}
+.shell{width:min(1180px,calc(100% - 64px));margin:auto}header{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:13px;color:var(--ink);text-decoration:none;font-weight:730}.monogram{display:grid;place-items:center;background:#0a5374;color:#fff;border-radius:8px;width:51px;height:44px;font-size:18px;font-weight:500;letter-spacing:-.06em}.brand small{display:block;color:var(--muted);font-weight:450;font-size:11px;margin-top:3px}nav{display:flex;align-items:center;gap:20px}nav a{text-decoration:none;color:var(--muted);font-size:14px}nav a:hover{color:var(--ink)}
+.hero{min-height:485px;padding:72px 0 62px;display:grid;grid-template-columns:1.35fr 1fr;gap:55px;align-items:center;position:relative}.hero::before{content:'';position:absolute;inset:24px 0;z-index:-1;background-image:radial-gradient(#86e4dd55 1px,transparent 1px);background-size:23px 23px;mask-image:linear-gradient(90deg,transparent 35%,black);animation:drift 12s ease-in-out infinite alternate}@keyframes drift{to{transform:translateY(12px);opacity:.55}}
+.eyebrow{display:flex;align-items:center;gap:10px;color:var(--mint);font-weight:700;letter-spacing:.15em;text-transform:uppercase;font-size:11px}.eyebrow:before{content:'';background:var(--mint);width:8px;height:8px;border-radius:50%;box-shadow:0 0 13px var(--mint)}h1{font-size:clamp(46px,6vw,88px);letter-spacing:-.075em;line-height:.99;margin:20px 0 24px}h1 span{color:var(--mint)}.hero p{max-width:470px;font-size:17px;line-height:1.7}.muted,p{color:var(--muted)}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 17px;border-radius:9px;border:1px solid var(--line);font-weight:700;text-decoration:none;background:#153746;color:var(--ink);transition:background .2s,transform .2s}.button:hover{transform:translateY(-2px);background:#20505e}.primary{background:var(--mint);color:#062c2a;border-color:transparent}.primary:hover{background:#a4ffe9}
+.login{justify-self:end;width:min(100%,385px);background:linear-gradient(145deg,#173f50dd,#0a2537ed);border:1px solid #447080;padding:28px;border-radius:24px;box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px);animation:appear .65s ease-out both}@keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.logo{display:inline-block;padding:11px 12px 12px;background:#0b5373;color:white;border-radius:8px;font-family:Arial,sans-serif}.logo b{display:block;font-weight:400;font-size:44px;line-height:.94;letter-spacing:.02em}.logo span{display:block;font-size:9px;line-height:1.18;letter-spacing:.08em;margin-top:6px}.login h2{margin:20px 0 6px}.login p{font-size:14px;margin:0 0 18px}.login .button{width:100%}.login .secondary{margin-top:8px}
+h2{letter-spacing:-.035em;margin:0 0 8px;font-size:30px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:0 0 20px}.section-head p{margin:0}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{padding:19px;text-align:left;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#102c3e,#0b2131);min-height:130px;transition:.22s transform,.22s border-color,.22s background}.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:var(--mint);background:#153c4a}.card span{display:block}.card .code{font-size:11px;font-weight:750;color:var(--mint);letter-spacing:.07em;text-transform:uppercase;margin-bottom:12px}.card strong{display:block;font-size:16px}.card .muted{font-size:13px;margin-top:5px;line-height:1.4}
+footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;color:var(--muted);font-size:13px}#workspace,#guide{padding-top:32px}.workspace-head{margin-bottom:24px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}.panel{background:#102c3b;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px;min-width:0}.panel legend{padding:0 8px;font-weight:700;color:var(--mint)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}.field.wide{grid-column:1/-1}input,select,textarea{width:100%;border:1px solid #456576;border-radius:8px;background:#081e2d;color:var(--ink);min-height:42px;padding:9px}textarea{min-height:78px;resize:vertical}.age{display:flex;gap:6px}.age input{min-width:0}.age select{width:105px;flex-shrink:0}.field small,.errors{color:var(--error)}.field [aria-invalid=true]{border-color:var(--error)}.quality{position:sticky;top:16px}.quality p,.quality li{font-size:14px;line-height:1.5}.quality ul{padding-left:20px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.notice{margin-top:12px;color:var(--mint)}.guide-data{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.guide-data details{min-width:0}.guide-data summary{cursor:pointer;color:var(--mint)}
+@media(max-width:850px){.hero{gap:25px}.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.quality{position:static;grid-row:1}.guide-data{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.shell{width:calc(100% - 32px)}.hero{grid-template-columns:1fr;padding:40px 0;gap:22px}.login{justify-self:start;width:100%}.brand small{display:none}nav{gap:12px}.card{padding:12px}.guide-data,.fields{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column}.panel{padding:13px}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><a class="brand" href="#" id="home"><span class="monogram" aria-hidden="true">PHD</span><span>PHD Dataverse<small>Partners in Health and Development</small></span></a><nav aria-label="Main navigation"><a href="#registers" id="register-link">Registers</a><a href="#guide" id="guide-link">Guide</a></nav></header>
+<main>
+<div id="landing">
+<section class="hero">
+<div><div class="eyebrow">Health information system</div><h1>Clinical data.<br><span>Better records.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p><a class="button" href="#registers" id="explore">Explore registers <span aria-hidden="true">↓</span></a></div>
+<section class="login" aria-labelledby="login-title">
+<div class="logo" role="img" aria-label="PHD, Partners in Health and Development"><b>PHD</b><span>Partners in<br>Health and<br>Development</span></div>
+<h2 id="login-title">Staff sign-in</h2><p id="login-description">Use your authorized PHD Google Workspace account to enter clinical records.</p>
+<button type="button" class="button primary" id="login">Continue with Google <span aria-hidden="true">↗</span></button>
+<button type="button" class="button secondary" id="preview">Open form preview</button>
+<div id="login-status" class="notice" role="status"></div>
+</section>
+</section>
+<section id="registers"><div class="section-head"><div><h2>Clinical registers</h2><p>Select a register to open its form.</p></div><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div><div class="cards" id="cards"></div></section>
+</div>
+<section id="workspace" hidden aria-labelledby="form-title">
+<div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
+<div class="layout"><form id="record-form" novalidate><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Save record</button><button class="button" id="clear" type="button">Clear form</button></div><div class="notice" id="save-status" role="status"></div></form>
+<aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
+</section>
+<section id="guide" hidden><button type="button" class="button" id="guide-back">← Back</button><h2 tabindex="-1" id="guide-title" style="margin-top:20px">Register coding guide</h2><p>Reference lists from the workbook Guide. Community uses RC for Rohingya and HC for Host, matching the Guide dropdown codes.</p><div class="guide-data" id="guide-data"></div><div class="panel"><h3>Age reporting bands</h3><p>0–11 months, 12–59 months, 5–9 years, 10–14 years, 15–17 years, 18–19 years, 20–59 years, and 60 years or older.</p></div></section>
+</main>
+<footer>Partners in Health and Development · Clinical information system</footer>
+</div>
+<script>
+const schema = {"registers":[{"tab":"OPD","title":"Outpatient department","description":"Consultations, examinations and treatment","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient name","type":"text","required":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"Progress ID / NID / Birth Certificate","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Type of Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/ Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"}]},{"title":"Assessment","fields":[{"id":"c12","label":"Camp/Upazila","type":"text"},{"id":"c13","label":"Person with Disability","type":"select","options":"yesno"},{"id":"c14","label":"Type of Disability","type":"select","options":"disability"},{"id":"c15","label":"BP / MUAC (mm)","type":"text"},{"id":"c16","label":"Respiratory Rate","type":"number","min":0},{"id":"c17","label":"Pulse Rate","type":"number","min":0},{"id":"c18","label":"Temp","type":"number","min":0},{"id":"c19","label":"Under-5 Weight(kg)","type":"number","min":0},{"id":"c20","label":"Chief complaint","type":"textarea"},{"id":"c21","label":"Past/ Family History","type":"textarea"},{"id":"c22","label":"Lab Investigation/ Examination findings","type":"textarea"}]},{"title":"Diagnosis and care","fields":[{"id":"c23","label":"Primary Diagnosis","type":"text"},{"id":"c24","label":"Secondary Diagnosis","type":"text"},{"id":"c25","label":"Disease-01","type":"select","options":"disease"},{"id":"c26","label":"Disease-02","type":"select","options":"disease"},{"id":"c27","label":"Disease-03","type":"select","options":"disease"},{"id":"c28","label":"Disease-04","type":"select","options":"disease"},{"id":"c29","label":"CVD Risk Percentage (Non Lab Based)","type":"number","min":0,"max":100},{"id":"c30","label":"Medication","type":"textarea"},{"id":"c31","label":"Follow up outcome/Date","type":"textarea"},{"id":"c32","label":"Clinician on that date","type":"text"},{"id":"c33","label":"Patient Status (Color)","type":"select","options":"status"},{"id":"c34","label":"Registrar","type":"text"},{"id":"c35","label":"Remarks","type":"textarea"}]}]},{"tab":"NCD","title":"Noncommunicable diseases","description":"Assessments, counselling and follow-up","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient name","type":"text","required":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"Progress ID / NID / Birth Certificate","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Type of Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"},{"id":"c12","label":"Camp/ Upazila","type":"text"}]},{"title":"Assessment","fields":[{"id":"c13","label":"Person with Disability","type":"select","options":"yesno"},{"id":"c14","label":"Type of Disability","type":"select","options":"disability"},{"id":"c15","label":"BP","type":"text"},{"id":"c16","label":"RR","type":"number","min":0},{"id":"c17","label":"PR","type":"number","min":0},{"id":"c18","label":"Temp","type":"number","min":0},{"id":"c19","label":"Patient Complaint","type":"textarea"},{"id":"c20","label":"Past/ Family History","type":"textarea"},{"id":"c21","label":"Lab Investigation/ Examination findings","type":"textarea"}]},{"title":"Diagnosis and risk","fields":[{"id":"c22","label":"Primary Diagnosis","type":"text"},{"id":"c23","label":"Disease-01","type":"select","options":"ncd"},{"id":"c24","label":"Disease-02","type":"select","options":"ncd"},{"id":"c25","label":"Disease-03","type":"select","options":"ncd"},{"id":"c26","label":"Disease-04","type":"select","options":"ncd"},{"id":"c27","label":"CVD Risk Percentage          (Lab Based)","type":"number","min":0,"max":100},{"id":"c28","label":"CVD Risk Percentage          (Non Lab Based)","type":"number","min":0,"max":100}]},{"title":"Follow-up and treatment","fields":[{"id":"c29","label":"Lifestyle counselling provided","type":"select","options":"binary"},{"id":"c30","label":"Follow-up RBS (mmol/L)","type":"number","min":0},{"id":"c31","label":"Stopped tobacco","type":"select","options":"binary"},{"id":"c32","label":"Medication taken yesterday","type":"select","options":"binary"},{"id":"c33","label":"Change in medication","type":"select","options":"binary"},{"id":"c34","label":"Uninterrupted NCD treatment","type":"select","options":"binary"},{"id":"c35","label":"Medication","type":"textarea"},{"id":"c36","label":"Follow-up outcome / date","type":"textarea"},{"id":"c37","label":"Clinician on that date","type":"text"},{"id":"c38","label":"Patient Status (Color)","type":"select","options":"status"},{"id":"c39","label":"Registrar","type":"text"},{"id":"c40","label":"Remarks","type":"textarea"}]},{"title":"Lifestyle and measurements","fields":[{"id":"c41","label":"Current use of Tobacco","type":"select","options":"tobacco"},{"id":"c42","label":"Current Use of Added Salt","type":"select","options":"binary"},{"id":"c43","label":"Weight (kg)","type":"number","min":0},{"id":"c44","label":"Height (cm)","type":"number","min":0},{"id":"c45","label":"BMI (kg/m²)","type":"calculated","min":0},{"id":"c46","label":"Assessment RBS (mmol/L)","type":"number","min":0},{"id":"c47","label":"Serum creatinine (mg/dL)","type":"number","min":0}]}]},{"tab":"Referred In","title":"Referred in","description":"Incoming referrals and services received","groups":[{"title":"Referral and identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Client ID / referral form number","type":"text"},{"id":"c3","label":"Date","type":"date","required":true,"past":true},{"id":"c4","label":"Time","type":"time"},{"id":"c5","label":"Name Of Patient","type":"text","required":true},{"id":"c6","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c7","label":"Sex","type":"select","options":"sex","required":true},{"id":"c8","label":"Contact (Number)","type":"text"},{"id":"c9","label":"Sub-block/ Village","type":"text"},{"id":"c10","label":"Houshold Number/ Union","type":"text"},{"id":"c11","label":"Camp/Upazila","type":"text"}]},{"title":"Receiving details","fields":[{"id":"c12","label":"Diagnosis at Initiating Facility","type":"text"},{"id":"c13","label":"Summary of Service Received at Initiating Facility","type":"textarea"},{"id":"c14","label":"Referred From","type":"text","required":true}]}]},{"tab":"Referred Out","title":"Referred out","description":"Outgoing referrals and follow-up outcomes","groups":[{"title":"Referral and identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Number on Referral Form","type":"text"},{"id":"c3","label":"OPD Register Serial","type":"text"},{"id":"c4","label":"Date","type":"date","required":true,"past":true},{"id":"c5","label":"Time","type":"time"},{"id":"c6","label":"Name","type":"text","required":true},{"id":"c7","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c8","label":"Sex","type":"select","options":"sex","required":true},{"id":"c9","label":"Sub-block/ Village","type":"text"},{"id":"c10","label":"Houshold Number/ Union","type":"text"},{"id":"c11","label":"Camp/ Upazila","type":"text"}]},{"title":"Transfer and follow-up","fields":[{"id":"c12","label":"Patient Complaint","type":"textarea"},{"id":"c13","label":"Name of Attendents & Contact Number","type":"text"},{"id":"c14","label":"Reason Of Refer","type":"select","required":true,"options":"referral"},{"id":"c15","label":"Refer Hospital","type":"text","required":true},{"id":"c16","label":"F/U Outcome","type":"textarea"},{"id":"c17","label":"Remarks","type":"textarea"}]}]},{"tab":"PWD","title":"Persons with disabilities","description":"Disability register and consultations","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Name","type":"text","required":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN","type":"text"},{"id":"c7","label":"Progress ID/ NID","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/ Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"},{"id":"c12","label":"Camp/Upazila","type":"text"}]},{"title":"Consultation details","fields":[{"id":"c13","label":"Chief Complains","type":"textarea"},{"id":"c14","label":"Types of Disability","type":"select","options":"disability","required":true},{"id":"c15","label":"Remarks","type":"textarea"},{"id":"c16","label":"Clinician On Day","type":"text"}]}]},{"tab":"Circumcision","title":"Circumcision","description":"Procedure register and follow-up","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient Name","type":"text","required":true},{"id":"c4","label":"AGE","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"MOHA / Progress ID / NID","type":"text"},{"id":"c8","label":"Address","type":"textarea"},{"id":"c9","label":"Person with Disability","type":"select","options":"yesno"}]},{"title":"Assessment and treatment","fields":[{"id":"c10","label":"RR","type":"number","min":0},{"id":"c11","label":"PR","type":"number","min":0},{"id":"c12","label":"Temp","type":"number","min":0},{"id":"c13","label":"Patient Complaint","type":"textarea"},{"id":"c14","label":"Past/Family History","type":"textarea"},{"id":"c15","label":"Lab Investigation/ Examination findings","type":"textarea"},{"id":"c16","label":"Diagnosis","type":"text"},{"id":"c17","label":"Medication","type":"textarea"}]},{"title":"Referral and follow-up","fields":[{"id":"c18","label":"Referral Reason","type":"text"},{"id":"c19","label":"Referred From","type":"text"},{"id":"c20","label":"Referred To","type":"text"},{"id":"c21","label":"Follow up outcome","type":"textarea"},{"id":"c22","label":"Clinical site","type":"text"},{"id":"c23","label":"Clinician on that date","type":"text"},{"id":"c24","label":"Registrar","type":"text"}]}]},{"tab":"Hep-C","title":"Hepatitis C","description":"Treatment and follow-up milestones","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"1st Visit Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient Name","type":"text","required":true},{"id":"c4","label":"Age (years)","type":"number","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"MOHA / Progress ID / NID","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Community","type":"select","options":"community"},{"id":"c10","label":"Address","type":"textarea"},{"id":"c11","label":"Camp No","type":"text"},{"id":"c12","label":"Person with Disability","type":"select","options":"yesno"}]},{"title":"Assessment and treatment","fields":[{"id":"c13","label":"BP","type":"text"},{"id":"c14","label":"RR","type":"number","min":0},{"id":"c15","label":"PR","type":"number","min":0},{"id":"c16","label":"Temp","type":"number","min":0},{"id":"c17","label":"Patient Complaint","type":"textarea"},{"id":"c18","label":"Past/ Family History","type":"textarea"},{"id":"c19","label":"Lab Investigation/ Examination findings","type":"textarea"},{"id":"c20","label":"CVD Risk % (>40 Years old)","type":"number","min":0,"max":100},{"id":"c21","label":"Primary Diagnosis","type":"text"},{"id":"c22","label":"Secondary Diagnosis","type":"text"},{"id":"c23","label":"Medication","type":"textarea"},{"id":"c24","label":"Regimen Weeks","type":"number","min":0}]},{"title":"Follow-up visits","fields":[{"id":"c25","label":"1st Follow-Up Visit","type":"date"},{"id":"c26","label":"2nd Follow-Up Visit","type":"date"},{"id":"c27","label":"3rd Follow-Up Visit","type":"date"},{"id":"c28","label":"12 Weeks Completed Dose Receive Date","type":"date"},{"id":"c29","label":"4th Follow-Up Visit","type":"date"},{"id":"c30","label":"5th Follow-Up Visit","type":"date"},{"id":"c31","label":"6th Follow-Up Visit","type":"date"},{"id":"c32","label":"24 Weeks Completed Dose Receive Date","type":"date"},{"id":"c33","label":"Post-assessment sample collection","type":"text"},{"id":"c34","label":"Post-assessment report on EWARS","type":"text"}]},{"title":"Treatment outcome","fields":[{"id":"c35","label":"Treatment Status","type":"text"},{"id":"c36","label":"Clinical site","type":"text"},{"id":"c37","label":"Clinician on that date","type":"text"},{"id":"c38","label":"Remarks","type":"textarea"}]}]}],"options":{"sex":[{"value":"Boy","label":"Boy"},{"value":"Girl","label":"Girl"},{"value":"Male","label":"Male"},{"value":"Female","label":"Female"},{"value":"Others","label":"Others"}],"disability":[{"value":"Vision","label":"Vision"},{"value":"Hearing","label":"Hearing"},{"value":"Mobility / Walking","label":"Mobility / Walking"},{"value":"Cognition / Remembering","label":"Cognition / Remembering"},{"value":"Self-care","label":"Self-care"},{"value":"Communication","label":"Communication"},{"value":"Not applicable","label":"Not applicable"}],"disease":[{"value":"URTI","label":"URTI"},{"value":"Pneumonia","label":"Pneumonia"},{"value":"LRTI","label":"LRTI"},{"value":"Skin diseases","label":"Skin diseases"},{"value":"Acute watery diarrhoea","label":"Acute watery diarrhoea"},{"value":"Gastroenteric problems/PUD","label":"Gastroenteric problems/PUD"},{"value":"Musculoskeletal problem","label":"Musculoskeletal problem"},{"value":"Generalised weakness","label":"Generalised weakness"},{"value":"Urinary tract infection","label":"Urinary tract infection"},{"value":"Others","label":"Others"},{"value":"Measles / rubella","label":"Measles / rubella"},{"value":"Hepatobiliary Diseases","label":"Hepatobiliary Diseases"},{"value":"Eye infection","label":"Eye infection"},{"value":"Eye problem- Acute Eye Injury","label":"Eye problem- Acute Eye Injury"},{"value":"Eye problem Other","label":"Eye problem Other"},{"value":"Ear infection","label":"Ear infection"},{"value":"Intestinal parasitosis","label":"Intestinal parasitosis"},{"value":"Gynaecological disease","label":"Gynaecological disease"},{"value":"Physical assault (Non-GBV)","label":"Physical assault (Non-GBV)"},{"value":"Chicken Pox","label":"Chicken Pox"},{"value":"Dengue (Suspected)","label":"Dengue (Suspected)"},{"value":"Dengue (Confirmed)","label":"Dengue (Confirmed)"},{"value":"Acute bloody diarrhoea","label":"Acute bloody diarrhoea"},{"value":"Mumps","label":"Mumps"},{"value":"Abscess","label":"Abscess"},{"value":"Arthritis","label":"Arthritis"},{"value":"Acute Conditions","label":"Acute Conditions"},{"value":"Dental related complaint","label":"Dental related complaint"},{"value":"Diarrhoea: other","label":"Diarrhoea: other"},{"value":"Acute flaccid paralysis","label":"Acute flaccid paralysis"},{"value":"Meningitis","label":"Meningitis"},{"value":"Acute jaundice syndrome","label":"Acute jaundice syndrome"},{"value":"Hemorrhagic fever","label":"Hemorrhagic fever"},{"value":"Neonatal tetanus","label":"Neonatal tetanus"},{"value":"Tetanus (Adult)","label":"Tetanus (Adult)"},{"value":"Malaria (Suspected)","label":"Malaria (Suspected)"},{"value":"Malaria (Confirmed)","label":"Malaria (Confirmed)"},{"value":"Unexplained fever>38.5oC (101oF)","label":"Unexplained fever>38.5oC (101oF)"},{"value":"SAM with complications","label":"SAM with complications"},{"value":"SAM without complications","label":"SAM without complications"},{"value":"Injuries / Wounds","label":"Injuries / Wounds"},{"value":"Accidents (Including Road accidents)","label":"Accidents (Including Road accidents)"},{"value":"Acute encephalitis syndrome","label":"Acute encephalitis syndrome"},{"value":"AIDS (suspected or confirmed)","label":"AIDS (suspected or confirmed)"},{"value":"Allergic reaction","label":"Allergic reaction"},{"value":"Anaemia","label":"Anaemia"},{"value":"Bites (Dogs)","label":"Bites (Dogs)"},{"value":"Bites (Snake)","label":"Bites (Snake)"},{"value":"Bites (Others)","label":"Bites (Others)"},{"value":"Burns","label":"Burns"},{"value":"Cancer","label":"Cancer"},{"value":"Cardiovascular Disease","label":"Cardiovascular Disease"},{"value":"Cerebrovascular Diseases","label":"Cerebrovascular Diseases"},{"value":"Epilepsy","label":"Epilepsy"},{"value":"Headache/ unspecific Symptom","label":"Headache/ unspecific Symptom"},{"value":"MAM with Complication","label":"MAM with Complication"},{"value":"MAM without complications","label":"MAM without complications"},{"value":"Pertussis","label":"Pertussis"},{"value":"Renal Diseases","label":"Renal Diseases"},{"value":"STI","label":"STI"},{"value":"Suspected COVID-19","label":"Suspected COVID-19"},{"value":"Thyroid Diseases","label":"Thyroid Diseases"},{"value":"Tuberculosis (Known case)","label":"Tuberculosis (Known case)"},{"value":"Tuberculosis (Suspected)","label":"Tuberculosis (Suspected)"},{"value":"Typhoid fever (suspected)","label":"Typhoid fever (suspected)"},{"value":"Wound Infection (Post Operative)","label":"Wound Infection (Post Operative)"},{"value":"Cholera","label":"Cholera"},{"value":"Chronic Condition","label":"Chronic Condition"},{"value":"Congenital Diseases","label":"Congenital Diseases"},{"value":"Diphtheria","label":"Diphtheria"},{"value":"Alcohol or other substance use disorder","label":"Alcohol or other substance use disorder"},{"value":"Dementia or delirium","label":"Dementia or delirium"},{"value":"Epilepsy or seizure","label":"Epilepsy or seizure"},{"value":"Developmental disorder or intellectual disability","label":"Developmental disorder or intellectual disability"},{"value":"Medically unexplained somatic complaint","label":"Medically unexplained somatic complaint"},{"value":"Moderate to severe emotional disorder","label":"Moderate to severe emotional disorder"},{"value":"Psychosis (including bipolar disorder)","label":"Psychosis (including bipolar disorder)"},{"value":"Self-harm or suicidal thoughts/Suicide","label":"Self-harm or suicidal thoughts/Suicide"},{"value":"Other psychological complaint","label":"Other psychological complaint"},{"value":"Not Applicable","label":"Not Applicable"}],"ncd":[{"value":"COPD","label":"COPD"},{"value":"Asthma","label":"Asthma"},{"value":"Diabetes (DM)","label":"Diabetes (DM)"},{"value":"Hypertension (HTN)","label":"Hypertension (HTN)"},{"value":"Cardiovascular Disease","label":"Cardiovascular Disease"},{"value":"Not Applicable","label":"Not Applicable"}],"yesno":[{"value":"Yes","label":"Yes"},{"value":"No","label":"No"}],"binary":[{"value":"1 Yes","label":"1 Yes"},{"value":"0 No","label":"0 No"},{"value":"NA","label":"NA"},{"value":"NM","label":"NM"}],"tobacco":[{"value":"Smoking","label":"Smoking"},{"value":"Smokeless","label":"Smokeless"},{"value":"No","label":"No"},{"value":"Not Applicable","label":"Not Applicable"}],"referral":[{"value":"Diagnostic Testing","label":"Diagnostic Testing"},{"value":"Surgical Service","label":"Surgical Service"},{"value":"Medical Service","label":"Medical Service"},{"value":"N/A","label":"N/A"}],"status":[{"value":"Red","label":"Red · High priority"},{"value":"Yellow","label":"Yellow · Medium priority"},{"value":"Green","label":"Green · Low priority"},{"value":"Black","label":"Black · Death"}],"consultation":[{"value":"NC","label":"New consultation (NC)"},{"value":"FC","label":"Follow-up consultation (FC)"}],"community":[{"value":"RC","label":"Rohingya community (RC)"},{"value":"HC","label":"Host community (HC)"}]}};
+
+function fieldsFor(register) {
+  return register.groups.flatMap(group => group.fields);
+}
+
+function checkRecord(register, input, today) {
+  const values = {};
+  const errors = {};
+  const warnings = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { values, errors: { record: 'Enter a valid record.' }, warnings };
+  }
+  for (const field of fieldsFor(register)) {
+    if (field.type === 'calculated') continue;
+    const raw = input[field.id] ?? '';
+    if (typeof raw !== 'string') {
+      errors[field.id] = 'Enter a valid value.';
+      continue;
+    }
+    const value = raw.trim();
+    values[field.id] = value;
+    if (!value) {
+      if (field.required) errors[field.id] = 'This field is required.';
+      continue;
+    }
+    if (value.length > (field.type === 'textarea' ? 2000 : 250)) {
+      errors[field.id] = 'This entry is too long.';
+    } else if (field.type === 'select' && !schema.options[field.options].some(option => option.value === value)) {
+      errors[field.id] = 'Choose an option from the list.';
+    } else if (field.type === 'number' || field.type === 'age') {
+      const number = Number(value);
+      const unit = input[field.id + 'unit'];
+      const max = field.type === 'age' && unit === 'months' ? 125 * 12 : field.max;
+      if (!/^\d+(\.\d+)?$/.test(value) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
+        errors[field.id] = max === undefined ? 'Enter a valid non-negative number.' : 'Enter a number between ' + field.min + ' and ' + max + '.';
+      } else if (field.type === 'age' && !['years', 'months'].includes(unit)) {
+        errors[field.id] = 'Select years or months.';
+      } else {
+        values[field.id] = field.type === 'age' ? number + ' ' + unit : number;
+      }
+    } else if (field.type === 'date') {
+      const parsed = new Date(value + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+        errors[field.id] = 'Enter a valid date.';
+      } else if (field.past && value > today) {
+        errors[field.id] = 'This date cannot be in the future.';
+      }
+    } else if (field.type === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      errors[field.id] = 'Enter a valid time.';
+    }
+  }
+  if (['OPD', 'NCD'].includes(register.tab)) {
+    if (values.c13 === 'Yes' && (!values.c14 || values.c14 === 'Not applicable')) {
+      errors.c14 = 'Choose the applicable disability type.';
+    }
+    if (values.c13 === 'No' && values.c14 && values.c14 !== 'Not applicable') {
+      errors.c14 = 'Use Not applicable when disability is marked No.';
+    }
+    const firstDisease = register.tab === 'OPD' ? 25 : 23;
+    const codes = Array.from({length: 4}, (_, index) => values['c' + (firstDisease + index)])
+      .filter(code => code && code !== 'Not Applicable');
+    if (new Set(codes).size < codes.length) warnings.push('One or more disease codes repeat.');
+    if (register.tab === 'OPD' && values.c4 && !errors.c4) {
+      const months = Number(input.c4) * (input.c4unit === 'years' ? 12 : 1);
+      if (months < 60 && !values.c19) warnings.push('Review the weight entry for this under-five patient.');
+    }
+  }
+  if (register.tab === 'NCD' && values.c43 > 0 && values.c44 > 0) {
+    values.c45 = Math.round(values.c43 / (values.c44 / 100) ** 2 * 10) / 10;
+  }
+  if (register.tab === 'Hep-C') {
+    let previous = values.c2;
+    for (let index = 25; index <= 32; index++) {
+      const id = 'c' + index;
+      if (!values[id] || errors[id]) continue;
+      if (previous && values[id] < previous) errors[id] = 'Use a date on or after the previous recorded milestone.';
+      previous = values[id];
+    }
+  }
+  return { values, errors, warnings };
+}
+
+const deploymentUrl = "";
+const byId = id => document.getElementById(id);
+const live = Boolean(window.google?.script?.run);
+const form = byId('record-form');
+let operator = null;
+let active;
+let requestId;
+let saving = false;
+let currentSection = 'landing';
+const touched = new Set();
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function show(section) {
+  if (saving) return;
+  currentSection = section;
+  for (const id of ['landing', 'workspace', 'guide']) byId(id).hidden = id !== section;
+  if (section === 'workspace') byId('form-title').focus();
+  if (section === 'guide') byId('guide-title').focus();
+}
+
+function optionList(select, options, blank = true) {
+  if (blank) select.add(new Option('Select…', ''));
+  options.forEach(option => select.add(new Option(option.label, option.value)));
+}
+
+function renderField(field) {
+  const wrapper = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));
+  const label = node('label', field.label + (field.required ? ' *' : ''));
+  label.htmlFor = field.id;
+  wrapper.append(label);
+  const select = field.type === 'select';
+  const control = node(select ? 'select' : field.type === 'textarea' ? 'textarea' : 'input');
+  control.id = control.name = field.id;
+  control.required = Boolean(field.required);
+  control.setAttribute('aria-describedby', 'error-' + field.id);
+  if (select) optionList(control, schema.options[field.options]);
+  if (control.tagName === 'INPUT') {
+    control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';
+    if (['age', 'number'].includes(field.type)) control.inputMode = 'decimal';
+    control.maxLength = 250;
+    if (field.type === 'calculated') {
+      control.readOnly = true;
+      control.placeholder = 'Calculated from weight and height';
+    }
+  }
+  if (control.tagName === 'TEXTAREA') control.maxLength = 2000;
+  if (field.type === 'age') {
+    const pair = node('div', '', 'age');
+    const unit = node('select');
+    unit.name = field.id + 'unit';
+    unit.setAttribute('aria-label', 'Age unit');
+    optionList(unit, [{value:'years',label:'Years'},{value:'months',label:'Months'}], false);
+    pair.append(control, unit);
+    wrapper.append(pair);
+  } else {
+    wrapper.append(control);
+  }
+  const error = node('small');
+  error.id = 'error-' + field.id;
+  wrapper.append(error);
+  return wrapper;
+}
+
+function renderRegister(register, clear = true) {
+  if (saving) return;
+  if (clear && active && Object.values(readForm()).some(Boolean) &&
+      !window.confirm('Discard the unsaved entries and open this register?')) return;
+  active = register;
+  requestId = crypto.randomUUID();
+  touched.clear();
+  byId('form-title').textContent = register.title;
+  byId('form-description').textContent = register.description;
+  byId('mode').textContent = operator ? 'Staff workspace · ' + operator : 'Form preview · Use fictional entries only';
+  byId('save').textContent = operator ? 'Save record' : 'Check record';
+  byId('save-status').textContent = '';
+  byId('form-fields').replaceChildren(...register.groups.map(group => {
+    const panel = node('fieldset', '', 'panel');
+    panel.append(node('legend', group.title));
+    const grid = node('div', '', 'fields');
+    grid.append(...group.fields.map(renderField));
+    panel.append(grid);
+    return panel;
+  }));
+  refresh();
+  show('workspace');
+}
+
+function readForm() {
+  const data = Object.fromEntries(new FormData(form));
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !key.endsWith('unit') || data[key.slice(0, -4)]));
+}
+
+function displayErrors(errors, all) {
+  for (const field of fieldsFor(active)) {
+    const error = all || touched.has(field.id) ? errors[field.id] : '';
+    byId('error-' + field.id).textContent = error || '';
+    byId(field.id).setAttribute('aria-invalid', Boolean(error));
+  }
+}
+
+function refresh(all = false) {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Dhaka' }).format(new Date());
+  const data = readForm();
+  const result = checkRecord(active, data, today);
+  const required = fieldsFor(active).filter(field => field.required);
+  const completed = required.filter(field => data[field.id] && !result.errors[field.id]).length;
+  const count = Object.keys(result.errors).length;
+  byId('progress').textContent = completed + ' of ' + required.length + ' required fields complete';
+  byId('quality-status').textContent = count ? count + ' field' + (count === 1 ? ' needs' : 's need') + ' attention.' : 'Required checks passed.';
+  byId('warnings').replaceChildren(...result.warnings.map(warning => node('li', warning)));
+  if (active.tab === 'NCD') byId('c45').value = result.values.c45 ?? '';
+  displayErrors(result.errors, all);
+  return result;
+}
+
+form.addEventListener('input', event => {
+  touched.add(event.target.name.replace(/unit$/, ''));
+  byId('save-status').textContent = '';
+  refresh();
+});
+
+byId('clear').addEventListener('click', () => {
+  if (!saving && (!Object.values(readForm()).some(Boolean) || window.confirm('Clear the current form?'))) renderRegister(active, false);
+});
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (saving) return;
+  const result = refresh(true);
+  const firstError = Object.keys(result.errors)[0];
+  if (firstError) {
+    byId(firstError)?.focus();
+    return;
+  }
+  if (!operator) {
+    byId('save-status').textContent = 'Preview checks passed. Preview entries are discarded when you close or clear the form.';
+    return;
+  }
+  saving = true;
+  form.querySelectorAll('fieldset, button').forEach(control => control.disabled = true);
+  byId('save-status').textContent = 'Saving…';
+  const complete = () => {
+    saving = false;
+    form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);
+  };
+  const data = Object.fromEntries([...form.querySelectorAll('input, textarea, select')].map(control => [control.name, control.value]));
+  google.script.run.withSuccessHandler(response => {
+    complete();
+    if (response.errors) {
+      displayErrors(response.errors, true);
+      byId(Object.keys(response.errors)[0])?.focus();
+      byId('save-status').textContent = 'Review the highlighted fields.';
+      return;
+    }
+    renderRegister(active, false);
+    byId('save-status').textContent = 'Record saved. Receipt ' + response.id;
+  }).withFailureHandler(() => {
+    complete();
+    byId('save-status').textContent = 'Saving could not be confirmed. Retry this submission or contact your PHD administrator.';
+  }).saveRecord(active.tab, data, requestId);
+});
+
+function openLanding(event) {
+  event?.preventDefault();
+  show('landing');
+}
+
+let beforeGuide = 'landing';
+function openGuide(event) {
+  event.preventDefault();
+  if (saving) return;
+  beforeGuide = currentSection;
+  show('guide');
+}
+
+byId('home').addEventListener('click', openLanding);
+function goToRegisters(event) {
+  openLanding(event);
+  byId('registers').scrollIntoView();
+}
+byId('register-link').addEventListener('click', goToRegisters);
+byId('explore').addEventListener('click', goToRegisters);
+byId('guide-link').addEventListener('click', openGuide);
+byId('guide-section-link').addEventListener('click', openGuide);
+byId('guide-back').addEventListener('click', () => show(beforeGuide));
+byId('back').addEventListener('click', () => {
+  openLanding();
+  byId('registers').scrollIntoView();
+});
+byId('preview').addEventListener('click', () => renderRegister(schema.registers[0]));
+byId('login').addEventListener('click', () => {
+  if (!live) {
+    if (deploymentUrl) window.location.assign(deploymentUrl);
+    else byId('login-status').textContent = 'Live sign-in becomes available after your PHD administrator connects the Google Workspace deployment.';
+    return;
+  }
+  if (operator && active) {
+    show('workspace');
+    return;
+  }
+  if (active && Object.values(readForm()).some(Boolean) &&
+      !window.confirm('Discard the preview entries and open the staff workspace?')) return;
+  byId('login').disabled = true;
+  google.script.run.withSuccessHandler(session => {
+    operator = session.email;
+    byId('login').disabled = false;
+    byId('login').textContent = 'Open staff workspace';
+    byId('preview').hidden = true;
+    renderRegister(schema.registers[0], false);
+  }).withFailureHandler(() => {
+    byId('login').disabled = false;
+    byId('login-status').textContent = 'Access unavailable. Use your approved PHD account or contact your administrator.';
+  }).openSession();
+});
+
+for (const register of schema.registers) {
+  const card = node('button', '', 'card');
+  card.type = 'button';
+  card.append(node('span', register.tab, 'code'), node('strong', register.title), node('span', register.description, 'muted'));
+  card.addEventListener('click', () => {
+    if (active === register) show('workspace');
+    else renderRegister(register);
+  });
+  byId('cards').append(card);
+}
+
+const guideSections = {
+  status:'Patient status', consultation:'Consultation', community:'Community', sex:'Sex',
+  disability:'Disability types', disease:'General disease codes', ncd:'NCD disease codes',
+  tobacco:'Tobacco use', referral:'Referral reason', binary:'NCD responses'
+};
+for (const [key, title] of Object.entries(guideSections)) {
+  const detail = node('details', '', 'panel');
+  const list = node('ul');
+  list.append(...schema.options[key].map(option => node('li', option.label)));
+  detail.append(node('summary', title), list);
+  byId('guide-data').append(detail);
+}
+
+</script>
+</body>
+</html>
