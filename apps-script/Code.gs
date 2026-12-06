@@ -1558,7 +1558,31 @@ const dataverseHtml = [
   "",
   "const deploymentUrl = \"\";",
   "const byId = id => document.getElementById(id);",
-  "const live = Boolean(window.google?.script?.run);",
+  "const appsScriptFrame = Boolean(window.google?.script?.run);",
+  "let signInReady = appsScriptFrame;",
+  "",
+  "async function callBackend(action, ...args) {",
+  "  if (appsScriptFrame) {",
+  "    return new Promise((resolve, reject) => {",
+  "      const run = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);",
+  "      run[action](...args);",
+  "    });",
+  "  }",
+  "  // A simple cross-origin request lets Apps Script redirect the response to ContentService.",
+  "  const response = await fetch(deploymentUrl, {",
+  "    method: 'POST',",
+  "    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+  "    credentials: 'omit',",
+  "    cache: 'no-store',",
+  "    referrerPolicy: 'no-referrer',",
+  "    body: JSON.stringify({ action, args }),",
+  "    signal: AbortSignal.timeout(30000)",
+  "  });",
+  "  if (!response.ok) throw new Error('Dataverse is unavailable.');",
+  "  const result = await response.json();",
+  "  if (result.ok !== true) throw new Error(result.error || 'Dataverse is unavailable.');",
+  "  return result.data;",
+  "}",
   "const form = byId('record-form');",
   "let operator = null;",
   "let active;",
@@ -1723,7 +1747,7 @@ const dataverseHtml = [
   "    form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);",
   "  };",
   "  const data = Object.fromEntries([...form.querySelectorAll('input, textarea, select')].map(control => [control.name, control.value]));",
-  "  google.script.run.withSuccessHandler(response => {",
+  "  callBackend('saveRecord', session.token, active.tab, data, requestId).then(response => {",
   "    if (operator !== session) return;",
   "    complete();",
   "    if (response.errors) {",
@@ -1734,13 +1758,13 @@ const dataverseHtml = [
   "    }",
   "    renderRegister(active, false);",
   "    byId('save-status').textContent = 'Record saved. Receipt ' + response.id;",
-  "  }).withFailureHandler(error => {",
+  "  }).catch(error => {",
   "    if (operator !== session) return;",
   "    complete();",
   "    if (!handleExpired(error)) {",
   "      byId('save-status').textContent = 'Saving could not be confirmed. Retry this submission or contact your PHD administrator.';",
   "    }",
-  "  }).saveRecord(operator.token, active.tab, data, requestId);",
+  "  });",
   "});",
   "",
   "function openLanding(event) {",
@@ -1798,26 +1822,36 @@ const dataverseHtml = [
   "  byId('explore').textContent = 'Staff sign-in ↓';",
   "  show('landing');",
   "  byId('user-id').focus();",
-  "  if (token) google.script.run.withFailureHandler(() => {}).logout(token);",
+  "  if (token) callBackend('logout', token).catch(() => {});",
   "}",
   "",
   "byId('logout').addEventListener('click', () => endSession('You are signed out.'));",
-  "byId('login-form').hidden = !live;",
-  "byId('login-redirect').hidden = live || !deploymentUrl;",
-  "if (!live && !deploymentUrl) {",
+  "byId('login-form').hidden = !signInReady;",
+  "if (!signInReady && deploymentUrl) {",
+  "  byId('login-status').textContent = 'Connecting to staff sign-in…';",
+  "  callBackend('status').then(status => {",
+  "    if (status?.version !== 1) throw new Error('Backend update required.');",
+  "    signInReady = true;",
+  "    byId('login-form').hidden = false;",
+  "    byId('login-status').textContent = '';",
+  "  }).catch(() => {",
+  "    byId('login-status').textContent = 'Website sign-in is unavailable. You can open the existing staff portal.';",
+  "    byId('login-redirect').hidden = false;",
+  "  });",
+  "} else if (!signInReady) {",
   "  byId('login-status').textContent = 'Staff sign-in will open after the PHD administrator connects Apps Script.';",
   "}",
   "byId('login-redirect').addEventListener('click', () => window.location.assign(deploymentUrl));",
   "",
   "byId('login-form').addEventListener('submit', event => {",
   "  event.preventDefault();",
-  "  if (!live || operator) return;",
+  "  if (!signInReady || operator) return;",
   "  const userId = byId('user-id').value;",
   "  const password = byId('password').value;",
   "  byId('password').value = '';",
   "  byId('login').disabled = true;",
   "  byId('login-status').textContent = 'Signing in…';",
-  "  google.script.run.withSuccessHandler(session => {",
+  "  callBackend('login', userId, password).then(session => {",
   "    byId('login').disabled = false;",
   "    if (!session) {",
   "      byId('login-status').textContent = 'Sign-in failed. Check your User ID and password or try again later.';",
@@ -1850,10 +1884,10 @@ const dataverseHtml = [
   "    }",
   "    byId('registers').scrollIntoView();",
   "    byId('cards').querySelector('button')?.focus({ preventScroll: true });",
-  "  }).withFailureHandler(() => {",
+  "  }).catch(() => {",
   "    byId('login').disabled = false;",
   "    byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';",
-  "  }).login(userId, password);",
+  "  });",
   "});",
   "",
   "function openRecords() {",
@@ -1885,7 +1919,7 @@ const dataverseHtml = [
   "  recordsRequest = request;",
   "  button.disabled = true;",
   "  byId('records-status').textContent = 'Loading…';",
-  "  google.script.run.withSuccessHandler(page => {",
+  "  callBackend('listRecords', session.token, register.tab, recordsCursor).then(page => {",
   "    if (operator !== session || request !== recordsRequest) return;",
   "    const fields = fieldsFor(register);",
   "    for (const record of page.records) {",
@@ -1904,11 +1938,11 @@ const dataverseHtml = [
   "    button.disabled = page.next === null;",
   "    button.textContent = page.next === null ? 'No more records' : 'Load older records';",
   "    byId('records-status').textContent = page.records.length ? '' : page.next === null ? 'No more matching records.' : 'No matching records on this page.';",
-  "  }).withFailureHandler(error => {",
+  "  }).catch(error => {",
   "    if (operator !== session || request !== recordsRequest || handleExpired(error)) return;",
   "    button.disabled = false;",
   "    byId('records-status').textContent = 'Records could not be loaded.';",
-  "  }).listRecords(session.token, register.tab, recordsCursor);",
+  "  });",
   "});",
   "",
   "const guideSections = {",
@@ -1932,6 +1966,31 @@ const dataverseHtml = [
 
 function doGet() {
   return HtmlService.createHtmlOutput(dataverseHtml).setTitle('PHD Dataverse');
+}
+
+// The Dataverse website calls this endpoint without a Google browser session.
+function doPost(event) {
+  let result;
+  try {
+    const body = event?.postData?.contents;
+    if (typeof body !== 'string' || body.length > 128000) throw new Error('Invalid request.');
+    const { action, args } = JSON.parse(body);
+    if (!Array.isArray(args)) throw new Error('Invalid request.');
+    let data;
+    switch (action) {
+      case 'status': data = { version: 1 }; break;
+      case 'login': data = login(args[0], args[1]); break;
+      case 'logout': logout(args[0]); data = null; break;
+      case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
+      case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
+      default: throw new Error('Invalid request.');
+    }
+    result = { ok: true, data };
+  } catch (error) {
+    const expired = error.message === 'Sign in again.';
+    result = { ok: false, error: expired ? 'Sign in again.' : 'Dataverse could not complete the request.' };
+  }
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function saveRecord(token, tab, input, requestId) {

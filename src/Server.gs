@@ -2,6 +2,31 @@ function doGet() {
   return HtmlService.createHtmlOutput(dataverseHtml).setTitle('PHD Dataverse');
 }
 
+// The Dataverse website calls this endpoint without a Google browser session.
+function doPost(event) {
+  let result;
+  try {
+    const body = event?.postData?.contents;
+    if (typeof body !== 'string' || body.length > 128000) throw new Error('Invalid request.');
+    const { action, args } = JSON.parse(body);
+    if (!Array.isArray(args)) throw new Error('Invalid request.');
+    let data;
+    switch (action) {
+      case 'status': data = { version: 1 }; break;
+      case 'login': data = login(args[0], args[1]); break;
+      case 'logout': logout(args[0]); data = null; break;
+      case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
+      case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
+      default: throw new Error('Invalid request.');
+    }
+    result = { ok: true, data };
+  } catch (error) {
+    const expired = error.message === 'Sign in again.';
+    result = { ok: false, error: expired ? 'Sign in again.' : 'Dataverse could not complete the request.' };
+  }
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
 function saveRecord(token, tab, input, requestId) {
   const operator = operator_(token, tab, 'write');
   const register = schema.registers.find(item => item.tab === tab);

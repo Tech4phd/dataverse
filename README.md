@@ -4,7 +4,7 @@ A clinical register application for Partners in Health and Development. It inclu
 
 ## Preview and build
 
-Run `node build.mjs` with Node 22, then serve this directory with `python -m http.server 8000` and open `http://localhost:8000`. The static landing page links to the Apps Script login once it has a deployment URL. Staff enter passwords only on the Apps Script page.
+Run `node build.mjs` with Node 22, then serve this directory with `python -m http.server 8000` and open `http://localhost:8000`. The Dataverse website hosts the staff login and register workspace. It sends sign-in and register requests over HTTPS to the configured Apps Script web app. Session tokens stay in page memory.
 
 Edit `src/schema.json` for fields and options, `src/validation.js` for shared checks, and `src/Index.html` and `src/client.js` for the interface. Run the build after changes. Generated files in `apps-script/` are ready to copy into Apps Script.
 
@@ -14,8 +14,12 @@ Edit `src/schema.json` for fields and options, `src/validation.js` for shared ch
 2. Create a standalone [Google Apps Script](https://script.google.com/) project under a PHD account that can edit the spreadsheet. Paste the complete `apps-script/Code.gs` into `Code.gs` and paste `apps-script/appsscript.json` into the manifest via Project Settings. The generated script embeds the sign-in page. Restrict script editor access to account administrators.
 3. In **Project Settings → Script Properties**, set `SPREADSHEET_ID` to the ID found between `/d/` and `/edit` in the spreadsheet URL. Set `SESSION_SECRET` to the output of `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep the secret in Script Properties.
 4. Add role and account properties using the examples below. Role names start with a lowercase letter and use lowercase letters, numbers, underscores or hyphens. User IDs are treated case-insensitively and may contain letters, numbers, periods, underscores, @ signs and hyphens.
-5. Deploy the script as a web app, executing as the deploying account. Use organization-only access for Workspace staff. If approved staff do not use Workspace accounts, the web app must be accessible to those users. The app requires a valid PHD session for every clinical operation. Test an allowed and denied register with fictional records before onboarding staff.
+5. Deploy the script as a web app, executing as the deploying account. For GitHub Pages sign-in, select **Anyone** under **Who has access** so the website can call the endpoint without Google cookies. Dataverse authenticates staff itself and requires a valid session for every clinical operation. Keep the spreadsheet sharing restricted. Test an allowed and denied register with fictional records before onboarding staff.
 6. Add the Apps Script `/exec` URL to `deployment.json`, run `node build.mjs`, and commit both the config and rebuilt files to `main`. Branch-based GitHub Pages serves the checked-in build. Repositories using the included GitHub Actions workflow can instead set the `PHD_DEPLOYMENT_URL` Actions variable. Redeploy a new Apps Script version after server changes.
+
+### Move an existing deployment to website sign-in
+
+Save the current `apps-script/Code.gs` in Apps Script, then edit the existing web app under **Deploy → Manage deployments**, choose **New version**, and deploy. Keep the existing `/exec` URL in `deployment.json`. Open the GitHub Pages website and verify the sign-in form appears there. During the transition the website offers the existing Google-hosted portal if it cannot reach the new API. Use the Pages address for the integrated experience.
 
 ### Initial staff accounts
 
