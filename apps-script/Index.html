@@ -206,6 +206,21 @@ const deploymentUrl = "";
 const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
 let signInReady = appsScriptFrame;
+let backendUrl = deploymentUrl;
+
+async function loadBackendUrl() {
+  try {
+    const response = await fetch('deployment.json', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return;
+    const { appsScriptUrl } = await response.json();
+    if (typeof appsScriptUrl === 'string' &&
+        /^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(appsScriptUrl)) {
+      backendUrl = appsScriptUrl;
+    }
+  } catch {
+    // Builds that omit deployment.json use their configured deployment URL.
+  }
+}
 
 async function callBackend(action, ...args) {
   if (appsScriptFrame) {
@@ -215,7 +230,7 @@ async function callBackend(action, ...args) {
     });
   }
   // A simple cross-origin request lets Apps Script redirect the response to ContentService.
-  const response = await fetch(deploymentUrl, {
+  const response = await fetch(backendUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     credentials: 'omit',
@@ -626,21 +641,24 @@ function endSession(message) {
 
 byId('logout').addEventListener('click', () => endSession('You are signed out.'));
 byId('login-form').hidden = !signInReady;
-if (!signInReady && deploymentUrl) {
+if (!signInReady) {
   byId('login-status').textContent = 'Connecting to staff sign-in…';
-  callBackend('status').then(status => {
+  loadBackendUrl().then(() => {
+    if (!backendUrl) throw new Error('Backend URL required.');
+    return callBackend('status');
+  }).then(status => {
     if (status?.version !== 2) throw new Error('Backend update required.');
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
   }).catch(() => {
-    byId('login-status').textContent = 'Website sign-in is unavailable. You can open the existing staff portal.';
-    byId('login-redirect').hidden = false;
+    byId('login-status').textContent = backendUrl
+      ? 'Website sign-in is unavailable. You can open the existing staff portal.'
+      : 'Staff sign-in will open after the PHD administrator connects Apps Script.';
+    byId('login-redirect').hidden = !backendUrl;
   });
-} else if (!signInReady) {
-  byId('login-status').textContent = 'Staff sign-in will open after the PHD administrator connects Apps Script.';
 }
-byId('login-redirect').addEventListener('click', () => window.location.assign(deploymentUrl));
+byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));
 
 byId('login-form').addEventListener('submit', event => {
   event.preventDefault();
