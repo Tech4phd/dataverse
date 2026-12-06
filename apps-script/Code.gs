@@ -1219,10 +1219,38 @@
   },
 );
 
-const schema = {"registers":[{"tab":"OPD","title":"Outpatient department","description":"Consultations, examinations and treatment","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient name","type":"text","required":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"Progress ID / NID / Birth Certificate","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Type of Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/ Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"}]},{"title":"Assessment","fields":[{"id":"c12","label":"Camp/Upazila","type":"text"},{"id":"c13","label":"Person with Disability","type":"select","options":"yesno"},{"id":"c14","label":"Type of Disability","type":"select","options":"disability"},{"id":"c15","label":"BP / MUAC (mm)","type":"text"},{"id":"c16","label":"Respiratory Rate","type":"number","min":0},{"id":"c17","label":"Pulse Rate","type":"number","min":0},{"id":"c18","label":"Temp","type":"number","min":0},{"id":"c19","label":"Under-5 Weight(kg)","type":"number","min":0},{"id":"c20","label":"Chief complaint","type":"textarea"},{"id":"c21","label":"Past/ Family History","type":"textarea"},{"id":"c22","label":"Lab Investigation/ Examination findings","type":"textarea"}]},{"title":"Diagnosis and care","fields":[{"id":"c23","label":"Primary Diagnosis","type":"text"},{"id":"c24","label":"Secondary Diagnosis","type":"text"},{"id":"c25","label":"Disease-01","type":"select","options":"disease"},{"id":"c26","label":"Disease-02","type":"select","options":"disease"},{"id":"c27","label":"Disease-03","type":"select","options":"disease"},{"id":"c28","label":"Disease-04","type":"select","options":"disease"},{"id":"c29","label":"CVD Risk Percentage (Non Lab Based)","type":"number","min":0,"max":100},{"id":"c30","label":"Medication","type":"textarea"},{"id":"c31","label":"Follow up outcome/Date","type":"textarea"},{"id":"c32","label":"Clinician on that date","type":"text"},{"id":"c33","label":"Patient Status (Color)","type":"select","options":"status"},{"id":"c34","label":"Registrar","type":"text"},{"id":"c35","label":"Remarks","type":"textarea"}]}]},{"tab":"NCD","title":"Noncommunicable diseases","description":"Assessments, counselling and follow-up","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient name","type":"text","required":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"Progress ID / NID / Birth Certificate","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Type of Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"},{"id":"c12","label":"Camp/ Upazila","type":"text"}]},{"title":"Assessment","fields":[{"id":"c13","label":"Person with Disability","type":"select","options":"yesno"},{"id":"c14","label":"Type of Disability","type":"select","options":"disability"},{"id":"c15","label":"BP","type":"text"},{"id":"c16","label":"RR","type":"number","min":0},{"id":"c17","label":"PR","type":"number","min":0},{"id":"c18","label":"Temp","type":"number","min":0},{"id":"c19","label":"Patient Complaint","type":"textarea"},{"id":"c20","label":"Past/ Family History","type":"textarea"},{"id":"c21","label":"Lab Investigation/ Examination findings","type":"textarea"}]},{"title":"Diagnosis and risk","fields":[{"id":"c22","label":"Primary Diagnosis","type":"text"},{"id":"c23","label":"Disease-01","type":"select","options":"ncd"},{"id":"c24","label":"Disease-02","type":"select","options":"ncd"},{"id":"c25","label":"Disease-03","type":"select","options":"ncd"},{"id":"c26","label":"Disease-04","type":"select","options":"ncd"},{"id":"c27","label":"CVD Risk Percentage          (Lab Based)","type":"number","min":0,"max":100},{"id":"c28","label":"CVD Risk Percentage          (Non Lab Based)","type":"number","min":0,"max":100}]},{"title":"Follow-up and treatment","fields":[{"id":"c29","label":"Lifestyle counselling provided","type":"select","options":"binary"},{"id":"c30","label":"Follow-up RBS (mmol/L)","type":"number","min":0},{"id":"c31","label":"Stopped tobacco","type":"select","options":"binary"},{"id":"c32","label":"Medication taken yesterday","type":"select","options":"binary"},{"id":"c33","label":"Change in medication","type":"select","options":"binary"},{"id":"c34","label":"Uninterrupted NCD treatment","type":"select","options":"binary"},{"id":"c35","label":"Medication","type":"textarea"},{"id":"c36","label":"Follow-up outcome / date","type":"textarea"},{"id":"c37","label":"Clinician on that date","type":"text"},{"id":"c38","label":"Patient Status (Color)","type":"select","options":"status"},{"id":"c39","label":"Registrar","type":"text"},{"id":"c40","label":"Remarks","type":"textarea"}]},{"title":"Lifestyle and measurements","fields":[{"id":"c41","label":"Current use of Tobacco","type":"select","options":"tobacco"},{"id":"c42","label":"Current Use of Added Salt","type":"select","options":"binary"},{"id":"c43","label":"Weight (kg)","type":"number","min":0},{"id":"c44","label":"Height (cm)","type":"number","min":0},{"id":"c45","label":"BMI (kg/m²)","type":"calculated","min":0},{"id":"c46","label":"Assessment RBS (mmol/L)","type":"number","min":0},{"id":"c47","label":"Serum creatinine (mg/dL)","type":"number","min":0}]}]},{"tab":"Referred In","title":"Referred in","description":"Incoming referrals and services received","groups":[{"title":"Referral and identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Client ID / referral form number","type":"text"},{"id":"c3","label":"Date","type":"date","required":true,"past":true},{"id":"c4","label":"Time","type":"time"},{"id":"c5","label":"Name Of Patient","type":"text","required":true},{"id":"c6","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c7","label":"Sex","type":"select","options":"sex","required":true},{"id":"c8","label":"Contact (Number)","type":"text"},{"id":"c9","label":"Sub-block/ Village","type":"text"},{"id":"c10","label":"Houshold Number/ Union","type":"text"},{"id":"c11","label":"Camp/Upazila","type":"text"}]},{"title":"Receiving details","fields":[{"id":"c12","label":"Diagnosis at Initiating Facility","type":"text"},{"id":"c13","label":"Summary of Service Received at Initiating Facility","type":"textarea"},{"id":"c14","label":"Referred From","type":"text","required":true}]}]},{"tab":"Referred Out","title":"Referred out","description":"Outgoing referrals and follow-up outcomes","groups":[{"title":"Referral and identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Number on Referral Form","type":"text"},{"id":"c3","label":"OPD Register Serial","type":"text"},{"id":"c4","label":"Date","type":"date","required":true,"past":true},{"id":"c5","label":"Time","type":"time"},{"id":"c6","label":"Name","type":"text","required":true},{"id":"c7","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c8","label":"Sex","type":"select","options":"sex","required":true},{"id":"c9","label":"Sub-block/ Village","type":"text"},{"id":"c10","label":"Houshold Number/ Union","type":"text"},{"id":"c11","label":"Camp/ Upazila","type":"text"}]},{"title":"Transfer and follow-up","fields":[{"id":"c12","label":"Patient Complaint","type":"textarea"},{"id":"c13","label":"Name of Attendents & Contact Number","type":"text"},{"id":"c14","label":"Reason Of Refer","type":"select","required":true,"options":"referral"},{"id":"c15","label":"Refer Hospital","type":"text","required":true},{"id":"c16","label":"F/U Outcome","type":"textarea"},{"id":"c17","label":"Remarks","type":"textarea"}]}]},{"tab":"PWD","title":"Persons with disabilities","description":"Disability register and consultations","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Name","type":"text","required":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN","type":"text"},{"id":"c7","label":"Progress ID/ NID","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/ Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"},{"id":"c12","label":"Camp/Upazila","type":"text"}]},{"title":"Consultation details","fields":[{"id":"c13","label":"Chief Complains","type":"textarea"},{"id":"c14","label":"Types of Disability","type":"select","options":"disability","required":true},{"id":"c15","label":"Remarks","type":"textarea"},{"id":"c16","label":"Clinician On Day","type":"text"}]}]},{"tab":"Circumcision","title":"Circumcision","description":"Procedure register and follow-up","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient Name","type":"text","required":true},{"id":"c4","label":"AGE","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"MOHA / Progress ID / NID","type":"text"},{"id":"c8","label":"Address","type":"textarea"},{"id":"c9","label":"Person with Disability","type":"select","options":"yesno"}]},{"title":"Assessment and treatment","fields":[{"id":"c10","label":"RR","type":"number","min":0},{"id":"c11","label":"PR","type":"number","min":0},{"id":"c12","label":"Temp","type":"number","min":0},{"id":"c13","label":"Patient Complaint","type":"textarea"},{"id":"c14","label":"Past/Family History","type":"textarea"},{"id":"c15","label":"Lab Investigation/ Examination findings","type":"textarea"},{"id":"c16","label":"Diagnosis","type":"text"},{"id":"c17","label":"Medication","type":"textarea"}]},{"title":"Referral and follow-up","fields":[{"id":"c18","label":"Referral Reason","type":"text"},{"id":"c19","label":"Referred From","type":"text"},{"id":"c20","label":"Referred To","type":"text"},{"id":"c21","label":"Follow up outcome","type":"textarea"},{"id":"c22","label":"Clinical site","type":"text"},{"id":"c23","label":"Clinician on that date","type":"text"},{"id":"c24","label":"Registrar","type":"text"}]}]},{"tab":"Hep-C","title":"Hepatitis C","description":"Treatment and follow-up milestones","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"text","required":true},{"id":"c2","label":"1st Visit Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient Name","type":"text","required":true},{"id":"c4","label":"Age (years)","type":"number","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"MOHA / Progress ID / NID","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Community","type":"select","options":"community"},{"id":"c10","label":"Address","type":"textarea"},{"id":"c11","label":"Camp No","type":"text"},{"id":"c12","label":"Person with Disability","type":"select","options":"yesno"}]},{"title":"Assessment and treatment","fields":[{"id":"c13","label":"BP","type":"text"},{"id":"c14","label":"RR","type":"number","min":0},{"id":"c15","label":"PR","type":"number","min":0},{"id":"c16","label":"Temp","type":"number","min":0},{"id":"c17","label":"Patient Complaint","type":"textarea"},{"id":"c18","label":"Past/ Family History","type":"textarea"},{"id":"c19","label":"Lab Investigation/ Examination findings","type":"textarea"},{"id":"c20","label":"CVD Risk % (>40 Years old)","type":"number","min":0,"max":100},{"id":"c21","label":"Primary Diagnosis","type":"text"},{"id":"c22","label":"Secondary Diagnosis","type":"text"},{"id":"c23","label":"Medication","type":"textarea"},{"id":"c24","label":"Regimen Weeks","type":"number","min":0}]},{"title":"Follow-up visits","fields":[{"id":"c25","label":"1st Follow-Up Visit","type":"date"},{"id":"c26","label":"2nd Follow-Up Visit","type":"date"},{"id":"c27","label":"3rd Follow-Up Visit","type":"date"},{"id":"c28","label":"12 Weeks Completed Dose Receive Date","type":"date"},{"id":"c29","label":"4th Follow-Up Visit","type":"date"},{"id":"c30","label":"5th Follow-Up Visit","type":"date"},{"id":"c31","label":"6th Follow-Up Visit","type":"date"},{"id":"c32","label":"24 Weeks Completed Dose Receive Date","type":"date"},{"id":"c33","label":"Post-assessment sample collection","type":"text"},{"id":"c34","label":"Post-assessment report on EWARS","type":"text"}]},{"title":"Treatment outcome","fields":[{"id":"c35","label":"Treatment Status","type":"text"},{"id":"c36","label":"Clinical site","type":"text"},{"id":"c37","label":"Clinician on that date","type":"text"},{"id":"c38","label":"Remarks","type":"textarea"}]}]}],"options":{"sex":[{"value":"Boy","label":"Boy"},{"value":"Girl","label":"Girl"},{"value":"Male","label":"Male"},{"value":"Female","label":"Female"},{"value":"Others","label":"Others"}],"disability":[{"value":"Vision","label":"Vision"},{"value":"Hearing","label":"Hearing"},{"value":"Mobility / Walking","label":"Mobility / Walking"},{"value":"Cognition / Remembering","label":"Cognition / Remembering"},{"value":"Self-care","label":"Self-care"},{"value":"Communication","label":"Communication"},{"value":"Not applicable","label":"Not applicable"}],"disease":[{"value":"URTI","label":"URTI"},{"value":"Pneumonia","label":"Pneumonia"},{"value":"LRTI","label":"LRTI"},{"value":"Skin diseases","label":"Skin diseases"},{"value":"Acute watery diarrhoea","label":"Acute watery diarrhoea"},{"value":"Gastroenteric problems/PUD","label":"Gastroenteric problems/PUD"},{"value":"Musculoskeletal problem","label":"Musculoskeletal problem"},{"value":"Generalised weakness","label":"Generalised weakness"},{"value":"Urinary tract infection","label":"Urinary tract infection"},{"value":"Others","label":"Others"},{"value":"Measles / rubella","label":"Measles / rubella"},{"value":"Hepatobiliary Diseases","label":"Hepatobiliary Diseases"},{"value":"Eye infection","label":"Eye infection"},{"value":"Eye problem- Acute Eye Injury","label":"Eye problem- Acute Eye Injury"},{"value":"Eye problem Other","label":"Eye problem Other"},{"value":"Ear infection","label":"Ear infection"},{"value":"Intestinal parasitosis","label":"Intestinal parasitosis"},{"value":"Gynaecological disease","label":"Gynaecological disease"},{"value":"Physical assault (Non-GBV)","label":"Physical assault (Non-GBV)"},{"value":"Chicken Pox","label":"Chicken Pox"},{"value":"Dengue (Suspected)","label":"Dengue (Suspected)"},{"value":"Dengue (Confirmed)","label":"Dengue (Confirmed)"},{"value":"Acute bloody diarrhoea","label":"Acute bloody diarrhoea"},{"value":"Mumps","label":"Mumps"},{"value":"Abscess","label":"Abscess"},{"value":"Arthritis","label":"Arthritis"},{"value":"Acute Conditions","label":"Acute Conditions"},{"value":"Dental related complaint","label":"Dental related complaint"},{"value":"Diarrhoea: other","label":"Diarrhoea: other"},{"value":"Acute flaccid paralysis","label":"Acute flaccid paralysis"},{"value":"Meningitis","label":"Meningitis"},{"value":"Acute jaundice syndrome","label":"Acute jaundice syndrome"},{"value":"Hemorrhagic fever","label":"Hemorrhagic fever"},{"value":"Neonatal tetanus","label":"Neonatal tetanus"},{"value":"Tetanus (Adult)","label":"Tetanus (Adult)"},{"value":"Malaria (Suspected)","label":"Malaria (Suspected)"},{"value":"Malaria (Confirmed)","label":"Malaria (Confirmed)"},{"value":"Unexplained fever>38.5oC (101oF)","label":"Unexplained fever>38.5oC (101oF)"},{"value":"SAM with complications","label":"SAM with complications"},{"value":"SAM without complications","label":"SAM without complications"},{"value":"Injuries / Wounds","label":"Injuries / Wounds"},{"value":"Accidents (Including Road accidents)","label":"Accidents (Including Road accidents)"},{"value":"Acute encephalitis syndrome","label":"Acute encephalitis syndrome"},{"value":"AIDS (suspected or confirmed)","label":"AIDS (suspected or confirmed)"},{"value":"Allergic reaction","label":"Allergic reaction"},{"value":"Anaemia","label":"Anaemia"},{"value":"Bites (Dogs)","label":"Bites (Dogs)"},{"value":"Bites (Snake)","label":"Bites (Snake)"},{"value":"Bites (Others)","label":"Bites (Others)"},{"value":"Burns","label":"Burns"},{"value":"Cancer","label":"Cancer"},{"value":"Cardiovascular Disease","label":"Cardiovascular Disease"},{"value":"Cerebrovascular Diseases","label":"Cerebrovascular Diseases"},{"value":"Epilepsy","label":"Epilepsy"},{"value":"Headache/ unspecific Symptom","label":"Headache/ unspecific Symptom"},{"value":"MAM with Complication","label":"MAM with Complication"},{"value":"MAM without complications","label":"MAM without complications"},{"value":"Pertussis","label":"Pertussis"},{"value":"Renal Diseases","label":"Renal Diseases"},{"value":"STI","label":"STI"},{"value":"Suspected COVID-19","label":"Suspected COVID-19"},{"value":"Thyroid Diseases","label":"Thyroid Diseases"},{"value":"Tuberculosis (Known case)","label":"Tuberculosis (Known case)"},{"value":"Tuberculosis (Suspected)","label":"Tuberculosis (Suspected)"},{"value":"Typhoid fever (suspected)","label":"Typhoid fever (suspected)"},{"value":"Wound Infection (Post Operative)","label":"Wound Infection (Post Operative)"},{"value":"Cholera","label":"Cholera"},{"value":"Chronic Condition","label":"Chronic Condition"},{"value":"Congenital Diseases","label":"Congenital Diseases"},{"value":"Diphtheria","label":"Diphtheria"},{"value":"Alcohol or other substance use disorder","label":"Alcohol or other substance use disorder"},{"value":"Dementia or delirium","label":"Dementia or delirium"},{"value":"Epilepsy or seizure","label":"Epilepsy or seizure"},{"value":"Developmental disorder or intellectual disability","label":"Developmental disorder or intellectual disability"},{"value":"Medically unexplained somatic complaint","label":"Medically unexplained somatic complaint"},{"value":"Moderate to severe emotional disorder","label":"Moderate to severe emotional disorder"},{"value":"Psychosis (including bipolar disorder)","label":"Psychosis (including bipolar disorder)"},{"value":"Self-harm or suicidal thoughts/Suicide","label":"Self-harm or suicidal thoughts/Suicide"},{"value":"Other psychological complaint","label":"Other psychological complaint"},{"value":"Not Applicable","label":"Not Applicable"}],"ncd":[{"value":"COPD","label":"COPD"},{"value":"Asthma","label":"Asthma"},{"value":"Diabetes (DM)","label":"Diabetes (DM)"},{"value":"Hypertension (HTN)","label":"Hypertension (HTN)"},{"value":"Cardiovascular Disease","label":"Cardiovascular Disease"},{"value":"Not Applicable","label":"Not Applicable"}],"yesno":[{"value":"Yes","label":"Yes"},{"value":"No","label":"No"}],"binary":[{"value":"1 Yes","label":"1 Yes"},{"value":"0 No","label":"0 No"},{"value":"NA","label":"NA"},{"value":"NM","label":"NM"}],"tobacco":[{"value":"Smoking","label":"Smoking"},{"value":"Smokeless","label":"Smokeless"},{"value":"No","label":"No"},{"value":"Not Applicable","label":"Not Applicable"}],"referral":[{"value":"Diagnostic Testing","label":"Diagnostic Testing"},{"value":"Surgical Service","label":"Surgical Service"},{"value":"Medical Service","label":"Medical Service"},{"value":"N/A","label":"N/A"}],"status":[{"value":"Red","label":"Red · High priority"},{"value":"Yellow","label":"Yellow · Medium priority"},{"value":"Green","label":"Green · Low priority"},{"value":"Black","label":"Black · Death"}],"consultation":[{"value":"NC","label":"New consultation (NC)"},{"value":"FC","label":"Follow-up consultation (FC)"}],"community":[{"value":"RC","label":"Rohingya community (RC)"},{"value":"HC","label":"Host community (HC)"}]}};
+const schema = {"registers":[{"tab":"OPD","title":"Outpatient department","description":"Consultations, examinations and treatment","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"serial"},{"id":"patientId","label":"Patient ID","type":"patientId"},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient name","type":"text","required":true},{"id":"dob","label":"Date of birth","type":"date","past":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"Progress ID / NID / Birth Certificate","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Type of Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/ Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"}]},{"title":"Assessment","fields":[{"id":"c12","label":"Camp/Upazila","type":"text"},{"id":"c13","label":"Person with Disability","type":"select","options":"yesno"},{"id":"c14","label":"Type of Disability","type":"select","options":"disability"},{"id":"c15","label":"BP / MUAC (mm)","type":"text"},{"id":"c16","label":"Respiratory Rate","type":"number","min":0},{"id":"c17","label":"Pulse Rate","type":"number","min":0},{"id":"c18","label":"Temp","type":"number","min":0},{"id":"c19","label":"Under-5 Weight(kg)","type":"number","min":0},{"id":"c20","label":"Chief complaint","type":"textarea"},{"id":"historyChoice","label":"Past / Family History","type":"select","options":"yesno"},{"id":"c21","label":"Past/ Family History","type":"textarea","displayLabel":"History details","when":"historyChoice"},{"id":"c22","label":"Lab Investigation/ Examination findings","type":"textarea"}]},{"title":"Diagnosis and care","fields":[{"id":"c23","label":"Primary Diagnosis","type":"text"},{"id":"c24","label":"Secondary Diagnosis","type":"text"},{"id":"c25","label":"Disease-01","type":"select","options":"disease"},{"id":"c26","label":"Disease-02","type":"select","options":"disease"},{"id":"c27","label":"Disease-03","type":"select","options":"disease"},{"id":"c28","label":"Disease-04","type":"select","options":"disease"},{"id":"cvdChoice","label":"CVD Risk Percentage (Non Lab Based)","type":"select","options":"cvdChoice"},{"id":"c29","label":"CVD Risk Percentage (Non Lab Based)","type":"number","min":0,"max":100,"displayLabel":"CVD risk (%)","when":"cvdChoice"},{"id":"c30","label":"Medication","type":"textarea"},{"id":"c31","label":"Follow up outcome/Date","type":"textarea"},{"id":"c32","label":"Clinician on that date","type":"select","options":"clinician"},{"id":"c33","label":"Patient Status (Color)","type":"select","options":"status"},{"id":"c34","label":"Registrar","type":"select","options":"registrar"},{"id":"c35","label":"Remarks","type":"textarea"}]}],"ageField":"c4"},{"tab":"NCD","title":"Noncommunicable diseases","description":"Assessments, counselling and follow-up","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"serial"},{"id":"patientId","label":"Patient ID","type":"patientId"},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient name","type":"text","required":true},{"id":"dob","label":"Date of birth","type":"date","past":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"Progress ID / NID / Birth Certificate","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Type of Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"},{"id":"c12","label":"Camp/ Upazila","type":"text"}]},{"title":"Assessment","fields":[{"id":"c13","label":"Person with Disability","type":"select","options":"yesno"},{"id":"c14","label":"Type of Disability","type":"select","options":"disability"},{"id":"c15","label":"BP","type":"text"},{"id":"c16","label":"RR","type":"number","min":0},{"id":"c17","label":"PR","type":"number","min":0},{"id":"c18","label":"Temp","type":"number","min":0},{"id":"c19","label":"Patient Complaint","type":"textarea"},{"id":"historyChoice","label":"Past / Family History","type":"select","options":"yesno"},{"id":"c20","label":"Past/ Family History","type":"textarea","displayLabel":"History details","when":"historyChoice"},{"id":"c21","label":"Lab Investigation/ Examination findings","type":"textarea"}]},{"title":"Diagnosis and risk","fields":[{"id":"c22","label":"Primary Diagnosis","type":"text"},{"id":"c23","label":"Disease-01","type":"select","options":"ncd"},{"id":"c24","label":"Disease-02","type":"select","options":"ncd"},{"id":"c25","label":"Disease-03","type":"select","options":"ncd"},{"id":"c26","label":"Disease-04","type":"select","options":"ncd"},{"id":"c27","label":"CVD Risk Percentage          (Lab Based)","type":"number","min":0,"max":100},{"id":"cvdChoice","label":"CVD Risk Percentage (Non Lab Based)","type":"select","options":"cvdChoice"},{"id":"c28","label":"CVD Risk Percentage          (Non Lab Based)","type":"number","min":0,"max":100,"displayLabel":"CVD risk (%)","when":"cvdChoice"}]},{"title":"Follow-up and treatment","fields":[{"id":"c29","label":"Lifestyle counselling provided","type":"select","options":"binary"},{"id":"c30","label":"Follow-up RBS (mmol/L)","type":"number","min":0},{"id":"c31","label":"Stopped tobacco","type":"select","options":"binary"},{"id":"c32","label":"Medication taken yesterday","type":"select","options":"binary"},{"id":"c33","label":"Change in medication","type":"select","options":"binary"},{"id":"c34","label":"Uninterrupted NCD treatment","type":"select","options":"binary"},{"id":"c35","label":"Medication","type":"textarea"},{"id":"c36","label":"Follow-up outcome / date","type":"textarea"},{"id":"c37","label":"Clinician on that date","type":"select","options":"clinician"},{"id":"c38","label":"Patient Status (Color)","type":"select","options":"status"},{"id":"c39","label":"Registrar","type":"select","options":"registrar"},{"id":"c40","label":"Remarks","type":"textarea"}]},{"title":"Lifestyle and measurements","fields":[{"id":"c41","label":"Current use of Tobacco","type":"select","options":"tobacco"},{"id":"c42","label":"Current Use of Added Salt","type":"select","options":"binary"},{"id":"c43","label":"Weight (kg)","type":"number","min":0},{"id":"c44","label":"Height (cm)","type":"number","min":0},{"id":"c45","label":"BMI (kg/m²)","type":"calculated","min":0},{"id":"c46","label":"Assessment RBS (mmol/L)","type":"number","min":0},{"id":"c47","label":"Serum creatinine (mg/dL)","type":"number","min":0}]}],"ageField":"c4"},{"tab":"Referred In","title":"Referred in","description":"Incoming referrals and services received","groups":[{"title":"Referral and identity","fields":[{"id":"c1","label":"Register serial number","type":"serial"},{"id":"patientId","label":"Patient ID","type":"patientId"},{"id":"c2","label":"Client ID / referral form number","type":"text"},{"id":"c3","label":"Date","type":"date","required":true,"past":true},{"id":"c4","label":"Time","type":"time"},{"id":"c5","label":"Name Of Patient","type":"text","required":true},{"id":"dob","label":"Date of birth","type":"date","past":true},{"id":"c6","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c7","label":"Sex","type":"select","options":"sex","required":true},{"id":"c8","label":"Contact (Number)","type":"text"},{"id":"c9","label":"Sub-block/ Village","type":"text"},{"id":"c10","label":"Houshold Number/ Union","type":"text"},{"id":"c11","label":"Camp/Upazila","type":"text"}]},{"title":"Receiving details","fields":[{"id":"c12","label":"Diagnosis at Initiating Facility","type":"text"},{"id":"c13","label":"Summary of Service Received at Initiating Facility","type":"textarea"},{"id":"c14","label":"Referred From","type":"text","required":true}]}],"ageField":"c6"},{"tab":"Referred Out","title":"Referred out","description":"Outgoing referrals and follow-up outcomes","groups":[{"title":"Referral and identity","fields":[{"id":"c1","label":"Register serial number","type":"serial"},{"id":"patientId","label":"Patient ID","type":"patientId"},{"id":"c2","label":"Number on Referral Form","type":"text"},{"id":"c3","label":"OPD Register Serial","type":"text"},{"id":"c4","label":"Date","type":"date","required":true,"past":true},{"id":"c5","label":"Time","type":"time"},{"id":"c6","label":"Name","type":"text","required":true},{"id":"dob","label":"Date of birth","type":"date","past":true},{"id":"c7","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c8","label":"Sex","type":"select","options":"sex","required":true},{"id":"c9","label":"Sub-block/ Village","type":"text"},{"id":"c10","label":"Houshold Number/ Union","type":"text"},{"id":"c11","label":"Camp/ Upazila","type":"text"}]},{"title":"Transfer and follow-up","fields":[{"id":"c12","label":"Patient Complaint","type":"textarea"},{"id":"c13","label":"Name of Attendents & Contact Number","type":"text"},{"id":"c14","label":"Reason Of Refer","type":"select","required":true,"options":"referral"},{"id":"c15","label":"Refer Hospital","type":"text","required":true},{"id":"c16","label":"F/U Outcome","type":"textarea"},{"id":"c17","label":"Remarks","type":"textarea"}]}],"ageField":"c7"},{"tab":"PWD","title":"Persons with disabilities","description":"Disability register and consultations","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"serial"},{"id":"patientId","label":"Patient ID","type":"patientId"},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Name","type":"text","required":true},{"id":"dob","label":"Date of birth","type":"date","past":true},{"id":"c4","label":"Age","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN","type":"text"},{"id":"c7","label":"Progress ID/ NID","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Community","type":"select","options":"community"},{"id":"c10","label":"Sub-block/ Village","type":"text"},{"id":"c11","label":"Houshold Number/ Union","type":"text"},{"id":"c12","label":"Camp/Upazila","type":"text"}]},{"title":"Consultation details","fields":[{"id":"c13","label":"Chief Complains","type":"textarea"},{"id":"c14","label":"Types of Disability","type":"select","options":"disability","required":true},{"id":"c15","label":"Remarks","type":"textarea"},{"id":"c16","label":"Clinician On Day","type":"select","options":"clinician"}]}],"ageField":"c4"},{"tab":"Circumcision","title":"Circumcision","description":"Procedure register and follow-up","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"serial"},{"id":"patientId","label":"Patient ID","type":"patientId"},{"id":"c2","label":"Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient Name","type":"text","required":true},{"id":"dob","label":"Date of birth","type":"date","past":true},{"id":"c4","label":"AGE","type":"age","min":0,"max":125,"required":true},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"MOHA / Progress ID / NID","type":"text"},{"id":"c8","label":"Address","type":"textarea"},{"id":"c9","label":"Person with Disability","type":"select","options":"yesno"}]},{"title":"Assessment and treatment","fields":[{"id":"c10","label":"RR","type":"number","min":0},{"id":"c11","label":"PR","type":"number","min":0},{"id":"c12","label":"Temp","type":"number","min":0},{"id":"c13","label":"Patient Complaint","type":"textarea"},{"id":"historyChoice","label":"Past / Family History","type":"select","options":"yesno"},{"id":"c14","label":"Past/Family History","type":"textarea","displayLabel":"History details","when":"historyChoice"},{"id":"c15","label":"Lab Investigation/ Examination findings","type":"textarea"},{"id":"c16","label":"Diagnosis","type":"text"},{"id":"c17","label":"Medication","type":"textarea"}]},{"title":"Referral and follow-up","fields":[{"id":"c18","label":"Referral Reason","type":"text"},{"id":"c19","label":"Referred From","type":"text"},{"id":"c20","label":"Referred To","type":"text"},{"id":"c21","label":"Follow up outcome","type":"textarea"},{"id":"c22","label":"Clinical site","type":"text"},{"id":"c23","label":"Clinician on that date","type":"select","options":"clinician"},{"id":"c24","label":"Registrar","type":"select","options":"registrar"}]}],"ageField":"c4"},{"tab":"Hep-C","title":"Hepatitis C","description":"Treatment and follow-up milestones","groups":[{"title":"Identity","fields":[{"id":"c1","label":"Register serial number","type":"serial"},{"id":"patientId","label":"Patient ID","type":"patientId"},{"id":"c2","label":"1st Visit Date","type":"date","required":true,"past":true},{"id":"c3","label":"Patient Name","type":"text","required":true},{"id":"dob","label":"Date of birth","type":"date","past":true},{"id":"c4","label":"Age (years)","type":"age","min":0,"max":125,"required":true,"displayLabel":"Age"},{"id":"c5","label":"Sex","type":"select","options":"sex","required":true},{"id":"c6","label":"FCN/ Holding no.","type":"text"},{"id":"c7","label":"MOHA / Progress ID / NID","type":"text"},{"id":"c8","label":"Consultation","type":"select","options":"consultation"},{"id":"c9","label":"Community","type":"select","options":"community"},{"id":"c10","label":"Address","type":"textarea"},{"id":"c11","label":"Camp No","type":"text"},{"id":"c12","label":"Person with Disability","type":"select","options":"yesno"}]},{"title":"Assessment and treatment","fields":[{"id":"c13","label":"BP","type":"text"},{"id":"c14","label":"RR","type":"number","min":0},{"id":"c15","label":"PR","type":"number","min":0},{"id":"c16","label":"Temp","type":"number","min":0},{"id":"c17","label":"Patient Complaint","type":"textarea"},{"id":"historyChoice","label":"Past / Family History","type":"select","options":"yesno"},{"id":"c18","label":"Past/ Family History","type":"textarea","displayLabel":"History details","when":"historyChoice"},{"id":"c19","label":"Lab Investigation/ Examination findings","type":"textarea"},{"id":"c20","label":"CVD Risk % (>40 Years old)","type":"number","min":0,"max":100},{"id":"c21","label":"Primary Diagnosis","type":"text"},{"id":"c22","label":"Secondary Diagnosis","type":"text"},{"id":"c23","label":"Medication","type":"textarea"},{"id":"c24","label":"Regimen Weeks","type":"number","min":0}]},{"title":"Follow-up visits","fields":[{"id":"c25","label":"1st Follow-Up Visit","type":"date"},{"id":"c26","label":"2nd Follow-Up Visit","type":"date"},{"id":"c27","label":"3rd Follow-Up Visit","type":"date"},{"id":"c28","label":"12 Weeks Completed Dose Receive Date","type":"date"},{"id":"c29","label":"4th Follow-Up Visit","type":"date"},{"id":"c30","label":"5th Follow-Up Visit","type":"date"},{"id":"c31","label":"6th Follow-Up Visit","type":"date"},{"id":"c32","label":"24 Weeks Completed Dose Receive Date","type":"date"},{"id":"c33","label":"Post-assessment sample collection","type":"text"},{"id":"c34","label":"Post-assessment report on EWARS","type":"text"}]},{"title":"Treatment outcome","fields":[{"id":"c35","label":"Treatment Status","type":"text"},{"id":"c36","label":"Clinical site","type":"text"},{"id":"c37","label":"Clinician on that date","type":"select","options":"clinician"},{"id":"c38","label":"Remarks","type":"textarea"}]}],"ageField":"c4"}],"options":{"sex":[{"value":"Boy","label":"Boy"},{"value":"Girl","label":"Girl"},{"value":"Male","label":"Male"},{"value":"Female","label":"Female"},{"value":"Others","label":"Others"}],"disability":[{"value":"Vision","label":"Vision"},{"value":"Hearing","label":"Hearing"},{"value":"Mobility / Walking","label":"Mobility / Walking"},{"value":"Cognition / Remembering","label":"Cognition / Remembering"},{"value":"Self-care","label":"Self-care"},{"value":"Communication","label":"Communication"},{"value":"Not applicable","label":"Not applicable"}],"disease":[{"value":"URTI","label":"URTI"},{"value":"Pneumonia","label":"Pneumonia"},{"value":"LRTI","label":"LRTI"},{"value":"Skin diseases","label":"Skin diseases"},{"value":"Acute watery diarrhoea","label":"Acute watery diarrhoea"},{"value":"Gastroenteric problems/PUD","label":"Gastroenteric problems/PUD"},{"value":"Musculoskeletal problem","label":"Musculoskeletal problem"},{"value":"Generalised weakness","label":"Generalised weakness"},{"value":"Urinary tract infection","label":"Urinary tract infection"},{"value":"Others","label":"Others"},{"value":"Measles / rubella","label":"Measles / rubella"},{"value":"Hepatobiliary Diseases","label":"Hepatobiliary Diseases"},{"value":"Eye infection","label":"Eye infection"},{"value":"Eye problem- Acute Eye Injury","label":"Eye problem- Acute Eye Injury"},{"value":"Eye problem Other","label":"Eye problem Other"},{"value":"Ear infection","label":"Ear infection"},{"value":"Intestinal parasitosis","label":"Intestinal parasitosis"},{"value":"Gynaecological disease","label":"Gynaecological disease"},{"value":"Physical assault (Non-GBV)","label":"Physical assault (Non-GBV)"},{"value":"Chicken Pox","label":"Chicken Pox"},{"value":"Dengue (Suspected)","label":"Dengue (Suspected)"},{"value":"Dengue (Confirmed)","label":"Dengue (Confirmed)"},{"value":"Acute bloody diarrhoea","label":"Acute bloody diarrhoea"},{"value":"Mumps","label":"Mumps"},{"value":"Abscess","label":"Abscess"},{"value":"Arthritis","label":"Arthritis"},{"value":"Acute Conditions","label":"Acute Conditions"},{"value":"Dental related complaint","label":"Dental related complaint"},{"value":"Diarrhoea: other","label":"Diarrhoea: other"},{"value":"Acute flaccid paralysis","label":"Acute flaccid paralysis"},{"value":"Meningitis","label":"Meningitis"},{"value":"Acute jaundice syndrome","label":"Acute jaundice syndrome"},{"value":"Hemorrhagic fever","label":"Hemorrhagic fever"},{"value":"Neonatal tetanus","label":"Neonatal tetanus"},{"value":"Tetanus (Adult)","label":"Tetanus (Adult)"},{"value":"Malaria (Suspected)","label":"Malaria (Suspected)"},{"value":"Malaria (Confirmed)","label":"Malaria (Confirmed)"},{"value":"Unexplained fever>38.5oC (101oF)","label":"Unexplained fever>38.5oC (101oF)"},{"value":"SAM with complications","label":"SAM with complications"},{"value":"SAM without complications","label":"SAM without complications"},{"value":"Injuries / Wounds","label":"Injuries / Wounds"},{"value":"Accidents (Including Road accidents)","label":"Accidents (Including Road accidents)"},{"value":"Acute encephalitis syndrome","label":"Acute encephalitis syndrome"},{"value":"AIDS (suspected or confirmed)","label":"AIDS (suspected or confirmed)"},{"value":"Allergic reaction","label":"Allergic reaction"},{"value":"Anaemia","label":"Anaemia"},{"value":"Bites (Dogs)","label":"Bites (Dogs)"},{"value":"Bites (Snake)","label":"Bites (Snake)"},{"value":"Bites (Others)","label":"Bites (Others)"},{"value":"Burns","label":"Burns"},{"value":"Cancer","label":"Cancer"},{"value":"Cardiovascular Disease","label":"Cardiovascular Disease"},{"value":"Cerebrovascular Diseases","label":"Cerebrovascular Diseases"},{"value":"Epilepsy","label":"Epilepsy"},{"value":"Headache/ unspecific Symptom","label":"Headache/ unspecific Symptom"},{"value":"MAM with Complication","label":"MAM with Complication"},{"value":"MAM without complications","label":"MAM without complications"},{"value":"Pertussis","label":"Pertussis"},{"value":"Renal Diseases","label":"Renal Diseases"},{"value":"STI","label":"STI"},{"value":"Suspected COVID-19","label":"Suspected COVID-19"},{"value":"Thyroid Diseases","label":"Thyroid Diseases"},{"value":"Tuberculosis (Known case)","label":"Tuberculosis (Known case)"},{"value":"Tuberculosis (Suspected)","label":"Tuberculosis (Suspected)"},{"value":"Typhoid fever (suspected)","label":"Typhoid fever (suspected)"},{"value":"Wound Infection (Post Operative)","label":"Wound Infection (Post Operative)"},{"value":"Cholera","label":"Cholera"},{"value":"Chronic Condition","label":"Chronic Condition"},{"value":"Congenital Diseases","label":"Congenital Diseases"},{"value":"Diphtheria","label":"Diphtheria"},{"value":"Alcohol or other substance use disorder","label":"Alcohol or other substance use disorder"},{"value":"Dementia or delirium","label":"Dementia or delirium"},{"value":"Epilepsy or seizure","label":"Epilepsy or seizure"},{"value":"Developmental disorder or intellectual disability","label":"Developmental disorder or intellectual disability"},{"value":"Medically unexplained somatic complaint","label":"Medically unexplained somatic complaint"},{"value":"Moderate to severe emotional disorder","label":"Moderate to severe emotional disorder"},{"value":"Psychosis (including bipolar disorder)","label":"Psychosis (including bipolar disorder)"},{"value":"Self-harm or suicidal thoughts/Suicide","label":"Self-harm or suicidal thoughts/Suicide"},{"value":"Other psychological complaint","label":"Other psychological complaint"},{"value":"Not Applicable","label":"Not Applicable"}],"ncd":[{"value":"COPD","label":"COPD"},{"value":"Asthma","label":"Asthma"},{"value":"Diabetes (DM)","label":"Diabetes (DM)"},{"value":"Hypertension (HTN)","label":"Hypertension (HTN)"},{"value":"Cardiovascular Disease","label":"Cardiovascular Disease"},{"value":"Not Applicable","label":"Not Applicable"}],"yesno":[{"value":"Yes","label":"Yes"},{"value":"No","label":"No"}],"binary":[{"value":"1 Yes","label":"1 Yes"},{"value":"0 No","label":"0 No"},{"value":"NA","label":"NA"},{"value":"NM","label":"NM"}],"tobacco":[{"value":"Smoking","label":"Smoking"},{"value":"Smokeless","label":"Smokeless"},{"value":"No","label":"No"},{"value":"Not Applicable","label":"Not Applicable"}],"referral":[{"value":"Diagnostic Testing","label":"Diagnostic Testing"},{"value":"Surgical Service","label":"Surgical Service"},{"value":"Medical Service","label":"Medical Service"},{"value":"N/A","label":"N/A"}],"status":[{"value":"Red","label":"Red · High priority"},{"value":"Yellow","label":"Yellow · Medium priority"},{"value":"Green","label":"Green · Low priority"}],"consultation":[{"value":"NC","label":"New consultation (NC)"},{"value":"FC","label":"Follow-up consultation (FC)"}],"community":[{"value":"RC","label":"Rohingya community (RC)"},{"value":"HC","label":"Host community (HC)"}],"clinician":[{"value":"Dr. Sadia Afsana Tahin","label":"Dr. Sadia Afsana Tahin"},{"value":"Dr. Mamunur Rashid","label":"Dr. Mamunur Rashid"},{"value":"Dr. Rashedul Islam","label":"Dr. Rashedul Islam"},{"value":"Dr. Sadman Sifat","label":"Dr. Sadman Sifat"},{"value":"Dr. Rozi Nahar","label":"Dr. Rozi Nahar"},{"value":"Dr. Sonalika Mahmud","label":"Dr. Sonalika Mahmud"},{"value":"Dr. Mumtahina Mumu","label":"Dr. Mumtahina Mumu"},{"value":"Dr. Sagar Sharma","label":"Dr. Sagar Sharma"},{"value":"Dr. Mahbuba Akter","label":"Dr. Mahbuba Akter"},{"value":"MA Fazlul Hoque","label":"MA Fazlul Hoque"},{"value":"MA Noor Nobi","label":"MA Noor Nobi"},{"value":"MA Riyanka Sarker","label":"MA Riyanka Sarker"},{"value":"MA Salma Akter","label":"MA Salma Akter"},{"value":"MA Shohel Rana","label":"MA Shohel Rana"},{"value":"Nurse Jayson Baskey","label":"Nurse Jayson Baskey"},{"value":"Dr. Russel Uddin","label":"Dr. Russel Uddin"},{"value":"Nur. Tory Khatun","label":"Nur. Tory Khatun"},{"value":"Nur. Tona Chakma","label":"Nur. Tona Chakma"},{"value":"OT Inc. Md Akramuzzaman","label":"OT Inc. Md Akramuzzaman"},{"value":"Nur. Noel Mandol","label":"Nur. Noel Mandol"},{"value":"MA Abu Saleh","label":"MA Abu Saleh"},{"value":"MA Nasir Uddin","label":"MA Nasir Uddin"},{"value":"Nurse Tamil Hossain","label":"Nurse Tamil Hossain"},{"value":"Dr. Bipasha Chambugong","label":"Dr. Bipasha Chambugong"},{"value":"Dr. Md Rabiul Hasan Khandaker","label":"Dr. Md Rabiul Hasan Khandaker"},{"value":"Dr. Laila Alam","label":"Dr. Laila Alam"},{"value":"Dr. Rehena Sultana Keya","label":"Dr. Rehena Sultana Keya"},{"value":"Dr. Namira Rahman","label":"Dr. Namira Rahman"},{"value":"MA Naeem Ahmed","label":"MA Naeem Ahmed"},{"value":"Dr. Fatema Binte Maksud","label":"Dr. Fatema Binte Maksud"},{"value":"Dr. Fatema Rahman","label":"Dr. Fatema Rahman"},{"value":"Dr. Tahmina Akter","label":"Dr. Tahmina Akter"},{"value":"Dr. Sumaiya Zinnat Prova","label":"Dr. Sumaiya Zinnat Prova"},{"value":"Dr. Mehedi Hasan","label":"Dr. Mehedi Hasan"},{"value":"Dr. Nafiul Alam","label":"Dr. Nafiul Alam"},{"value":"Dr. Shohag","label":"Dr. Shohag"},{"value":"Dr. Abu Mahmud Rayhan","label":"Dr. Abu Mahmud Rayhan"},{"value":"Dr. Ohidul Islam","label":"Dr. Ohidul Islam"},{"value":"Dr. Raihan Zannat","label":"Dr. Raihan Zannat"},{"value":"Dr. Priunka Dutta","label":"Dr. Priunka Dutta"},{"value":"Dr. Debasree Das","label":"Dr. Debasree Das"},{"value":"Dr. Md Tajwar Rahman Khan","label":"Dr. Md Tajwar Rahman Khan"},{"value":"MA Joyonto Biswas","label":"MA Joyonto Biswas"}],"registrar":[{"value":"Biswajit Chandra Paul","label":"Biswajit Chandra Paul"},{"value":"Harun Rashid","label":"Harun Rashid"},{"value":"Hridoy Karmakar","label":"Hridoy Karmakar"},{"value":"Omme Sufina","label":"Omme Sufina"},{"value":"Raihan Riaz","label":"Raihan Riaz"},{"value":"Saiful Islam","label":"Saiful Islam"},{"value":"Shah Imran Nayem","label":"Shah Imran Nayem"},{"value":"Tonmoy Dey","label":"Tonmoy Dey"},{"value":"Var Mawi Kim","label":"Var Mawi Kim"},{"value":"Younus Arfat","label":"Younus Arfat"},{"value":"Zamal Uddin Babul","label":"Zamal Uddin Babul"}],"cvdChoice":[{"value":"Yes","label":"Yes"},{"value":"Not Applicable","label":"Not Applicable"}]}};
 
 function fieldsFor(register) {
   return register.groups.flatMap(group => group.fields);
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function ageFromBirth(dob, today, unit) {
+  const [year, month, day] = today.split('-').map(Number);
+  const [birthYear, birthMonth, birthDay] = dob.split('-').map(Number);
+  const months = (year - birthYear) * 12 + month - birthMonth;
+  const age = unit === 'years' ? Math.floor(months / 12) : months;
+  const matchingMonth = unit === 'months' || month === birthMonth;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return String(age - (matchingMonth && day < Math.min(birthDay, daysInMonth) ? 1 : 0));
+}
+
+function birthFromAge(age, today, unit) {
+  const [year, month, day] = today.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 - Number(age) * (unit === 'years' ? 12 : 1), 1));
+  const monthEnd = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, monthEnd));
+  return target.toISOString().slice(0, 10);
+}
+
+function patientIdValid(value) {
+  return typeof value === 'string' && /^PHD-[A-F0-9]{32}$/.test(value);
 }
 
 function checkRecord(register, input, today) {
@@ -1232,8 +1260,17 @@ function checkRecord(register, input, today) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { values, errors: { record: 'Enter a valid record.' }, warnings };
   }
+  const unit = input[register.ageField + 'unit'];
+  const suppliedDob = input.dobMode === 'age' ? '' : input.dob;
+  const validDob = validDate(suppliedDob) && suppliedDob <= today;
+  if (validDob && ['years', 'months'].includes(unit)) {
+    input = { ...input, [register.ageField]: ageFromBirth(suppliedDob, today, unit) };
+  } else if (input.dobMode === 'age') {
+    input = { ...input, dob: '' };
+  }
   for (const field of fieldsFor(register)) {
-    if (field.type === 'calculated') continue;
+    if (['calculated', 'serial'].includes(field.type)) continue;
+    if (field.when && input[field.when] !== 'Yes') continue;
     const raw = input[field.id] ?? '';
     if (typeof raw !== 'string') {
       errors[field.id] = 'Enter a valid value.';
@@ -1242,18 +1279,20 @@ function checkRecord(register, input, today) {
     const value = raw.trim();
     values[field.id] = value;
     if (!value) {
-      if (field.required) errors[field.id] = 'This field is required.';
+      if (field.required || field.when) errors[field.id] = 'This field is required.';
       continue;
     }
     if (value.length > (field.type === 'textarea' ? 2000 : 250)) {
       errors[field.id] = 'This entry is too long.';
+    } else if (field.type === 'patientId') {
+      values[field.id] = value.toUpperCase();
+      if (!patientIdValid(values[field.id])) errors[field.id] = 'Enter a valid Dataverse Patient ID.';
     } else if (field.type === 'select' && !schema.options[field.options].some(option => option.value === value)) {
       errors[field.id] = 'Choose an option from the list.';
     } else if (field.type === 'number' || field.type === 'age') {
       const number = Number(value);
-      const unit = input[field.id + 'unit'];
       const max = field.type === 'age' && unit === 'months' ? 125 * 12 : field.max;
-      if (!/^\d+(\.\d+)?$/.test(value) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
+      if (!/^\d+(\.\d+)?$/.test(value) || (field.type === 'age' && !Number.isInteger(number)) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
         errors[field.id] = max === undefined ? 'Enter a valid non-negative number.' : 'Enter a number between ' + field.min + ' and ' + max + '.';
       } else if (field.type === 'age' && !['years', 'months'].includes(unit)) {
         errors[field.id] = 'Select years or months.';
@@ -1261,8 +1300,7 @@ function checkRecord(register, input, today) {
         values[field.id] = field.type === 'age' ? number + ' ' + unit : number;
       }
     } else if (field.type === 'date') {
-      const parsed = new Date(value + 'T00:00:00Z');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      if (!validDate(value)) {
         errors[field.id] = 'Enter a valid date.';
       } else if (field.past && value > today) {
         errors[field.id] = 'This date cannot be in the future.';
@@ -1270,6 +1308,17 @@ function checkRecord(register, input, today) {
     } else if (field.type === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
       errors[field.id] = 'Enter a valid time.';
     }
+  }
+  const age = String(input[register.ageField] ?? '').trim();
+  if (!validDob && values[register.ageField] && !errors[register.ageField] && !errors.dob) {
+    values.dob = birthFromAge(age, today, unit);
+    values.dobSource = 'Estimated from age';
+  } else if (validDob) {
+    values.dobSource = 'Reported';
+  }
+  const consultation = fieldsFor(register).find(field => field.options === 'consultation');
+  if (consultation && values[consultation.id] === 'FC' && !values.patientId) {
+    errors.patientId = 'Enter the Patient ID from an earlier visit for this follow-up.';
   }
   if (['OPD', 'NCD'].includes(register.tab)) {
     if (values.c13 === 'Yes' && (!values.c14 || values.c14 === 'Not applicable')) {
@@ -1393,13 +1442,16 @@ function operator_(token, tab, action) {
   const secret = settings.getProperty('SESSION_SECRET');
   if (!account || !secret || session.expires <= Date.now() || session.role !== account.role ||
       session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
-  const permission = rolePermissions_(account.role)[tab];
-  if (!permission || (action === 'write' ? !permission.write : permission.read === 'none')) {
+  const permissions = rolePermissions_(account.role);
+  const permission = permissions[tab];
+  const allowed = action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
+    permission && (action === 'write' ? permission.write : permission.read !== 'none');
+  if (!allowed) {
     throw new Error('Access denied for this register.');
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, spreadsheetId, readScope: permission.read };
+  return { userId: session.userId, spreadsheetId, readScope: permission?.read, permissions };
 }
 
 function logout(token) {
@@ -1429,6 +1481,7 @@ const dataverseHtml = [
   "h2{letter-spacing:-.035em;margin:0 0 8px;font-size:30px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:0 0 20px}.section-head p{margin:0}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{padding:19px;text-align:left;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#102c3e,#0b2131);min-height:130px;transition:.22s transform,.22s border-color,.22s background}.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:var(--mint);background:#153c4a}.card span{display:block}.card .code{font-size:11px;font-weight:750;color:var(--mint);letter-spacing:.07em;text-transform:uppercase;margin-bottom:12px}.card strong{display:block;font-size:16px}.card .muted{font-size:13px;margin-top:5px;line-height:1.4}",
   "footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;color:var(--muted);font-size:13px}#workspace,#guide{padding-top:32px}.workspace-head{margin-bottom:24px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}.panel{background:#102c3b;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px;min-width:0}.panel legend{padding:0 8px;font-weight:700;color:var(--mint)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}.field.wide{grid-column:1/-1}input,select,textarea{width:100%;border:1px solid #456576;border-radius:8px;background:#081e2d;color:var(--ink);min-height:42px;padding:9px}textarea{min-height:78px;resize:vertical}.age{display:flex;gap:6px}.age input{min-width:0}.age select{width:105px;flex-shrink:0}.field small,.errors{color:var(--error)}.field [aria-invalid=true]{border-color:var(--error)}.quality{position:sticky;top:16px}.quality p,.quality li{font-size:14px;line-height:1.5}.quality ul{padding-left:20px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.notice{margin-top:12px;color:var(--mint)}.guide-data{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.guide-data details{min-width:0}.guide-data summary{cursor:pointer;color:var(--mint)}.login-fields{display:grid;gap:12px;margin:16px 0}.records-list details{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}.records-list summary{cursor:pointer}.records-list dl{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:8px}.records-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.records-list dt{color:var(--muted)}",
   ".records-dialog{color:var(--ink);width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto}.records-dialog::backdrop{background:#06131bd9;backdrop-filter:blur(5px)}.records-dialog-header{display:flex;align-items:start;justify-content:space-between;gap:12px}.records-dialog-header h2{margin:0}",
+  ".submission-dialog{width:min(500px,calc(100% - 24px));background:linear-gradient(145deg,#173f50ef,#0a2537f5);box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px)}.submission-dialog dt{color:var(--muted);margin-top:10px}.submission-dialog dd{margin:2px 0;overflow-wrap:anywhere}.submission-dialog h2{color:var(--mint)}#dob-hint{color:var(--muted)}#patient-search-form{align-items:end}",
   "@media(max-width:850px){.hero{gap:25px}.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.quality{position:static;grid-row:1}.guide-data{grid-template-columns:repeat(2,1fr)}}",
   "@media(max-width:600px){.shell{width:calc(100% - 32px)}.hero{grid-template-columns:1fr;padding:40px 0;gap:22px}.login{justify-self:start;width:100%}.brand small{display:none}nav{gap:12px}.card{padding:12px}.guide-data,.fields{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column}.panel{padding:13px}}",
   "@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}",
@@ -1459,24 +1512,59 @@ const dataverseHtml = [
   "</div>",
   "<section id=\"workspace\" hidden aria-labelledby=\"form-title\">",
   "<div class=\"workspace-head\"><button type=\"button\" class=\"button\" id=\"back\">← All registers</button><p id=\"mode\" class=\"eyebrow\"></p><h2 id=\"form-title\" tabindex=\"-1\"></h2><p id=\"form-description\"></p></div>",
-  "<div class=\"layout\" id=\"entry-layout\"><form id=\"record-form\" novalidate><div id=\"form-fields\"></div><div class=\"actions\"><button class=\"button primary\" id=\"save\" type=\"submit\">Save record</button><button class=\"button\" id=\"clear\" type=\"button\">Clear form</button></div><div class=\"notice\" id=\"save-status\" role=\"status\"></div></form>",
+  "<div class=\"layout\" id=\"entry-layout\"><form id=\"record-form\" novalidate><p id=\"draft-status\" class=\"muted\" role=\"status\"></p><div id=\"form-fields\"></div><div class=\"actions\"><button class=\"button primary\" id=\"save\" type=\"submit\">Submit to Server</button><button class=\"button\" id=\"clear\" type=\"button\">Clear Form</button></div><div class=\"notice\" id=\"save-status\" role=\"status\"></div></form>",
   "<aside class=\"panel quality\"><h2>Data quality</h2><p id=\"progress\"></p><p id=\"quality-status\" role=\"status\" aria-live=\"polite\"></p><ul id=\"warnings\"></ul></aside></div>",
   "<button type=\"button\" class=\"button\" id=\"open-records\" hidden>View saved records</button>",
   "<dialog class=\"panel records-dialog\" id=\"record-dialog\" aria-labelledby=\"records-title\">",
   "<div class=\"records-dialog-header\"><h2 id=\"records-title\">Saved records</h2><form method=\"dialog\"><button class=\"button\" autofocus>Close</button></form></div>",
+  "<form id=\"patient-search-form\" class=\"actions\"><label class=\"field\">Find visits by Patient ID<input id=\"patient-search\" placeholder=\"PHD-…\" maxlength=\"36\" autocomplete=\"off\"></label><button class=\"button\" type=\"submit\">Search</button></form>",
   "<p id=\"records-status\" role=\"status\"></p>",
   "<div class=\"records-list\" id=\"records-list\"></div><button type=\"button\" class=\"button\" id=\"load-records\">Load records</button>",
   "</dialog>",
   "</section>",
+  "<dialog class=\"panel records-dialog submission-dialog\" id=\"submission-dialog\" aria-labelledby=\"submission-title\">",
+  "<h2 id=\"submission-title\">Submitted successfully</h2>",
+  "<dl><dt>Patient ID</dt><dd id=\"submission-id\"></dd><dt>Register serial</dt><dd id=\"submission-serial\"></dd><dt>Receipt</dt><dd id=\"submission-receipt\"></dd></dl>",
+  "<p>Select Clear Form when you’re ready to enter another record.</p>",
+  "<form method=\"dialog\"><button class=\"button primary\" autofocus>Done</button></form>",
+  "</dialog>",
   "<section id=\"guide\" hidden><button type=\"button\" class=\"button\" id=\"guide-back\">← Back</button><h2 tabindex=\"-1\" id=\"guide-title\" style=\"margin-top:20px\">Register coding guide</h2><p>Reference lists from the workbook Guide. Community uses RC for Rohingya and HC for Host, matching the Guide dropdown codes.</p><div class=\"guide-data\" id=\"guide-data\"></div><div class=\"panel\"><h3>Age reporting bands</h3><p>0–11 months, 12–59 months, 5–9 years, 10–14 years, 15–17 years, 18–19 years, 20–59 years, and 60 years or older.</p></div></section>",
   "</main>",
   "<footer>Partners in Health and Development · Clinical information system</footer>",
   "</div>",
   "<script>",
-  "const schema = {\"registers\":[{\"tab\":\"OPD\",\"title\":\"Outpatient department\",\"description\":\"Consultations, examinations and treatment\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"text\",\"required\":true},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient name\",\"type\":\"text\",\"required\":true},{\"id\":\"c4\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"Progress ID / NID / Birth Certificate\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Type of Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"}]},{\"title\":\"Assessment\",\"fields\":[{\"id\":\"c12\",\"label\":\"Camp/Upazila\",\"type\":\"text\"},{\"id\":\"c13\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c14\",\"label\":\"Type of Disability\",\"type\":\"select\",\"options\":\"disability\"},{\"id\":\"c15\",\"label\":\"BP / MUAC (mm)\",\"type\":\"text\"},{\"id\":\"c16\",\"label\":\"Respiratory Rate\",\"type\":\"number\",\"min\":0},{\"id\":\"c17\",\"label\":\"Pulse Rate\",\"type\":\"number\",\"min\":0},{\"id\":\"c18\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c19\",\"label\":\"Under-5 Weight(kg)\",\"type\":\"number\",\"min\":0},{\"id\":\"c20\",\"label\":\"Chief complaint\",\"type\":\"textarea\"},{\"id\":\"c21\",\"label\":\"Past/ Family History\",\"type\":\"textarea\"},{\"id\":\"c22\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"}]},{\"title\":\"Diagnosis and care\",\"fields\":[{\"id\":\"c23\",\"label\":\"Primary Diagnosis\",\"type\":\"text\"},{\"id\":\"c24\",\"label\":\"Secondary Diagnosis\",\"type\":\"text\"},{\"id\":\"c25\",\"label\":\"Disease-01\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"c26\",\"label\":\"Disease-02\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"c27\",\"label\":\"Disease-03\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"c28\",\"label\":\"Disease-04\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"c29\",\"label\":\"CVD Risk Percentage (Non Lab Based)\",\"type\":\"number\",\"min\":0,\"max\":100},{\"id\":\"c30\",\"label\":\"Medication\",\"type\":\"textarea\"},{\"id\":\"c31\",\"label\":\"Follow up outcome/Date\",\"type\":\"textarea\"},{\"id\":\"c32\",\"label\":\"Clinician on that date\",\"type\":\"text\"},{\"id\":\"c33\",\"label\":\"Patient Status (Color)\",\"type\":\"select\",\"options\":\"status\"},{\"id\":\"c34\",\"label\":\"Registrar\",\"type\":\"text\"},{\"id\":\"c35\",\"label\":\"Remarks\",\"type\":\"textarea\"}]}]},{\"tab\":\"NCD\",\"title\":\"Noncommunicable diseases\",\"description\":\"Assessments, counselling and follow-up\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"text\",\"required\":true},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient name\",\"type\":\"text\",\"required\":true},{\"id\":\"c4\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"Progress ID / NID / Birth Certificate\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Type of Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Sub-block/Village\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c12\",\"label\":\"Camp/ Upazila\",\"type\":\"text\"}]},{\"title\":\"Assessment\",\"fields\":[{\"id\":\"c13\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c14\",\"label\":\"Type of Disability\",\"type\":\"select\",\"options\":\"disability\"},{\"id\":\"c15\",\"label\":\"BP\",\"type\":\"text\"},{\"id\":\"c16\",\"label\":\"RR\",\"type\":\"number\",\"min\":0},{\"id\":\"c17\",\"label\":\"PR\",\"type\":\"number\",\"min\":0},{\"id\":\"c18\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c19\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"c20\",\"label\":\"Past/ Family History\",\"type\":\"textarea\"},{\"id\":\"c21\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"}]},{\"title\":\"Diagnosis and risk\",\"fields\":[{\"id\":\"c22\",\"label\":\"Primary Diagnosis\",\"type\":\"text\"},{\"id\":\"c23\",\"label\":\"Disease-01\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c24\",\"label\":\"Disease-02\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c25\",\"label\":\"Disease-03\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c26\",\"label\":\"Disease-04\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c27\",\"label\":\"CVD Risk Percentage          (Lab Based)\",\"type\":\"number\",\"min\":0,\"max\":100},{\"id\":\"c28\",\"label\":\"CVD Risk Percentage          (Non Lab Based)\",\"type\":\"number\",\"min\":0,\"max\":100}]},{\"title\":\"Follow-up and treatment\",\"fields\":[{\"id\":\"c29\",\"label\":\"Lifestyle counselling provided\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c30\",\"label\":\"Follow-up RBS (mmol/L)\",\"type\":\"number\",\"min\":0},{\"id\":\"c31\",\"label\":\"Stopped tobacco\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c32\",\"label\":\"Medication taken yesterday\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c33\",\"label\":\"Change in medication\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c34\",\"label\":\"Uninterrupted NCD treatment\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c35\",\"label\":\"Medication\",\"type\":\"textarea\"},{\"id\":\"c36\",\"label\":\"Follow-up outcome / date\",\"type\":\"textarea\"},{\"id\":\"c37\",\"label\":\"Clinician on that date\",\"type\":\"text\"},{\"id\":\"c38\",\"label\":\"Patient Status (Color)\",\"type\":\"select\",\"options\":\"status\"},{\"id\":\"c39\",\"label\":\"Registrar\",\"type\":\"text\"},{\"id\":\"c40\",\"label\":\"Remarks\",\"type\":\"textarea\"}]},{\"title\":\"Lifestyle and measurements\",\"fields\":[{\"id\":\"c41\",\"label\":\"Current use of Tobacco\",\"type\":\"select\",\"options\":\"tobacco\"},{\"id\":\"c42\",\"label\":\"Current Use of Added Salt\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c43\",\"label\":\"Weight (kg)\",\"type\":\"number\",\"min\":0},{\"id\":\"c44\",\"label\":\"Height (cm)\",\"type\":\"number\",\"min\":0},{\"id\":\"c45\",\"label\":\"BMI (kg/m²)\",\"type\":\"calculated\",\"min\":0},{\"id\":\"c46\",\"label\":\"Assessment RBS (mmol/L)\",\"type\":\"number\",\"min\":0},{\"id\":\"c47\",\"label\":\"Serum creatinine (mg/dL)\",\"type\":\"number\",\"min\":0}]}]},{\"tab\":\"Referred In\",\"title\":\"Referred in\",\"description\":\"Incoming referrals and services received\",\"groups\":[{\"title\":\"Referral and identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"text\",\"required\":true},{\"id\":\"c2\",\"label\":\"Client ID / referral form number\",\"type\":\"text\"},{\"id\":\"c3\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c4\",\"label\":\"Time\",\"type\":\"time\"},{\"id\":\"c5\",\"label\":\"Name Of Patient\",\"type\":\"text\",\"required\":true},{\"id\":\"c6\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c7\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c8\",\"label\":\"Contact (Number)\",\"type\":\"text\"},{\"id\":\"c9\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c10\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Camp/Upazila\",\"type\":\"text\"}]},{\"title\":\"Receiving details\",\"fields\":[{\"id\":\"c12\",\"label\":\"Diagnosis at Initiating Facility\",\"type\":\"text\"},{\"id\":\"c13\",\"label\":\"Summary of Service Received at Initiating Facility\",\"type\":\"textarea\"},{\"id\":\"c14\",\"label\":\"Referred From\",\"type\":\"text\",\"required\":true}]}]},{\"tab\":\"Referred Out\",\"title\":\"Referred out\",\"description\":\"Outgoing referrals and follow-up outcomes\",\"groups\":[{\"title\":\"Referral and identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"text\",\"required\":true},{\"id\":\"c2\",\"label\":\"Number on Referral Form\",\"type\":\"text\"},{\"id\":\"c3\",\"label\":\"OPD Register Serial\",\"type\":\"text\"},{\"id\":\"c4\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c5\",\"label\":\"Time\",\"type\":\"time\"},{\"id\":\"c6\",\"label\":\"Name\",\"type\":\"text\",\"required\":true},{\"id\":\"c7\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c8\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c9\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c10\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Camp/ Upazila\",\"type\":\"text\"}]},{\"title\":\"Transfer and follow-up\",\"fields\":[{\"id\":\"c12\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"c13\",\"label\":\"Name of Attendents & Contact Number\",\"type\":\"text\"},{\"id\":\"c14\",\"label\":\"Reason Of Refer\",\"type\":\"select\",\"required\":true,\"options\":\"referral\"},{\"id\":\"c15\",\"label\":\"Refer Hospital\",\"type\":\"text\",\"required\":true},{\"id\":\"c16\",\"label\":\"F/U Outcome\",\"type\":\"textarea\"},{\"id\":\"c17\",\"label\":\"Remarks\",\"type\":\"textarea\"}]}]},{\"tab\":\"PWD\",\"title\":\"Persons with disabilities\",\"description\":\"Disability register and consultations\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"text\",\"required\":true},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Name\",\"type\":\"text\",\"required\":true},{\"id\":\"c4\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"Progress ID/ NID\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c12\",\"label\":\"Camp/Upazila\",\"type\":\"text\"}]},{\"title\":\"Consultation details\",\"fields\":[{\"id\":\"c13\",\"label\":\"Chief Complains\",\"type\":\"textarea\"},{\"id\":\"c14\",\"label\":\"Types of Disability\",\"type\":\"select\",\"options\":\"disability\",\"required\":true},{\"id\":\"c15\",\"label\":\"Remarks\",\"type\":\"textarea\"},{\"id\":\"c16\",\"label\":\"Clinician On Day\",\"type\":\"text\"}]}]},{\"tab\":\"Circumcision\",\"title\":\"Circumcision\",\"description\":\"Procedure register and follow-up\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"text\",\"required\":true},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient Name\",\"type\":\"text\",\"required\":true},{\"id\":\"c4\",\"label\":\"AGE\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"MOHA / Progress ID / NID\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Address\",\"type\":\"textarea\"},{\"id\":\"c9\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"}]},{\"title\":\"Assessment and treatment\",\"fields\":[{\"id\":\"c10\",\"label\":\"RR\",\"type\":\"number\",\"min\":0},{\"id\":\"c11\",\"label\":\"PR\",\"type\":\"number\",\"min\":0},{\"id\":\"c12\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c13\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"c14\",\"label\":\"Past/Family History\",\"type\":\"textarea\"},{\"id\":\"c15\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"},{\"id\":\"c16\",\"label\":\"Diagnosis\",\"type\":\"text\"},{\"id\":\"c17\",\"label\":\"Medication\",\"type\":\"textarea\"}]},{\"title\":\"Referral and follow-up\",\"fields\":[{\"id\":\"c18\",\"label\":\"Referral Reason\",\"type\":\"text\"},{\"id\":\"c19\",\"label\":\"Referred From\",\"type\":\"text\"},{\"id\":\"c20\",\"label\":\"Referred To\",\"type\":\"text\"},{\"id\":\"c21\",\"label\":\"Follow up outcome\",\"type\":\"textarea\"},{\"id\":\"c22\",\"label\":\"Clinical site\",\"type\":\"text\"},{\"id\":\"c23\",\"label\":\"Clinician on that date\",\"type\":\"text\"},{\"id\":\"c24\",\"label\":\"Registrar\",\"type\":\"text\"}]}]},{\"tab\":\"Hep-C\",\"title\":\"Hepatitis C\",\"description\":\"Treatment and follow-up milestones\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"text\",\"required\":true},{\"id\":\"c2\",\"label\":\"1st Visit Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient Name\",\"type\":\"text\",\"required\":true},{\"id\":\"c4\",\"label\":\"Age (years)\",\"type\":\"number\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"MOHA / Progress ID / NID\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Address\",\"type\":\"textarea\"},{\"id\":\"c11\",\"label\":\"Camp No\",\"type\":\"text\"},{\"id\":\"c12\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"}]},{\"title\":\"Assessment and treatment\",\"fields\":[{\"id\":\"c13\",\"label\":\"BP\",\"type\":\"text\"},{\"id\":\"c14\",\"label\":\"RR\",\"type\":\"number\",\"min\":0},{\"id\":\"c15\",\"label\":\"PR\",\"type\":\"number\",\"min\":0},{\"id\":\"c16\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c17\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"c18\",\"label\":\"Past/ Family History\",\"type\":\"textarea\"},{\"id\":\"c19\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"},{\"id\":\"c20\",\"label\":\"CVD Risk % (>40 Years old)\",\"type\":\"number\",\"min\":0,\"max\":100},{\"id\":\"c21\",\"label\":\"Primary Diagnosis\",\"type\":\"text\"},{\"id\":\"c22\",\"label\":\"Secondary Diagnosis\",\"type\":\"text\"},{\"id\":\"c23\",\"label\":\"Medication\",\"type\":\"textarea\"},{\"id\":\"c24\",\"label\":\"Regimen Weeks\",\"type\":\"number\",\"min\":0}]},{\"title\":\"Follow-up visits\",\"fields\":[{\"id\":\"c25\",\"label\":\"1st Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c26\",\"label\":\"2nd Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c27\",\"label\":\"3rd Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c28\",\"label\":\"12 Weeks Completed Dose Receive Date\",\"type\":\"date\"},{\"id\":\"c29\",\"label\":\"4th Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c30\",\"label\":\"5th Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c31\",\"label\":\"6th Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c32\",\"label\":\"24 Weeks Completed Dose Receive Date\",\"type\":\"date\"},{\"id\":\"c33\",\"label\":\"Post-assessment sample collection\",\"type\":\"text\"},{\"id\":\"c34\",\"label\":\"Post-assessment report on EWARS\",\"type\":\"text\"}]},{\"title\":\"Treatment outcome\",\"fields\":[{\"id\":\"c35\",\"label\":\"Treatment Status\",\"type\":\"text\"},{\"id\":\"c36\",\"label\":\"Clinical site\",\"type\":\"text\"},{\"id\":\"c37\",\"label\":\"Clinician on that date\",\"type\":\"text\"},{\"id\":\"c38\",\"label\":\"Remarks\",\"type\":\"textarea\"}]}]}],\"options\":{\"sex\":[{\"value\":\"Boy\",\"label\":\"Boy\"},{\"value\":\"Girl\",\"label\":\"Girl\"},{\"value\":\"Male\",\"label\":\"Male\"},{\"value\":\"Female\",\"label\":\"Female\"},{\"value\":\"Others\",\"label\":\"Others\"}],\"disability\":[{\"value\":\"Vision\",\"label\":\"Vision\"},{\"value\":\"Hearing\",\"label\":\"Hearing\"},{\"value\":\"Mobility / Walking\",\"label\":\"Mobility / Walking\"},{\"value\":\"Cognition / Remembering\",\"label\":\"Cognition / Remembering\"},{\"value\":\"Self-care\",\"label\":\"Self-care\"},{\"value\":\"Communication\",\"label\":\"Communication\"},{\"value\":\"Not applicable\",\"label\":\"Not applicable\"}],\"disease\":[{\"value\":\"URTI\",\"label\":\"URTI\"},{\"value\":\"Pneumonia\",\"label\":\"Pneumonia\"},{\"value\":\"LRTI\",\"label\":\"LRTI\"},{\"value\":\"Skin diseases\",\"label\":\"Skin diseases\"},{\"value\":\"Acute watery diarrhoea\",\"label\":\"Acute watery diarrhoea\"},{\"value\":\"Gastroenteric problems/PUD\",\"label\":\"Gastroenteric problems/PUD\"},{\"value\":\"Musculoskeletal problem\",\"label\":\"Musculoskeletal problem\"},{\"value\":\"Generalised weakness\",\"label\":\"Generalised weakness\"},{\"value\":\"Urinary tract infection\",\"label\":\"Urinary tract infection\"},{\"value\":\"Others\",\"label\":\"Others\"},{\"value\":\"Measles / rubella\",\"label\":\"Measles / rubella\"},{\"value\":\"Hepatobiliary Diseases\",\"label\":\"Hepatobiliary Diseases\"},{\"value\":\"Eye infection\",\"label\":\"Eye infection\"},{\"value\":\"Eye problem- Acute Eye Injury\",\"label\":\"Eye problem- Acute Eye Injury\"},{\"value\":\"Eye problem Other\",\"label\":\"Eye problem Other\"},{\"value\":\"Ear infection\",\"label\":\"Ear infection\"},{\"value\":\"Intestinal parasitosis\",\"label\":\"Intestinal parasitosis\"},{\"value\":\"Gynaecological disease\",\"label\":\"Gynaecological disease\"},{\"value\":\"Physical assault (Non-GBV)\",\"label\":\"Physical assault (Non-GBV)\"},{\"value\":\"Chicken Pox\",\"label\":\"Chicken Pox\"},{\"value\":\"Dengue (Suspected)\",\"label\":\"Dengue (Suspected)\"},{\"value\":\"Dengue (Confirmed)\",\"label\":\"Dengue (Confirmed)\"},{\"value\":\"Acute bloody diarrhoea\",\"label\":\"Acute bloody diarrhoea\"},{\"value\":\"Mumps\",\"label\":\"Mumps\"},{\"value\":\"Abscess\",\"label\":\"Abscess\"},{\"value\":\"Arthritis\",\"label\":\"Arthritis\"},{\"value\":\"Acute Conditions\",\"label\":\"Acute Conditions\"},{\"value\":\"Dental related complaint\",\"label\":\"Dental related complaint\"},{\"value\":\"Diarrhoea: other\",\"label\":\"Diarrhoea: other\"},{\"value\":\"Acute flaccid paralysis\",\"label\":\"Acute flaccid paralysis\"},{\"value\":\"Meningitis\",\"label\":\"Meningitis\"},{\"value\":\"Acute jaundice syndrome\",\"label\":\"Acute jaundice syndrome\"},{\"value\":\"Hemorrhagic fever\",\"label\":\"Hemorrhagic fever\"},{\"value\":\"Neonatal tetanus\",\"label\":\"Neonatal tetanus\"},{\"value\":\"Tetanus (Adult)\",\"label\":\"Tetanus (Adult)\"},{\"value\":\"Malaria (Suspected)\",\"label\":\"Malaria (Suspected)\"},{\"value\":\"Malaria (Confirmed)\",\"label\":\"Malaria (Confirmed)\"},{\"value\":\"Unexplained fever>38.5oC (101oF)\",\"label\":\"Unexplained fever>38.5oC (101oF)\"},{\"value\":\"SAM with complications\",\"label\":\"SAM with complications\"},{\"value\":\"SAM without complications\",\"label\":\"SAM without complications\"},{\"value\":\"Injuries / Wounds\",\"label\":\"Injuries / Wounds\"},{\"value\":\"Accidents (Including Road accidents)\",\"label\":\"Accidents (Including Road accidents)\"},{\"value\":\"Acute encephalitis syndrome\",\"label\":\"Acute encephalitis syndrome\"},{\"value\":\"AIDS (suspected or confirmed)\",\"label\":\"AIDS (suspected or confirmed)\"},{\"value\":\"Allergic reaction\",\"label\":\"Allergic reaction\"},{\"value\":\"Anaemia\",\"label\":\"Anaemia\"},{\"value\":\"Bites (Dogs)\",\"label\":\"Bites (Dogs)\"},{\"value\":\"Bites (Snake)\",\"label\":\"Bites (Snake)\"},{\"value\":\"Bites (Others)\",\"label\":\"Bites (Others)\"},{\"value\":\"Burns\",\"label\":\"Burns\"},{\"value\":\"Cancer\",\"label\":\"Cancer\"},{\"value\":\"Cardiovascular Disease\",\"label\":\"Cardiovascular Disease\"},{\"value\":\"Cerebrovascular Diseases\",\"label\":\"Cerebrovascular Diseases\"},{\"value\":\"Epilepsy\",\"label\":\"Epilepsy\"},{\"value\":\"Headache/ unspecific Symptom\",\"label\":\"Headache/ unspecific Symptom\"},{\"value\":\"MAM with Complication\",\"label\":\"MAM with Complication\"},{\"value\":\"MAM without complications\",\"label\":\"MAM without complications\"},{\"value\":\"Pertussis\",\"label\":\"Pertussis\"},{\"value\":\"Renal Diseases\",\"label\":\"Renal Diseases\"},{\"value\":\"STI\",\"label\":\"STI\"},{\"value\":\"Suspected COVID-19\",\"label\":\"Suspected COVID-19\"},{\"value\":\"Thyroid Diseases\",\"label\":\"Thyroid Diseases\"},{\"value\":\"Tuberculosis (Known case)\",\"label\":\"Tuberculosis (Known case)\"},{\"value\":\"Tuberculosis (Suspected)\",\"label\":\"Tuberculosis (Suspected)\"},{\"value\":\"Typhoid fever (suspected)\",\"label\":\"Typhoid fever (suspected)\"},{\"value\":\"Wound Infection (Post Operative)\",\"label\":\"Wound Infection (Post Operative)\"},{\"value\":\"Cholera\",\"label\":\"Cholera\"},{\"value\":\"Chronic Condition\",\"label\":\"Chronic Condition\"},{\"value\":\"Congenital Diseases\",\"label\":\"Congenital Diseases\"},{\"value\":\"Diphtheria\",\"label\":\"Diphtheria\"},{\"value\":\"Alcohol or other substance use disorder\",\"label\":\"Alcohol or other substance use disorder\"},{\"value\":\"Dementia or delirium\",\"label\":\"Dementia or delirium\"},{\"value\":\"Epilepsy or seizure\",\"label\":\"Epilepsy or seizure\"},{\"value\":\"Developmental disorder or intellectual disability\",\"label\":\"Developmental disorder or intellectual disability\"},{\"value\":\"Medically unexplained somatic complaint\",\"label\":\"Medically unexplained somatic complaint\"},{\"value\":\"Moderate to severe emotional disorder\",\"label\":\"Moderate to severe emotional disorder\"},{\"value\":\"Psychosis (including bipolar disorder)\",\"label\":\"Psychosis (including bipolar disorder)\"},{\"value\":\"Self-harm or suicidal thoughts/Suicide\",\"label\":\"Self-harm or suicidal thoughts/Suicide\"},{\"value\":\"Other psychological complaint\",\"label\":\"Other psychological complaint\"},{\"value\":\"Not Applicable\",\"label\":\"Not Applicable\"}],\"ncd\":[{\"value\":\"COPD\",\"label\":\"COPD\"},{\"value\":\"Asthma\",\"label\":\"Asthma\"},{\"value\":\"Diabetes (DM)\",\"label\":\"Diabetes (DM)\"},{\"value\":\"Hypertension (HTN)\",\"label\":\"Hypertension (HTN)\"},{\"value\":\"Cardiovascular Disease\",\"label\":\"Cardiovascular Disease\"},{\"value\":\"Not Applicable\",\"label\":\"Not Applicable\"}],\"yesno\":[{\"value\":\"Yes\",\"label\":\"Yes\"},{\"value\":\"No\",\"label\":\"No\"}],\"binary\":[{\"value\":\"1 Yes\",\"label\":\"1 Yes\"},{\"value\":\"0 No\",\"label\":\"0 No\"},{\"value\":\"NA\",\"label\":\"NA\"},{\"value\":\"NM\",\"label\":\"NM\"}],\"tobacco\":[{\"value\":\"Smoking\",\"label\":\"Smoking\"},{\"value\":\"Smokeless\",\"label\":\"Smokeless\"},{\"value\":\"No\",\"label\":\"No\"},{\"value\":\"Not Applicable\",\"label\":\"Not Applicable\"}],\"referral\":[{\"value\":\"Diagnostic Testing\",\"label\":\"Diagnostic Testing\"},{\"value\":\"Surgical Service\",\"label\":\"Surgical Service\"},{\"value\":\"Medical Service\",\"label\":\"Medical Service\"},{\"value\":\"N/A\",\"label\":\"N/A\"}],\"status\":[{\"value\":\"Red\",\"label\":\"Red · High priority\"},{\"value\":\"Yellow\",\"label\":\"Yellow · Medium priority\"},{\"value\":\"Green\",\"label\":\"Green · Low priority\"},{\"value\":\"Black\",\"label\":\"Black · Death\"}],\"consultation\":[{\"value\":\"NC\",\"label\":\"New consultation (NC)\"},{\"value\":\"FC\",\"label\":\"Follow-up consultation (FC)\"}],\"community\":[{\"value\":\"RC\",\"label\":\"Rohingya community (RC)\"},{\"value\":\"HC\",\"label\":\"Host community (HC)\"}]}};",
+  "const schema = {\"registers\":[{\"tab\":\"OPD\",\"title\":\"Outpatient department\",\"description\":\"Consultations, examinations and treatment\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"serial\"},{\"id\":\"patientId\",\"label\":\"Patient ID\",\"type\":\"patientId\"},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient name\",\"type\":\"text\",\"required\":true},{\"id\":\"dob\",\"label\":\"Date of birth\",\"type\":\"date\",\"past\":true},{\"id\":\"c4\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"Progress ID / NID / Birth Certificate\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Type of Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"}]},{\"title\":\"Assessment\",\"fields\":[{\"id\":\"c12\",\"label\":\"Camp/Upazila\",\"type\":\"text\"},{\"id\":\"c13\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c14\",\"label\":\"Type of Disability\",\"type\":\"select\",\"options\":\"disability\"},{\"id\":\"c15\",\"label\":\"BP / MUAC (mm)\",\"type\":\"text\"},{\"id\":\"c16\",\"label\":\"Respiratory Rate\",\"type\":\"number\",\"min\":0},{\"id\":\"c17\",\"label\":\"Pulse Rate\",\"type\":\"number\",\"min\":0},{\"id\":\"c18\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c19\",\"label\":\"Under-5 Weight(kg)\",\"type\":\"number\",\"min\":0},{\"id\":\"c20\",\"label\":\"Chief complaint\",\"type\":\"textarea\"},{\"id\":\"historyChoice\",\"label\":\"Past / Family History\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c21\",\"label\":\"Past/ Family History\",\"type\":\"textarea\",\"displayLabel\":\"History details\",\"when\":\"historyChoice\"},{\"id\":\"c22\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"}]},{\"title\":\"Diagnosis and care\",\"fields\":[{\"id\":\"c23\",\"label\":\"Primary Diagnosis\",\"type\":\"text\"},{\"id\":\"c24\",\"label\":\"Secondary Diagnosis\",\"type\":\"text\"},{\"id\":\"c25\",\"label\":\"Disease-01\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"c26\",\"label\":\"Disease-02\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"c27\",\"label\":\"Disease-03\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"c28\",\"label\":\"Disease-04\",\"type\":\"select\",\"options\":\"disease\"},{\"id\":\"cvdChoice\",\"label\":\"CVD Risk Percentage (Non Lab Based)\",\"type\":\"select\",\"options\":\"cvdChoice\"},{\"id\":\"c29\",\"label\":\"CVD Risk Percentage (Non Lab Based)\",\"type\":\"number\",\"min\":0,\"max\":100,\"displayLabel\":\"CVD risk (%)\",\"when\":\"cvdChoice\"},{\"id\":\"c30\",\"label\":\"Medication\",\"type\":\"textarea\"},{\"id\":\"c31\",\"label\":\"Follow up outcome/Date\",\"type\":\"textarea\"},{\"id\":\"c32\",\"label\":\"Clinician on that date\",\"type\":\"select\",\"options\":\"clinician\"},{\"id\":\"c33\",\"label\":\"Patient Status (Color)\",\"type\":\"select\",\"options\":\"status\"},{\"id\":\"c34\",\"label\":\"Registrar\",\"type\":\"select\",\"options\":\"registrar\"},{\"id\":\"c35\",\"label\":\"Remarks\",\"type\":\"textarea\"}]}],\"ageField\":\"c4\"},{\"tab\":\"NCD\",\"title\":\"Noncommunicable diseases\",\"description\":\"Assessments, counselling and follow-up\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"serial\"},{\"id\":\"patientId\",\"label\":\"Patient ID\",\"type\":\"patientId\"},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient name\",\"type\":\"text\",\"required\":true},{\"id\":\"dob\",\"label\":\"Date of birth\",\"type\":\"date\",\"past\":true},{\"id\":\"c4\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"Progress ID / NID / Birth Certificate\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Type of Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Sub-block/Village\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c12\",\"label\":\"Camp/ Upazila\",\"type\":\"text\"}]},{\"title\":\"Assessment\",\"fields\":[{\"id\":\"c13\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c14\",\"label\":\"Type of Disability\",\"type\":\"select\",\"options\":\"disability\"},{\"id\":\"c15\",\"label\":\"BP\",\"type\":\"text\"},{\"id\":\"c16\",\"label\":\"RR\",\"type\":\"number\",\"min\":0},{\"id\":\"c17\",\"label\":\"PR\",\"type\":\"number\",\"min\":0},{\"id\":\"c18\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c19\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"historyChoice\",\"label\":\"Past / Family History\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c20\",\"label\":\"Past/ Family History\",\"type\":\"textarea\",\"displayLabel\":\"History details\",\"when\":\"historyChoice\"},{\"id\":\"c21\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"}]},{\"title\":\"Diagnosis and risk\",\"fields\":[{\"id\":\"c22\",\"label\":\"Primary Diagnosis\",\"type\":\"text\"},{\"id\":\"c23\",\"label\":\"Disease-01\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c24\",\"label\":\"Disease-02\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c25\",\"label\":\"Disease-03\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c26\",\"label\":\"Disease-04\",\"type\":\"select\",\"options\":\"ncd\"},{\"id\":\"c27\",\"label\":\"CVD Risk Percentage          (Lab Based)\",\"type\":\"number\",\"min\":0,\"max\":100},{\"id\":\"cvdChoice\",\"label\":\"CVD Risk Percentage (Non Lab Based)\",\"type\":\"select\",\"options\":\"cvdChoice\"},{\"id\":\"c28\",\"label\":\"CVD Risk Percentage          (Non Lab Based)\",\"type\":\"number\",\"min\":0,\"max\":100,\"displayLabel\":\"CVD risk (%)\",\"when\":\"cvdChoice\"}]},{\"title\":\"Follow-up and treatment\",\"fields\":[{\"id\":\"c29\",\"label\":\"Lifestyle counselling provided\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c30\",\"label\":\"Follow-up RBS (mmol/L)\",\"type\":\"number\",\"min\":0},{\"id\":\"c31\",\"label\":\"Stopped tobacco\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c32\",\"label\":\"Medication taken yesterday\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c33\",\"label\":\"Change in medication\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c34\",\"label\":\"Uninterrupted NCD treatment\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c35\",\"label\":\"Medication\",\"type\":\"textarea\"},{\"id\":\"c36\",\"label\":\"Follow-up outcome / date\",\"type\":\"textarea\"},{\"id\":\"c37\",\"label\":\"Clinician on that date\",\"type\":\"select\",\"options\":\"clinician\"},{\"id\":\"c38\",\"label\":\"Patient Status (Color)\",\"type\":\"select\",\"options\":\"status\"},{\"id\":\"c39\",\"label\":\"Registrar\",\"type\":\"select\",\"options\":\"registrar\"},{\"id\":\"c40\",\"label\":\"Remarks\",\"type\":\"textarea\"}]},{\"title\":\"Lifestyle and measurements\",\"fields\":[{\"id\":\"c41\",\"label\":\"Current use of Tobacco\",\"type\":\"select\",\"options\":\"tobacco\"},{\"id\":\"c42\",\"label\":\"Current Use of Added Salt\",\"type\":\"select\",\"options\":\"binary\"},{\"id\":\"c43\",\"label\":\"Weight (kg)\",\"type\":\"number\",\"min\":0},{\"id\":\"c44\",\"label\":\"Height (cm)\",\"type\":\"number\",\"min\":0},{\"id\":\"c45\",\"label\":\"BMI (kg/m²)\",\"type\":\"calculated\",\"min\":0},{\"id\":\"c46\",\"label\":\"Assessment RBS (mmol/L)\",\"type\":\"number\",\"min\":0},{\"id\":\"c47\",\"label\":\"Serum creatinine (mg/dL)\",\"type\":\"number\",\"min\":0}]}],\"ageField\":\"c4\"},{\"tab\":\"Referred In\",\"title\":\"Referred in\",\"description\":\"Incoming referrals and services received\",\"groups\":[{\"title\":\"Referral and identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"serial\"},{\"id\":\"patientId\",\"label\":\"Patient ID\",\"type\":\"patientId\"},{\"id\":\"c2\",\"label\":\"Client ID / referral form number\",\"type\":\"text\"},{\"id\":\"c3\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c4\",\"label\":\"Time\",\"type\":\"time\"},{\"id\":\"c5\",\"label\":\"Name Of Patient\",\"type\":\"text\",\"required\":true},{\"id\":\"dob\",\"label\":\"Date of birth\",\"type\":\"date\",\"past\":true},{\"id\":\"c6\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c7\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c8\",\"label\":\"Contact (Number)\",\"type\":\"text\"},{\"id\":\"c9\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c10\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Camp/Upazila\",\"type\":\"text\"}]},{\"title\":\"Receiving details\",\"fields\":[{\"id\":\"c12\",\"label\":\"Diagnosis at Initiating Facility\",\"type\":\"text\"},{\"id\":\"c13\",\"label\":\"Summary of Service Received at Initiating Facility\",\"type\":\"textarea\"},{\"id\":\"c14\",\"label\":\"Referred From\",\"type\":\"text\",\"required\":true}]}],\"ageField\":\"c6\"},{\"tab\":\"Referred Out\",\"title\":\"Referred out\",\"description\":\"Outgoing referrals and follow-up outcomes\",\"groups\":[{\"title\":\"Referral and identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"serial\"},{\"id\":\"patientId\",\"label\":\"Patient ID\",\"type\":\"patientId\"},{\"id\":\"c2\",\"label\":\"Number on Referral Form\",\"type\":\"text\"},{\"id\":\"c3\",\"label\":\"OPD Register Serial\",\"type\":\"text\"},{\"id\":\"c4\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c5\",\"label\":\"Time\",\"type\":\"time\"},{\"id\":\"c6\",\"label\":\"Name\",\"type\":\"text\",\"required\":true},{\"id\":\"dob\",\"label\":\"Date of birth\",\"type\":\"date\",\"past\":true},{\"id\":\"c7\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c8\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c9\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c10\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Camp/ Upazila\",\"type\":\"text\"}]},{\"title\":\"Transfer and follow-up\",\"fields\":[{\"id\":\"c12\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"c13\",\"label\":\"Name of Attendents & Contact Number\",\"type\":\"text\"},{\"id\":\"c14\",\"label\":\"Reason Of Refer\",\"type\":\"select\",\"required\":true,\"options\":\"referral\"},{\"id\":\"c15\",\"label\":\"Refer Hospital\",\"type\":\"text\",\"required\":true},{\"id\":\"c16\",\"label\":\"F/U Outcome\",\"type\":\"textarea\"},{\"id\":\"c17\",\"label\":\"Remarks\",\"type\":\"textarea\"}]}],\"ageField\":\"c7\"},{\"tab\":\"PWD\",\"title\":\"Persons with disabilities\",\"description\":\"Disability register and consultations\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"serial\"},{\"id\":\"patientId\",\"label\":\"Patient ID\",\"type\":\"patientId\"},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Name\",\"type\":\"text\",\"required\":true},{\"id\":\"dob\",\"label\":\"Date of birth\",\"type\":\"date\",\"past\":true},{\"id\":\"c4\",\"label\":\"Age\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"Progress ID/ NID\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Sub-block/ Village\",\"type\":\"text\"},{\"id\":\"c11\",\"label\":\"Houshold Number/ Union\",\"type\":\"text\"},{\"id\":\"c12\",\"label\":\"Camp/Upazila\",\"type\":\"text\"}]},{\"title\":\"Consultation details\",\"fields\":[{\"id\":\"c13\",\"label\":\"Chief Complains\",\"type\":\"textarea\"},{\"id\":\"c14\",\"label\":\"Types of Disability\",\"type\":\"select\",\"options\":\"disability\",\"required\":true},{\"id\":\"c15\",\"label\":\"Remarks\",\"type\":\"textarea\"},{\"id\":\"c16\",\"label\":\"Clinician On Day\",\"type\":\"select\",\"options\":\"clinician\"}]}],\"ageField\":\"c4\"},{\"tab\":\"Circumcision\",\"title\":\"Circumcision\",\"description\":\"Procedure register and follow-up\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"serial\"},{\"id\":\"patientId\",\"label\":\"Patient ID\",\"type\":\"patientId\"},{\"id\":\"c2\",\"label\":\"Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient Name\",\"type\":\"text\",\"required\":true},{\"id\":\"dob\",\"label\":\"Date of birth\",\"type\":\"date\",\"past\":true},{\"id\":\"c4\",\"label\":\"AGE\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"MOHA / Progress ID / NID\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Address\",\"type\":\"textarea\"},{\"id\":\"c9\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"}]},{\"title\":\"Assessment and treatment\",\"fields\":[{\"id\":\"c10\",\"label\":\"RR\",\"type\":\"number\",\"min\":0},{\"id\":\"c11\",\"label\":\"PR\",\"type\":\"number\",\"min\":0},{\"id\":\"c12\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c13\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"historyChoice\",\"label\":\"Past / Family History\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c14\",\"label\":\"Past/Family History\",\"type\":\"textarea\",\"displayLabel\":\"History details\",\"when\":\"historyChoice\"},{\"id\":\"c15\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"},{\"id\":\"c16\",\"label\":\"Diagnosis\",\"type\":\"text\"},{\"id\":\"c17\",\"label\":\"Medication\",\"type\":\"textarea\"}]},{\"title\":\"Referral and follow-up\",\"fields\":[{\"id\":\"c18\",\"label\":\"Referral Reason\",\"type\":\"text\"},{\"id\":\"c19\",\"label\":\"Referred From\",\"type\":\"text\"},{\"id\":\"c20\",\"label\":\"Referred To\",\"type\":\"text\"},{\"id\":\"c21\",\"label\":\"Follow up outcome\",\"type\":\"textarea\"},{\"id\":\"c22\",\"label\":\"Clinical site\",\"type\":\"text\"},{\"id\":\"c23\",\"label\":\"Clinician on that date\",\"type\":\"select\",\"options\":\"clinician\"},{\"id\":\"c24\",\"label\":\"Registrar\",\"type\":\"select\",\"options\":\"registrar\"}]}],\"ageField\":\"c4\"},{\"tab\":\"Hep-C\",\"title\":\"Hepatitis C\",\"description\":\"Treatment and follow-up milestones\",\"groups\":[{\"title\":\"Identity\",\"fields\":[{\"id\":\"c1\",\"label\":\"Register serial number\",\"type\":\"serial\"},{\"id\":\"patientId\",\"label\":\"Patient ID\",\"type\":\"patientId\"},{\"id\":\"c2\",\"label\":\"1st Visit Date\",\"type\":\"date\",\"required\":true,\"past\":true},{\"id\":\"c3\",\"label\":\"Patient Name\",\"type\":\"text\",\"required\":true},{\"id\":\"dob\",\"label\":\"Date of birth\",\"type\":\"date\",\"past\":true},{\"id\":\"c4\",\"label\":\"Age (years)\",\"type\":\"age\",\"min\":0,\"max\":125,\"required\":true,\"displayLabel\":\"Age\"},{\"id\":\"c5\",\"label\":\"Sex\",\"type\":\"select\",\"options\":\"sex\",\"required\":true},{\"id\":\"c6\",\"label\":\"FCN/ Holding no.\",\"type\":\"text\"},{\"id\":\"c7\",\"label\":\"MOHA / Progress ID / NID\",\"type\":\"text\"},{\"id\":\"c8\",\"label\":\"Consultation\",\"type\":\"select\",\"options\":\"consultation\"},{\"id\":\"c9\",\"label\":\"Community\",\"type\":\"select\",\"options\":\"community\"},{\"id\":\"c10\",\"label\":\"Address\",\"type\":\"textarea\"},{\"id\":\"c11\",\"label\":\"Camp No\",\"type\":\"text\"},{\"id\":\"c12\",\"label\":\"Person with Disability\",\"type\":\"select\",\"options\":\"yesno\"}]},{\"title\":\"Assessment and treatment\",\"fields\":[{\"id\":\"c13\",\"label\":\"BP\",\"type\":\"text\"},{\"id\":\"c14\",\"label\":\"RR\",\"type\":\"number\",\"min\":0},{\"id\":\"c15\",\"label\":\"PR\",\"type\":\"number\",\"min\":0},{\"id\":\"c16\",\"label\":\"Temp\",\"type\":\"number\",\"min\":0},{\"id\":\"c17\",\"label\":\"Patient Complaint\",\"type\":\"textarea\"},{\"id\":\"historyChoice\",\"label\":\"Past / Family History\",\"type\":\"select\",\"options\":\"yesno\"},{\"id\":\"c18\",\"label\":\"Past/ Family History\",\"type\":\"textarea\",\"displayLabel\":\"History details\",\"when\":\"historyChoice\"},{\"id\":\"c19\",\"label\":\"Lab Investigation/ Examination findings\",\"type\":\"textarea\"},{\"id\":\"c20\",\"label\":\"CVD Risk % (>40 Years old)\",\"type\":\"number\",\"min\":0,\"max\":100},{\"id\":\"c21\",\"label\":\"Primary Diagnosis\",\"type\":\"text\"},{\"id\":\"c22\",\"label\":\"Secondary Diagnosis\",\"type\":\"text\"},{\"id\":\"c23\",\"label\":\"Medication\",\"type\":\"textarea\"},{\"id\":\"c24\",\"label\":\"Regimen Weeks\",\"type\":\"number\",\"min\":0}]},{\"title\":\"Follow-up visits\",\"fields\":[{\"id\":\"c25\",\"label\":\"1st Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c26\",\"label\":\"2nd Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c27\",\"label\":\"3rd Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c28\",\"label\":\"12 Weeks Completed Dose Receive Date\",\"type\":\"date\"},{\"id\":\"c29\",\"label\":\"4th Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c30\",\"label\":\"5th Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c31\",\"label\":\"6th Follow-Up Visit\",\"type\":\"date\"},{\"id\":\"c32\",\"label\":\"24 Weeks Completed Dose Receive Date\",\"type\":\"date\"},{\"id\":\"c33\",\"label\":\"Post-assessment sample collection\",\"type\":\"text\"},{\"id\":\"c34\",\"label\":\"Post-assessment report on EWARS\",\"type\":\"text\"}]},{\"title\":\"Treatment outcome\",\"fields\":[{\"id\":\"c35\",\"label\":\"Treatment Status\",\"type\":\"text\"},{\"id\":\"c36\",\"label\":\"Clinical site\",\"type\":\"text\"},{\"id\":\"c37\",\"label\":\"Clinician on that date\",\"type\":\"select\",\"options\":\"clinician\"},{\"id\":\"c38\",\"label\":\"Remarks\",\"type\":\"textarea\"}]}],\"ageField\":\"c4\"}],\"options\":{\"sex\":[{\"value\":\"Boy\",\"label\":\"Boy\"},{\"value\":\"Girl\",\"label\":\"Girl\"},{\"value\":\"Male\",\"label\":\"Male\"},{\"value\":\"Female\",\"label\":\"Female\"},{\"value\":\"Others\",\"label\":\"Others\"}],\"disability\":[{\"value\":\"Vision\",\"label\":\"Vision\"},{\"value\":\"Hearing\",\"label\":\"Hearing\"},{\"value\":\"Mobility / Walking\",\"label\":\"Mobility / Walking\"},{\"value\":\"Cognition / Remembering\",\"label\":\"Cognition / Remembering\"},{\"value\":\"Self-care\",\"label\":\"Self-care\"},{\"value\":\"Communication\",\"label\":\"Communication\"},{\"value\":\"Not applicable\",\"label\":\"Not applicable\"}],\"disease\":[{\"value\":\"URTI\",\"label\":\"URTI\"},{\"value\":\"Pneumonia\",\"label\":\"Pneumonia\"},{\"value\":\"LRTI\",\"label\":\"LRTI\"},{\"value\":\"Skin diseases\",\"label\":\"Skin diseases\"},{\"value\":\"Acute watery diarrhoea\",\"label\":\"Acute watery diarrhoea\"},{\"value\":\"Gastroenteric problems/PUD\",\"label\":\"Gastroenteric problems/PUD\"},{\"value\":\"Musculoskeletal problem\",\"label\":\"Musculoskeletal problem\"},{\"value\":\"Generalised weakness\",\"label\":\"Generalised weakness\"},{\"value\":\"Urinary tract infection\",\"label\":\"Urinary tract infection\"},{\"value\":\"Others\",\"label\":\"Others\"},{\"value\":\"Measles / rubella\",\"label\":\"Measles / rubella\"},{\"value\":\"Hepatobiliary Diseases\",\"label\":\"Hepatobiliary Diseases\"},{\"value\":\"Eye infection\",\"label\":\"Eye infection\"},{\"value\":\"Eye problem- Acute Eye Injury\",\"label\":\"Eye problem- Acute Eye Injury\"},{\"value\":\"Eye problem Other\",\"label\":\"Eye problem Other\"},{\"value\":\"Ear infection\",\"label\":\"Ear infection\"},{\"value\":\"Intestinal parasitosis\",\"label\":\"Intestinal parasitosis\"},{\"value\":\"Gynaecological disease\",\"label\":\"Gynaecological disease\"},{\"value\":\"Physical assault (Non-GBV)\",\"label\":\"Physical assault (Non-GBV)\"},{\"value\":\"Chicken Pox\",\"label\":\"Chicken Pox\"},{\"value\":\"Dengue (Suspected)\",\"label\":\"Dengue (Suspected)\"},{\"value\":\"Dengue (Confirmed)\",\"label\":\"Dengue (Confirmed)\"},{\"value\":\"Acute bloody diarrhoea\",\"label\":\"Acute bloody diarrhoea\"},{\"value\":\"Mumps\",\"label\":\"Mumps\"},{\"value\":\"Abscess\",\"label\":\"Abscess\"},{\"value\":\"Arthritis\",\"label\":\"Arthritis\"},{\"value\":\"Acute Conditions\",\"label\":\"Acute Conditions\"},{\"value\":\"Dental related complaint\",\"label\":\"Dental related complaint\"},{\"value\":\"Diarrhoea: other\",\"label\":\"Diarrhoea: other\"},{\"value\":\"Acute flaccid paralysis\",\"label\":\"Acute flaccid paralysis\"},{\"value\":\"Meningitis\",\"label\":\"Meningitis\"},{\"value\":\"Acute jaundice syndrome\",\"label\":\"Acute jaundice syndrome\"},{\"value\":\"Hemorrhagic fever\",\"label\":\"Hemorrhagic fever\"},{\"value\":\"Neonatal tetanus\",\"label\":\"Neonatal tetanus\"},{\"value\":\"Tetanus (Adult)\",\"label\":\"Tetanus (Adult)\"},{\"value\":\"Malaria (Suspected)\",\"label\":\"Malaria (Suspected)\"},{\"value\":\"Malaria (Confirmed)\",\"label\":\"Malaria (Confirmed)\"},{\"value\":\"Unexplained fever>38.5oC (101oF)\",\"label\":\"Unexplained fever>38.5oC (101oF)\"},{\"value\":\"SAM with complications\",\"label\":\"SAM with complications\"},{\"value\":\"SAM without complications\",\"label\":\"SAM without complications\"},{\"value\":\"Injuries / Wounds\",\"label\":\"Injuries / Wounds\"},{\"value\":\"Accidents (Including Road accidents)\",\"label\":\"Accidents (Including Road accidents)\"},{\"value\":\"Acute encephalitis syndrome\",\"label\":\"Acute encephalitis syndrome\"},{\"value\":\"AIDS (suspected or confirmed)\",\"label\":\"AIDS (suspected or confirmed)\"},{\"value\":\"Allergic reaction\",\"label\":\"Allergic reaction\"},{\"value\":\"Anaemia\",\"label\":\"Anaemia\"},{\"value\":\"Bites (Dogs)\",\"label\":\"Bites (Dogs)\"},{\"value\":\"Bites (Snake)\",\"label\":\"Bites (Snake)\"},{\"value\":\"Bites (Others)\",\"label\":\"Bites (Others)\"},{\"value\":\"Burns\",\"label\":\"Burns\"},{\"value\":\"Cancer\",\"label\":\"Cancer\"},{\"value\":\"Cardiovascular Disease\",\"label\":\"Cardiovascular Disease\"},{\"value\":\"Cerebrovascular Diseases\",\"label\":\"Cerebrovascular Diseases\"},{\"value\":\"Epilepsy\",\"label\":\"Epilepsy\"},{\"value\":\"Headache/ unspecific Symptom\",\"label\":\"Headache/ unspecific Symptom\"},{\"value\":\"MAM with Complication\",\"label\":\"MAM with Complication\"},{\"value\":\"MAM without complications\",\"label\":\"MAM without complications\"},{\"value\":\"Pertussis\",\"label\":\"Pertussis\"},{\"value\":\"Renal Diseases\",\"label\":\"Renal Diseases\"},{\"value\":\"STI\",\"label\":\"STI\"},{\"value\":\"Suspected COVID-19\",\"label\":\"Suspected COVID-19\"},{\"value\":\"Thyroid Diseases\",\"label\":\"Thyroid Diseases\"},{\"value\":\"Tuberculosis (Known case)\",\"label\":\"Tuberculosis (Known case)\"},{\"value\":\"Tuberculosis (Suspected)\",\"label\":\"Tuberculosis (Suspected)\"},{\"value\":\"Typhoid fever (suspected)\",\"label\":\"Typhoid fever (suspected)\"},{\"value\":\"Wound Infection (Post Operative)\",\"label\":\"Wound Infection (Post Operative)\"},{\"value\":\"Cholera\",\"label\":\"Cholera\"},{\"value\":\"Chronic Condition\",\"label\":\"Chronic Condition\"},{\"value\":\"Congenital Diseases\",\"label\":\"Congenital Diseases\"},{\"value\":\"Diphtheria\",\"label\":\"Diphtheria\"},{\"value\":\"Alcohol or other substance use disorder\",\"label\":\"Alcohol or other substance use disorder\"},{\"value\":\"Dementia or delirium\",\"label\":\"Dementia or delirium\"},{\"value\":\"Epilepsy or seizure\",\"label\":\"Epilepsy or seizure\"},{\"value\":\"Developmental disorder or intellectual disability\",\"label\":\"Developmental disorder or intellectual disability\"},{\"value\":\"Medically unexplained somatic complaint\",\"label\":\"Medically unexplained somatic complaint\"},{\"value\":\"Moderate to severe emotional disorder\",\"label\":\"Moderate to severe emotional disorder\"},{\"value\":\"Psychosis (including bipolar disorder)\",\"label\":\"Psychosis (including bipolar disorder)\"},{\"value\":\"Self-harm or suicidal thoughts/Suicide\",\"label\":\"Self-harm or suicidal thoughts/Suicide\"},{\"value\":\"Other psychological complaint\",\"label\":\"Other psychological complaint\"},{\"value\":\"Not Applicable\",\"label\":\"Not Applicable\"}],\"ncd\":[{\"value\":\"COPD\",\"label\":\"COPD\"},{\"value\":\"Asthma\",\"label\":\"Asthma\"},{\"value\":\"Diabetes (DM)\",\"label\":\"Diabetes (DM)\"},{\"value\":\"Hypertension (HTN)\",\"label\":\"Hypertension (HTN)\"},{\"value\":\"Cardiovascular Disease\",\"label\":\"Cardiovascular Disease\"},{\"value\":\"Not Applicable\",\"label\":\"Not Applicable\"}],\"yesno\":[{\"value\":\"Yes\",\"label\":\"Yes\"},{\"value\":\"No\",\"label\":\"No\"}],\"binary\":[{\"value\":\"1 Yes\",\"label\":\"1 Yes\"},{\"value\":\"0 No\",\"label\":\"0 No\"},{\"value\":\"NA\",\"label\":\"NA\"},{\"value\":\"NM\",\"label\":\"NM\"}],\"tobacco\":[{\"value\":\"Smoking\",\"label\":\"Smoking\"},{\"value\":\"Smokeless\",\"label\":\"Smokeless\"},{\"value\":\"No\",\"label\":\"No\"},{\"value\":\"Not Applicable\",\"label\":\"Not Applicable\"}],\"referral\":[{\"value\":\"Diagnostic Testing\",\"label\":\"Diagnostic Testing\"},{\"value\":\"Surgical Service\",\"label\":\"Surgical Service\"},{\"value\":\"Medical Service\",\"label\":\"Medical Service\"},{\"value\":\"N/A\",\"label\":\"N/A\"}],\"status\":[{\"value\":\"Red\",\"label\":\"Red · High priority\"},{\"value\":\"Yellow\",\"label\":\"Yellow · Medium priority\"},{\"value\":\"Green\",\"label\":\"Green · Low priority\"}],\"consultation\":[{\"value\":\"NC\",\"label\":\"New consultation (NC)\"},{\"value\":\"FC\",\"label\":\"Follow-up consultation (FC)\"}],\"community\":[{\"value\":\"RC\",\"label\":\"Rohingya community (RC)\"},{\"value\":\"HC\",\"label\":\"Host community (HC)\"}],\"clinician\":[{\"value\":\"Dr. Sadia Afsana Tahin\",\"label\":\"Dr. Sadia Afsana Tahin\"},{\"value\":\"Dr. Mamunur Rashid\",\"label\":\"Dr. Mamunur Rashid\"},{\"value\":\"Dr. Rashedul Islam\",\"label\":\"Dr. Rashedul Islam\"},{\"value\":\"Dr. Sadman Sifat\",\"label\":\"Dr. Sadman Sifat\"},{\"value\":\"Dr. Rozi Nahar\",\"label\":\"Dr. Rozi Nahar\"},{\"value\":\"Dr. Sonalika Mahmud\",\"label\":\"Dr. Sonalika Mahmud\"},{\"value\":\"Dr. Mumtahina Mumu\",\"label\":\"Dr. Mumtahina Mumu\"},{\"value\":\"Dr. Sagar Sharma\",\"label\":\"Dr. Sagar Sharma\"},{\"value\":\"Dr. Mahbuba Akter\",\"label\":\"Dr. Mahbuba Akter\"},{\"value\":\"MA Fazlul Hoque\",\"label\":\"MA Fazlul Hoque\"},{\"value\":\"MA Noor Nobi\",\"label\":\"MA Noor Nobi\"},{\"value\":\"MA Riyanka Sarker\",\"label\":\"MA Riyanka Sarker\"},{\"value\":\"MA Salma Akter\",\"label\":\"MA Salma Akter\"},{\"value\":\"MA Shohel Rana\",\"label\":\"MA Shohel Rana\"},{\"value\":\"Nurse Jayson Baskey\",\"label\":\"Nurse Jayson Baskey\"},{\"value\":\"Dr. Russel Uddin\",\"label\":\"Dr. Russel Uddin\"},{\"value\":\"Nur. Tory Khatun\",\"label\":\"Nur. Tory Khatun\"},{\"value\":\"Nur. Tona Chakma\",\"label\":\"Nur. Tona Chakma\"},{\"value\":\"OT Inc. Md Akramuzzaman\",\"label\":\"OT Inc. Md Akramuzzaman\"},{\"value\":\"Nur. Noel Mandol\",\"label\":\"Nur. Noel Mandol\"},{\"value\":\"MA Abu Saleh\",\"label\":\"MA Abu Saleh\"},{\"value\":\"MA Nasir Uddin\",\"label\":\"MA Nasir Uddin\"},{\"value\":\"Nurse Tamil Hossain\",\"label\":\"Nurse Tamil Hossain\"},{\"value\":\"Dr. Bipasha Chambugong\",\"label\":\"Dr. Bipasha Chambugong\"},{\"value\":\"Dr. Md Rabiul Hasan Khandaker\",\"label\":\"Dr. Md Rabiul Hasan Khandaker\"},{\"value\":\"Dr. Laila Alam\",\"label\":\"Dr. Laila Alam\"},{\"value\":\"Dr. Rehena Sultana Keya\",\"label\":\"Dr. Rehena Sultana Keya\"},{\"value\":\"Dr. Namira Rahman\",\"label\":\"Dr. Namira Rahman\"},{\"value\":\"MA Naeem Ahmed\",\"label\":\"MA Naeem Ahmed\"},{\"value\":\"Dr. Fatema Binte Maksud\",\"label\":\"Dr. Fatema Binte Maksud\"},{\"value\":\"Dr. Fatema Rahman\",\"label\":\"Dr. Fatema Rahman\"},{\"value\":\"Dr. Tahmina Akter\",\"label\":\"Dr. Tahmina Akter\"},{\"value\":\"Dr. Sumaiya Zinnat Prova\",\"label\":\"Dr. Sumaiya Zinnat Prova\"},{\"value\":\"Dr. Mehedi Hasan\",\"label\":\"Dr. Mehedi Hasan\"},{\"value\":\"Dr. Nafiul Alam\",\"label\":\"Dr. Nafiul Alam\"},{\"value\":\"Dr. Shohag\",\"label\":\"Dr. Shohag\"},{\"value\":\"Dr. Abu Mahmud Rayhan\",\"label\":\"Dr. Abu Mahmud Rayhan\"},{\"value\":\"Dr. Ohidul Islam\",\"label\":\"Dr. Ohidul Islam\"},{\"value\":\"Dr. Raihan Zannat\",\"label\":\"Dr. Raihan Zannat\"},{\"value\":\"Dr. Priunka Dutta\",\"label\":\"Dr. Priunka Dutta\"},{\"value\":\"Dr. Debasree Das\",\"label\":\"Dr. Debasree Das\"},{\"value\":\"Dr. Md Tajwar Rahman Khan\",\"label\":\"Dr. Md Tajwar Rahman Khan\"},{\"value\":\"MA Joyonto Biswas\",\"label\":\"MA Joyonto Biswas\"}],\"registrar\":[{\"value\":\"Biswajit Chandra Paul\",\"label\":\"Biswajit Chandra Paul\"},{\"value\":\"Harun Rashid\",\"label\":\"Harun Rashid\"},{\"value\":\"Hridoy Karmakar\",\"label\":\"Hridoy Karmakar\"},{\"value\":\"Omme Sufina\",\"label\":\"Omme Sufina\"},{\"value\":\"Raihan Riaz\",\"label\":\"Raihan Riaz\"},{\"value\":\"Saiful Islam\",\"label\":\"Saiful Islam\"},{\"value\":\"Shah Imran Nayem\",\"label\":\"Shah Imran Nayem\"},{\"value\":\"Tonmoy Dey\",\"label\":\"Tonmoy Dey\"},{\"value\":\"Var Mawi Kim\",\"label\":\"Var Mawi Kim\"},{\"value\":\"Younus Arfat\",\"label\":\"Younus Arfat\"},{\"value\":\"Zamal Uddin Babul\",\"label\":\"Zamal Uddin Babul\"}],\"cvdChoice\":[{\"value\":\"Yes\",\"label\":\"Yes\"},{\"value\":\"Not Applicable\",\"label\":\"Not Applicable\"}]}};",
   "",
   "function fieldsFor(register) {",
   "  return register.groups.flatMap(group => group.fields);",
+  "}",
+  "",
+  "function validDate(value) {",
+  "  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;",
+  "  const date = new Date(value + 'T00:00:00Z');",
+  "  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;",
+  "}",
+  "",
+  "function ageFromBirth(dob, today, unit) {",
+  "  const [year, month, day] = today.split('-').map(Number);",
+  "  const [birthYear, birthMonth, birthDay] = dob.split('-').map(Number);",
+  "  const months = (year - birthYear) * 12 + month - birthMonth;",
+  "  const age = unit === 'years' ? Math.floor(months / 12) : months;",
+  "  const matchingMonth = unit === 'months' || month === birthMonth;",
+  "  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();",
+  "  return String(age - (matchingMonth && day < Math.min(birthDay, daysInMonth) ? 1 : 0));",
+  "}",
+  "",
+  "function birthFromAge(age, today, unit) {",
+  "  const [year, month, day] = today.split('-').map(Number);",
+  "  const target = new Date(Date.UTC(year, month - 1 - Number(age) * (unit === 'years' ? 12 : 1), 1));",
+  "  const monthEnd = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();",
+  "  target.setUTCDate(Math.min(day, monthEnd));",
+  "  return target.toISOString().slice(0, 10);",
+  "}",
+  "",
+  "function patientIdValid(value) {",
+  "  return typeof value === 'string' && /^PHD-[A-F0-9]{32}$/.test(value);",
   "}",
   "",
   "function checkRecord(register, input, today) {",
@@ -1486,8 +1574,17 @@ const dataverseHtml = [
   "  if (!input || typeof input !== 'object' || Array.isArray(input)) {",
   "    return { values, errors: { record: 'Enter a valid record.' }, warnings };",
   "  }",
+  "  const unit = input[register.ageField + 'unit'];",
+  "  const suppliedDob = input.dobMode === 'age' ? '' : input.dob;",
+  "  const validDob = validDate(suppliedDob) && suppliedDob <= today;",
+  "  if (validDob && ['years', 'months'].includes(unit)) {",
+  "    input = { ...input, [register.ageField]: ageFromBirth(suppliedDob, today, unit) };",
+  "  } else if (input.dobMode === 'age') {",
+  "    input = { ...input, dob: '' };",
+  "  }",
   "  for (const field of fieldsFor(register)) {",
-  "    if (field.type === 'calculated') continue;",
+  "    if (['calculated', 'serial'].includes(field.type)) continue;",
+  "    if (field.when && input[field.when] !== 'Yes') continue;",
   "    const raw = input[field.id] ?? '';",
   "    if (typeof raw !== 'string') {",
   "      errors[field.id] = 'Enter a valid value.';",
@@ -1496,18 +1593,20 @@ const dataverseHtml = [
   "    const value = raw.trim();",
   "    values[field.id] = value;",
   "    if (!value) {",
-  "      if (field.required) errors[field.id] = 'This field is required.';",
+  "      if (field.required || field.when) errors[field.id] = 'This field is required.';",
   "      continue;",
   "    }",
   "    if (value.length > (field.type === 'textarea' ? 2000 : 250)) {",
   "      errors[field.id] = 'This entry is too long.';",
+  "    } else if (field.type === 'patientId') {",
+  "      values[field.id] = value.toUpperCase();",
+  "      if (!patientIdValid(values[field.id])) errors[field.id] = 'Enter a valid Dataverse Patient ID.';",
   "    } else if (field.type === 'select' && !schema.options[field.options].some(option => option.value === value)) {",
   "      errors[field.id] = 'Choose an option from the list.';",
   "    } else if (field.type === 'number' || field.type === 'age') {",
   "      const number = Number(value);",
-  "      const unit = input[field.id + 'unit'];",
   "      const max = field.type === 'age' && unit === 'months' ? 125 * 12 : field.max;",
-  "      if (!/^\\d+(\\.\\d+)?$/.test(value) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {",
+  "      if (!/^\\d+(\\.\\d+)?$/.test(value) || (field.type === 'age' && !Number.isInteger(number)) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {",
   "        errors[field.id] = max === undefined ? 'Enter a valid non-negative number.' : 'Enter a number between ' + field.min + ' and ' + max + '.';",
   "      } else if (field.type === 'age' && !['years', 'months'].includes(unit)) {",
   "        errors[field.id] = 'Select years or months.';",
@@ -1515,8 +1614,7 @@ const dataverseHtml = [
   "        values[field.id] = field.type === 'age' ? number + ' ' + unit : number;",
   "      }",
   "    } else if (field.type === 'date') {",
-  "      const parsed = new Date(value + 'T00:00:00Z');",
-  "      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {",
+  "      if (!validDate(value)) {",
   "        errors[field.id] = 'Enter a valid date.';",
   "      } else if (field.past && value > today) {",
   "        errors[field.id] = 'This date cannot be in the future.';",
@@ -1524,6 +1622,17 @@ const dataverseHtml = [
   "    } else if (field.type === 'time' && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) {",
   "      errors[field.id] = 'Enter a valid time.';",
   "    }",
+  "  }",
+  "  const age = String(input[register.ageField] ?? '').trim();",
+  "  if (!validDob && values[register.ageField] && !errors[register.ageField] && !errors.dob) {",
+  "    values.dob = birthFromAge(age, today, unit);",
+  "    values.dobSource = 'Estimated from age';",
+  "  } else if (validDob) {",
+  "    values.dobSource = 'Reported';",
+  "  }",
+  "  const consultation = fieldsFor(register).find(field => field.options === 'consultation');",
+  "  if (consultation && values[consultation.id] === 'FC' && !values.patientId) {",
+  "    errors.patientId = 'Enter the Patient ID from an earlier visit for this follow-up.';",
   "  }",
   "  if (['OPD', 'NCD'].includes(register.tab)) {",
   "    if (values.c13 === 'Yes' && (!values.c14 || values.c14 === 'Not applicable')) {",
@@ -1588,6 +1697,12 @@ const dataverseHtml = [
   "let active;",
   "let requestId;",
   "let saving = false;",
+  "let submitted = false;",
+  "let dobMode = 'age';",
+  "let draftKey;",
+  "let draftWrites = Promise.resolve();",
+  "let restoringDraft = false;",
+  "let patientSearch = '';",
   "let expiresTimer;",
   "let recordsCursor;",
   "let recordsRequest;",
@@ -1616,7 +1731,7 @@ const dataverseHtml = [
   "",
   "function renderField(field) {",
   "  const wrapper = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));",
-  "  const label = node('label', field.label + (field.required ? ' *' : ''));",
+  "  const label = node('label', (field.displayLabel || field.label) + (field.required ? ' *' : ''));",
   "  label.htmlFor = field.id;",
   "  wrapper.append(label);",
   "  const select = field.type === 'select';",
@@ -1629,6 +1744,11 @@ const dataverseHtml = [
   "    control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';",
   "    if (['age', 'number'].includes(field.type)) control.inputMode = 'decimal';",
   "    control.maxLength = 250;",
+  "    if (field.type === 'serial') {",
+  "      control.readOnly = true;",
+  "      control.placeholder = 'Assigned on submission';",
+  "    }",
+  "    if (field.type === 'patientId') control.placeholder = 'Enter an existing ID or leave blank for a new patient';",
   "    if (field.type === 'calculated') {",
   "      control.readOnly = true;",
   "      control.placeholder = 'Calculated from weight and height';",
@@ -1648,17 +1768,101 @@ const dataverseHtml = [
   "  }",
   "  const error = node('small');",
   "  error.id = 'error-' + field.id;",
+  "  if (field.id === 'dob') {",
+  "    const hint = node('small');",
+  "    hint.id = 'dob-hint';",
+  "    wrapper.append(hint);",
+  "  }",
   "  wrapper.append(error);",
   "  return wrapper;",
   "}",
   "",
-  "function renderRegister(register, clear = true) {",
+  "const draftPrefix = 'phd-draft-v1:';",
+  "const encoder = new TextEncoder();",
+  "",
+  "function bytesToText(bytes) {",
+  "  return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));",
+  "}",
+  "",
+  "function textToBytes(value) {",
+  "  return Uint8Array.from(atob(value), character => character.charCodeAt(0));",
+  "}",
+  "",
+  "async function unlockDrafts(userId, password) {",
+  "  const storageKey = draftPrefix + 'salt:' + userId;",
+  "  let salt = localStorage.getItem(storageKey);",
+  "  if (!salt) {",
+  "    salt = bytesToText(crypto.getRandomValues(new Uint8Array(16)));",
+  "    localStorage.setItem(storageKey, salt);",
+  "  }",
+  "  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);",
+  "  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: textToBytes(salt), iterations: 600000, hash: 'SHA-256' },",
+  "    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);",
+  "}",
+  "",
+  "function draftLocation() {",
+  "  return draftPrefix + operator.userId + ':' + active.tab;",
+  "}",
+  "",
+  "function persistDraft(data) {",
+  "  if (!draftKey || !operator || submitted || restoringDraft) return;",
+  "  const key = draftKey;",
+  "  const location = draftLocation();",
+  "  const payload = JSON.stringify({ data, requestId, dobMode });",
+  "  draftWrites = draftWrites.then(async () => {",
+  "    const iv = crypto.getRandomValues(new Uint8Array(12));",
+  "    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));",
+  "    localStorage.setItem(location, JSON.stringify({ iv: bytesToText(iv), data: bytesToText(new Uint8Array(encrypted)) }));",
+  "  }).catch(() => {",
+  "    if (operator && draftLocation() === location) byId('draft-status').textContent = 'Draft could not be saved in this browser.';",
+  "  });",
+  "}",
+  "",
+  "function removeDraft(location) {",
+  "  draftWrites = draftWrites.then(() => localStorage.removeItem(location)).catch(() => {});",
+  "  return draftWrites;",
+  "}",
+  "",
+  "async function restoreDraft() {",
+  "  if (!draftKey) return;",
+  "  const location = draftLocation();",
+  "  const session = operator;",
+  "  const marker = requestId;",
+  "  restoringDraft = true;",
+  "  try {",
+  "    await draftWrites;",
+  "    if (session !== operator || marker !== requestId) return;",
+  "    const raw = localStorage.getItem(location);",
+  "    if (!raw) return;",
+  "    const saved = JSON.parse(raw);",
+  "    const bytes = await crypto.subtle.decrypt({",
+  "      name: 'AES-GCM', iv: textToBytes(saved.iv), additionalData: encoder.encode(location)",
+  "    }, draftKey, textToBytes(saved.data));",
+  "    if (session !== operator || marker !== requestId) return;",
+  "    const draft = JSON.parse(new TextDecoder().decode(bytes));",
+  "    for (const [name, value] of Object.entries(draft.data)) {",
+  "      const control = form.elements.namedItem(name);",
+  "      if (control && !control.readOnly && typeof value === 'string') control.value = value;",
+  "    }",
+  "    requestId = draft.requestId;",
+  "    dobMode = draft.dobMode === 'reported' ? 'reported' : 'age';",
+  "    byId('draft-status').textContent = 'Draft restored from this browser.';",
+  "  } catch {",
+  "    if (session === operator && marker === requestId) byId('draft-status').textContent = 'This browser draft could not be restored.';",
+  "  } finally {",
+  "    restoringDraft = false;",
+  "  }",
+  "}",
+  "",
+  "async function renderRegister(register, restore = true) {",
   "  const permission = operator?.permissions[register.tab];",
-  "  if (saving || !permission || (!permission.write && permission.read === 'none')) return;",
-  "  if (clear && active && Object.values(readForm()).some(Boolean) &&",
-  "      !window.confirm('Discard the unsaved entries and open this register?')) return;",
+  "  if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;",
   "  active = register;",
   "  requestId = crypto.randomUUID();",
+  "  submitted = false;",
+  "  dobMode = 'age';",
+  "  byId('save').disabled = false;",
+  "  byId('draft-status').textContent = draftKey ? 'Drafts are saved in this browser.' : 'Browser draft storage is unavailable.';",
   "  touched.clear();",
   "  byId('form-title').textContent = register.title;",
   "  byId('form-description').textContent = register.description;",
@@ -1686,13 +1890,18 @@ const dataverseHtml = [
   "    panel.append(grid);",
   "    return panel;",
   "  }));",
+  "  const session = operator;",
+  "  if (restore) await restoreDraft();",
+  "  if (session !== operator) return;",
   "  refresh();",
   "  show('workspace');",
   "}",
   "",
   "function readForm() {",
   "  const data = Object.fromEntries(new FormData(form));",
-  "  return Object.fromEntries(Object.entries(data).filter(([key]) => !key.endsWith('unit') || data[key.slice(0, -4)]));",
+  "  delete data.c1;",
+  "  if (dobMode === 'age') delete data.dob;",
+  "  return { ...data, dobMode };",
   "}",
   "",
   "function displayErrors(errors, all) {",
@@ -1705,14 +1914,26 @@ const dataverseHtml = [
   "",
   "function refresh(all = false) {",
   "  const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Dhaka' }).format(new Date());",
+  "  for (const field of fieldsFor(active)) {",
+  "    if (!field.when) continue;",
+  "    const control = byId(field.id);",
+  "    control.disabled = byId(field.when).value !== 'Yes';",
+  "    control.closest('.field').hidden = control.disabled;",
+  "  }",
   "  const data = readForm();",
   "  const result = checkRecord(active, data, today);",
   "  const required = fieldsFor(active).filter(field => field.required);",
-  "  const completed = required.filter(field => data[field.id] && !result.errors[field.id]).length;",
+  "  const completed = required.filter(field => result.values[field.id] && !result.errors[field.id]).length;",
   "  const count = Object.keys(result.errors).length;",
   "  byId('progress').textContent = completed + ' of ' + required.length + ' required fields complete';",
   "  byId('quality-status').textContent = count ? count + ' field' + (count === 1 ? ' needs' : 's need') + ' attention.' : 'Required checks passed.';",
   "  byId('warnings').replaceChildren(...result.warnings.map(warning => node('li', warning)));",
+  "  const age = byId(active.ageField);",
+  "  age.readOnly = dobMode === 'reported';",
+  "  if (age.readOnly) age.value = String(result.values[active.ageField] ?? '').split(' ')[0];",
+  "  if (dobMode === 'age') byId('dob').value = result.values.dob || '';",
+  "  byId('dob-hint').textContent = result.values.dobSource === 'Estimated from age' ?",
+  "    'Estimated from entered age. Replace it with the actual date if known.' : '';",
   "  if (active.tab === 'NCD') byId('c45').value = result.values.c45 ?? '';",
   "  displayErrors(result.errors, all);",
   "  return result;",
@@ -1735,18 +1956,28 @@ const dataverseHtml = [
   "});",
   "",
   "form.addEventListener('input', event => {",
-  "  touched.add(event.target.name.replace(/unit$/, ''));",
+  "  if (saving || submitted || restoringDraft) return;",
+  "  const name = event.target.name;",
+  "  if (name === 'dob') dobMode = event.target.value ? 'reported' : 'age';",
+  "  touched.add(name.replace(/unit$/, ''));",
   "  byId('save-status').textContent = '';",
   "  refresh();",
+  "  persistDraft(readForm());",
   "});",
   "",
-  "byId('clear').addEventListener('click', () => {",
-  "  if (!saving && (!Object.values(readForm()).some(Boolean) || window.confirm('Clear the current form?'))) renderRegister(active, false);",
+  "byId('clear').addEventListener('click', async () => {",
+  "  if (saving || restoringDraft || !operator || !active) return;",
+  "  if (!submitted && Object.entries(readForm()).some(([name, value]) => name !== 'dobMode' && !name.endsWith('unit') && value) &&",
+  "      !window.confirm('Clear the current form and its saved draft?')) return;",
+  "  const register = active;",
+  "  const session = operator;",
+  "  await removeDraft(draftLocation());",
+  "  if (session === operator && register === active) renderRegister(register, false);",
   "});",
   "",
   "form.addEventListener('submit', event => {",
   "  event.preventDefault();",
-  "  if (saving) return;",
+  "  if (saving || submitted || restoringDraft) return;",
   "  const result = refresh(true);",
   "  const firstError = Object.keys(result.errors)[0];",
   "  if (firstError) {",
@@ -1755,6 +1986,9 @@ const dataverseHtml = [
   "  }",
   "  if (!operator?.permissions[active.tab]?.write) return;",
   "  const session = operator;",
+  "  const data = readForm();",
+  "  const location = draftLocation();",
+  "  persistDraft(data);",
   "  saving = true;",
   "  form.querySelectorAll('fieldset, button').forEach(control => control.disabled = true);",
   "  byId('save-status').textContent = 'Saving…';",
@@ -1762,7 +1996,6 @@ const dataverseHtml = [
   "    saving = false;",
   "    form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);",
   "  };",
-  "  const data = Object.fromEntries([...form.querySelectorAll('input, textarea, select')].map(control => [control.name, control.value]));",
   "  callBackend('saveRecord', session.token, active.tab, data, requestId).then(response => {",
   "    if (operator !== session) return;",
   "    complete();",
@@ -1772,8 +2005,18 @@ const dataverseHtml = [
   "      byId('save-status').textContent = 'Review the highlighted fields.';",
   "      return;",
   "    }",
-  "    renderRegister(active, false);",
-  "    byId('save-status').textContent = 'Record saved. Receipt ' + response.id;",
+  "    if (response.ok !== true || !response.patientId || !response.serial) throw new Error('Unconfirmed submission.');",
+  "    submitted = true;",
+  "    removeDraft(location);",
+  "    byId('c1').value = response.serial;",
+  "    byId('patientId').value = response.patientId;",
+  "    form.querySelectorAll('fieldset').forEach(fieldset => fieldset.disabled = true);",
+  "    byId('save').disabled = true;",
+  "    byId('save-status').textContent = 'Submitted successfully. Select Clear Form to start a new record.';",
+  "    byId('submission-id').textContent = response.patientId;",
+  "    byId('submission-serial').textContent = response.serial;",
+  "    byId('submission-receipt').textContent = response.id;",
+  "    byId('submission-dialog').showModal();",
   "  }).catch(error => {",
   "    if (operator !== session) return;",
   "    complete();",
@@ -1823,10 +2066,13 @@ const dataverseHtml = [
   "function endSession(message) {",
   "  const token = operator?.token;",
   "  operator = null;",
+  "  draftKey = null;",
   "  active = null;",
   "  saving = false;",
   "  clearTimeout(expiresTimer);",
   "  byId('record-dialog').close();",
+  "  byId('submission-dialog').close();",
+  "  for (const id of ['submission-id', 'submission-serial', 'submission-receipt']) byId(id).textContent = '';",
   "  byId('form-fields').replaceChildren();",
   "  byId('records-list').replaceChildren();",
   "  byId('cards').replaceChildren();",
@@ -1846,7 +2092,7 @@ const dataverseHtml = [
   "if (!signInReady && deploymentUrl) {",
   "  byId('login-status').textContent = 'Connecting to staff sign-in…';",
   "  callBackend('status').then(status => {",
-  "    if (status?.version !== 1) throw new Error('Backend update required.');",
+  "    if (status?.version !== 2) throw new Error('Backend update required.');",
   "    signInReady = true;",
   "    byId('login-form').hidden = false;",
   "    byId('login-status').textContent = '';",
@@ -1867,13 +2113,16 @@ const dataverseHtml = [
   "  byId('password').value = '';",
   "  byId('login').disabled = true;",
   "  byId('login-status').textContent = 'Signing in…';",
-  "  callBackend('login', userId, password).then(session => {",
-  "    byId('login').disabled = false;",
+  "  callBackend('login', userId, password).then(async session => {",
   "    if (!session) {",
+  "      byId('login').disabled = false;",
   "      byId('login-status').textContent = 'Sign-in failed. Check your User ID and password or try again later.';",
   "      byId('password').focus();",
   "      return;",
   "    }",
+  "    try { draftKey = await unlockDrafts(session.userId, password); }",
+  "    catch { draftKey = null; }",
+  "    byId('login').disabled = false;",
   "    operator = session;",
   "    expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));",
   "    byId('login-form').hidden = true;",
@@ -1911,6 +2160,8 @@ const dataverseHtml = [
   "  const dialog = byId('record-dialog');",
   "  if (dialog.open) return;",
   "  byId('records-title').textContent = active.title + ' records';",
+  "  byId('patient-search').value = '';",
+  "  patientSearch = '';",
   "  dialog.showModal();",
   "  byId('load-records').click();",
   "}",
@@ -1926,6 +2177,22 @@ const dataverseHtml = [
   "  byId('load-records').textContent = 'Load records';",
   "});",
   "",
+  "byId('patient-search-form').addEventListener('submit', event => {",
+  "  event.preventDefault();",
+  "  const field = byId('patient-search');",
+  "  const value = field.value.trim().toUpperCase();",
+  "  if (value && !patientIdValid(value)) {",
+  "    byId('records-status').textContent = 'Enter a complete Dataverse Patient ID.';",
+  "    field.focus();",
+  "    return;",
+  "  }",
+  "  patientSearch = value;",
+  "  recordsCursor = null;",
+  "  byId('records-list').replaceChildren();",
+  "  byId('load-records').disabled = false;",
+  "  byId('load-records').click();",
+  "});",
+  "",
   "byId('load-records').addEventListener('click', () => {",
   "  const session = operator;",
   "  const register = active;",
@@ -1935,18 +2202,23 @@ const dataverseHtml = [
   "  recordsRequest = request;",
   "  button.disabled = true;",
   "  byId('records-status').textContent = 'Loading…';",
-  "  callBackend('listRecords', session.token, register.tab, recordsCursor).then(page => {",
+  "  const query = patientSearch",
+  "    ? callBackend('findPatientRecords', session.token, patientSearch, recordsCursor)",
+  "    : callBackend('listRecords', session.token, register.tab, recordsCursor);",
+  "  query.then(page => {",
   "    if (operator !== session || request !== recordsRequest) return;",
-  "    const fields = fieldsFor(register);",
   "    for (const record of page.records) {",
+  "      const source = schema.registers.find(item => item.tab === record.tab) || register;",
+  "      const fields = fieldsFor(source);",
   "      const details = node('details');",
-  "      details.append(node('summary', 'Register serial ' + record.values[0] + ' · ' + record.submitted));",
+  "      details.append(node('summary', source.tab + ' · Register serial ' + record.values.c1 + ' · ' + record.submitted));",
   "      const list = node('dl');",
   "      list.append(node('dt', 'Submitted by'), node('dd', record.operator));",
   "      if (record.flags) list.append(node('dt', 'DQA flags'), node('dd', record.flags));",
-  "      fields.forEach((field, index) => {",
-  "        if (record.values[index]) list.append(node('dt', field.label), node('dd', record.values[index]));",
+  "      fields.forEach(field => {",
+  "        if (record.values[field.id]) list.append(node('dt', field.displayLabel || field.label), node('dd', record.values[field.id]));",
   "      });",
+  "      if (record.values.dobSource) list.append(node('dt', 'Date of birth source'), node('dd', record.values.dobSource));",
   "      details.append(list);",
   "      byId('records-list').append(details);",
   "    }",
@@ -1994,11 +2266,12 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 1 }; break;
+      case 'status': data = { version: 2 }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
+      case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2]); break;
       default: throw new Error('Invalid request.');
     }
     result = { ok: true, data };
@@ -2019,47 +2292,86 @@ function saveRecord(token, tab, input, requestId) {
   const result = checkRecord(register, input, today);
   if (Object.keys(result.errors).length) return { errors: result.errors };
   const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
-  const fields = fieldsFor(register);
+  const fields = sheetFields_(register);
   const headers = headers_(register);
-  const serialKey = result.values.c1.toLowerCase();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const sheet = workbook.getSheetByName(tab) || workbook.insertSheet(tab);
-    if (!sheet.getLastRow()) {
-      const missingColumns = headers.length - sheet.getMaxColumns();
-      if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
-      sheet.setFrozenRows(1);
+    const isEmpty = !sheet.getLastRow();
+    const existingColumns = sheet.getLastColumn();
+    if (isEmpty) sheet.setFrozenRows(1);
+    else verifyHeaders_(sheet, headers, register);
+    const missingColumns = headers.length - sheet.getMaxColumns();
+    if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
+    if (existingColumns < headers.length) {
+      const newHeaders = headers.slice(existingColumns);
+      sheet.getRange(1, existingColumns + 1, 1, newHeaders.length).setValues([newHeaders]).setFontWeight('bold');
     }
-    verifyHeaders_(sheet, headers);
     const count = sheet.getLastRow() - 1;
     if (count > 0) {
-      const match = (column, value) => sheet.getRange(2, column, count, 1)
-        .createTextFinder(value).matchCase(true).matchEntireCell(true).findNext();
-      const prior = match(1, requestId);
-      if (prior && sheet.getRange(prior.getRow(), 3).getValue() === operator.userId) return { ok: true, id: requestId };
-      if (prior || match(5, serialKey)) return { errors: { c1: 'This serial number already exists in this register.' } };
+      const prior = sheet.getRange(2, 1, count, 1).createTextFinder(requestId)
+        .matchCase(true).matchEntireCell(true).findNext();
+      if (prior) {
+        const row = sheet.getRange(prior.getRow(), 1, 1, headers.length).getValues()[0];
+        if (row[2] !== operator.userId) throw new Error('Invalid submission ID.');
+        return { ok: true, id: requestId, serial: row[5], patientId: row[headers.indexOf('Patient ID')] };
+      }
     }
+    const suppliedId = result.values.patientId;
+    if (suppliedId && !schema.registers.some(item => {
+      const existing = workbook.getSheetByName(item.tab);
+      return existing && patientRows_(existing, item, suppliedId).length > 0;
+    })) return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
+
+    const patientId = suppliedId || 'PHD-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+    const previous = count ? sheet.getRange(2, 6, count, 1).getValues() : [];
+    const highest = previous.reduce((max, [value]) =>
+      Number.isSafeInteger(Number(value)) ? Math.max(max, Number(value)) : max, 0);
+    const serial = highest + 1;
+    if (!Number.isSafeInteger(serial)) throw new Error('Register serial limit reached.');
+    Object.assign(result.values, { c1: serial, patientId });
     const cell = value => typeof value === 'string' && value !== '' ? "'" + value : (value ?? '');
-    sheet.appendRow([requestId, new Date(), operator.userId, cell(result.warnings.join(' | ')), cell(serialKey),
+    sheet.appendRow([requestId, new Date(), operator.userId, cell(result.warnings.join(' | ')), String(serial),
       ...fields.map(field => cell(result.values[field.id]))]);
     SpreadsheetApp.flush();
-    return { ok: true, id: requestId };
+    return { ok: true, id: requestId, serial, patientId };
   } finally {
     lock.releaseLock();
   }
 }
 
-function headers_(register) {
-  return ['Submission ID', 'Submitted at', 'Submitted by', 'DQA flags', 'Serial key', ...fieldsFor(register).map(field => field.label)];
+function sheetFields_(register) {
+  const fields = fieldsFor(register);
+  const original = fields.filter(field => /^c\d+$/.test(field.id));
+  const added = fields.filter(field => !/^c\d+$/.test(field.id));
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }];
 }
 
-function verifyHeaders_(sheet, headers) {
-  const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
-  if (actual.some((header, index) => header !== headers[index])) {
+function headers_(register) {
+  return ['Submission ID', 'Submitted at', 'Submitted by', 'DQA flags', 'Serial key', ...sheetFields_(register).map(field => field.label)];
+}
+
+function verifyHeaders_(sheet, headers, register) {
+  const last = sheet.getLastColumn();
+  const actual = sheet.getRange(1, 1, 1, Math.min(last, headers.length)).getValues()[0];
+  const originalLength = 5 + fieldsFor(register).filter(field => /^c\d+$/.test(field.id)).length;
+  if (actual.length < originalLength || actual.some((header, index) => header !== headers[index])) {
     throw new Error('This tab has unexpected headers. Contact your PHD administrator.');
   }
+}
+
+function patientRows_(sheet, register, patientId) {
+  const column = headers_(register).indexOf('Patient ID') + 1;
+  if (sheet.getLastColumn() < column || sheet.getLastRow() < 2) return [];
+  if (sheet.getRange(1, column).getValue() !== 'Patient ID') return [];
+  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1).createTextFinder(patientId)
+    .matchCase(true).matchEntireCell(true).findAll().map(cell => cell.getRow());
+}
+
+function recordFromRow_(register, row) {
+  const payload = Object.fromEntries(sheetFields_(register).map((field, index) => [field.id, row[index + 5] || '']));
+  return { tab: register.tab, receipt: row[0], submitted: row[1], operator: row[2], flags: row[3], values: payload };
 }
 
 function listRecords(token, tab, cursor) {
@@ -2068,12 +2380,41 @@ function listRecords(token, tab, cursor) {
   const sheet = SpreadsheetApp.openById(operator.spreadsheetId).getSheetByName(tab);
   if (!sheet || sheet.getLastRow() < 2) return { records: [], next: null };
   const headers = headers_(register);
-  verifyHeaders_(sheet, headers);
+  verifyHeaders_(sheet, headers, register);
   if (cursor !== null && (!Number.isSafeInteger(cursor) || cursor < 2)) throw new Error('Invalid page.');
   const end = Math.min(cursor ?? sheet.getLastRow(), sheet.getLastRow());
   const begin = Math.max(2, end - 49);
-  const records = sheet.getRange(begin, 1, end - begin + 1, headers.length).getDisplayValues()
+  const records = sheet.getRange(begin, 1, end - begin + 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()
     .reverse().filter(row => row[0] && (operator.readScope === 'all' || row[2] === operator.userId))
-    .map(row => ({ receipt: row[0], submitted: row[1], operator: row[2], flags: row[3], values: row.slice(5) }));
+    .map(row => recordFromRow_(register, row));
   return { records, next: begin > 2 ? begin - 1 : null };
+}
+
+// Search every register the signed-in reviewer may read, without returning other patients' rows.
+function findPatientRecords(token, patientId, cursor) {
+  if (!patientIdValid(patientId)) throw new Error('Invalid Patient ID.');
+  if (cursor !== null && (!Number.isSafeInteger(cursor?.index) || cursor.index < 0 ||
+      !Number.isSafeInteger(cursor.row) || cursor.row < 2)) throw new Error('Invalid page.');
+  const operator = operator_(token, null, 'search');
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const records = [];
+  for (let index = cursor?.index ?? 0; index < schema.registers.length; index++) {
+    const register = schema.registers[index];
+    const rule = operator.permissions[register.tab];
+    if (!rule || rule.read === 'none') continue;
+    const sheet = workbook.getSheetByName(register.tab);
+    if (!sheet) continue;
+    const rows = patientRows_(sheet, register, patientId)
+      .filter(row => index !== cursor?.index || row <= cursor.row).sort((a, b) => b - a);
+    if (!rows.length) continue;
+    const headers = headers_(register);
+    verifyHeaders_(sheet, headers, register);
+    for (const rowNumber of rows) {
+      const row = sheet.getRange(rowNumber, 1, 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()[0];
+      if (!row[0] || (rule.read === 'own' && row[2] !== operator.userId)) continue;
+      if (records.length === 50) return { records, next: { index, row: rowNumber } };
+      records.push(recordFromRow_(register, row));
+    }
+  }
+  return { records, next: null };
 }

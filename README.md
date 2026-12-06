@@ -66,6 +66,14 @@ Replace the project's `Code.gs` with the current generated file and save. Go to 
 
 - The forms map 191 workbook columns. Age includes explicit years/months when the source allows both. Blank fields remain blank and no historical rows are imported.
 - Required identification fields, allowable codes, date and time format, percentage bounds, disability consistency, and Hepatitis C milestone order are checked on both client and server. NCD BMI is calculated from weight and height when both are positive.
-- The app flags repeated disease codes and missing under-five OPD weight for review. These flags accompany each saved row. Time, authorized submitter and receipt ID are saved with the record. Serial numbers must be unique within each register tab. The script lock serializes writes and a stable receipt ID makes retries safe if a response is lost.
+- The app flags repeated disease codes and missing under-five OPD weight for review. These flags accompany each saved row. Time, authorized submitter and receipt ID are saved with the record. Serial numbers are assigned on the server per register tab. The script lock serializes writes and a stable receipt ID makes retries safe if a response is lost.
 - The Guide prose uses RH in one place and RC in its lookup column. The app uses the lookup value RC. Diagnoses and vital measurements are recorded as submitted. Review data validation with PHD register owners before using the workspace for clinical records.
 - The repository landing page uses a typeset rendition of the PHD mark supplied in the conversation. It can be replaced with the approved image asset in `src/Index.html`.
+
+
+## Patient IDs, age, and drafts
+
+- Leave **Patient ID** blank for a new patient. The submission receipt displays the generated ID. Reuse it on later visits, including in other registers. Reviewers can search the ID across registers they may read. Visits already in Sheets stay intact and are searchable by patient ID once one is assigned to them.
+- Enter a reported date of birth to calculate completed years or months as of today in Dhaka. When entering a whole-number age instead, the app estimates the birth date and marks it as estimated in Sheets.
+- Incomplete forms are encrypted using the staff password and saved by user and register in the current browser. Use the same browser and password to resume. Clearing browser storage or changing the password affects access to those drafts. A successful submission removes the draft. Select **Clear Form** to start another record.
+- Existing register headers stay in their original order. The server appends new columns when a register next receives a submission. The updated website requires API version 2. Update the existing Apps Script deployment using the generated `apps-script/Code.gs`.

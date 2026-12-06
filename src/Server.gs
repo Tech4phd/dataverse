@@ -12,11 +12,12 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 1 }; break;
+      case 'status': data = { version: 2 }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
+      case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2]); break;
       default: throw new Error('Invalid request.');
     }
     result = { ok: true, data };
@@ -37,47 +38,86 @@ function saveRecord(token, tab, input, requestId) {
   const result = checkRecord(register, input, today);
   if (Object.keys(result.errors).length) return { errors: result.errors };
   const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
-  const fields = fieldsFor(register);
+  const fields = sheetFields_(register);
   const headers = headers_(register);
-  const serialKey = result.values.c1.toLowerCase();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const sheet = workbook.getSheetByName(tab) || workbook.insertSheet(tab);
-    if (!sheet.getLastRow()) {
-      const missingColumns = headers.length - sheet.getMaxColumns();
-      if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
-      sheet.setFrozenRows(1);
+    const isEmpty = !sheet.getLastRow();
+    const existingColumns = sheet.getLastColumn();
+    if (isEmpty) sheet.setFrozenRows(1);
+    else verifyHeaders_(sheet, headers, register);
+    const missingColumns = headers.length - sheet.getMaxColumns();
+    if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
+    if (existingColumns < headers.length) {
+      const newHeaders = headers.slice(existingColumns);
+      sheet.getRange(1, existingColumns + 1, 1, newHeaders.length).setValues([newHeaders]).setFontWeight('bold');
     }
-    verifyHeaders_(sheet, headers);
     const count = sheet.getLastRow() - 1;
     if (count > 0) {
-      const match = (column, value) => sheet.getRange(2, column, count, 1)
-        .createTextFinder(value).matchCase(true).matchEntireCell(true).findNext();
-      const prior = match(1, requestId);
-      if (prior && sheet.getRange(prior.getRow(), 3).getValue() === operator.userId) return { ok: true, id: requestId };
-      if (prior || match(5, serialKey)) return { errors: { c1: 'This serial number already exists in this register.' } };
+      const prior = sheet.getRange(2, 1, count, 1).createTextFinder(requestId)
+        .matchCase(true).matchEntireCell(true).findNext();
+      if (prior) {
+        const row = sheet.getRange(prior.getRow(), 1, 1, headers.length).getValues()[0];
+        if (row[2] !== operator.userId) throw new Error('Invalid submission ID.');
+        return { ok: true, id: requestId, serial: row[5], patientId: row[headers.indexOf('Patient ID')] };
+      }
     }
+    const suppliedId = result.values.patientId;
+    if (suppliedId && !schema.registers.some(item => {
+      const existing = workbook.getSheetByName(item.tab);
+      return existing && patientRows_(existing, item, suppliedId).length > 0;
+    })) return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
+
+    const patientId = suppliedId || 'PHD-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+    const previous = count ? sheet.getRange(2, 6, count, 1).getValues() : [];
+    const highest = previous.reduce((max, [value]) =>
+      Number.isSafeInteger(Number(value)) ? Math.max(max, Number(value)) : max, 0);
+    const serial = highest + 1;
+    if (!Number.isSafeInteger(serial)) throw new Error('Register serial limit reached.');
+    Object.assign(result.values, { c1: serial, patientId });
     const cell = value => typeof value === 'string' && value !== '' ? "'" + value : (value ?? '');
-    sheet.appendRow([requestId, new Date(), operator.userId, cell(result.warnings.join(' | ')), cell(serialKey),
+    sheet.appendRow([requestId, new Date(), operator.userId, cell(result.warnings.join(' | ')), String(serial),
       ...fields.map(field => cell(result.values[field.id]))]);
     SpreadsheetApp.flush();
-    return { ok: true, id: requestId };
+    return { ok: true, id: requestId, serial, patientId };
   } finally {
     lock.releaseLock();
   }
 }
 
-function headers_(register) {
-  return ['Submission ID', 'Submitted at', 'Submitted by', 'DQA flags', 'Serial key', ...fieldsFor(register).map(field => field.label)];
+function sheetFields_(register) {
+  const fields = fieldsFor(register);
+  const original = fields.filter(field => /^c\d+$/.test(field.id));
+  const added = fields.filter(field => !/^c\d+$/.test(field.id));
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }];
 }
 
-function verifyHeaders_(sheet, headers) {
-  const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
-  if (actual.some((header, index) => header !== headers[index])) {
+function headers_(register) {
+  return ['Submission ID', 'Submitted at', 'Submitted by', 'DQA flags', 'Serial key', ...sheetFields_(register).map(field => field.label)];
+}
+
+function verifyHeaders_(sheet, headers, register) {
+  const last = sheet.getLastColumn();
+  const actual = sheet.getRange(1, 1, 1, Math.min(last, headers.length)).getValues()[0];
+  const originalLength = 5 + fieldsFor(register).filter(field => /^c\d+$/.test(field.id)).length;
+  if (actual.length < originalLength || actual.some((header, index) => header !== headers[index])) {
     throw new Error('This tab has unexpected headers. Contact your PHD administrator.');
   }
+}
+
+function patientRows_(sheet, register, patientId) {
+  const column = headers_(register).indexOf('Patient ID') + 1;
+  if (sheet.getLastColumn() < column || sheet.getLastRow() < 2) return [];
+  if (sheet.getRange(1, column).getValue() !== 'Patient ID') return [];
+  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1).createTextFinder(patientId)
+    .matchCase(true).matchEntireCell(true).findAll().map(cell => cell.getRow());
+}
+
+function recordFromRow_(register, row) {
+  const payload = Object.fromEntries(sheetFields_(register).map((field, index) => [field.id, row[index + 5] || '']));
+  return { tab: register.tab, receipt: row[0], submitted: row[1], operator: row[2], flags: row[3], values: payload };
 }
 
 function listRecords(token, tab, cursor) {
@@ -86,12 +126,41 @@ function listRecords(token, tab, cursor) {
   const sheet = SpreadsheetApp.openById(operator.spreadsheetId).getSheetByName(tab);
   if (!sheet || sheet.getLastRow() < 2) return { records: [], next: null };
   const headers = headers_(register);
-  verifyHeaders_(sheet, headers);
+  verifyHeaders_(sheet, headers, register);
   if (cursor !== null && (!Number.isSafeInteger(cursor) || cursor < 2)) throw new Error('Invalid page.');
   const end = Math.min(cursor ?? sheet.getLastRow(), sheet.getLastRow());
   const begin = Math.max(2, end - 49);
-  const records = sheet.getRange(begin, 1, end - begin + 1, headers.length).getDisplayValues()
+  const records = sheet.getRange(begin, 1, end - begin + 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()
     .reverse().filter(row => row[0] && (operator.readScope === 'all' || row[2] === operator.userId))
-    .map(row => ({ receipt: row[0], submitted: row[1], operator: row[2], flags: row[3], values: row.slice(5) }));
+    .map(row => recordFromRow_(register, row));
   return { records, next: begin > 2 ? begin - 1 : null };
+}
+
+// Search every register the signed-in reviewer may read, without returning other patients' rows.
+function findPatientRecords(token, patientId, cursor) {
+  if (!patientIdValid(patientId)) throw new Error('Invalid Patient ID.');
+  if (cursor !== null && (!Number.isSafeInteger(cursor?.index) || cursor.index < 0 ||
+      !Number.isSafeInteger(cursor.row) || cursor.row < 2)) throw new Error('Invalid page.');
+  const operator = operator_(token, null, 'search');
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const records = [];
+  for (let index = cursor?.index ?? 0; index < schema.registers.length; index++) {
+    const register = schema.registers[index];
+    const rule = operator.permissions[register.tab];
+    if (!rule || rule.read === 'none') continue;
+    const sheet = workbook.getSheetByName(register.tab);
+    if (!sheet) continue;
+    const rows = patientRows_(sheet, register, patientId)
+      .filter(row => index !== cursor?.index || row <= cursor.row).sort((a, b) => b - a);
+    if (!rows.length) continue;
+    const headers = headers_(register);
+    verifyHeaders_(sheet, headers, register);
+    for (const rowNumber of rows) {
+      const row = sheet.getRange(rowNumber, 1, 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()[0];
+      if (!row[0] || (rule.read === 'own' && row[2] !== operator.userId)) continue;
+      if (records.length === 50) return { records, next: { index, row: rowNumber } };
+      records.push(recordFromRow_(register, row));
+    }
+  }
+  return { records, next: null };
 }

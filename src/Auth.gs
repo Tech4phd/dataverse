@@ -89,13 +89,16 @@ function operator_(token, tab, action) {
   const secret = settings.getProperty('SESSION_SECRET');
   if (!account || !secret || session.expires <= Date.now() || session.role !== account.role ||
       session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
-  const permission = rolePermissions_(account.role)[tab];
-  if (!permission || (action === 'write' ? !permission.write : permission.read === 'none')) {
+  const permissions = rolePermissions_(account.role);
+  const permission = permissions[tab];
+  const allowed = action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
+    permission && (action === 'write' ? permission.write : permission.read !== 'none');
+  if (!allowed) {
     throw new Error('Access denied for this register.');
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, spreadsheetId, readScope: permission.read };
+  return { userId: session.userId, spreadsheetId, readScope: permission?.read, permissions };
 }
 
 function logout(token) {

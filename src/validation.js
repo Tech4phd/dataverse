@@ -2,6 +2,34 @@ function fieldsFor(register) {
   return register.groups.flatMap(group => group.fields);
 }
 
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function ageFromBirth(dob, today, unit) {
+  const [year, month, day] = today.split('-').map(Number);
+  const [birthYear, birthMonth, birthDay] = dob.split('-').map(Number);
+  const months = (year - birthYear) * 12 + month - birthMonth;
+  const age = unit === 'years' ? Math.floor(months / 12) : months;
+  const matchingMonth = unit === 'months' || month === birthMonth;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return String(age - (matchingMonth && day < Math.min(birthDay, daysInMonth) ? 1 : 0));
+}
+
+function birthFromAge(age, today, unit) {
+  const [year, month, day] = today.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 - Number(age) * (unit === 'years' ? 12 : 1), 1));
+  const monthEnd = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, monthEnd));
+  return target.toISOString().slice(0, 10);
+}
+
+function patientIdValid(value) {
+  return typeof value === 'string' && /^PHD-[A-F0-9]{32}$/.test(value);
+}
+
 function checkRecord(register, input, today) {
   const values = {};
   const errors = {};
@@ -9,8 +37,17 @@ function checkRecord(register, input, today) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { values, errors: { record: 'Enter a valid record.' }, warnings };
   }
+  const unit = input[register.ageField + 'unit'];
+  const suppliedDob = input.dobMode === 'age' ? '' : input.dob;
+  const validDob = validDate(suppliedDob) && suppliedDob <= today;
+  if (validDob && ['years', 'months'].includes(unit)) {
+    input = { ...input, [register.ageField]: ageFromBirth(suppliedDob, today, unit) };
+  } else if (input.dobMode === 'age') {
+    input = { ...input, dob: '' };
+  }
   for (const field of fieldsFor(register)) {
-    if (field.type === 'calculated') continue;
+    if (['calculated', 'serial'].includes(field.type)) continue;
+    if (field.when && input[field.when] !== 'Yes') continue;
     const raw = input[field.id] ?? '';
     if (typeof raw !== 'string') {
       errors[field.id] = 'Enter a valid value.';
@@ -19,18 +56,20 @@ function checkRecord(register, input, today) {
     const value = raw.trim();
     values[field.id] = value;
     if (!value) {
-      if (field.required) errors[field.id] = 'This field is required.';
+      if (field.required || field.when) errors[field.id] = 'This field is required.';
       continue;
     }
     if (value.length > (field.type === 'textarea' ? 2000 : 250)) {
       errors[field.id] = 'This entry is too long.';
+    } else if (field.type === 'patientId') {
+      values[field.id] = value.toUpperCase();
+      if (!patientIdValid(values[field.id])) errors[field.id] = 'Enter a valid Dataverse Patient ID.';
     } else if (field.type === 'select' && !schema.options[field.options].some(option => option.value === value)) {
       errors[field.id] = 'Choose an option from the list.';
     } else if (field.type === 'number' || field.type === 'age') {
       const number = Number(value);
-      const unit = input[field.id + 'unit'];
       const max = field.type === 'age' && unit === 'months' ? 125 * 12 : field.max;
-      if (!/^\d+(\.\d+)?$/.test(value) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
+      if (!/^\d+(\.\d+)?$/.test(value) || (field.type === 'age' && !Number.isInteger(number)) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
         errors[field.id] = max === undefined ? 'Enter a valid non-negative number.' : 'Enter a number between ' + field.min + ' and ' + max + '.';
       } else if (field.type === 'age' && !['years', 'months'].includes(unit)) {
         errors[field.id] = 'Select years or months.';
@@ -38,8 +77,7 @@ function checkRecord(register, input, today) {
         values[field.id] = field.type === 'age' ? number + ' ' + unit : number;
       }
     } else if (field.type === 'date') {
-      const parsed = new Date(value + 'T00:00:00Z');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      if (!validDate(value)) {
         errors[field.id] = 'Enter a valid date.';
       } else if (field.past && value > today) {
         errors[field.id] = 'This date cannot be in the future.';
@@ -47,6 +85,17 @@ function checkRecord(register, input, today) {
     } else if (field.type === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
       errors[field.id] = 'Enter a valid time.';
     }
+  }
+  const age = String(input[register.ageField] ?? '').trim();
+  if (!validDob && values[register.ageField] && !errors[register.ageField] && !errors.dob) {
+    values.dob = birthFromAge(age, today, unit);
+    values.dobSource = 'Estimated from age';
+  } else if (validDob) {
+    values.dobSource = 'Reported';
+  }
+  const consultation = fieldsFor(register).find(field => field.options === 'consultation');
+  if (consultation && values[consultation.id] === 'FC' && !values.patientId) {
+    errors.patientId = 'Enter the Patient ID from an earlier visit for this follow-up.';
   }
   if (['OPD', 'NCD'].includes(register.tab)) {
     if (values.c13 === 'Yes' && (!values.c14 || values.c14 === 'Not applicable')) {

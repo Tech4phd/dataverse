@@ -29,6 +29,12 @@ let operator = null;
 let active;
 let requestId;
 let saving = false;
+let submitted = false;
+let dobMode = 'age';
+let draftKey;
+let draftWrites = Promise.resolve();
+let restoringDraft = false;
+let patientSearch = '';
 let expiresTimer;
 let recordsCursor;
 let recordsRequest;
@@ -57,7 +63,7 @@ function optionList(select, options, blank = true) {
 
 function renderField(field) {
   const wrapper = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));
-  const label = node('label', field.label + (field.required ? ' *' : ''));
+  const label = node('label', (field.displayLabel || field.label) + (field.required ? ' *' : ''));
   label.htmlFor = field.id;
   wrapper.append(label);
   const select = field.type === 'select';
@@ -70,6 +76,11 @@ function renderField(field) {
     control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';
     if (['age', 'number'].includes(field.type)) control.inputMode = 'decimal';
     control.maxLength = 250;
+    if (field.type === 'serial') {
+      control.readOnly = true;
+      control.placeholder = 'Assigned on submission';
+    }
+    if (field.type === 'patientId') control.placeholder = 'Enter an existing ID or leave blank for a new patient';
     if (field.type === 'calculated') {
       control.readOnly = true;
       control.placeholder = 'Calculated from weight and height';
@@ -89,17 +100,101 @@ function renderField(field) {
   }
   const error = node('small');
   error.id = 'error-' + field.id;
+  if (field.id === 'dob') {
+    const hint = node('small');
+    hint.id = 'dob-hint';
+    wrapper.append(hint);
+  }
   wrapper.append(error);
   return wrapper;
 }
 
-function renderRegister(register, clear = true) {
+const draftPrefix = 'phd-draft-v1:';
+const encoder = new TextEncoder();
+
+function bytesToText(bytes) {
+  return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+}
+
+function textToBytes(value) {
+  return Uint8Array.from(atob(value), character => character.charCodeAt(0));
+}
+
+async function unlockDrafts(userId, password) {
+  const storageKey = draftPrefix + 'salt:' + userId;
+  let salt = localStorage.getItem(storageKey);
+  if (!salt) {
+    salt = bytesToText(crypto.getRandomValues(new Uint8Array(16)));
+    localStorage.setItem(storageKey, salt);
+  }
+  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: textToBytes(salt), iterations: 600000, hash: 'SHA-256' },
+    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+function draftLocation() {
+  return draftPrefix + operator.userId + ':' + active.tab;
+}
+
+function persistDraft(data) {
+  if (!draftKey || !operator || submitted || restoringDraft) return;
+  const key = draftKey;
+  const location = draftLocation();
+  const payload = JSON.stringify({ data, requestId, dobMode });
+  draftWrites = draftWrites.then(async () => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));
+    localStorage.setItem(location, JSON.stringify({ iv: bytesToText(iv), data: bytesToText(new Uint8Array(encrypted)) }));
+  }).catch(() => {
+    if (operator && draftLocation() === location) byId('draft-status').textContent = 'Draft could not be saved in this browser.';
+  });
+}
+
+function removeDraft(location) {
+  draftWrites = draftWrites.then(() => localStorage.removeItem(location)).catch(() => {});
+  return draftWrites;
+}
+
+async function restoreDraft() {
+  if (!draftKey) return;
+  const location = draftLocation();
+  const session = operator;
+  const marker = requestId;
+  restoringDraft = true;
+  try {
+    await draftWrites;
+    if (session !== operator || marker !== requestId) return;
+    const raw = localStorage.getItem(location);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    const bytes = await crypto.subtle.decrypt({
+      name: 'AES-GCM', iv: textToBytes(saved.iv), additionalData: encoder.encode(location)
+    }, draftKey, textToBytes(saved.data));
+    if (session !== operator || marker !== requestId) return;
+    const draft = JSON.parse(new TextDecoder().decode(bytes));
+    for (const [name, value] of Object.entries(draft.data)) {
+      const control = form.elements.namedItem(name);
+      if (control && !control.readOnly && typeof value === 'string') control.value = value;
+    }
+    requestId = draft.requestId;
+    dobMode = draft.dobMode === 'reported' ? 'reported' : 'age';
+    byId('draft-status').textContent = 'Draft restored from this browser.';
+  } catch {
+    if (session === operator && marker === requestId) byId('draft-status').textContent = 'This browser draft could not be restored.';
+  } finally {
+    restoringDraft = false;
+  }
+}
+
+async function renderRegister(register, restore = true) {
   const permission = operator?.permissions[register.tab];
-  if (saving || !permission || (!permission.write && permission.read === 'none')) return;
-  if (clear && active && Object.values(readForm()).some(Boolean) &&
-      !window.confirm('Discard the unsaved entries and open this register?')) return;
+  if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;
   active = register;
   requestId = crypto.randomUUID();
+  submitted = false;
+  dobMode = 'age';
+  byId('save').disabled = false;
+  byId('draft-status').textContent = draftKey ? 'Drafts are saved in this browser.' : 'Browser draft storage is unavailable.';
   touched.clear();
   byId('form-title').textContent = register.title;
   byId('form-description').textContent = register.description;
@@ -127,13 +222,18 @@ function renderRegister(register, clear = true) {
     panel.append(grid);
     return panel;
   }));
+  const session = operator;
+  if (restore) await restoreDraft();
+  if (session !== operator) return;
   refresh();
   show('workspace');
 }
 
 function readForm() {
   const data = Object.fromEntries(new FormData(form));
-  return Object.fromEntries(Object.entries(data).filter(([key]) => !key.endsWith('unit') || data[key.slice(0, -4)]));
+  delete data.c1;
+  if (dobMode === 'age') delete data.dob;
+  return { ...data, dobMode };
 }
 
 function displayErrors(errors, all) {
@@ -146,14 +246,26 @@ function displayErrors(errors, all) {
 
 function refresh(all = false) {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Dhaka' }).format(new Date());
+  for (const field of fieldsFor(active)) {
+    if (!field.when) continue;
+    const control = byId(field.id);
+    control.disabled = byId(field.when).value !== 'Yes';
+    control.closest('.field').hidden = control.disabled;
+  }
   const data = readForm();
   const result = checkRecord(active, data, today);
   const required = fieldsFor(active).filter(field => field.required);
-  const completed = required.filter(field => data[field.id] && !result.errors[field.id]).length;
+  const completed = required.filter(field => result.values[field.id] && !result.errors[field.id]).length;
   const count = Object.keys(result.errors).length;
   byId('progress').textContent = completed + ' of ' + required.length + ' required fields complete';
   byId('quality-status').textContent = count ? count + ' field' + (count === 1 ? ' needs' : 's need') + ' attention.' : 'Required checks passed.';
   byId('warnings').replaceChildren(...result.warnings.map(warning => node('li', warning)));
+  const age = byId(active.ageField);
+  age.readOnly = dobMode === 'reported';
+  if (age.readOnly) age.value = String(result.values[active.ageField] ?? '').split(' ')[0];
+  if (dobMode === 'age') byId('dob').value = result.values.dob || '';
+  byId('dob-hint').textContent = result.values.dobSource === 'Estimated from age' ?
+    'Estimated from entered age. Replace it with the actual date if known.' : '';
   if (active.tab === 'NCD') byId('c45').value = result.values.c45 ?? '';
   displayErrors(result.errors, all);
   return result;
@@ -176,18 +288,28 @@ form.addEventListener('keydown', event => {
 });
 
 form.addEventListener('input', event => {
-  touched.add(event.target.name.replace(/unit$/, ''));
+  if (saving || submitted || restoringDraft) return;
+  const name = event.target.name;
+  if (name === 'dob') dobMode = event.target.value ? 'reported' : 'age';
+  touched.add(name.replace(/unit$/, ''));
   byId('save-status').textContent = '';
   refresh();
+  persistDraft(readForm());
 });
 
-byId('clear').addEventListener('click', () => {
-  if (!saving && (!Object.values(readForm()).some(Boolean) || window.confirm('Clear the current form?'))) renderRegister(active, false);
+byId('clear').addEventListener('click', async () => {
+  if (saving || restoringDraft || !operator || !active) return;
+  if (!submitted && Object.entries(readForm()).some(([name, value]) => name !== 'dobMode' && !name.endsWith('unit') && value) &&
+      !window.confirm('Clear the current form and its saved draft?')) return;
+  const register = active;
+  const session = operator;
+  await removeDraft(draftLocation());
+  if (session === operator && register === active) renderRegister(register, false);
 });
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  if (saving) return;
+  if (saving || submitted || restoringDraft) return;
   const result = refresh(true);
   const firstError = Object.keys(result.errors)[0];
   if (firstError) {
@@ -196,6 +318,9 @@ form.addEventListener('submit', event => {
   }
   if (!operator?.permissions[active.tab]?.write) return;
   const session = operator;
+  const data = readForm();
+  const location = draftLocation();
+  persistDraft(data);
   saving = true;
   form.querySelectorAll('fieldset, button').forEach(control => control.disabled = true);
   byId('save-status').textContent = 'Saving…';
@@ -203,7 +328,6 @@ form.addEventListener('submit', event => {
     saving = false;
     form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);
   };
-  const data = Object.fromEntries([...form.querySelectorAll('input, textarea, select')].map(control => [control.name, control.value]));
   callBackend('saveRecord', session.token, active.tab, data, requestId).then(response => {
     if (operator !== session) return;
     complete();
@@ -213,8 +337,18 @@ form.addEventListener('submit', event => {
       byId('save-status').textContent = 'Review the highlighted fields.';
       return;
     }
-    renderRegister(active, false);
-    byId('save-status').textContent = 'Record saved. Receipt ' + response.id;
+    if (response.ok !== true || !response.patientId || !response.serial) throw new Error('Unconfirmed submission.');
+    submitted = true;
+    removeDraft(location);
+    byId('c1').value = response.serial;
+    byId('patientId').value = response.patientId;
+    form.querySelectorAll('fieldset').forEach(fieldset => fieldset.disabled = true);
+    byId('save').disabled = true;
+    byId('save-status').textContent = 'Submitted successfully. Select Clear Form to start a new record.';
+    byId('submission-id').textContent = response.patientId;
+    byId('submission-serial').textContent = response.serial;
+    byId('submission-receipt').textContent = response.id;
+    byId('submission-dialog').showModal();
   }).catch(error => {
     if (operator !== session) return;
     complete();
@@ -264,10 +398,13 @@ function handleExpired(error) {
 function endSession(message) {
   const token = operator?.token;
   operator = null;
+  draftKey = null;
   active = null;
   saving = false;
   clearTimeout(expiresTimer);
   byId('record-dialog').close();
+  byId('submission-dialog').close();
+  for (const id of ['submission-id', 'submission-serial', 'submission-receipt']) byId(id).textContent = '';
   byId('form-fields').replaceChildren();
   byId('records-list').replaceChildren();
   byId('cards').replaceChildren();
@@ -287,7 +424,7 @@ byId('login-form').hidden = !signInReady;
 if (!signInReady && deploymentUrl) {
   byId('login-status').textContent = 'Connecting to staff sign-in…';
   callBackend('status').then(status => {
-    if (status?.version !== 1) throw new Error('Backend update required.');
+    if (status?.version !== 2) throw new Error('Backend update required.');
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
@@ -308,13 +445,16 @@ byId('login-form').addEventListener('submit', event => {
   byId('password').value = '';
   byId('login').disabled = true;
   byId('login-status').textContent = 'Signing in…';
-  callBackend('login', userId, password).then(session => {
-    byId('login').disabled = false;
+  callBackend('login', userId, password).then(async session => {
     if (!session) {
+      byId('login').disabled = false;
       byId('login-status').textContent = 'Sign-in failed. Check your User ID and password or try again later.';
       byId('password').focus();
       return;
     }
+    try { draftKey = await unlockDrafts(session.userId, password); }
+    catch { draftKey = null; }
+    byId('login').disabled = false;
     operator = session;
     expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
     byId('login-form').hidden = true;
@@ -352,6 +492,8 @@ function openRecords() {
   const dialog = byId('record-dialog');
   if (dialog.open) return;
   byId('records-title').textContent = active.title + ' records';
+  byId('patient-search').value = '';
+  patientSearch = '';
   dialog.showModal();
   byId('load-records').click();
 }
@@ -367,6 +509,22 @@ byId('record-dialog').addEventListener('close', () => {
   byId('load-records').textContent = 'Load records';
 });
 
+byId('patient-search-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const field = byId('patient-search');
+  const value = field.value.trim().toUpperCase();
+  if (value && !patientIdValid(value)) {
+    byId('records-status').textContent = 'Enter a complete Dataverse Patient ID.';
+    field.focus();
+    return;
+  }
+  patientSearch = value;
+  recordsCursor = null;
+  byId('records-list').replaceChildren();
+  byId('load-records').disabled = false;
+  byId('load-records').click();
+});
+
 byId('load-records').addEventListener('click', () => {
   const session = operator;
   const register = active;
@@ -376,18 +534,23 @@ byId('load-records').addEventListener('click', () => {
   recordsRequest = request;
   button.disabled = true;
   byId('records-status').textContent = 'Loading…';
-  callBackend('listRecords', session.token, register.tab, recordsCursor).then(page => {
+  const query = patientSearch
+    ? callBackend('findPatientRecords', session.token, patientSearch, recordsCursor)
+    : callBackend('listRecords', session.token, register.tab, recordsCursor);
+  query.then(page => {
     if (operator !== session || request !== recordsRequest) return;
-    const fields = fieldsFor(register);
     for (const record of page.records) {
+      const source = schema.registers.find(item => item.tab === record.tab) || register;
+      const fields = fieldsFor(source);
       const details = node('details');
-      details.append(node('summary', 'Register serial ' + record.values[0] + ' · ' + record.submitted));
+      details.append(node('summary', source.tab + ' · Register serial ' + record.values.c1 + ' · ' + record.submitted));
       const list = node('dl');
       list.append(node('dt', 'Submitted by'), node('dd', record.operator));
       if (record.flags) list.append(node('dt', 'DQA flags'), node('dd', record.flags));
-      fields.forEach((field, index) => {
-        if (record.values[index]) list.append(node('dt', field.label), node('dd', record.values[index]));
+      fields.forEach(field => {
+        if (record.values[field.id]) list.append(node('dt', field.displayLabel || field.label), node('dd', record.values[field.id]));
       });
+      if (record.values.dobSource) list.append(node('dt', 'Date of birth source'), node('dd', record.values.dobSource));
       details.append(list);
       byId('records-list').append(details);
     }

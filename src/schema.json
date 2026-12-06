@@ -11,8 +11,12 @@
             {
               "id": "c1",
               "label": "Register serial number",
-              "type": "text",
-              "required": true
+              "type": "serial"
+            },
+            {
+              "id": "patientId",
+              "label": "Patient ID",
+              "type": "patientId"
             },
             {
               "id": "c2",
@@ -26,6 +30,12 @@
               "label": "Patient name",
               "type": "text",
               "required": true
+            },
+            {
+              "id": "dob",
+              "label": "Date of birth",
+              "type": "date",
+              "past": true
             },
             {
               "id": "c4",
@@ -131,9 +141,17 @@
               "type": "textarea"
             },
             {
+              "id": "historyChoice",
+              "label": "Past / Family History",
+              "type": "select",
+              "options": "yesno"
+            },
+            {
               "id": "c21",
               "label": "Past/ Family History",
-              "type": "textarea"
+              "type": "textarea",
+              "displayLabel": "History details",
+              "when": "historyChoice"
             },
             {
               "id": "c22",
@@ -180,11 +198,19 @@
               "options": "disease"
             },
             {
+              "id": "cvdChoice",
+              "label": "CVD Risk Percentage (Non Lab Based)",
+              "type": "select",
+              "options": "cvdChoice"
+            },
+            {
               "id": "c29",
               "label": "CVD Risk Percentage (Non Lab Based)",
               "type": "number",
               "min": 0,
-              "max": 100
+              "max": 100,
+              "displayLabel": "CVD risk (%)",
+              "when": "cvdChoice"
             },
             {
               "id": "c30",
@@ -199,7 +225,8 @@
             {
               "id": "c32",
               "label": "Clinician on that date",
-              "type": "text"
+              "type": "select",
+              "options": "clinician"
             },
             {
               "id": "c33",
@@ -210,7 +237,8 @@
             {
               "id": "c34",
               "label": "Registrar",
-              "type": "text"
+              "type": "select",
+              "options": "registrar"
             },
             {
               "id": "c35",
@@ -219,7 +247,8 @@
             }
           ]
         }
-      ]
+      ],
+      "ageField": "c4"
     },
     {
       "tab": "NCD",
@@ -232,8 +261,12 @@
             {
               "id": "c1",
               "label": "Register serial number",
-              "type": "text",
-              "required": true
+              "type": "serial"
+            },
+            {
+              "id": "patientId",
+              "label": "Patient ID",
+              "type": "patientId"
             },
             {
               "id": "c2",
@@ -247,6 +280,12 @@
               "label": "Patient name",
               "type": "text",
               "required": true
+            },
+            {
+              "id": "dob",
+              "label": "Date of birth",
+              "type": "date",
+              "past": true
             },
             {
               "id": "c4",
@@ -346,9 +385,17 @@
               "type": "textarea"
             },
             {
+              "id": "historyChoice",
+              "label": "Past / Family History",
+              "type": "select",
+              "options": "yesno"
+            },
+            {
               "id": "c20",
               "label": "Past/ Family History",
-              "type": "textarea"
+              "type": "textarea",
+              "displayLabel": "History details",
+              "when": "historyChoice"
             },
             {
               "id": "c21",
@@ -397,11 +444,19 @@
               "max": 100
             },
             {
+              "id": "cvdChoice",
+              "label": "CVD Risk Percentage (Non Lab Based)",
+              "type": "select",
+              "options": "cvdChoice"
+            },
+            {
               "id": "c28",
               "label": "CVD Risk Percentage          (Non Lab Based)",
               "type": "number",
               "min": 0,
-              "max": 100
+              "max": 100,
+              "displayLabel": "CVD risk (%)",
+              "when": "cvdChoice"
             }
           ]
         },
@@ -457,7 +512,8 @@
             {
               "id": "c37",
               "label": "Clinician on that date",
-              "type": "text"
+              "type": "select",
+              "options": "clinician"
             },
             {
               "id": "c38",
@@ -468,7 +524,8 @@
             {
               "id": "c39",
               "label": "Registrar",
-              "type": "text"
+              "type": "select",
+              "options": "registrar"
             },
             {
               "id": "c40",
@@ -524,7 +581,8 @@
             }
           ]
         }
-      ]
+      ],
+      "ageField": "c4"
     },
     {
       "tab": "Referred In",
@@ -537,8 +595,12 @@
             {
               "id": "c1",
               "label": "Register serial number",
-              "type": "text",
-              "required": true
+              "type": "serial"
+            },
+            {
+              "id": "patientId",
+              "label": "Patient ID",
+              "type": "patientId"
             },
             {
               "id": "c2",
@@ -562,6 +624,12 @@
               "label": "Name Of Patient",
               "type": "text",
               "required": true
+            },
+            {
+              "id": "dob",
+              "label": "Date of birth",
+              "type": "date",
+              "past": true
             },
             {
               "id": "c6",
@@ -621,7 +689,8 @@
             }
           ]
         }
-      ]
+      ],
+      "ageField": "c6"
     },
     {
       "tab": "Referred Out",
@@ -634,8 +703,12 @@
             {
               "id": "c1",
               "label": "Register serial number",
-              "type": "text",
-              "required": true
+              "type": "serial"
+            },
+            {
+              "id": "patientId",
+              "label": "Patient ID",
+              "type": "patientId"
             },
             {
               "id": "c2",
@@ -664,6 +737,12 @@
               "label": "Name",
               "type": "text",
               "required": true
+            },
+            {
+              "id": "dob",
+              "label": "Date of birth",
+              "type": "date",
+              "past": true
             },
             {
               "id": "c7",
@@ -735,7 +814,8 @@
             }
           ]
         }
-      ]
+      ],
+      "ageField": "c7"
     },
     {
       "tab": "PWD",
@@ -748,8 +828,12 @@
             {
               "id": "c1",
               "label": "Register serial number",
-              "type": "text",
-              "required": true
+              "type": "serial"
+            },
+            {
+              "id": "patientId",
+              "label": "Patient ID",
+              "type": "patientId"
             },
             {
               "id": "c2",
@@ -763,6 +847,12 @@
               "label": "Name",
               "type": "text",
               "required": true
+            },
+            {
+              "id": "dob",
+              "label": "Date of birth",
+              "type": "date",
+              "past": true
             },
             {
               "id": "c4",
@@ -841,11 +931,13 @@
             {
               "id": "c16",
               "label": "Clinician On Day",
-              "type": "text"
+              "type": "select",
+              "options": "clinician"
             }
           ]
         }
-      ]
+      ],
+      "ageField": "c4"
     },
     {
       "tab": "Circumcision",
@@ -858,8 +950,12 @@
             {
               "id": "c1",
               "label": "Register serial number",
-              "type": "text",
-              "required": true
+              "type": "serial"
+            },
+            {
+              "id": "patientId",
+              "label": "Patient ID",
+              "type": "patientId"
             },
             {
               "id": "c2",
@@ -873,6 +969,12 @@
               "label": "Patient Name",
               "type": "text",
               "required": true
+            },
+            {
+              "id": "dob",
+              "label": "Date of birth",
+              "type": "date",
+              "past": true
             },
             {
               "id": "c4",
@@ -939,9 +1041,17 @@
               "type": "textarea"
             },
             {
+              "id": "historyChoice",
+              "label": "Past / Family History",
+              "type": "select",
+              "options": "yesno"
+            },
+            {
               "id": "c14",
               "label": "Past/Family History",
-              "type": "textarea"
+              "type": "textarea",
+              "displayLabel": "History details",
+              "when": "historyChoice"
             },
             {
               "id": "c15",
@@ -991,16 +1101,19 @@
             {
               "id": "c23",
               "label": "Clinician on that date",
-              "type": "text"
+              "type": "select",
+              "options": "clinician"
             },
             {
               "id": "c24",
               "label": "Registrar",
-              "type": "text"
+              "type": "select",
+              "options": "registrar"
             }
           ]
         }
-      ]
+      ],
+      "ageField": "c4"
     },
     {
       "tab": "Hep-C",
@@ -1013,8 +1126,12 @@
             {
               "id": "c1",
               "label": "Register serial number",
-              "type": "text",
-              "required": true
+              "type": "serial"
+            },
+            {
+              "id": "patientId",
+              "label": "Patient ID",
+              "type": "patientId"
             },
             {
               "id": "c2",
@@ -1030,12 +1147,19 @@
               "required": true
             },
             {
+              "id": "dob",
+              "label": "Date of birth",
+              "type": "date",
+              "past": true
+            },
+            {
               "id": "c4",
               "label": "Age (years)",
-              "type": "number",
+              "type": "age",
               "min": 0,
               "max": 125,
-              "required": true
+              "required": true,
+              "displayLabel": "Age"
             },
             {
               "id": "c5",
@@ -1116,9 +1240,17 @@
               "type": "textarea"
             },
             {
+              "id": "historyChoice",
+              "label": "Past / Family History",
+              "type": "select",
+              "options": "yesno"
+            },
+            {
               "id": "c18",
               "label": "Past/ Family History",
-              "type": "textarea"
+              "type": "textarea",
+              "displayLabel": "History details",
+              "when": "historyChoice"
             },
             {
               "id": "c19",
@@ -1226,7 +1358,8 @@
             {
               "id": "c37",
               "label": "Clinician on that date",
-              "type": "text"
+              "type": "select",
+              "options": "clinician"
             },
             {
               "id": "c38",
@@ -1235,7 +1368,8 @@
             }
           ]
         }
-      ]
+      ],
+      "ageField": "c4"
     }
   ],
   "options": {
@@ -1715,10 +1849,6 @@
       {
         "value": "Green",
         "label": "Green · Low priority"
-      },
-      {
-        "value": "Black",
-        "label": "Black · Death"
       }
     ],
     "consultation": [
@@ -1739,6 +1869,236 @@
       {
         "value": "HC",
         "label": "Host community (HC)"
+      }
+    ],
+    "clinician": [
+      {
+        "value": "Dr. Sadia Afsana Tahin",
+        "label": "Dr. Sadia Afsana Tahin"
+      },
+      {
+        "value": "Dr. Mamunur Rashid",
+        "label": "Dr. Mamunur Rashid"
+      },
+      {
+        "value": "Dr. Rashedul Islam",
+        "label": "Dr. Rashedul Islam"
+      },
+      {
+        "value": "Dr. Sadman Sifat",
+        "label": "Dr. Sadman Sifat"
+      },
+      {
+        "value": "Dr. Rozi Nahar",
+        "label": "Dr. Rozi Nahar"
+      },
+      {
+        "value": "Dr. Sonalika Mahmud",
+        "label": "Dr. Sonalika Mahmud"
+      },
+      {
+        "value": "Dr. Mumtahina Mumu",
+        "label": "Dr. Mumtahina Mumu"
+      },
+      {
+        "value": "Dr. Sagar Sharma",
+        "label": "Dr. Sagar Sharma"
+      },
+      {
+        "value": "Dr. Mahbuba Akter",
+        "label": "Dr. Mahbuba Akter"
+      },
+      {
+        "value": "MA Fazlul Hoque",
+        "label": "MA Fazlul Hoque"
+      },
+      {
+        "value": "MA Noor Nobi",
+        "label": "MA Noor Nobi"
+      },
+      {
+        "value": "MA Riyanka Sarker",
+        "label": "MA Riyanka Sarker"
+      },
+      {
+        "value": "MA Salma Akter",
+        "label": "MA Salma Akter"
+      },
+      {
+        "value": "MA Shohel Rana",
+        "label": "MA Shohel Rana"
+      },
+      {
+        "value": "Nurse Jayson Baskey",
+        "label": "Nurse Jayson Baskey"
+      },
+      {
+        "value": "Dr. Russel Uddin",
+        "label": "Dr. Russel Uddin"
+      },
+      {
+        "value": "Nur. Tory Khatun",
+        "label": "Nur. Tory Khatun"
+      },
+      {
+        "value": "Nur. Tona Chakma",
+        "label": "Nur. Tona Chakma"
+      },
+      {
+        "value": "OT Inc. Md Akramuzzaman",
+        "label": "OT Inc. Md Akramuzzaman"
+      },
+      {
+        "value": "Nur. Noel Mandol",
+        "label": "Nur. Noel Mandol"
+      },
+      {
+        "value": "MA Abu Saleh",
+        "label": "MA Abu Saleh"
+      },
+      {
+        "value": "MA Nasir Uddin",
+        "label": "MA Nasir Uddin"
+      },
+      {
+        "value": "Nurse Tamil Hossain",
+        "label": "Nurse Tamil Hossain"
+      },
+      {
+        "value": "Dr. Bipasha Chambugong",
+        "label": "Dr. Bipasha Chambugong"
+      },
+      {
+        "value": "Dr. Md Rabiul Hasan Khandaker",
+        "label": "Dr. Md Rabiul Hasan Khandaker"
+      },
+      {
+        "value": "Dr. Laila Alam",
+        "label": "Dr. Laila Alam"
+      },
+      {
+        "value": "Dr. Rehena Sultana Keya",
+        "label": "Dr. Rehena Sultana Keya"
+      },
+      {
+        "value": "Dr. Namira Rahman",
+        "label": "Dr. Namira Rahman"
+      },
+      {
+        "value": "MA Naeem Ahmed",
+        "label": "MA Naeem Ahmed"
+      },
+      {
+        "value": "Dr. Fatema Binte Maksud",
+        "label": "Dr. Fatema Binte Maksud"
+      },
+      {
+        "value": "Dr. Fatema Rahman",
+        "label": "Dr. Fatema Rahman"
+      },
+      {
+        "value": "Dr. Tahmina Akter",
+        "label": "Dr. Tahmina Akter"
+      },
+      {
+        "value": "Dr. Sumaiya Zinnat Prova",
+        "label": "Dr. Sumaiya Zinnat Prova"
+      },
+      {
+        "value": "Dr. Mehedi Hasan",
+        "label": "Dr. Mehedi Hasan"
+      },
+      {
+        "value": "Dr. Nafiul Alam",
+        "label": "Dr. Nafiul Alam"
+      },
+      {
+        "value": "Dr. Shohag",
+        "label": "Dr. Shohag"
+      },
+      {
+        "value": "Dr. Abu Mahmud Rayhan",
+        "label": "Dr. Abu Mahmud Rayhan"
+      },
+      {
+        "value": "Dr. Ohidul Islam",
+        "label": "Dr. Ohidul Islam"
+      },
+      {
+        "value": "Dr. Raihan Zannat",
+        "label": "Dr. Raihan Zannat"
+      },
+      {
+        "value": "Dr. Priunka Dutta",
+        "label": "Dr. Priunka Dutta"
+      },
+      {
+        "value": "Dr. Debasree Das",
+        "label": "Dr. Debasree Das"
+      },
+      {
+        "value": "Dr. Md Tajwar Rahman Khan",
+        "label": "Dr. Md Tajwar Rahman Khan"
+      },
+      {
+        "value": "MA Joyonto Biswas",
+        "label": "MA Joyonto Biswas"
+      }
+    ],
+    "registrar": [
+      {
+        "value": "Biswajit Chandra Paul",
+        "label": "Biswajit Chandra Paul"
+      },
+      {
+        "value": "Harun Rashid",
+        "label": "Harun Rashid"
+      },
+      {
+        "value": "Hridoy Karmakar",
+        "label": "Hridoy Karmakar"
+      },
+      {
+        "value": "Omme Sufina",
+        "label": "Omme Sufina"
+      },
+      {
+        "value": "Raihan Riaz",
+        "label": "Raihan Riaz"
+      },
+      {
+        "value": "Saiful Islam",
+        "label": "Saiful Islam"
+      },
+      {
+        "value": "Shah Imran Nayem",
+        "label": "Shah Imran Nayem"
+      },
+      {
+        "value": "Tonmoy Dey",
+        "label": "Tonmoy Dey"
+      },
+      {
+        "value": "Var Mawi Kim",
+        "label": "Var Mawi Kim"
+      },
+      {
+        "value": "Younus Arfat",
+        "label": "Younus Arfat"
+      },
+      {
+        "value": "Zamal Uddin Babul",
+        "label": "Zamal Uddin Babul"
+      }
+    ],
+    "cvdChoice": [
+      {
+        "value": "Yes",
+        "label": "Yes"
+      },
+      {
+        "value": "Not Applicable",
+        "label": "Not Applicable"
       }
     ]
   }
