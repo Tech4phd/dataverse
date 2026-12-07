@@ -12,7 +12,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3 }; break;
+      case 'status': data = { version: 3, patientIdLength: 10 }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -70,12 +70,11 @@ function saveRecord(token, tab, input, requestId) {
       }
     }
     const suppliedId = result.values.patientId;
-    if (suppliedId && !schema.registers.some(item => {
-      const existing = workbook.getSheetByName(item.tab);
-      return existing && patientRows_(existing, item, suppliedId).length > 0;
-    })) return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
+    if (suppliedId && !patientIdExists_(workbook, suppliedId)) {
+      return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
+    }
 
-    const patientId = suppliedId || 'PHD-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+    const patientId = suppliedId || createPatientId_(workbook);
     const previous = count ? sheet.getRange(2, 6, count, 1).getValues() : [];
     const highest = previous.reduce((max, [value]) =>
       Number.isSafeInteger(Number(value)) ? Math.max(max, Number(value)) : max, 0);
@@ -112,6 +111,28 @@ function verifyHeaders_(sheet, headers, register) {
     header !== headers[index] && !(fields[index - 5]?.sheetLabel && header === fields[index - 5].label))) {
     throw new Error('This tab has unexpected headers. Contact your PHD administrator.');
   }
+}
+
+function patientIdExists_(workbook, patientId) {
+  return schema.registers.some(register => {
+    const sheet = workbook.getSheetByName(register.tab);
+    return sheet && patientRows_(sheet, register, patientId).length > 0;
+  });
+}
+
+function createPatientId_(workbook) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const bytes = Utilities.getUuid().replace(/-/g, '').match(/../g);
+    // Discard UUID version and variant bytes, and use only evenly distributed values.
+    const suffix = bytes.filter((_, index) => index !== 6 && index !== 8)
+      .map(byte => parseInt(byte, 16)).filter(byte => byte < 252)
+      .slice(0, 10).map(byte => alphabet[byte % alphabet.length]).join('');
+    if (suffix.length !== 10 || !/[A-Z]/.test(suffix) || !/[0-9]/.test(suffix)) continue;
+    const patientId = 'PHD-' + suffix;
+    if (!patientIdExists_(workbook, patientId)) return patientId;
+  }
+  throw new Error('Could not assign a unique Patient ID.');
 }
 
 function patientRows_(sheet, register, patientId) {

@@ -27,7 +27,7 @@ function birthFromAge(age, today, unit) {
 }
 
 function patientIdValid(value) {
-  return typeof value === 'string' && /^PHD-[A-F0-9]{32}$/.test(value);
+  return typeof value === 'string' && /^PHD-(?:[A-Z0-9]{10}|[A-F0-9]{32})$/.test(value);
 }
 
 function sexOptions(age, unit) {

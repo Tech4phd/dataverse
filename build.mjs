@@ -9,7 +9,8 @@ if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\
   throw new Error('PHD_DEPLOYMENT_URL must be a Google Apps Script web app URL.');
 }
 const client = read('src/client.js');
-const template = read('src/Index.html');
+const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
+const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
 const renderPage = url => template.replace('/* APPLICATION */', () =>
   [schema, validation, 'const deploymentUrl = ' + JSON.stringify(url) + ';', client].join('\n'));
 write('index.html', renderPage(deploymentUrl));
