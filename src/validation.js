@@ -30,6 +30,17 @@ function patientIdValid(value) {
   return typeof value === 'string' && /^PHD-[A-F0-9]{32}$/.test(value);
 }
 
+function sexOptions(age, unit) {
+  if (age === '' || age == null || !/^\d+(?:\.0+)?$/.test(String(age)) ||
+      !['years', 'months'].includes(unit)) return [];
+  const adult = Number(age) >= (unit === 'years' ? 19 : 228);
+  return schema.options.sex.filter(option => (adult ? ['Male', 'Female', 'GDP'] : ['Boy', 'Girl', 'GDP']).includes(option.value));
+}
+
+function conditionalValue(field) {
+  return field.whenValue || 'Yes';
+}
+
 function checkRecord(register, input, today) {
   const values = {};
   const errors = {};
@@ -47,8 +58,8 @@ function checkRecord(register, input, today) {
   }
   for (const field of fieldsFor(register)) {
     if (['calculated', 'serial'].includes(field.type)) continue;
-    if (field.when && input[field.when] !== 'Yes') continue;
-    const raw = input[field.id] ?? '';
+    if (field.when && input[field.when] !== conditionalValue(field)) continue;
+    const raw = field.fixed ?? input[field.id] ?? '';
     if (typeof raw !== 'string') {
       errors[field.id] = 'Enter a valid value.';
       continue;
@@ -56,7 +67,7 @@ function checkRecord(register, input, today) {
     const value = raw.trim();
     values[field.id] = value;
     if (!value) {
-      if (field.required || field.when) errors[field.id] = 'This field is required.';
+      if (field.required || (field.when && !field.whenValue)) errors[field.id] = 'This field is required.';
       continue;
     }
     if (value.length > (field.type === 'textarea' ? 2000 : 250)) {
@@ -87,6 +98,11 @@ function checkRecord(register, input, today) {
     }
   }
   const age = String(input[register.ageField] ?? '').trim();
+  const sexField = fieldsFor(register).find(field => field.options === 'sex');
+  if (sexField && values[sexField.id] && !errors[register.ageField] &&
+      !sexOptions(age, unit).some(option => option.value === values[sexField.id])) {
+    errors[sexField.id] = 'Choose a sex option that matches the patient’s age.';
+  }
   if (!validDob && values[register.ageField] && !errors[register.ageField] && !errors.dob) {
     values.dob = birthFromAge(age, today, unit);
     values.dobSource = 'Estimated from age';

@@ -12,7 +12,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 2 }; break;
+      case 'status': data = { version: 3 }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -50,6 +50,11 @@ function saveRecord(token, tab, input, requestId) {
     else verifyHeaders_(sheet, headers, register);
     const missingColumns = headers.length - sheet.getMaxColumns();
     if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
+    const bp = fields.findIndex(field => field.sheetLabel === 'BP');
+    if (!isEmpty && bp >= 0) {
+      const header = sheet.getRange(1, bp + 6);
+      if (header.getValue() === fields[bp].label) header.setValue('BP');
+    }
     if (existingColumns < headers.length) {
       const newHeaders = headers.slice(existingColumns);
       sheet.getRange(1, existingColumns + 1, 1, newHeaders.length).setValues([newHeaders]).setFontWeight('bold');
@@ -90,19 +95,21 @@ function saveRecord(token, tab, input, requestId) {
 function sheetFields_(register) {
   const fields = fieldsFor(register);
   const original = fields.filter(field => /^c\d+$/.test(field.id));
-  const added = fields.filter(field => !/^c\d+$/.test(field.id));
-  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }];
+  const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac');
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac')];
 }
 
 function headers_(register) {
-  return ['Submission ID', 'Submitted at', 'Submitted by', 'DQA flags', 'Serial key', ...sheetFields_(register).map(field => field.label)];
+  return ['Submission ID', 'Submitted at', 'Submitted by', 'DQA flags', 'Serial key', ...sheetFields_(register).map(field => field.sheetLabel || field.label)];
 }
 
 function verifyHeaders_(sheet, headers, register) {
   const last = sheet.getLastColumn();
   const actual = sheet.getRange(1, 1, 1, Math.min(last, headers.length)).getValues()[0];
   const originalLength = 5 + fieldsFor(register).filter(field => /^c\d+$/.test(field.id)).length;
-  if (actual.length < originalLength || actual.some((header, index) => header !== headers[index])) {
+  const fields = sheetFields_(register);
+  if (actual.length < originalLength || actual.some((header, index) =>
+    header !== headers[index] && !(fields[index - 5]?.sheetLabel && header === fields[index - 5].label))) {
     throw new Error('This tab has unexpected headers. Contact your PHD administrator.');
   }
 }

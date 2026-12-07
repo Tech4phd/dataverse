@@ -109,7 +109,15 @@
             {
               "id": "c15",
               "label": "BP / MUAC (mm)",
-              "type": "text"
+              "type": "text",
+              "displayLabel": "BP",
+              "sheetLabel": "BP"
+            },
+            {
+              "id": "muac",
+              "label": "MUAC (mm)",
+              "type": "number",
+              "min": 0
             },
             {
               "id": "c16",
@@ -138,7 +146,8 @@
             {
               "id": "c20",
               "label": "Chief complaint",
-              "type": "textarea"
+              "type": "textarea",
+              "displayLabel": "Patient Complaint"
             },
             {
               "id": "historyChoice",
@@ -220,13 +229,16 @@
             {
               "id": "c31",
               "label": "Follow up outcome/Date",
-              "type": "textarea"
+              "type": "textarea",
+              "when": "c8",
+              "whenValue": "FC"
             },
             {
               "id": "c32",
               "label": "Clinician on that date",
               "type": "select",
-              "options": "clinician"
+              "options": "clinician",
+              "searchable": true
             },
             {
               "id": "c33",
@@ -238,7 +250,8 @@
               "id": "c34",
               "label": "Registrar",
               "type": "select",
-              "options": "registrar"
+              "options": "registrar",
+              "searchable": true
             },
             {
               "id": "c35",
@@ -507,13 +520,16 @@
             {
               "id": "c36",
               "label": "Follow-up outcome / date",
-              "type": "textarea"
+              "type": "textarea",
+              "when": "c8",
+              "whenValue": "FC"
             },
             {
               "id": "c37",
               "label": "Clinician on that date",
               "type": "select",
-              "options": "clinician"
+              "options": "clinician",
+              "searchable": true
             },
             {
               "id": "c38",
@@ -525,7 +541,8 @@
               "id": "c39",
               "label": "Registrar",
               "type": "select",
-              "options": "registrar"
+              "options": "registrar",
+              "searchable": true
             },
             {
               "id": "c40",
@@ -914,7 +931,8 @@
             {
               "id": "c13",
               "label": "Chief Complains",
-              "type": "textarea"
+              "type": "textarea",
+              "displayLabel": "Patient Complaint"
             },
             {
               "id": "c14",
@@ -932,7 +950,8 @@
               "id": "c16",
               "label": "Clinician On Day",
               "type": "select",
-              "options": "clinician"
+              "options": "clinician",
+              "searchable": true
             }
           ]
         }
@@ -1096,19 +1115,22 @@
             {
               "id": "c22",
               "label": "Clinical site",
-              "type": "text"
+              "type": "text",
+              "fixed": "MCH"
             },
             {
               "id": "c23",
               "label": "Clinician on that date",
               "type": "select",
-              "options": "clinician"
+              "options": "clinician",
+              "searchable": true
             },
             {
               "id": "c24",
               "label": "Registrar",
               "type": "select",
-              "options": "registrar"
+              "options": "registrar",
+              "searchable": true
             }
           ]
         }
@@ -1333,12 +1355,15 @@
             {
               "id": "c33",
               "label": "Post-assessment sample collection",
-              "type": "text"
+              "type": "date",
+              "displayLabel": "Post-Assessment Sample Collection Date"
             },
             {
               "id": "c34",
               "label": "Post-assessment report on EWARS",
-              "type": "text"
+              "type": "select",
+              "displayLabel": "Post-Assessment Report on EWRS",
+              "options": "ewars"
             }
           ]
         },
@@ -1348,18 +1373,21 @@
             {
               "id": "c35",
               "label": "Treatment Status",
-              "type": "text"
+              "type": "select",
+              "options": "treatment"
             },
             {
               "id": "c36",
               "label": "Clinical site",
-              "type": "text"
+              "type": "text",
+              "fixed": "MCH"
             },
             {
               "id": "c37",
               "label": "Clinician on that date",
               "type": "select",
-              "options": "clinician"
+              "options": "clinician",
+              "searchable": true
             },
             {
               "id": "c38",
@@ -1391,8 +1419,8 @@
         "label": "Female"
       },
       {
-        "value": "Others",
-        "label": "Others"
+        "value": "GDP",
+        "label": "GDP"
       }
     ],
     "disability": [
@@ -1785,16 +1813,12 @@
     ],
     "binary": [
       {
-        "value": "1 Yes",
-        "label": "1 Yes"
+        "value": "Yes",
+        "label": "Yes"
       },
       {
-        "value": "0 No",
-        "label": "0 No"
-      },
-      {
-        "value": "NA",
-        "label": "NA"
+        "value": "No",
+        "label": "No"
       },
       {
         "value": "NM",
@@ -1803,20 +1827,12 @@
     ],
     "tobacco": [
       {
-        "value": "Smoking",
-        "label": "Smoking"
-      },
-      {
-        "value": "Smokeless",
-        "label": "Smokeless"
+        "value": "Yes",
+        "label": "Yes"
       },
       {
         "value": "No",
         "label": "No"
-      },
-      {
-        "value": "Not Applicable",
-        "label": "Not Applicable"
       }
     ],
     "referral": [
@@ -2099,6 +2115,26 @@
       {
         "value": "Not Applicable",
         "label": "Not Applicable"
+      }
+    ],
+    "ewars": [
+      {
+        "value": "Reported",
+        "label": "Reported"
+      },
+      {
+        "value": "Not Reported Yet",
+        "label": "Not Reported Yet"
+      }
+    ],
+    "treatment": [
+      {
+        "value": "Ongoing",
+        "label": "Ongoing"
+      },
+      {
+        "value": "Completed",
+        "label": "Completed"
       }
     ]
   }

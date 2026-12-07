@@ -1,6 +1,7 @@
 const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
 let signInReady = appsScriptFrame;
+let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
 
 async function loadBackendUrl() {
@@ -86,11 +87,36 @@ function renderField(field) {
   control.id = control.name = field.id;
   control.required = Boolean(field.required);
   control.setAttribute('aria-describedby', 'error-' + field.id);
-  if (select) optionList(control, schema.options[field.options]);
+  if (select) {
+    const options = schema.options[field.options];
+    optionList(control, options);
+    if (field.searchable) {
+      const search = node('input');
+      search.type = 'search';
+      search.placeholder = field.options === 'clinician' ? 'Search clinicians' : 'Search registrars';
+      search.setAttribute('aria-label', search.placeholder);
+      search.setAttribute('aria-controls', field.id);
+      search.autocomplete = 'off';
+      search.addEventListener('input', () => {
+        const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const selected = control.value;
+        const matches = options.filter(option => option.value === selected ||
+          terms.every(term => option.label.toLowerCase().includes(term)));
+        control.replaceChildren();
+        optionList(control, matches);
+        control.value = selected;
+      });
+      wrapper.append(search);
+    }
+  }
   if (control.tagName === 'INPUT') {
     control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';
     if (['age', 'number'].includes(field.type)) control.inputMode = 'decimal';
     control.maxLength = 250;
+    if (field.fixed) {
+      control.value = field.fixed;
+      control.readOnly = true;
+    }
     if (field.type === 'serial') {
       control.readOnly = true;
       control.placeholder = 'Assigned on submission';
@@ -189,7 +215,11 @@ async function restoreDraft() {
     const draft = JSON.parse(new TextDecoder().decode(bytes));
     for (const [name, value] of Object.entries(draft.data)) {
       const control = form.elements.namedItem(name);
-      if (control && !control.readOnly && typeof value === 'string') control.value = value;
+      if (!control || control.readOnly || typeof value !== 'string') continue;
+      const field = fieldsFor(active).find(item => item.id === name);
+      const legacyResponse = { '1 Yes': 'Yes', '0 No': 'No', Smoking: 'Yes', Smokeless: 'Yes' };
+      control.value = ['binary', 'tobacco'].includes(field?.options) &&
+        Object.hasOwn(legacyResponse, value) ? legacyResponse[value] : value;
     }
     requestId = draft.requestId;
     dobMode = draft.dobMode === 'reported' ? 'reported' : 'age';
@@ -208,7 +238,7 @@ async function renderRegister(register, restore = true) {
   requestId = crypto.randomUUID();
   submitted = false;
   dobMode = 'age';
-  byId('save').disabled = false;
+  byId('save').disabled = backendVersion < 3;
   byId('draft-status').textContent = draftKey ? 'Drafts are saved in this browser.' : 'Browser draft storage is unavailable.';
   touched.clear();
   byId('form-title').textContent = register.title;
@@ -222,7 +252,7 @@ async function renderRegister(register, restore = true) {
   byId('load-records').textContent = 'Load records';
   recordsCursor = null;
   recordsRequest = null;
-  byId('save-status').textContent = '';
+  byId('save-status').textContent = backendVersion < 3 ? 'Draft entry is available. The updated server is required to submit.' : '';
   if (!permission.write) {
     byId('form-fields').replaceChildren();
     show('workspace');
@@ -247,6 +277,7 @@ async function renderRegister(register, restore = true) {
 function readForm() {
   const data = Object.fromEntries(new FormData(form));
   delete data.c1;
+  for (const field of fieldsFor(active)) if (field.fixed) delete data[field.id];
   if (dobMode === 'age') delete data.dob;
   return { ...data, dobMode };
 }
@@ -264,11 +295,29 @@ function refresh(all = false) {
   for (const field of fieldsFor(active)) {
     if (!field.when) continue;
     const control = byId(field.id);
-    control.disabled = byId(field.when).value !== 'Yes';
+    control.disabled = byId(field.when).value !== conditionalValue(field);
     control.closest('.field').hidden = control.disabled;
   }
   const data = readForm();
-  const result = checkRecord(active, data, today);
+  let result = checkRecord(active, data, today);
+  const sexField = fieldsFor(active).find(field => field.options === 'sex');
+  const sex = byId(sexField.id);
+  const ageValue = result.errors[active.ageField] || result.errors.dob
+    ? '' : String(result.values[active.ageField] || '').split(' ')[0];
+  const options = sexOptions(ageValue, data[active.ageField + 'unit']);
+  const available = Array.from(sex.options).slice(1).map(option => option.value).join();
+  if (available !== options.map(option => option.value).join()) {
+    const selected = sex.value;
+    sex.replaceChildren();
+    optionList(sex, options);
+    if (options.some(option => option.value === selected)) sex.value = selected;
+    else if (selected) {
+      data[sexField.id] = '';
+      result = checkRecord(active, data, today);
+      touched.add(sexField.id);
+    }
+  }
+  sex.disabled = !options.length;
   const required = fieldsFor(active).filter(field => field.required);
   const completed = required.filter(field => result.values[field.id] && !result.errors[field.id]).length;
   const count = Object.keys(result.errors).length;
@@ -307,7 +356,7 @@ form.addEventListener('input', event => {
   const name = event.target.name;
   if (name === 'dob') dobMode = event.target.value ? 'reported' : 'age';
   touched.add(name.replace(/unit$/, ''));
-  byId('save-status').textContent = '';
+  byId('save-status').textContent = backendVersion < 3 ? 'Draft entry is available. The updated server is required to submit.' : '';
   refresh();
   persistDraft(readForm());
 });
@@ -324,7 +373,7 @@ byId('clear').addEventListener('click', async () => {
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  if (saving || submitted || restoringDraft) return;
+  if (saving || submitted || restoringDraft || backendVersion < 3) return;
   const result = refresh(true);
   const firstError = Object.keys(result.errors)[0];
   if (firstError) {
@@ -442,7 +491,8 @@ if (!signInReady) {
     if (!backendUrl) throw new Error('Backend URL required.');
     return callBackend('status');
   }).then(status => {
-    if (status?.version !== 2) throw new Error('Backend update required.');
+    if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
+    backendVersion = status.version;
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
