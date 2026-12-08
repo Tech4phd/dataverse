@@ -76,7 +76,7 @@ function login(userId, password) {
   CacheService.getScriptCache().put('session:' + digest_(token), JSON.stringify({
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
-  return { token, userId, role: account.role, permissions, expires };
+  return { token, userId, role: account.role, permissions, expires, canReviewEdits: canReviewEdits_(userId) };
 }
 
 function operator_(token, tab, action) {
@@ -91,7 +91,9 @@ function operator_(token, tab, action) {
       session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
   const permissions = rolePermissions_(account.role);
   const permission = permissions[tab];
-  const allowed = action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
+  const allowed = action === 'edit-review' ? canReviewEdits_(session.userId) :
+    action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
+    action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
     permission && (action === 'write' ? permission.write : permission.read !== 'none');
   if (!allowed) {
     throw new Error('Access denied for this register.');

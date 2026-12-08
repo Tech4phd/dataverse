@@ -39,6 +39,7 @@ h2{letter-spacing:-.035em;margin:0 0 8px;font-size:30px}.section-head{display:fl
 footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;color:var(--muted);font-size:13px}#workspace,#guide{padding-top:32px}.workspace-head{margin-bottom:24px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}.panel{background:#102c3b;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px;min-width:0}.panel legend{padding:0 8px;font-weight:700;color:var(--mint)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}.field-number{color:var(--mint);font-variant-numeric:tabular-nums;font-weight:700;margin-right:4px}.field.wide{grid-column:1/-1}input,select,textarea{width:100%;border:1px solid #456576;border-radius:8px;background:#081e2d;color:var(--ink);min-height:42px;padding:9px}textarea{min-height:78px;resize:vertical}.age{display:flex;gap:6px}.age input{min-width:0}.age select{width:105px;flex-shrink:0}.field small,.errors{color:var(--error)}.field [aria-invalid=true]{border-color:var(--error)}.quality{position:sticky;top:16px}.quality p,.quality li{font-size:14px;line-height:1.5}.quality ul{padding-left:20px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.notice{margin-top:12px;color:var(--mint)}.guide-data{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.guide-data details{min-width:0}.guide-data summary{cursor:pointer;color:var(--mint)}.login-fields{display:grid;gap:clamp(6px,1.5svh,12px);margin:clamp(9px,1.9svh,16px) 0}.records-list details{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}.records-list summary{cursor:pointer}.records-list dl{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:8px}.records-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.records-list dt{color:var(--muted)}
 .records-dialog{color:var(--ink);width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto}.records-dialog::backdrop{background:#06131bd9;backdrop-filter:blur(5px)}.records-dialog-header{display:flex;align-items:start;justify-content:space-between;gap:12px}.records-dialog-header h2{margin:0}
 .submission-dialog{width:min(500px,calc(100% - 24px));background:linear-gradient(145deg,#173f50ef,#0a2537f5);box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px)}.submission-dialog dt{color:var(--muted);margin-top:10px}.submission-dialog dd{margin:2px 0;overflow-wrap:anywhere}.submission-dialog h2{color:var(--mint)}#dob-hint{color:var(--muted)}#patient-search-form{align-items:end}.option-search-status{color:var(--muted)!important}.option-results{list-style:none;padding:0;margin:4px 0;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#081e2d}.option-results button{display:block;width:100%;text-align:left;border:0;padding:9px 12px;background:transparent}.option-results button:hover,.option-results button:focus-visible{background:#20505e;outline-offset:-3px}
+#patient-lookup-form{align-items:end}.edit-request-form{display:grid;gap:12px;margin-top:16px}.edit-request p{overflow-wrap:anywhere;margin:7px 0}#lookup-results{padding-left:18px}#lookup-results li{margin-top:6px}#lookup-status:empty,#edit-list-status:empty,#edit-action-status:empty{display:none}
 @media(max-width:850px){.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.quality{position:static;grid-row:1}.guide-data{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){
   .shell{width:calc(100% - 24px)}
@@ -116,10 +117,19 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </section>
 <button type="button" class="button motion-control" id="background-motion" hidden>Pause background</button>
 </section>
-<section id="registers" hidden><div class="section-head"><div><h2>Clinical registers</h2><p>Select a register to open its form.</p></div><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div><div class="cards" id="cards"></div></section>
+<section id="registers" hidden><div class="section-head"><div><h2>Clinical registers</h2><p>Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="my-edits" hidden>My edit requests</button><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><div class="cards" id="cards"></div></section>
 </div>
 <section id="workspace" hidden aria-labelledby="form-title">
 <div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
+<section class="panel" id="patient-lookup" hidden aria-labelledby="lookup-title">
+<h2 id="lookup-title">Patient Lookup</h2>
+<form id="patient-lookup-form" class="actions">
+<label class="field">Search by<select id="lookup-method"><option value="patientId">Unique Patient ID</option><option value="progress">Progress ID / NID / Birth Registration Number</option><option value="fcn">FCN</option></select></label>
+<label class="field">Identifier<input id="lookup-value" required maxlength="80" autocomplete="off"></label>
+<button class="button" id="lookup-submit" type="submit">Find patient</button>
+</form>
+<p id="lookup-status" role="status"></p><ul id="lookup-results"></ul>
+</section>
 <div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Submit to Server</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
 <aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
 <button type="button" class="button" id="open-records" hidden>View saved records</button>
@@ -133,8 +143,20 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <dialog class="panel records-dialog submission-dialog" id="submission-dialog" aria-labelledby="submission-title">
 <h2 id="submission-title">Submitted successfully</h2>
 <dl><dt>Patient ID</dt><dd id="submission-id"></dd><dt>Register serial</dt><dd id="submission-serial"></dd><dt>Receipt</dt><dd id="submission-receipt"></dd></dl>
-<p>Select Clear Form when you’re ready to enter another record.</p>
+<p id="submission-next">Select Clear Form when you’re ready to enter another record.</p>
 <form method="dialog"><button class="button primary" autofocus>Done</button></form>
+</dialog>
+<dialog class="panel records-dialog" id="edits-dialog" aria-labelledby="edit-title">
+<div class="records-dialog-header"><h2 id="edit-title">Edit requests</h2><form method="dialog"><button class="button" autofocus>Close</button></form></div>
+<form id="edit-request-form" class="edit-request-form" hidden>
+<label class="field">Register<select id="edit-register" required></select></label>
+<label class="field">Submission receipt<input id="edit-receipt" required maxlength="36" autocomplete="off"></label>
+<label class="field">Why does this record need editing?<textarea id="edit-reason" required maxlength="500"></textarea></label>
+<button class="button primary" id="edit-request-submit" type="submit">Request approval</button>
+</form>
+<p id="edit-action-status" role="status"></p><p id="edit-list-status" role="status"></p>
+<div id="edit-requests-list"></div>
+<div class="actions"><button type="button" class="button" id="edit-refresh">Refresh requests</button><button type="button" class="button" id="edit-more" hidden>Older requests</button></div>
 </dialog>
 <section id="guide" hidden><button type="button" class="button" id="guide-back">← Back</button><h2 tabindex="-1" id="guide-title" style="margin-top:20px">Register coding guide</h2><p>Reference lists from the workbook Guide. Community uses RC for Rohingya and HC for Host, matching the Guide dropdown codes.</p><div class="guide-data" id="guide-data"></div><div class="panel"><h3>Age reporting bands</h3><p>0–11 months, 12–59 months, 5–9 years, 10–14 years, 15–17 years, 18–19 years, 20–59 years, and 60 years or older.</p></div></section>
 </main>
@@ -352,6 +374,10 @@ let restoringDraft = false;
 let patientSearch = '';
 let searchTimer;
 let patientPrefixEnabled = appsScriptFrame;
+let patientWorkflowReady = appsScriptFrame;
+let activeEdit = null;
+let lastSubmission = null;
+let linkedPatient = false;
 let expiresTimer;
 let recordsCursor;
 let recordsRequest;
@@ -570,14 +596,14 @@ async function unlockDrafts(userId, password) {
 }
 
 function draftLocation() {
-  return draftPrefix + operator.userId + ':' + active.tab;
+  return draftPrefix + operator.userId + ':' + active.tab + (activeEdit ? ':edit:' + activeEdit.id : '');
 }
 
 function persistDraft(data) {
   if (!draftKey || !operator || submitted || restoringDraft) return;
   const key = draftKey;
   const location = draftLocation();
-  const payload = JSON.stringify({ data, requestId, dobMode });
+  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient });
   draftWrites = draftWrites.then(async () => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));
@@ -618,6 +644,8 @@ async function restoreDraft() {
         Object.hasOwn(legacyResponse, value) ? legacyResponse[value] : value;
     }
     requestId = draft.requestId;
+    linkedPatient = draft.linkedPatient === true && patientIdValid(byId('patientId').value);
+    if (linkedPatient) byId('patientId').readOnly = true;
     dobMode = draft.dobMode === 'reported' ? 'reported' : 'age';
     byId('draft-status').textContent = 'Draft restored from this browser.';
   } catch {
@@ -627,10 +655,12 @@ async function restoreDraft() {
   }
 }
 
-async function renderRegister(register, restore = true) {
+async function renderRegister(register, restore = true, edit = null) {
   const permission = operator?.permissions[register.tab];
   if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;
   active = register;
+  activeEdit = edit;
+  linkedPatient = false;
   requestId = crypto.randomUUID();
   submitted = false;
   dobMode = 'age';
@@ -639,7 +669,13 @@ async function renderRegister(register, restore = true) {
   touched.clear();
   byId('form-title').textContent = register.title;
   byId('form-description').textContent = register.description;
-  byId('mode').textContent = 'Staff workspace · ' + operator.userId;
+  byId('mode').textContent = (edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
+  byId('save').textContent = edit ? 'Submit approved edit' : 'Submit to Server';
+  byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
+  byId('patient-lookup').hidden = !patientWorkflowReady || !permission.write || Boolean(edit);
+  byId('patient-lookup-form').reset();
+  byId('lookup-results').replaceChildren();
+  byId('lookup-status').textContent = '';
   byId('entry-layout').hidden = !permission.write;
   byId('open-records').hidden = permission.read === 'none';
   byId('records-list').replaceChildren();
@@ -665,7 +701,23 @@ async function renderRegister(register, restore = true) {
     return panel;
   }));
   const session = operator;
-  if (restore) await restoreDraft();
+  if (edit) {
+    for (const field of fieldsFor(register)) {
+      const control = byId(field.id);
+      const value = edit.values[field.id];
+      if (!value || field.fixed || field.type === 'calculated') continue;
+      if (field.type === 'age') {
+        const match = String(value).match(/^(\d+) (years|months)$/);
+        if (match) {
+          control.value = match[1];
+          form.elements.namedItem(field.id + 'unit').value = match[2];
+        }
+      } else control.value = value;
+    }
+    byId('patientId').readOnly = true;
+    if (edit.values.dobSource === 'Reported' && edit.values.dob) dobMode = 'reported';
+  }
+  if (restore || edit) await restoreDraft();
   if (session !== operator) return;
   refresh();
   show('workspace');
@@ -761,6 +813,17 @@ form.addEventListener('input', event => {
 
 byId('clear').addEventListener('click', async () => {
   if (saving || restoringDraft || !operator || !active) return;
+  if (activeEdit) {
+    const location = draftLocation();
+    if (!submitted && !window.confirm('Discard changes and close this approved edit?')) return;
+    await removeDraft(location);
+    if (operator) {
+      active = null;
+      activeEdit = null;
+      goToRegisters();
+    }
+    return;
+  }
   if (!submitted && Object.entries(readForm()).some(([name, value]) => name !== 'dobMode' && !name.endsWith('unit') && value) &&
       !window.confirm('Clear the current form and its saved draft?')) return;
   const register = active;
@@ -790,7 +853,10 @@ form.addEventListener('submit', event => {
     saving = false;
     form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);
   };
-  callBackend('saveRecord', session.token, active.tab, data, requestId).then(response => {
+  const editing = activeEdit;
+  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, data) :
+    callBackend('saveRecord', session.token, active.tab, data, requestId);
+  save.then(response => {
     if (operator !== session) return;
     complete();
     if (response.errors) {
@@ -806,7 +872,11 @@ form.addEventListener('submit', event => {
     byId('patientId').value = response.patientId;
     form.querySelectorAll('fieldset').forEach(fieldset => fieldset.disabled = true);
     byId('save').disabled = true;
-    byId('save-status').textContent = 'Submitted successfully. Select Clear Form to start a new record.';
+    lastSubmission = { tab: active.tab, receipt: response.id };
+    byId('save-status').textContent = editing ? 'Approved changes saved.' : 'Submitted successfully. Select Clear Form to start a new record.';
+    if (editing) byId('clear').textContent = 'Close edit';
+    byId('submission-title').textContent = editing ? 'Changes saved' : 'Submitted successfully';
+    byId('submission-next').textContent = editing ? 'Close the edit to return to the registers.' : 'Select Clear Form when you’re ready to enter another record.';
     byId('submission-id').textContent = response.patientId;
     byId('submission-serial').textContent = response.serial;
     byId('submission-receipt').textContent = response.id;
@@ -855,6 +925,16 @@ function endSession(message) {
   operator = null;
   draftKey = null;
   active = null;
+  activeEdit = null;
+  lastSubmission = null;
+  byId('edits-dialog').close();
+  byId('edit-requests-list').replaceChildren();
+  byId('edit-request-form').reset();
+  byId('patient-lookup-form').reset();
+  byId('lookup-results').replaceChildren();
+  byId('lookup-status').textContent = '';
+  byId('my-edits').hidden = true;
+  byId('review-edits').hidden = true;
   saving = false;
   clearTimeout(expiresTimer);
   byId('record-dialog').close();
@@ -884,6 +964,7 @@ if (!signInReady) {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
     patientPrefixEnabled = status.patientPrefixSearch === true;
+    patientWorkflowReady = status.patientWorkflow === true;
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
@@ -921,6 +1002,8 @@ byId('login-form').addEventListener('submit', event => {
     byId('logout').hidden = false;
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
+    byId('my-edits').hidden = !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
+    byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     for (const register of schema.registers) {
       const permission = session.permissions[register.tab];
       if (!permission || (!permission.write && permission.read === 'none')) continue;
@@ -929,7 +1012,7 @@ byId('login-form').addEventListener('submit', event => {
       const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
       card.append(node('span', register.tab + ' · ' + access, 'code'), node('strong', register.title), node('span', register.description, 'muted'));
       card.addEventListener('click', () => {
-        if (active !== register) renderRegister(register);
+        if (active !== register || activeEdit) renderRegister(register);
         else {
           show('workspace');
           if (!permission.write) openRecords();
@@ -1057,6 +1140,204 @@ for (const [key, title] of Object.entries(guideSections)) {
   detail.append(node('summary', title), list);
   byId('guide-data').append(detail);
 }
+
+byId('patient-lookup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!patientWorkflowReady || !operator || !active || saving || submitted || activeEdit) return;
+  const session = operator;
+  const register = active;
+  const method = byId('lookup-method').value;
+  const query = byId('lookup-value').value.trim();
+  const button = byId('lookup-submit');
+  const status = byId('lookup-status');
+  const results = byId('lookup-results');
+  results.replaceChildren();
+  button.disabled = true;
+  status.textContent = 'Searching…';
+  try {
+    const result = await callBackend('lookupPatient', session.token, register.tab, method, query);
+    if (session !== operator || register !== active || saving || submitted || activeEdit ||
+        query !== byId('lookup-value').value.trim() || method !== byId('lookup-method').value) return;
+    if (result.error) {
+      status.textContent = result.error;
+      return;
+    }
+    if (!result.matches.length) {
+      status.textContent = result.unlinked
+        ? 'An older record matches but has no Patient ID. Ask your administrator to link it.'
+        : 'No patient found. Check the identifier, or leave Patient ID blank for a new patient.';
+      return;
+    }
+    status.textContent = 'Select the patient to fill common fields.';
+    for (const match of result.matches) {
+      const row = node('li');
+      const use = node('button', [match.name, match.id, match.dob && 'DOB ' + match.dob].filter(Boolean).join(' · '), 'button');
+      use.type = 'button';
+      use.addEventListener('click', () => {
+        if (session !== operator || register !== active || saving || submitted || activeEdit) return;
+        const existing = byId('patientId').value.trim().toUpperCase();
+        if (existing && existing !== match.id) {
+          status.textContent = 'Clear Form before switching to a different patient.';
+          return;
+        }
+        for (const [id, value] of Object.entries(match.data)) {
+          const field = form.elements.namedItem(id);
+          if (field && !field.readOnly) field.value = value;
+        }
+        linkedPatient = true;
+        byId('patientId').readOnly = true;
+        if (match.data.dob) dobMode = 'reported';
+        refresh();
+        persistDraft(readForm());
+        results.replaceChildren();
+        status.textContent = 'Patient linked. Review the details and enter information for this visit.';
+      });
+      row.append(use);
+      results.append(row);
+    }
+  } catch (error) {
+    if (session === operator && register === active && !handleExpired(error)) status.textContent = 'Patient lookup could not be completed.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
+byId('patient-lookup-form').addEventListener('input', () => {
+  byId('lookup-results').replaceChildren();
+  byId('lookup-status').textContent = '';
+});
+
+const editsDialog = byId('edits-dialog');
+let reviewMode = false;
+let editsCursor = null;
+let editListGeneration = 0;
+
+function showEditRequests(review) {
+  if (!operator || saving) return;
+  reviewMode = review;
+  const requestForm = byId('edit-request-form');
+  requestForm.hidden = review;
+  requestForm.reset();
+  const select = byId('edit-register');
+  select.replaceChildren();
+  optionList(select, schema.registers.filter(register => operator.permissions[register.tab]?.write)
+    .map(register => ({ value: register.tab, label: register.title })), false);
+  if (active && operator.permissions[active.tab]?.write) select.value = active.tab;
+  if (!review && lastSubmission) {
+    select.value = lastSubmission.tab;
+    byId('edit-receipt').value = lastSubmission.receipt;
+  }
+  byId('edit-title').textContent = review ? 'Review edit requests' : 'My edit requests';
+  byId('edit-action-status').textContent = '';
+  editsDialog.showModal();
+  refreshEditRequests();
+}
+
+function refreshEditRequests() {
+  editsCursor = null;
+  byId('edit-requests-list').replaceChildren();
+  loadEditRequests();
+}
+
+async function loadEditRequests() {
+  if (!operator || !editsDialog.open) return;
+  const session = operator;
+  const generation = ++editListGeneration;
+  const status = byId('edit-list-status');
+  const more = byId('edit-more');
+  more.disabled = true;
+  status.textContent = 'Loading…';
+  try {
+    const page = await callBackend('listEditRequests', session.token, reviewMode, editsCursor);
+    if (session !== operator || !editsDialog.open || generation !== editListGeneration) return;
+    for (const request of page.requests) {
+      const card = node('article', '', 'panel edit-request');
+      card.append(node('strong', request.tab + ' · ' + request.status),
+        node('p', 'Receipt ' + request.receipt),
+        node('p', (reviewMode ? request.user + ' · ' : '') + request.reason));
+      if (reviewMode && request.status === 'Pending' && request.user !== operator.userId) {
+        const controls = node('div', '', 'actions');
+        for (const decision of ['Approved', 'Rejected']) {
+          const button = node('button', decision === 'Approved' ? 'Approve' : 'Reject', 'button');
+          button.type = 'button';
+          button.addEventListener('click', () => changeEditRequest(button, request, decision));
+          controls.append(button);
+        }
+        card.append(controls);
+      }
+      if (!reviewMode && request.status === 'Approved') {
+        const button = node('button', 'Edit approved record', 'button primary');
+        button.type = 'button';
+        button.addEventListener('click', () => changeEditRequest(button, request));
+        card.append(button);
+      }
+      byId('edit-requests-list').append(card);
+    }
+    editsCursor = page.next;
+    status.textContent = page.requests.length ? '' : 'No requests on this page.';
+    more.hidden = page.next === null;
+  } catch (error) {
+    if (session === operator && generation === editListGeneration && !handleExpired(error)) status.textContent = 'Edit requests could not be loaded.';
+  } finally {
+    if (generation === editListGeneration) more.disabled = false;
+  }
+}
+
+async function changeEditRequest(button, request, decision) {
+  const session = operator;
+  button.disabled = true;
+  try {
+    if (decision) {
+      const result = await callBackend('reviewRecordEdit', session.token, request.id, decision);
+      if (session !== operator || !editsDialog.open) return;
+      byId('edit-action-status').textContent = 'Request ' + result.status.toLowerCase() + '.';
+      refreshEditRequests();
+      return;
+    }
+
+    const record = await callBackend('openApprovedEdit', session.token, request.id);
+    const register = schema.registers.find(item => item.tab === record.tab);
+    if (session !== operator || !editsDialog.open || !register || saving || restoringDraft) return;
+    editsDialog.close();
+    await renderRegister(register, false, { id: request.id, ...record });
+  } catch (error) {
+    if (session === operator && !handleExpired(error)) byId('edit-action-status').textContent = 'The request could not be updated.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+byId('my-edits').addEventListener('click', () => showEditRequests(false));
+byId('review-edits').addEventListener('click', () => showEditRequests(true));
+byId('edit-more').addEventListener('click', loadEditRequests);
+byId('edit-refresh').addEventListener('click', refreshEditRequests);
+editsDialog.addEventListener('close', () => {
+  editListGeneration++;
+  byId('edit-requests-list').replaceChildren();
+  byId('edit-request-form').reset();
+});
+byId('edit-request-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!operator) return;
+  const session = operator;
+  const button = byId('edit-request-submit');
+  const status = byId('edit-action-status');
+  button.disabled = true;
+  try {
+    const result = await callBackend('requestRecordEdit', session.token, byId('edit-register').value,
+      byId('edit-receipt').value.trim(), byId('edit-reason').value.trim());
+    if (session !== operator || !editsDialog.open) return;
+    status.textContent = result.error || 'Request is ' + result.status.toLowerCase() + '.';
+    if (!result.error) {
+      byId('edit-reason').value = '';
+      refreshEditRequests();
+    }
+  } catch (error) {
+    if (session === operator && !handleExpired(error)) status.textContent = 'Could not request an edit. Check that the receipt belongs to one of your submissions.';
+  } finally {
+    button.disabled = false;
+  }
+});
 
 </script>
 </body>

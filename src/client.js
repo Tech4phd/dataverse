@@ -53,6 +53,10 @@ let restoringDraft = false;
 let patientSearch = '';
 let searchTimer;
 let patientPrefixEnabled = appsScriptFrame;
+let patientWorkflowReady = appsScriptFrame;
+let activeEdit = null;
+let lastSubmission = null;
+let linkedPatient = false;
 let expiresTimer;
 let recordsCursor;
 let recordsRequest;
@@ -271,14 +275,14 @@ async function unlockDrafts(userId, password) {
 }
 
 function draftLocation() {
-  return draftPrefix + operator.userId + ':' + active.tab;
+  return draftPrefix + operator.userId + ':' + active.tab + (activeEdit ? ':edit:' + activeEdit.id : '');
 }
 
 function persistDraft(data) {
   if (!draftKey || !operator || submitted || restoringDraft) return;
   const key = draftKey;
   const location = draftLocation();
-  const payload = JSON.stringify({ data, requestId, dobMode });
+  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient });
   draftWrites = draftWrites.then(async () => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));
@@ -319,6 +323,8 @@ async function restoreDraft() {
         Object.hasOwn(legacyResponse, value) ? legacyResponse[value] : value;
     }
     requestId = draft.requestId;
+    linkedPatient = draft.linkedPatient === true && patientIdValid(byId('patientId').value);
+    if (linkedPatient) byId('patientId').readOnly = true;
     dobMode = draft.dobMode === 'reported' ? 'reported' : 'age';
     byId('draft-status').textContent = 'Draft restored from this browser.';
   } catch {
@@ -328,10 +334,12 @@ async function restoreDraft() {
   }
 }
 
-async function renderRegister(register, restore = true) {
+async function renderRegister(register, restore = true, edit = null) {
   const permission = operator?.permissions[register.tab];
   if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;
   active = register;
+  activeEdit = edit;
+  linkedPatient = false;
   requestId = crypto.randomUUID();
   submitted = false;
   dobMode = 'age';
@@ -340,7 +348,13 @@ async function renderRegister(register, restore = true) {
   touched.clear();
   byId('form-title').textContent = register.title;
   byId('form-description').textContent = register.description;
-  byId('mode').textContent = 'Staff workspace · ' + operator.userId;
+  byId('mode').textContent = (edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
+  byId('save').textContent = edit ? 'Submit approved edit' : 'Submit to Server';
+  byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
+  byId('patient-lookup').hidden = !patientWorkflowReady || !permission.write || Boolean(edit);
+  byId('patient-lookup-form').reset();
+  byId('lookup-results').replaceChildren();
+  byId('lookup-status').textContent = '';
   byId('entry-layout').hidden = !permission.write;
   byId('open-records').hidden = permission.read === 'none';
   byId('records-list').replaceChildren();
@@ -366,7 +380,23 @@ async function renderRegister(register, restore = true) {
     return panel;
   }));
   const session = operator;
-  if (restore) await restoreDraft();
+  if (edit) {
+    for (const field of fieldsFor(register)) {
+      const control = byId(field.id);
+      const value = edit.values[field.id];
+      if (!value || field.fixed || field.type === 'calculated') continue;
+      if (field.type === 'age') {
+        const match = String(value).match(/^(\d+) (years|months)$/);
+        if (match) {
+          control.value = match[1];
+          form.elements.namedItem(field.id + 'unit').value = match[2];
+        }
+      } else control.value = value;
+    }
+    byId('patientId').readOnly = true;
+    if (edit.values.dobSource === 'Reported' && edit.values.dob) dobMode = 'reported';
+  }
+  if (restore || edit) await restoreDraft();
   if (session !== operator) return;
   refresh();
   show('workspace');
@@ -462,6 +492,17 @@ form.addEventListener('input', event => {
 
 byId('clear').addEventListener('click', async () => {
   if (saving || restoringDraft || !operator || !active) return;
+  if (activeEdit) {
+    const location = draftLocation();
+    if (!submitted && !window.confirm('Discard changes and close this approved edit?')) return;
+    await removeDraft(location);
+    if (operator) {
+      active = null;
+      activeEdit = null;
+      goToRegisters();
+    }
+    return;
+  }
   if (!submitted && Object.entries(readForm()).some(([name, value]) => name !== 'dobMode' && !name.endsWith('unit') && value) &&
       !window.confirm('Clear the current form and its saved draft?')) return;
   const register = active;
@@ -491,7 +532,10 @@ form.addEventListener('submit', event => {
     saving = false;
     form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);
   };
-  callBackend('saveRecord', session.token, active.tab, data, requestId).then(response => {
+  const editing = activeEdit;
+  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, data) :
+    callBackend('saveRecord', session.token, active.tab, data, requestId);
+  save.then(response => {
     if (operator !== session) return;
     complete();
     if (response.errors) {
@@ -507,7 +551,11 @@ form.addEventListener('submit', event => {
     byId('patientId').value = response.patientId;
     form.querySelectorAll('fieldset').forEach(fieldset => fieldset.disabled = true);
     byId('save').disabled = true;
-    byId('save-status').textContent = 'Submitted successfully. Select Clear Form to start a new record.';
+    lastSubmission = { tab: active.tab, receipt: response.id };
+    byId('save-status').textContent = editing ? 'Approved changes saved.' : 'Submitted successfully. Select Clear Form to start a new record.';
+    if (editing) byId('clear').textContent = 'Close edit';
+    byId('submission-title').textContent = editing ? 'Changes saved' : 'Submitted successfully';
+    byId('submission-next').textContent = editing ? 'Close the edit to return to the registers.' : 'Select Clear Form when you’re ready to enter another record.';
     byId('submission-id').textContent = response.patientId;
     byId('submission-serial').textContent = response.serial;
     byId('submission-receipt').textContent = response.id;
@@ -556,6 +604,16 @@ function endSession(message) {
   operator = null;
   draftKey = null;
   active = null;
+  activeEdit = null;
+  lastSubmission = null;
+  byId('edits-dialog').close();
+  byId('edit-requests-list').replaceChildren();
+  byId('edit-request-form').reset();
+  byId('patient-lookup-form').reset();
+  byId('lookup-results').replaceChildren();
+  byId('lookup-status').textContent = '';
+  byId('my-edits').hidden = true;
+  byId('review-edits').hidden = true;
   saving = false;
   clearTimeout(expiresTimer);
   byId('record-dialog').close();
@@ -585,6 +643,7 @@ if (!signInReady) {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
     patientPrefixEnabled = status.patientPrefixSearch === true;
+    patientWorkflowReady = status.patientWorkflow === true;
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
@@ -622,6 +681,8 @@ byId('login-form').addEventListener('submit', event => {
     byId('logout').hidden = false;
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
+    byId('my-edits').hidden = !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
+    byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     for (const register of schema.registers) {
       const permission = session.permissions[register.tab];
       if (!permission || (!permission.write && permission.read === 'none')) continue;
@@ -630,7 +691,7 @@ byId('login-form').addEventListener('submit', event => {
       const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
       card.append(node('span', register.tab + ' · ' + access, 'code'), node('strong', register.title), node('span', register.description, 'muted'));
       card.addEventListener('click', () => {
-        if (active !== register) renderRegister(register);
+        if (active !== register || activeEdit) renderRegister(register);
         else {
           show('workspace');
           if (!permission.write) openRecords();

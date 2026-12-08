@@ -1452,7 +1452,7 @@ function login(userId, password) {
   CacheService.getScriptCache().put('session:' + digest_(token), JSON.stringify({
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
-  return { token, userId, role: account.role, permissions, expires };
+  return { token, userId, role: account.role, permissions, expires, canReviewEdits: canReviewEdits_(userId) };
 }
 
 function operator_(token, tab, action) {
@@ -1467,7 +1467,9 @@ function operator_(token, tab, action) {
       session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
   const permissions = rolePermissions_(account.role);
   const permission = permissions[tab];
-  const allowed = action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
+  const allowed = action === 'edit-review' ? canReviewEdits_(session.userId) :
+    action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
+    action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
     permission && (action === 'write' ? permission.write : permission.read !== 'none');
   if (!allowed) {
     throw new Error('Access denied for this register.');
@@ -1525,6 +1527,7 @@ const dataverseHtml = [
   "footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;color:var(--muted);font-size:13px}#workspace,#guide{padding-top:32px}.workspace-head{margin-bottom:24px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}.panel{background:#102c3b;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px;min-width:0}.panel legend{padding:0 8px;font-weight:700;color:var(--mint)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}.field-number{color:var(--mint);font-variant-numeric:tabular-nums;font-weight:700;margin-right:4px}.field.wide{grid-column:1/-1}input,select,textarea{width:100%;border:1px solid #456576;border-radius:8px;background:#081e2d;color:var(--ink);min-height:42px;padding:9px}textarea{min-height:78px;resize:vertical}.age{display:flex;gap:6px}.age input{min-width:0}.age select{width:105px;flex-shrink:0}.field small,.errors{color:var(--error)}.field [aria-invalid=true]{border-color:var(--error)}.quality{position:sticky;top:16px}.quality p,.quality li{font-size:14px;line-height:1.5}.quality ul{padding-left:20px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.notice{margin-top:12px;color:var(--mint)}.guide-data{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.guide-data details{min-width:0}.guide-data summary{cursor:pointer;color:var(--mint)}.login-fields{display:grid;gap:clamp(6px,1.5svh,12px);margin:clamp(9px,1.9svh,16px) 0}.records-list details{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}.records-list summary{cursor:pointer}.records-list dl{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:8px}.records-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.records-list dt{color:var(--muted)}",
   ".records-dialog{color:var(--ink);width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto}.records-dialog::backdrop{background:#06131bd9;backdrop-filter:blur(5px)}.records-dialog-header{display:flex;align-items:start;justify-content:space-between;gap:12px}.records-dialog-header h2{margin:0}",
   ".submission-dialog{width:min(500px,calc(100% - 24px));background:linear-gradient(145deg,#173f50ef,#0a2537f5);box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px)}.submission-dialog dt{color:var(--muted);margin-top:10px}.submission-dialog dd{margin:2px 0;overflow-wrap:anywhere}.submission-dialog h2{color:var(--mint)}#dob-hint{color:var(--muted)}#patient-search-form{align-items:end}.option-search-status{color:var(--muted)!important}.option-results{list-style:none;padding:0;margin:4px 0;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#081e2d}.option-results button{display:block;width:100%;text-align:left;border:0;padding:9px 12px;background:transparent}.option-results button:hover,.option-results button:focus-visible{background:#20505e;outline-offset:-3px}",
+  "#patient-lookup-form{align-items:end}.edit-request-form{display:grid;gap:12px;margin-top:16px}.edit-request p{overflow-wrap:anywhere;margin:7px 0}#lookup-results{padding-left:18px}#lookup-results li{margin-top:6px}#lookup-status:empty,#edit-list-status:empty,#edit-action-status:empty{display:none}",
   "@media(max-width:850px){.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.quality{position:static;grid-row:1}.guide-data{grid-template-columns:repeat(2,1fr)}}",
   "@media(max-width:600px){",
   "  .shell{width:calc(100% - 24px)}",
@@ -1602,10 +1605,19 @@ const dataverseHtml = [
   "</section>",
   "<button type=\"button\" class=\"button motion-control\" id=\"background-motion\" hidden>Pause background</button>",
   "</section>",
-  "<section id=\"registers\" hidden><div class=\"section-head\"><div><h2>Clinical registers</h2><p>Select a register to open its form.</p></div><a id=\"guide-section-link\" href=\"#guide\">View the coding guide ↗</a></div><div class=\"cards\" id=\"cards\"></div></section>",
+  "<section id=\"registers\" hidden><div class=\"section-head\"><div><h2>Clinical registers</h2><p>Select a register to open its form.</p></div><div class=\"actions\"><button type=\"button\" class=\"button\" id=\"my-edits\" hidden>My edit requests</button><button type=\"button\" class=\"button\" id=\"review-edits\" hidden>Review edit requests</button><a id=\"guide-section-link\" href=\"#guide\">View the coding guide ↗</a></div></div><div class=\"cards\" id=\"cards\"></div></section>",
   "</div>",
   "<section id=\"workspace\" hidden aria-labelledby=\"form-title\">",
   "<div class=\"workspace-head\"><button type=\"button\" class=\"button\" id=\"back\">← All registers</button><p id=\"mode\" class=\"eyebrow\"></p><h2 id=\"form-title\" tabindex=\"-1\"></h2><p id=\"form-description\"></p></div>",
+  "<section class=\"panel\" id=\"patient-lookup\" hidden aria-labelledby=\"lookup-title\">",
+  "<h2 id=\"lookup-title\">Patient Lookup</h2>",
+  "<form id=\"patient-lookup-form\" class=\"actions\">",
+  "<label class=\"field\">Search by<select id=\"lookup-method\"><option value=\"patientId\">Unique Patient ID</option><option value=\"progress\">Progress ID / NID / Birth Registration Number</option><option value=\"fcn\">FCN</option></select></label>",
+  "<label class=\"field\">Identifier<input id=\"lookup-value\" required maxlength=\"80\" autocomplete=\"off\"></label>",
+  "<button class=\"button\" id=\"lookup-submit\" type=\"submit\">Find patient</button>",
+  "</form>",
+  "<p id=\"lookup-status\" role=\"status\"></p><ul id=\"lookup-results\"></ul>",
+  "</section>",
   "<div class=\"layout\" id=\"entry-layout\"><form id=\"record-form\" novalidate><p id=\"draft-status\" class=\"muted\" role=\"status\"></p><div id=\"form-fields\"></div><div class=\"actions\"><button class=\"button primary\" id=\"save\" type=\"submit\">Submit to Server</button><button class=\"button\" id=\"clear\" type=\"button\">Clear Form</button></div><div class=\"notice\" id=\"save-status\" role=\"status\"></div></form>",
   "<aside class=\"panel quality\"><h2>Data quality</h2><p id=\"progress\"></p><p id=\"quality-status\" role=\"status\" aria-live=\"polite\"></p><ul id=\"warnings\"></ul></aside></div>",
   "<button type=\"button\" class=\"button\" id=\"open-records\" hidden>View saved records</button>",
@@ -1619,8 +1631,20 @@ const dataverseHtml = [
   "<dialog class=\"panel records-dialog submission-dialog\" id=\"submission-dialog\" aria-labelledby=\"submission-title\">",
   "<h2 id=\"submission-title\">Submitted successfully</h2>",
   "<dl><dt>Patient ID</dt><dd id=\"submission-id\"></dd><dt>Register serial</dt><dd id=\"submission-serial\"></dd><dt>Receipt</dt><dd id=\"submission-receipt\"></dd></dl>",
-  "<p>Select Clear Form when you’re ready to enter another record.</p>",
+  "<p id=\"submission-next\">Select Clear Form when you’re ready to enter another record.</p>",
   "<form method=\"dialog\"><button class=\"button primary\" autofocus>Done</button></form>",
+  "</dialog>",
+  "<dialog class=\"panel records-dialog\" id=\"edits-dialog\" aria-labelledby=\"edit-title\">",
+  "<div class=\"records-dialog-header\"><h2 id=\"edit-title\">Edit requests</h2><form method=\"dialog\"><button class=\"button\" autofocus>Close</button></form></div>",
+  "<form id=\"edit-request-form\" class=\"edit-request-form\" hidden>",
+  "<label class=\"field\">Register<select id=\"edit-register\" required></select></label>",
+  "<label class=\"field\">Submission receipt<input id=\"edit-receipt\" required maxlength=\"36\" autocomplete=\"off\"></label>",
+  "<label class=\"field\">Why does this record need editing?<textarea id=\"edit-reason\" required maxlength=\"500\"></textarea></label>",
+  "<button class=\"button primary\" id=\"edit-request-submit\" type=\"submit\">Request approval</button>",
+  "</form>",
+  "<p id=\"edit-action-status\" role=\"status\"></p><p id=\"edit-list-status\" role=\"status\"></p>",
+  "<div id=\"edit-requests-list\"></div>",
+  "<div class=\"actions\"><button type=\"button\" class=\"button\" id=\"edit-refresh\">Refresh requests</button><button type=\"button\" class=\"button\" id=\"edit-more\" hidden>Older requests</button></div>",
   "</dialog>",
   "<section id=\"guide\" hidden><button type=\"button\" class=\"button\" id=\"guide-back\">← Back</button><h2 tabindex=\"-1\" id=\"guide-title\" style=\"margin-top:20px\">Register coding guide</h2><p>Reference lists from the workbook Guide. Community uses RC for Rohingya and HC for Host, matching the Guide dropdown codes.</p><div class=\"guide-data\" id=\"guide-data\"></div><div class=\"panel\"><h3>Age reporting bands</h3><p>0–11 months, 12–59 months, 5–9 years, 10–14 years, 15–17 years, 18–19 years, 20–59 years, and 60 years or older.</p></div></section>",
   "</main>",
@@ -1838,6 +1862,10 @@ const dataverseHtml = [
   "let patientSearch = '';",
   "let searchTimer;",
   "let patientPrefixEnabled = appsScriptFrame;",
+  "let patientWorkflowReady = appsScriptFrame;",
+  "let activeEdit = null;",
+  "let lastSubmission = null;",
+  "let linkedPatient = false;",
   "let expiresTimer;",
   "let recordsCursor;",
   "let recordsRequest;",
@@ -2056,14 +2084,14 @@ const dataverseHtml = [
   "}",
   "",
   "function draftLocation() {",
-  "  return draftPrefix + operator.userId + ':' + active.tab;",
+  "  return draftPrefix + operator.userId + ':' + active.tab + (activeEdit ? ':edit:' + activeEdit.id : '');",
   "}",
   "",
   "function persistDraft(data) {",
   "  if (!draftKey || !operator || submitted || restoringDraft) return;",
   "  const key = draftKey;",
   "  const location = draftLocation();",
-  "  const payload = JSON.stringify({ data, requestId, dobMode });",
+  "  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient });",
   "  draftWrites = draftWrites.then(async () => {",
   "    const iv = crypto.getRandomValues(new Uint8Array(12));",
   "    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));",
@@ -2104,6 +2132,8 @@ const dataverseHtml = [
   "        Object.hasOwn(legacyResponse, value) ? legacyResponse[value] : value;",
   "    }",
   "    requestId = draft.requestId;",
+  "    linkedPatient = draft.linkedPatient === true && patientIdValid(byId('patientId').value);",
+  "    if (linkedPatient) byId('patientId').readOnly = true;",
   "    dobMode = draft.dobMode === 'reported' ? 'reported' : 'age';",
   "    byId('draft-status').textContent = 'Draft restored from this browser.';",
   "  } catch {",
@@ -2113,10 +2143,12 @@ const dataverseHtml = [
   "  }",
   "}",
   "",
-  "async function renderRegister(register, restore = true) {",
+  "async function renderRegister(register, restore = true, edit = null) {",
   "  const permission = operator?.permissions[register.tab];",
   "  if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;",
   "  active = register;",
+  "  activeEdit = edit;",
+  "  linkedPatient = false;",
   "  requestId = crypto.randomUUID();",
   "  submitted = false;",
   "  dobMode = 'age';",
@@ -2125,7 +2157,13 @@ const dataverseHtml = [
   "  touched.clear();",
   "  byId('form-title').textContent = register.title;",
   "  byId('form-description').textContent = register.description;",
-  "  byId('mode').textContent = 'Staff workspace · ' + operator.userId;",
+  "  byId('mode').textContent = (edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;",
+  "  byId('save').textContent = edit ? 'Submit approved edit' : 'Submit to Server';",
+  "  byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';",
+  "  byId('patient-lookup').hidden = !patientWorkflowReady || !permission.write || Boolean(edit);",
+  "  byId('patient-lookup-form').reset();",
+  "  byId('lookup-results').replaceChildren();",
+  "  byId('lookup-status').textContent = '';",
   "  byId('entry-layout').hidden = !permission.write;",
   "  byId('open-records').hidden = permission.read === 'none';",
   "  byId('records-list').replaceChildren();",
@@ -2151,7 +2189,23 @@ const dataverseHtml = [
   "    return panel;",
   "  }));",
   "  const session = operator;",
-  "  if (restore) await restoreDraft();",
+  "  if (edit) {",
+  "    for (const field of fieldsFor(register)) {",
+  "      const control = byId(field.id);",
+  "      const value = edit.values[field.id];",
+  "      if (!value || field.fixed || field.type === 'calculated') continue;",
+  "      if (field.type === 'age') {",
+  "        const match = String(value).match(/^(\\d+) (years|months)$/);",
+  "        if (match) {",
+  "          control.value = match[1];",
+  "          form.elements.namedItem(field.id + 'unit').value = match[2];",
+  "        }",
+  "      } else control.value = value;",
+  "    }",
+  "    byId('patientId').readOnly = true;",
+  "    if (edit.values.dobSource === 'Reported' && edit.values.dob) dobMode = 'reported';",
+  "  }",
+  "  if (restore || edit) await restoreDraft();",
   "  if (session !== operator) return;",
   "  refresh();",
   "  show('workspace');",
@@ -2247,6 +2301,17 @@ const dataverseHtml = [
   "",
   "byId('clear').addEventListener('click', async () => {",
   "  if (saving || restoringDraft || !operator || !active) return;",
+  "  if (activeEdit) {",
+  "    const location = draftLocation();",
+  "    if (!submitted && !window.confirm('Discard changes and close this approved edit?')) return;",
+  "    await removeDraft(location);",
+  "    if (operator) {",
+  "      active = null;",
+  "      activeEdit = null;",
+  "      goToRegisters();",
+  "    }",
+  "    return;",
+  "  }",
   "  if (!submitted && Object.entries(readForm()).some(([name, value]) => name !== 'dobMode' && !name.endsWith('unit') && value) &&",
   "      !window.confirm('Clear the current form and its saved draft?')) return;",
   "  const register = active;",
@@ -2276,7 +2341,10 @@ const dataverseHtml = [
   "    saving = false;",
   "    form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);",
   "  };",
-  "  callBackend('saveRecord', session.token, active.tab, data, requestId).then(response => {",
+  "  const editing = activeEdit;",
+  "  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, data) :",
+  "    callBackend('saveRecord', session.token, active.tab, data, requestId);",
+  "  save.then(response => {",
   "    if (operator !== session) return;",
   "    complete();",
   "    if (response.errors) {",
@@ -2292,7 +2360,11 @@ const dataverseHtml = [
   "    byId('patientId').value = response.patientId;",
   "    form.querySelectorAll('fieldset').forEach(fieldset => fieldset.disabled = true);",
   "    byId('save').disabled = true;",
-  "    byId('save-status').textContent = 'Submitted successfully. Select Clear Form to start a new record.';",
+  "    lastSubmission = { tab: active.tab, receipt: response.id };",
+  "    byId('save-status').textContent = editing ? 'Approved changes saved.' : 'Submitted successfully. Select Clear Form to start a new record.';",
+  "    if (editing) byId('clear').textContent = 'Close edit';",
+  "    byId('submission-title').textContent = editing ? 'Changes saved' : 'Submitted successfully';",
+  "    byId('submission-next').textContent = editing ? 'Close the edit to return to the registers.' : 'Select Clear Form when you’re ready to enter another record.';",
   "    byId('submission-id').textContent = response.patientId;",
   "    byId('submission-serial').textContent = response.serial;",
   "    byId('submission-receipt').textContent = response.id;",
@@ -2341,6 +2413,16 @@ const dataverseHtml = [
   "  operator = null;",
   "  draftKey = null;",
   "  active = null;",
+  "  activeEdit = null;",
+  "  lastSubmission = null;",
+  "  byId('edits-dialog').close();",
+  "  byId('edit-requests-list').replaceChildren();",
+  "  byId('edit-request-form').reset();",
+  "  byId('patient-lookup-form').reset();",
+  "  byId('lookup-results').replaceChildren();",
+  "  byId('lookup-status').textContent = '';",
+  "  byId('my-edits').hidden = true;",
+  "  byId('review-edits').hidden = true;",
   "  saving = false;",
   "  clearTimeout(expiresTimer);",
   "  byId('record-dialog').close();",
@@ -2370,6 +2452,7 @@ const dataverseHtml = [
   "    if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');",
   "    backendVersion = status.version;",
   "    patientPrefixEnabled = status.patientPrefixSearch === true;",
+  "    patientWorkflowReady = status.patientWorkflow === true;",
   "    signInReady = true;",
   "    byId('login-form').hidden = false;",
   "    byId('login-status').textContent = '';",
@@ -2407,6 +2490,8 @@ const dataverseHtml = [
   "    byId('logout').hidden = false;",
   "    byId('registers').hidden = false;",
   "    byId('register-link').hidden = false;",
+  "    byId('my-edits').hidden = !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);",
+  "    byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;",
   "    for (const register of schema.registers) {",
   "      const permission = session.permissions[register.tab];",
   "      if (!permission || (!permission.write && permission.read === 'none')) continue;",
@@ -2415,7 +2500,7 @@ const dataverseHtml = [
   "      const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');",
   "      card.append(node('span', register.tab + ' · ' + access, 'code'), node('strong', register.title), node('span', register.description, 'muted'));",
   "      card.addEventListener('click', () => {",
-  "        if (active !== register) renderRegister(register);",
+  "        if (active !== register || activeEdit) renderRegister(register);",
   "        else {",
   "          show('workspace');",
   "          if (!permission.write) openRecords();",
@@ -2544,6 +2629,204 @@ const dataverseHtml = [
   "  byId('guide-data').append(detail);",
   "}",
   "",
+  "byId('patient-lookup-form').addEventListener('submit', async event => {",
+  "  event.preventDefault();",
+  "  if (!patientWorkflowReady || !operator || !active || saving || submitted || activeEdit) return;",
+  "  const session = operator;",
+  "  const register = active;",
+  "  const method = byId('lookup-method').value;",
+  "  const query = byId('lookup-value').value.trim();",
+  "  const button = byId('lookup-submit');",
+  "  const status = byId('lookup-status');",
+  "  const results = byId('lookup-results');",
+  "  results.replaceChildren();",
+  "  button.disabled = true;",
+  "  status.textContent = 'Searching…';",
+  "  try {",
+  "    const result = await callBackend('lookupPatient', session.token, register.tab, method, query);",
+  "    if (session !== operator || register !== active || saving || submitted || activeEdit ||",
+  "        query !== byId('lookup-value').value.trim() || method !== byId('lookup-method').value) return;",
+  "    if (result.error) {",
+  "      status.textContent = result.error;",
+  "      return;",
+  "    }",
+  "    if (!result.matches.length) {",
+  "      status.textContent = result.unlinked",
+  "        ? 'An older record matches but has no Patient ID. Ask your administrator to link it.'",
+  "        : 'No patient found. Check the identifier, or leave Patient ID blank for a new patient.';",
+  "      return;",
+  "    }",
+  "    status.textContent = 'Select the patient to fill common fields.';",
+  "    for (const match of result.matches) {",
+  "      const row = node('li');",
+  "      const use = node('button', [match.name, match.id, match.dob && 'DOB ' + match.dob].filter(Boolean).join(' · '), 'button');",
+  "      use.type = 'button';",
+  "      use.addEventListener('click', () => {",
+  "        if (session !== operator || register !== active || saving || submitted || activeEdit) return;",
+  "        const existing = byId('patientId').value.trim().toUpperCase();",
+  "        if (existing && existing !== match.id) {",
+  "          status.textContent = 'Clear Form before switching to a different patient.';",
+  "          return;",
+  "        }",
+  "        for (const [id, value] of Object.entries(match.data)) {",
+  "          const field = form.elements.namedItem(id);",
+  "          if (field && !field.readOnly) field.value = value;",
+  "        }",
+  "        linkedPatient = true;",
+  "        byId('patientId').readOnly = true;",
+  "        if (match.data.dob) dobMode = 'reported';",
+  "        refresh();",
+  "        persistDraft(readForm());",
+  "        results.replaceChildren();",
+  "        status.textContent = 'Patient linked. Review the details and enter information for this visit.';",
+  "      });",
+  "      row.append(use);",
+  "      results.append(row);",
+  "    }",
+  "  } catch (error) {",
+  "    if (session === operator && register === active && !handleExpired(error)) status.textContent = 'Patient lookup could not be completed.';",
+  "  } finally {",
+  "    button.disabled = false;",
+  "  }",
+  "});",
+  "",
+  "byId('patient-lookup-form').addEventListener('input', () => {",
+  "  byId('lookup-results').replaceChildren();",
+  "  byId('lookup-status').textContent = '';",
+  "});",
+  "",
+  "const editsDialog = byId('edits-dialog');",
+  "let reviewMode = false;",
+  "let editsCursor = null;",
+  "let editListGeneration = 0;",
+  "",
+  "function showEditRequests(review) {",
+  "  if (!operator || saving) return;",
+  "  reviewMode = review;",
+  "  const requestForm = byId('edit-request-form');",
+  "  requestForm.hidden = review;",
+  "  requestForm.reset();",
+  "  const select = byId('edit-register');",
+  "  select.replaceChildren();",
+  "  optionList(select, schema.registers.filter(register => operator.permissions[register.tab]?.write)",
+  "    .map(register => ({ value: register.tab, label: register.title })), false);",
+  "  if (active && operator.permissions[active.tab]?.write) select.value = active.tab;",
+  "  if (!review && lastSubmission) {",
+  "    select.value = lastSubmission.tab;",
+  "    byId('edit-receipt').value = lastSubmission.receipt;",
+  "  }",
+  "  byId('edit-title').textContent = review ? 'Review edit requests' : 'My edit requests';",
+  "  byId('edit-action-status').textContent = '';",
+  "  editsDialog.showModal();",
+  "  refreshEditRequests();",
+  "}",
+  "",
+  "function refreshEditRequests() {",
+  "  editsCursor = null;",
+  "  byId('edit-requests-list').replaceChildren();",
+  "  loadEditRequests();",
+  "}",
+  "",
+  "async function loadEditRequests() {",
+  "  if (!operator || !editsDialog.open) return;",
+  "  const session = operator;",
+  "  const generation = ++editListGeneration;",
+  "  const status = byId('edit-list-status');",
+  "  const more = byId('edit-more');",
+  "  more.disabled = true;",
+  "  status.textContent = 'Loading…';",
+  "  try {",
+  "    const page = await callBackend('listEditRequests', session.token, reviewMode, editsCursor);",
+  "    if (session !== operator || !editsDialog.open || generation !== editListGeneration) return;",
+  "    for (const request of page.requests) {",
+  "      const card = node('article', '', 'panel edit-request');",
+  "      card.append(node('strong', request.tab + ' · ' + request.status),",
+  "        node('p', 'Receipt ' + request.receipt),",
+  "        node('p', (reviewMode ? request.user + ' · ' : '') + request.reason));",
+  "      if (reviewMode && request.status === 'Pending' && request.user !== operator.userId) {",
+  "        const controls = node('div', '', 'actions');",
+  "        for (const decision of ['Approved', 'Rejected']) {",
+  "          const button = node('button', decision === 'Approved' ? 'Approve' : 'Reject', 'button');",
+  "          button.type = 'button';",
+  "          button.addEventListener('click', () => changeEditRequest(button, request, decision));",
+  "          controls.append(button);",
+  "        }",
+  "        card.append(controls);",
+  "      }",
+  "      if (!reviewMode && request.status === 'Approved') {",
+  "        const button = node('button', 'Edit approved record', 'button primary');",
+  "        button.type = 'button';",
+  "        button.addEventListener('click', () => changeEditRequest(button, request));",
+  "        card.append(button);",
+  "      }",
+  "      byId('edit-requests-list').append(card);",
+  "    }",
+  "    editsCursor = page.next;",
+  "    status.textContent = page.requests.length ? '' : 'No requests on this page.';",
+  "    more.hidden = page.next === null;",
+  "  } catch (error) {",
+  "    if (session === operator && generation === editListGeneration && !handleExpired(error)) status.textContent = 'Edit requests could not be loaded.';",
+  "  } finally {",
+  "    if (generation === editListGeneration) more.disabled = false;",
+  "  }",
+  "}",
+  "",
+  "async function changeEditRequest(button, request, decision) {",
+  "  const session = operator;",
+  "  button.disabled = true;",
+  "  try {",
+  "    if (decision) {",
+  "      const result = await callBackend('reviewRecordEdit', session.token, request.id, decision);",
+  "      if (session !== operator || !editsDialog.open) return;",
+  "      byId('edit-action-status').textContent = 'Request ' + result.status.toLowerCase() + '.';",
+  "      refreshEditRequests();",
+  "      return;",
+  "    }",
+  "",
+  "    const record = await callBackend('openApprovedEdit', session.token, request.id);",
+  "    const register = schema.registers.find(item => item.tab === record.tab);",
+  "    if (session !== operator || !editsDialog.open || !register || saving || restoringDraft) return;",
+  "    editsDialog.close();",
+  "    await renderRegister(register, false, { id: request.id, ...record });",
+  "  } catch (error) {",
+  "    if (session === operator && !handleExpired(error)) byId('edit-action-status').textContent = 'The request could not be updated.';",
+  "  } finally {",
+  "    button.disabled = false;",
+  "  }",
+  "}",
+  "",
+  "byId('my-edits').addEventListener('click', () => showEditRequests(false));",
+  "byId('review-edits').addEventListener('click', () => showEditRequests(true));",
+  "byId('edit-more').addEventListener('click', loadEditRequests);",
+  "byId('edit-refresh').addEventListener('click', refreshEditRequests);",
+  "editsDialog.addEventListener('close', () => {",
+  "  editListGeneration++;",
+  "  byId('edit-requests-list').replaceChildren();",
+  "  byId('edit-request-form').reset();",
+  "});",
+  "byId('edit-request-form').addEventListener('submit', async event => {",
+  "  event.preventDefault();",
+  "  if (!operator) return;",
+  "  const session = operator;",
+  "  const button = byId('edit-request-submit');",
+  "  const status = byId('edit-action-status');",
+  "  button.disabled = true;",
+  "  try {",
+  "    const result = await callBackend('requestRecordEdit', session.token, byId('edit-register').value,",
+  "      byId('edit-receipt').value.trim(), byId('edit-reason').value.trim());",
+  "    if (session !== operator || !editsDialog.open) return;",
+  "    status.textContent = result.error || 'Request is ' + result.status.toLowerCase() + '.';",
+  "    if (!result.error) {",
+  "      byId('edit-reason').value = '';",
+  "      refreshEditRequests();",
+  "    }",
+  "  } catch (error) {",
+  "    if (session === operator && !handleExpired(error)) status.textContent = 'Could not request an edit. Check that the receipt belongs to one of your submissions.';",
+  "  } finally {",
+  "    button.disabled = false;",
+  "  }",
+  "});",
+  "",
   "</script>",
   "</body>",
   "</html>",
@@ -2564,12 +2847,18 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
       case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2]); break;
+      case 'lookupPatient': data = lookupPatient(args[0], args[1], args[2], args[3]); break;
+      case 'requestRecordEdit': data = requestRecordEdit(args[0], args[1], args[2], args[3]); break;
+      case 'listEditRequests': data = listEditRequests(args[0], args[1], args[2]); break;
+      case 'reviewRecordEdit': data = reviewRecordEdit(args[0], args[1], args[2]); break;
+      case 'openApprovedEdit': data = openApprovedEdit(args[0], args[1]); break;
+      case 'saveApprovedEdit': data = saveApprovedEdit(args[0], args[1], args[2]); break;
       default: throw new Error('Invalid request.');
     }
     result = { ok: true, data };
@@ -2596,21 +2885,7 @@ function saveRecord(token, tab, input, requestId) {
   lock.waitLock(20000);
   try {
     const sheet = workbook.getSheetByName(tab) || workbook.insertSheet(tab);
-    const isEmpty = !sheet.getLastRow();
-    const existingColumns = sheet.getLastColumn();
-    if (isEmpty) sheet.setFrozenRows(1);
-    else verifyHeaders_(sheet, headers, register);
-    const missingColumns = headers.length - sheet.getMaxColumns();
-    if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
-    const bp = fields.findIndex(field => field.sheetLabel === 'BP');
-    if (!isEmpty && bp >= 0) {
-      const header = sheet.getRange(1, bp + 6);
-      if (header.getValue() === fields[bp].label) header.setValue('BP');
-    }
-    if (existingColumns < headers.length) {
-      const newHeaders = headers.slice(existingColumns);
-      sheet.getRange(1, existingColumns + 1, 1, newHeaders.length).setValues([newHeaders]).setFontWeight('bold');
-    }
+    ensureRegisterHeaders_(sheet, register);
     const count = sheet.getLastRow() - 1;
     if (count > 0) {
       const prior = sheet.getRange(2, 1, count, 1).createTextFinder(requestId)
@@ -2626,6 +2901,8 @@ function saveRecord(token, tab, input, requestId) {
       return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
     }
 
+    const conflict = patientIdentifierConflict_(workbook, register, result.values, suppliedId);
+    if (conflict) return { errors: conflict };
     const patientId = suppliedId || createPatientId_(workbook);
     const previous = count ? sheet.getRange(2, 6, count, 1).getValues() : [];
     const highest = previous.reduce((max, [value]) =>
@@ -2633,9 +2910,8 @@ function saveRecord(token, tab, input, requestId) {
     const serial = highest + 1;
     if (!Number.isSafeInteger(serial)) throw new Error('Register serial limit reached.');
     Object.assign(result.values, { c1: serial, patientId });
-    const cell = value => typeof value === 'string' && value !== '' ? "'" + value : (value ?? '');
-    sheet.appendRow([requestId, new Date(), operator.userId, cell(result.warnings.join(' | ')), String(serial),
-      ...fields.map(field => cell(result.values[field.id]))]);
+    sheet.appendRow([requestId, new Date(), operator.userId, sheetText_(result.warnings.join(' | ')), String(serial),
+      ...fields.map(field => sheetText_(result.values[field.id]))]);
     SpreadsheetApp.flush();
     return { ok: true, id: requestId, serial, patientId };
   } finally {
@@ -2643,11 +2919,31 @@ function saveRecord(token, tab, input, requestId) {
   }
 }
 
+function ensureRegisterHeaders_(sheet, register) {
+  const fields = sheetFields_(register);
+  const headers = headers_(register);
+  const isEmpty = !sheet.getLastRow();
+  const existingColumns = sheet.getLastColumn();
+  if (isEmpty) sheet.setFrozenRows(1);
+  else verifyHeaders_(sheet, headers, register);
+  const missingColumns = headers.length - sheet.getMaxColumns();
+  if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
+  const bp = fields.findIndex(field => field.sheetLabel === 'BP');
+  if (!isEmpty && bp >= 0) {
+    const header = sheet.getRange(1, bp + 6);
+    if (header.getValue() === fields[bp].label) header.setValue('BP');
+  }
+  if (existingColumns < headers.length) {
+    const newHeaders = headers.slice(existingColumns);
+    sheet.getRange(1, existingColumns + 1, 1, newHeaders.length).setValues([newHeaders]).setFontWeight('bold');
+  }
+}
+
 function sheetFields_(register) {
   const fields = fieldsFor(register);
   const original = fields.filter(field => /^c\d+$/.test(field.id));
   const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac');
-  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac')];
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }];
 }
 
 function headers_(register) {
@@ -2745,4 +3041,272 @@ function findPatientRecords(token, patientId, cursor) {
     }
   }
   return { records, next: null };
+}
+
+const editQueueName = '_Dataverse Edit Requests';
+const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at'];
+
+function isReceipt_(value) {
+  return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function sheetText_(value) {
+  return typeof value === 'string' && value !== '' ? "'" + value : (value ?? '');
+}
+
+function findExactRows_(sheet, column, value) {
+  if (!column || sheet.getLastColumn() < column || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1).createTextFinder(value)
+    .matchCase(false).matchEntireCell(true).findAll().map(range => range.getRow());
+}
+
+function patientFields_(register) {
+  const definitions = {
+    name: /^(patient name|name of patient|name)$/i,
+    sex: /^sex$/i,
+    progress: /progress id|\bNID\b/i,
+    fcn: /^fcn/i,
+    community: /^(type of )?community$/i,
+    village: /sub-block/i,
+    household: /houshold number|household number/i,
+    locality: /camp\s*\/\s*upazila/i,
+    address: /^address/i,
+    contact: /^contact\s*\(number\)/i
+  };
+  const fields = fieldsFor(register);
+  const mapped = {};
+  for (const [key, pattern] of Object.entries(definitions)) {
+    const field = fields.find(item => pattern.test(item.label));
+    if (field) mapped[key] = field.id;
+  }
+  return mapped;
+}
+
+function patientMatches_(workbook, method, value) {
+  const patients = new Map();
+  let unlinked = false;
+  for (const register of schema.registers) {
+    const sheet = workbook.getSheetByName(register.tab);
+    if (!sheet) continue;
+    const fields = sheetFields_(register);
+    const map = patientFields_(register);
+    const field = method === 'patientId' ? 'patientId' : map[method];
+    const column = fields.findIndex(item => item.id === field);
+    if (column < 0) continue;
+    const rows = findExactRows_(sheet, column + 6, value);
+    if (!rows.length) continue;
+    const headers = headers_(register);
+    const width = Math.min(headers.length, sheet.getLastColumn());
+    verifyHeaders_(sheet, headers, register);
+    for (const number of rows) {
+      const row = sheet.getRange(number, 1, 1, width).getValues()[0];
+      const record = recordFromRow_(register, row);
+      if (!record.receipt) continue;
+      if (!patientIdValid(record.values.patientId)) {
+        unlinked = true;
+        continue;
+      }
+      const time = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
+      const previous = patients.get(record.values.patientId);
+      const details = Object.fromEntries(Object.entries(map).map(([key, id]) => [key, String(record.values[id] || '')]));
+      if (record.values.dobSource === 'Reported' && validDate(record.values.dob)) details.dob = record.values.dob;
+      if (previous && previous.time > time) {
+        for (const [key, value] of Object.entries(details)) if (!previous.details[key]) previous.details[key] = value;
+      } else {
+        if (previous) {
+          for (const [key, value] of Object.entries(previous.details)) if (!details[key]) details[key] = value;
+        }
+        patients.set(record.values.patientId, { id: record.values.patientId, time, details });
+      }
+    }
+  }
+  return { patients, unlinked };
+}
+
+function lookupPatient(token, tab, method, value) {
+  const operator = operator_(token, tab, 'write');
+  if (!['patientId', 'progress', 'fcn'].includes(method) || typeof value !== 'string') throw new Error('Invalid lookup.');
+  value = value.trim();
+  if (method === 'patientId') value = value.toUpperCase();
+  if (method === 'patientId' ? !patientIdValid(value) : !/^[\p{L}\p{N}][\p{L}\p{N} ./-]{0,79}$/u.test(value)) {
+    return { error: 'Enter a complete identifier.' };
+  }
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const { patients, unlinked } = patientMatches_(workbook, method, value);
+  if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
+  const target = schema.registers.find(register => register.tab === tab);
+  const mapped = patientFields_(target);
+  const matches = Array.from(patients.values(), ({ id, details }) => {
+    const data = { patientId: id };
+    for (const [key, targetId] of Object.entries(mapped)) {
+      if (details[key]) data[targetId] = details[key];
+    }
+    if (details.dob) data.dob = details.dob;
+    return { id, name: details.name || '', dob: details.dob || '', data };
+  });
+  return { matches, unlinked };
+}
+
+function canReviewEdits_(userId) {
+  const value = PropertiesService.getScriptProperties().getProperty('EDIT_ADMIN_USERS') || '';
+  return value.split(',').some(entry => entry.trim().toLowerCase() === userId);
+}
+
+function editQueue_(workbook, create = false) {
+  const sheet = workbook.getSheetByName(editQueueName) || (create ? workbook.insertSheet(editQueueName) : null);
+  if (sheet && create && !sheet.getLastRow()) {
+    sheet.getRange(1, 1, 1, editHeaders.length).setValues([editHeaders]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function editRow_(sheet, number) {
+  const values = sheet.getRange(number, 1, 1, editHeaders.length).getDisplayValues()[0];
+  const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt] = values;
+  return { id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, number };
+}
+
+function submittedRow_(workbook, tab, receipt, userId) {
+  if (!isReceipt_(receipt)) throw new Error('Invalid receipt.');
+  const register = schema.registers.find(item => item.tab === tab);
+  const sheet = workbook.getSheetByName(tab);
+  if (!register || !sheet) throw new Error('Record not found.');
+  const headers = headers_(register);
+  verifyHeaders_(sheet, headers, register);
+  const number = findExactRows_(sheet, 1, receipt)[0];
+  if (!number) throw new Error('Record not found.');
+  const row = sheet.getRange(number, 1, 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()[0];
+  if (row[2] !== userId) throw new Error('Access denied for this record.');
+  return { sheet, register, row, number, headers };
+}
+
+function requestRecordEdit(token, tab, receipt, reason) {
+  const operator = operator_(token, tab, 'write');
+  if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) return { error: 'Enter a reason of up to 500 characters.' };
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const record = submittedRow_(workbook, tab, receipt, operator.userId);
+    const queue = editQueue_(workbook, true);
+    const current = findExactRows_(queue, 3, receipt).map(number => editRow_(queue, number))
+      .find(item => item.tab === tab && item.user === operator.userId && ['Pending', 'Approved'].includes(item.status));
+    if (current) return { status: current.status };
+    queue.appendRow([Utilities.getUuid(), sheetText_(tab), record.row[0], operator.userId, sheetText_(reason.trim()), new Date(), 'Pending']);
+    SpreadsheetApp.flush();
+    return { status: 'Pending' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function listEditRequests(token, review, before) {
+  const operator = operator_(token, null, review === true ? 'edit-review' : 'edit-own');
+  const queue = editQueue_(SpreadsheetApp.openById(operator.spreadsheetId));
+  if (!queue || queue.getLastRow() < 2) return { requests: [], next: null };
+  if (before !== null && (!Number.isSafeInteger(before) || before < 2)) throw new Error('Invalid page.');
+  const end = Math.min(before ?? queue.getLastRow(), queue.getLastRow());
+  const start = Math.max(2, end - 49);
+  const requests = [];
+  for (let row = end; row >= start; row--) {
+    const item = editRow_(queue, row);
+    if (review === true || (item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
+  }
+  return { requests, next: start > 2 ? start - 1 : null };
+}
+
+function reviewRecordEdit(token, id, decision) {
+  const operator = operator_(token, null, 'edit-review');
+  if (!isReceipt_(id) || !['Approved', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
+  const workspace = SpreadsheetApp.openById(operator.spreadsheetId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const queue = editQueue_(workspace);
+    const number = queue && findExactRows_(queue, 1, id)[0];
+    if (!number) throw new Error('Request not found.');
+    const request = editRow_(queue, number);
+    if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
+    if (request.status === decision) return { status: decision };
+    if (request.status !== 'Pending') throw new Error('Request already reviewed.');
+    if (decision === 'Approved') submittedRow_(workspace, request.tab, request.receipt, request.user);
+    queue.getRange(number, 7, 1, 3).setValues([[decision, operator.userId, new Date()]]);
+    SpreadsheetApp.flush();
+    return { status: decision };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function approvedEdit_(token, id) {
+  const operator = operator_(token, null, 'edit-own');
+  if (!isReceipt_(id)) throw new Error('Invalid edit request.');
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const queue = editQueue_(workbook);
+  const number = queue && findExactRows_(queue, 1, id)[0];
+  if (!number) throw new Error('Request not found.');
+  const request = editRow_(queue, number);
+  if (request.user !== operator.userId || !operator.permissions[request.tab]?.write ||
+      !['Approved', 'Applied'].includes(request.status)) throw new Error('Edit approval required.');
+  const record = submittedRow_(workbook, request.tab, request.receipt, operator.userId);
+  return { queue, request, record, workbook };
+}
+
+function openApprovedEdit(token, id) {
+  const { request, record } = approvedEdit_(token, id);
+  if (request.status !== 'Approved') throw new Error('Edit approval already used.');
+  const values = recordFromRow_(record.register, record.row).values;
+  return { tab: request.tab, receipt: request.receipt, values };
+}
+
+function saveApprovedEdit(token, id, input) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const { queue, request, record, workbook } = approvedEdit_(token, id);
+    const { register, sheet, number, row } = record;
+    const fields = sheetFields_(register);
+    const original = recordFromRow_(register, row).values;
+    if (request.status === 'Applied' || original.lastEditRequest === id) {
+      if (request.status !== 'Applied') {
+        queue.getRange(request.number, 7).setValue('Applied');
+        queue.getRange(request.number, 10).setValue(new Date());
+        SpreadsheetApp.flush();
+      }
+      return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
+    }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid record.');
+    const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
+    const result = checkRecord(register, { ...input, patientId: original.patientId }, today);
+    if (Object.keys(result.errors).length) return { errors: result.errors };
+    const conflict = patientIdentifierConflict_(workbook, register, result.values, original.patientId);
+    if (conflict) return { errors: conflict };
+    ensureRegisterHeaders_(sheet, register);
+    const serial = sheet.getRange(number, 6).getValue();
+    const serialKey = sheet.getRange(number, 5).getValue();
+    Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id });
+    const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
+      ...fields.map(field => sheetText_(result.values[field.id]))];
+    sheet.getRange(number, 4, 1, update.length).setValues([update]);
+    SpreadsheetApp.flush();
+    queue.getRange(request.number, 7).setValue('Applied');
+    queue.getRange(request.number, 10).setValue(new Date());
+    SpreadsheetApp.flush();
+    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function patientIdentifierConflict_(workbook, register, values, patientId) {
+  const field = patientFields_(register).progress;
+  const identifier = field && values[field];
+  if (!identifier) return null;
+  const { patients, unlinked } = patientMatches_(workbook, 'progress', identifier);
+  if (Array.from(patients.keys()).some(id => id !== patientId)) {
+    return { [field]: 'This identifier belongs to an existing Patient ID. Use Patient Lookup to link the visit.' };
+  }
+  if (unlinked && !patientId) return { [field]: 'A historical record uses this identifier without a Patient ID. Ask the administrator to link it before creating a patient.' };
+  return null;
 }

@@ -1,0 +1,267 @@
+const editQueueName = '_Dataverse Edit Requests';
+const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at'];
+
+function isReceipt_(value) {
+  return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function sheetText_(value) {
+  return typeof value === 'string' && value !== '' ? "'" + value : (value ?? '');
+}
+
+function findExactRows_(sheet, column, value) {
+  if (!column || sheet.getLastColumn() < column || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1).createTextFinder(value)
+    .matchCase(false).matchEntireCell(true).findAll().map(range => range.getRow());
+}
+
+function patientFields_(register) {
+  const definitions = {
+    name: /^(patient name|name of patient|name)$/i,
+    sex: /^sex$/i,
+    progress: /progress id|\bNID\b/i,
+    fcn: /^fcn/i,
+    community: /^(type of )?community$/i,
+    village: /sub-block/i,
+    household: /houshold number|household number/i,
+    locality: /camp\s*\/\s*upazila/i,
+    address: /^address/i,
+    contact: /^contact\s*\(number\)/i
+  };
+  const fields = fieldsFor(register);
+  const mapped = {};
+  for (const [key, pattern] of Object.entries(definitions)) {
+    const field = fields.find(item => pattern.test(item.label));
+    if (field) mapped[key] = field.id;
+  }
+  return mapped;
+}
+
+function patientMatches_(workbook, method, value) {
+  const patients = new Map();
+  let unlinked = false;
+  for (const register of schema.registers) {
+    const sheet = workbook.getSheetByName(register.tab);
+    if (!sheet) continue;
+    const fields = sheetFields_(register);
+    const map = patientFields_(register);
+    const field = method === 'patientId' ? 'patientId' : map[method];
+    const column = fields.findIndex(item => item.id === field);
+    if (column < 0) continue;
+    const rows = findExactRows_(sheet, column + 6, value);
+    if (!rows.length) continue;
+    const headers = headers_(register);
+    const width = Math.min(headers.length, sheet.getLastColumn());
+    verifyHeaders_(sheet, headers, register);
+    for (const number of rows) {
+      const row = sheet.getRange(number, 1, 1, width).getValues()[0];
+      const record = recordFromRow_(register, row);
+      if (!record.receipt) continue;
+      if (!patientIdValid(record.values.patientId)) {
+        unlinked = true;
+        continue;
+      }
+      const time = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
+      const previous = patients.get(record.values.patientId);
+      const details = Object.fromEntries(Object.entries(map).map(([key, id]) => [key, String(record.values[id] || '')]));
+      if (record.values.dobSource === 'Reported' && validDate(record.values.dob)) details.dob = record.values.dob;
+      if (previous && previous.time > time) {
+        for (const [key, value] of Object.entries(details)) if (!previous.details[key]) previous.details[key] = value;
+      } else {
+        if (previous) {
+          for (const [key, value] of Object.entries(previous.details)) if (!details[key]) details[key] = value;
+        }
+        patients.set(record.values.patientId, { id: record.values.patientId, time, details });
+      }
+    }
+  }
+  return { patients, unlinked };
+}
+
+function lookupPatient(token, tab, method, value) {
+  const operator = operator_(token, tab, 'write');
+  if (!['patientId', 'progress', 'fcn'].includes(method) || typeof value !== 'string') throw new Error('Invalid lookup.');
+  value = value.trim();
+  if (method === 'patientId') value = value.toUpperCase();
+  if (method === 'patientId' ? !patientIdValid(value) : !/^[\p{L}\p{N}][\p{L}\p{N} ./-]{0,79}$/u.test(value)) {
+    return { error: 'Enter a complete identifier.' };
+  }
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const { patients, unlinked } = patientMatches_(workbook, method, value);
+  if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
+  const target = schema.registers.find(register => register.tab === tab);
+  const mapped = patientFields_(target);
+  const matches = Array.from(patients.values(), ({ id, details }) => {
+    const data = { patientId: id };
+    for (const [key, targetId] of Object.entries(mapped)) {
+      if (details[key]) data[targetId] = details[key];
+    }
+    if (details.dob) data.dob = details.dob;
+    return { id, name: details.name || '', dob: details.dob || '', data };
+  });
+  return { matches, unlinked };
+}
+
+function canReviewEdits_(userId) {
+  const value = PropertiesService.getScriptProperties().getProperty('EDIT_ADMIN_USERS') || '';
+  return value.split(',').some(entry => entry.trim().toLowerCase() === userId);
+}
+
+function editQueue_(workbook, create = false) {
+  const sheet = workbook.getSheetByName(editQueueName) || (create ? workbook.insertSheet(editQueueName) : null);
+  if (sheet && create && !sheet.getLastRow()) {
+    sheet.getRange(1, 1, 1, editHeaders.length).setValues([editHeaders]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function editRow_(sheet, number) {
+  const values = sheet.getRange(number, 1, 1, editHeaders.length).getDisplayValues()[0];
+  const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt] = values;
+  return { id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, number };
+}
+
+function submittedRow_(workbook, tab, receipt, userId) {
+  if (!isReceipt_(receipt)) throw new Error('Invalid receipt.');
+  const register = schema.registers.find(item => item.tab === tab);
+  const sheet = workbook.getSheetByName(tab);
+  if (!register || !sheet) throw new Error('Record not found.');
+  const headers = headers_(register);
+  verifyHeaders_(sheet, headers, register);
+  const number = findExactRows_(sheet, 1, receipt)[0];
+  if (!number) throw new Error('Record not found.');
+  const row = sheet.getRange(number, 1, 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()[0];
+  if (row[2] !== userId) throw new Error('Access denied for this record.');
+  return { sheet, register, row, number, headers };
+}
+
+function requestRecordEdit(token, tab, receipt, reason) {
+  const operator = operator_(token, tab, 'write');
+  if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) return { error: 'Enter a reason of up to 500 characters.' };
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const record = submittedRow_(workbook, tab, receipt, operator.userId);
+    const queue = editQueue_(workbook, true);
+    const current = findExactRows_(queue, 3, receipt).map(number => editRow_(queue, number))
+      .find(item => item.tab === tab && item.user === operator.userId && ['Pending', 'Approved'].includes(item.status));
+    if (current) return { status: current.status };
+    queue.appendRow([Utilities.getUuid(), sheetText_(tab), record.row[0], operator.userId, sheetText_(reason.trim()), new Date(), 'Pending']);
+    SpreadsheetApp.flush();
+    return { status: 'Pending' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function listEditRequests(token, review, before) {
+  const operator = operator_(token, null, review === true ? 'edit-review' : 'edit-own');
+  const queue = editQueue_(SpreadsheetApp.openById(operator.spreadsheetId));
+  if (!queue || queue.getLastRow() < 2) return { requests: [], next: null };
+  if (before !== null && (!Number.isSafeInteger(before) || before < 2)) throw new Error('Invalid page.');
+  const end = Math.min(before ?? queue.getLastRow(), queue.getLastRow());
+  const start = Math.max(2, end - 49);
+  const requests = [];
+  for (let row = end; row >= start; row--) {
+    const item = editRow_(queue, row);
+    if (review === true || (item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
+  }
+  return { requests, next: start > 2 ? start - 1 : null };
+}
+
+function reviewRecordEdit(token, id, decision) {
+  const operator = operator_(token, null, 'edit-review');
+  if (!isReceipt_(id) || !['Approved', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
+  const workspace = SpreadsheetApp.openById(operator.spreadsheetId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const queue = editQueue_(workspace);
+    const number = queue && findExactRows_(queue, 1, id)[0];
+    if (!number) throw new Error('Request not found.');
+    const request = editRow_(queue, number);
+    if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
+    if (request.status === decision) return { status: decision };
+    if (request.status !== 'Pending') throw new Error('Request already reviewed.');
+    if (decision === 'Approved') submittedRow_(workspace, request.tab, request.receipt, request.user);
+    queue.getRange(number, 7, 1, 3).setValues([[decision, operator.userId, new Date()]]);
+    SpreadsheetApp.flush();
+    return { status: decision };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function approvedEdit_(token, id) {
+  const operator = operator_(token, null, 'edit-own');
+  if (!isReceipt_(id)) throw new Error('Invalid edit request.');
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const queue = editQueue_(workbook);
+  const number = queue && findExactRows_(queue, 1, id)[0];
+  if (!number) throw new Error('Request not found.');
+  const request = editRow_(queue, number);
+  if (request.user !== operator.userId || !operator.permissions[request.tab]?.write ||
+      !['Approved', 'Applied'].includes(request.status)) throw new Error('Edit approval required.');
+  const record = submittedRow_(workbook, request.tab, request.receipt, operator.userId);
+  return { queue, request, record, workbook };
+}
+
+function openApprovedEdit(token, id) {
+  const { request, record } = approvedEdit_(token, id);
+  if (request.status !== 'Approved') throw new Error('Edit approval already used.');
+  const values = recordFromRow_(record.register, record.row).values;
+  return { tab: request.tab, receipt: request.receipt, values };
+}
+
+function saveApprovedEdit(token, id, input) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const { queue, request, record, workbook } = approvedEdit_(token, id);
+    const { register, sheet, number, row } = record;
+    const fields = sheetFields_(register);
+    const original = recordFromRow_(register, row).values;
+    if (request.status === 'Applied' || original.lastEditRequest === id) {
+      if (request.status !== 'Applied') {
+        queue.getRange(request.number, 7).setValue('Applied');
+        queue.getRange(request.number, 10).setValue(new Date());
+        SpreadsheetApp.flush();
+      }
+      return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
+    }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid record.');
+    const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
+    const result = checkRecord(register, { ...input, patientId: original.patientId }, today);
+    if (Object.keys(result.errors).length) return { errors: result.errors };
+    const conflict = patientIdentifierConflict_(workbook, register, result.values, original.patientId);
+    if (conflict) return { errors: conflict };
+    ensureRegisterHeaders_(sheet, register);
+    const serial = sheet.getRange(number, 6).getValue();
+    const serialKey = sheet.getRange(number, 5).getValue();
+    Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id });
+    const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
+      ...fields.map(field => sheetText_(result.values[field.id]))];
+    sheet.getRange(number, 4, 1, update.length).setValues([update]);
+    SpreadsheetApp.flush();
+    queue.getRange(request.number, 7).setValue('Applied');
+    queue.getRange(request.number, 10).setValue(new Date());
+    SpreadsheetApp.flush();
+    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function patientIdentifierConflict_(workbook, register, values, patientId) {
+  const field = patientFields_(register).progress;
+  const identifier = field && values[field];
+  if (!identifier) return null;
+  const { patients, unlinked } = patientMatches_(workbook, 'progress', identifier);
+  if (Array.from(patients.keys()).some(id => id !== patientId)) {
+    return { [field]: 'This identifier belongs to an existing Patient ID. Use Patient Lookup to link the visit.' };
+  }
+  if (unlinked && !patientId) return { [field]: 'A historical record uses this identifier without a Patient ID. Ask the administrator to link it before creating a patient.' };
+  return null;
+}

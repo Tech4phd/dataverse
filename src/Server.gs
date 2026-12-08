@@ -12,12 +12,18 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
       case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2]); break;
+      case 'lookupPatient': data = lookupPatient(args[0], args[1], args[2], args[3]); break;
+      case 'requestRecordEdit': data = requestRecordEdit(args[0], args[1], args[2], args[3]); break;
+      case 'listEditRequests': data = listEditRequests(args[0], args[1], args[2]); break;
+      case 'reviewRecordEdit': data = reviewRecordEdit(args[0], args[1], args[2]); break;
+      case 'openApprovedEdit': data = openApprovedEdit(args[0], args[1]); break;
+      case 'saveApprovedEdit': data = saveApprovedEdit(args[0], args[1], args[2]); break;
       default: throw new Error('Invalid request.');
     }
     result = { ok: true, data };
@@ -44,21 +50,7 @@ function saveRecord(token, tab, input, requestId) {
   lock.waitLock(20000);
   try {
     const sheet = workbook.getSheetByName(tab) || workbook.insertSheet(tab);
-    const isEmpty = !sheet.getLastRow();
-    const existingColumns = sheet.getLastColumn();
-    if (isEmpty) sheet.setFrozenRows(1);
-    else verifyHeaders_(sheet, headers, register);
-    const missingColumns = headers.length - sheet.getMaxColumns();
-    if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
-    const bp = fields.findIndex(field => field.sheetLabel === 'BP');
-    if (!isEmpty && bp >= 0) {
-      const header = sheet.getRange(1, bp + 6);
-      if (header.getValue() === fields[bp].label) header.setValue('BP');
-    }
-    if (existingColumns < headers.length) {
-      const newHeaders = headers.slice(existingColumns);
-      sheet.getRange(1, existingColumns + 1, 1, newHeaders.length).setValues([newHeaders]).setFontWeight('bold');
-    }
+    ensureRegisterHeaders_(sheet, register);
     const count = sheet.getLastRow() - 1;
     if (count > 0) {
       const prior = sheet.getRange(2, 1, count, 1).createTextFinder(requestId)
@@ -74,6 +66,8 @@ function saveRecord(token, tab, input, requestId) {
       return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
     }
 
+    const conflict = patientIdentifierConflict_(workbook, register, result.values, suppliedId);
+    if (conflict) return { errors: conflict };
     const patientId = suppliedId || createPatientId_(workbook);
     const previous = count ? sheet.getRange(2, 6, count, 1).getValues() : [];
     const highest = previous.reduce((max, [value]) =>
@@ -81,9 +75,8 @@ function saveRecord(token, tab, input, requestId) {
     const serial = highest + 1;
     if (!Number.isSafeInteger(serial)) throw new Error('Register serial limit reached.');
     Object.assign(result.values, { c1: serial, patientId });
-    const cell = value => typeof value === 'string' && value !== '' ? "'" + value : (value ?? '');
-    sheet.appendRow([requestId, new Date(), operator.userId, cell(result.warnings.join(' | ')), String(serial),
-      ...fields.map(field => cell(result.values[field.id]))]);
+    sheet.appendRow([requestId, new Date(), operator.userId, sheetText_(result.warnings.join(' | ')), String(serial),
+      ...fields.map(field => sheetText_(result.values[field.id]))]);
     SpreadsheetApp.flush();
     return { ok: true, id: requestId, serial, patientId };
   } finally {
@@ -91,11 +84,31 @@ function saveRecord(token, tab, input, requestId) {
   }
 }
 
+function ensureRegisterHeaders_(sheet, register) {
+  const fields = sheetFields_(register);
+  const headers = headers_(register);
+  const isEmpty = !sheet.getLastRow();
+  const existingColumns = sheet.getLastColumn();
+  if (isEmpty) sheet.setFrozenRows(1);
+  else verifyHeaders_(sheet, headers, register);
+  const missingColumns = headers.length - sheet.getMaxColumns();
+  if (missingColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missingColumns);
+  const bp = fields.findIndex(field => field.sheetLabel === 'BP');
+  if (!isEmpty && bp >= 0) {
+    const header = sheet.getRange(1, bp + 6);
+    if (header.getValue() === fields[bp].label) header.setValue('BP');
+  }
+  if (existingColumns < headers.length) {
+    const newHeaders = headers.slice(existingColumns);
+    sheet.getRange(1, existingColumns + 1, 1, newHeaders.length).setValues([newHeaders]).setFontWeight('bold');
+  }
+}
+
 function sheetFields_(register) {
   const fields = fieldsFor(register);
   const original = fields.filter(field => /^c\d+$/.test(field.id));
   const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac');
-  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac')];
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }];
 }
 
 function headers_(register) {

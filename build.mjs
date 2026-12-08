@@ -8,7 +8,7 @@ const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || JSON.parse(read('deploym
 if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(deploymentUrl)) {
   throw new Error('PHD_DEPLOYMENT_URL must be a Google Apps Script web app URL.');
 }
-const client = read('src/client.js');
+const client = [read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
@@ -26,4 +26,4 @@ const pageSource = 'const dataverseHtml = [\n' +
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, validation, read('src/Auth.gs'), pageSource, read('src/Server.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, validation, read('src/Auth.gs'), pageSource, read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
