@@ -54,6 +54,7 @@ let patientSearch = '';
 let searchTimer;
 let patientPrefixEnabled = appsScriptFrame;
 let patientWorkflowReady = appsScriptFrame;
+let adminWorkflowReady = appsScriptFrame;
 let activeEdit = null;
 let lastSubmission = null;
 let linkedPatient = false;
@@ -282,7 +283,7 @@ function persistDraft(data) {
   if (!draftKey || !operator || submitted || restoringDraft) return;
   const key = draftKey;
   const location = draftLocation();
-  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient });
+  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient, editRevision: activeEdit?.revision ?? '' });
   draftWrites = draftWrites.then(async () => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));
@@ -314,6 +315,10 @@ async function restoreDraft() {
     }, draftKey, textToBytes(saved.data));
     if (session !== operator || marker !== requestId) return;
     const draft = JSON.parse(new TextDecoder().decode(bytes));
+    if (activeEdit && (draft.editRevision ?? '') !== (activeEdit.revision ?? '')) {
+      byId('draft-status').textContent = 'The record changed since this draft. The latest values are shown.';
+      return;
+    }
     for (const [name, value] of Object.entries(draft.data)) {
       const control = form.elements.namedItem(name);
       if (!control || control.readOnly || typeof value !== 'string') continue;
@@ -348,8 +353,8 @@ async function renderRegister(register, restore = true, edit = null) {
   touched.clear();
   byId('form-title').textContent = register.title;
   byId('form-description').textContent = register.description;
-  byId('mode').textContent = (edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
-  byId('save').textContent = edit ? 'Submit approved edit' : 'Submit to Server';
+  byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
+  byId('save').textContent = edit?.direct ? 'Save changes' : edit ? 'Submit approved edit' : 'Submit to Server';
   byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
   byId('patient-lookup').hidden = !patientWorkflowReady || !permission.write || Boolean(edit);
   byId('patient-lookup-form').reset();
@@ -446,6 +451,7 @@ function refresh(all = false) {
     }
   }
   sex.disabled = !options.length;
+  if (activeEdit?.direct && !activeEdit.values.patientId) delete result.errors.patientId;
   const required = fieldsFor(active).filter(field => field.required);
   const completed = required.filter(field => result.values[field.id] && !result.errors[field.id]).length;
   const count = Object.keys(result.errors).length;
@@ -494,7 +500,7 @@ byId('clear').addEventListener('click', async () => {
   if (saving || restoringDraft || !operator || !active) return;
   if (activeEdit) {
     const location = draftLocation();
-    if (!submitted && !window.confirm('Discard changes and close this approved edit?')) return;
+    if (!submitted && !window.confirm('Discard changes and close this edit?')) return;
     await removeDraft(location);
     if (operator) {
       active = null;
@@ -533,7 +539,7 @@ form.addEventListener('submit', event => {
     form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);
   };
   const editing = activeEdit;
-  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, data) :
+  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, data, editing.revision ?? '') :
     callBackend('saveRecord', session.token, active.tab, data, requestId);
   save.then(response => {
     if (operator !== session) return;
@@ -544,7 +550,11 @@ form.addEventListener('submit', event => {
       byId('save-status').textContent = 'Review the highlighted fields.';
       return;
     }
-    if (response.ok !== true || !response.patientId || !response.serial) throw new Error('Unconfirmed submission.');
+    if (response.error) {
+      byId('save-status').textContent = response.error;
+      return;
+    }
+    if (response.ok !== true || (!editing && !response.patientId) || !response.serial) throw new Error('Unconfirmed submission.');
     submitted = true;
     removeDraft(location);
     byId('c1').value = response.serial;
@@ -552,11 +562,11 @@ form.addEventListener('submit', event => {
     form.querySelectorAll('fieldset').forEach(fieldset => fieldset.disabled = true);
     byId('save').disabled = true;
     lastSubmission = { tab: active.tab, receipt: response.id };
-    byId('save-status').textContent = editing ? 'Approved changes saved.' : 'Submitted successfully. Select Clear Form to start a new record.';
+    byId('save-status').textContent = editing ? 'Changes saved.' : 'Submitted successfully. Select Clear Form to start a new record.';
     if (editing) byId('clear').textContent = 'Close edit';
     byId('submission-title').textContent = editing ? 'Changes saved' : 'Submitted successfully';
     byId('submission-next').textContent = editing ? 'Close the edit to return to the registers.' : 'Select Clear Form when you’re ready to enter another record.';
-    byId('submission-id').textContent = response.patientId;
+    byId('submission-id').textContent = response.patientId || 'Unassigned';
     byId('submission-serial').textContent = response.serial;
     byId('submission-receipt').textContent = response.id;
     byId('submission-dialog').showModal();
@@ -644,6 +654,7 @@ if (!signInReady) {
     backendVersion = status.version;
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
+    adminWorkflowReady = status.adminWorkflow === true;
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
@@ -681,6 +692,10 @@ byId('login-form').addEventListener('submit', event => {
     byId('logout').hidden = false;
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
+    const admin = adminWorkflowReady && session.canManageRecords === true;
+    byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
+    byId('register-description').textContent = admin ? 'Enter, view, or edit records across all registers.' :
+      'Select a register to open its form.';
     byId('my-edits').hidden = !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     for (const register of schema.registers) {
@@ -794,6 +809,12 @@ byId('load-records').addEventListener('click', () => {
       });
       if (record.values.dobSource) list.append(node('dt', 'Date of birth source'), node('dd', record.values.dobSource));
       details.append(list);
+      if (adminWorkflowReady && session.canManageRecords === true && record.receipt) {
+        const edit = node('button', 'Edit record', 'button');
+        edit.type = 'button';
+        edit.addEventListener('click', () => startAdminEdit(edit, record));
+        details.append(edit);
+      }
       byId('records-list').append(details);
     }
     recordsCursor = page.next;

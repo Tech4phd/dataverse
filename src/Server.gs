@@ -12,7 +12,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -23,7 +23,8 @@ function doPost(event) {
       case 'listEditRequests': data = listEditRequests(args[0], args[1], args[2]); break;
       case 'reviewRecordEdit': data = reviewRecordEdit(args[0], args[1], args[2]); break;
       case 'openApprovedEdit': data = openApprovedEdit(args[0], args[1]); break;
-      case 'saveApprovedEdit': data = saveApprovedEdit(args[0], args[1], args[2]); break;
+      case 'openAdminEdit': data = openAdminEdit(args[0], args[1], args[2]); break;
+      case 'saveApprovedEdit': data = saveApprovedEdit(args[0], args[1], args[2], args[3]); break;
       default: throw new Error('Invalid request.');
     }
     result = { ok: true, data };

@@ -1,5 +1,5 @@
 const editQueueName = '_Dataverse Edit Requests';
-const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at'];
+const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at', 'Edit kind'];
 
 function isReceipt_(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -112,14 +112,17 @@ function editQueue_(workbook, create = false) {
   if (sheet && create && !sheet.getLastRow()) {
     sheet.getRange(1, 1, 1, editHeaders.length).setValues([editHeaders]).setFontWeight('bold');
     sheet.setFrozenRows(1);
+  } else if (sheet && create && sheet.getLastColumn() < editHeaders.length) {
+    const columns = sheet.getLastColumn();
+    sheet.getRange(1, columns + 1, 1, editHeaders.length - columns).setValues([editHeaders.slice(columns)]);
   }
   return sheet;
 }
 
 function editRow_(sheet, number) {
   const values = sheet.getRange(number, 1, 1, editHeaders.length).getDisplayValues()[0];
-  const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt] = values;
-  return { id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, number };
+  const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind] = values;
+  return { id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind, number };
 }
 
 function submittedRow_(workbook, tab, receipt, userId) {
@@ -132,7 +135,7 @@ function submittedRow_(workbook, tab, receipt, userId) {
   const number = findExactRows_(sheet, 1, receipt)[0];
   if (!number) throw new Error('Record not found.');
   const row = sheet.getRange(number, 1, 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()[0];
-  if (row[2] !== userId) throw new Error('Access denied for this record.');
+  if (userId !== null && row[2] !== userId) throw new Error('Access denied for this record.');
   return { sheet, register, row, number, headers };
 }
 
@@ -204,18 +207,47 @@ function approvedEdit_(token, id) {
   const request = editRow_(queue, number);
   if (request.user !== operator.userId || !operator.permissions[request.tab]?.write ||
       !['Approved', 'Applied'].includes(request.status)) throw new Error('Edit approval required.');
-  const record = submittedRow_(workbook, request.tab, request.receipt, operator.userId);
+  const direct = request.kind === 'Admin';
+  if (direct && !operator.admin) throw new Error('Administrator access required.');
+  const record = submittedRow_(workbook, request.tab, request.receipt, direct ? null : operator.userId);
   return { queue, request, record, workbook };
 }
 
 function openApprovedEdit(token, id) {
   const { request, record } = approvedEdit_(token, id);
   if (request.status !== 'Approved') throw new Error('Edit approval already used.');
-  const values = recordFromRow_(record.register, record.row).values;
-  return { tab: request.tab, receipt: request.receipt, values };
+  return editPayload_(request, record);
 }
 
-function saveApprovedEdit(token, id, input) {
+function editPayload_(request, record) {
+  const values = recordFromRow_(record.register, record.row).values;
+  return { id: request.id, tab: request.tab, receipt: request.receipt,
+    revision: values.lastEditRequest, direct: request.kind === 'Admin', values };
+}
+
+function openAdminEdit(token, tab, receipt) {
+  const operator = operator_(token, tab, 'admin-edit');
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const record = submittedRow_(workbook, tab, receipt, null);
+    const queue = editQueue_(workbook, true);
+    const current = findExactRows_(queue, 3, receipt).map(number => editRow_(queue, number))
+      .find(item => item.kind === 'Admin' && item.tab === tab && item.user === operator.userId && item.status === 'Approved');
+    if (current) return editPayload_(current, record);
+    const id = Utilities.getUuid();
+    const now = new Date();
+    queue.appendRow([id, sheetText_(tab), record.row[0], operator.userId, 'Direct administrator edit',
+      now, 'Approved', operator.userId, now, '', 'Admin']);
+    SpreadsheetApp.flush();
+    return editPayload_({ id, tab, receipt: record.row[0], kind: 'Admin' }, record);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveApprovedEdit(token, id, input, revision) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -231,11 +263,15 @@ function saveApprovedEdit(token, id, input) {
       }
       return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
     }
+    if ((revision ?? '') !== original.lastEditRequest) {
+      return { error: 'This record changed while it was open. Reopen the edit to load the latest values.' };
+    }
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid record.');
     const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
     const result = checkRecord(register, { ...input, patientId: original.patientId }, today);
+    if (request.kind === 'Admin' && !original.patientId) delete result.errors.patientId;
     if (Object.keys(result.errors).length) return { errors: result.errors };
-    const conflict = patientIdentifierConflict_(workbook, register, result.values, original.patientId);
+    const conflict = patientIdentifierConflict_(workbook, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
     if (conflict) return { errors: conflict };
     ensureRegisterHeaders_(sheet, register);
     const serial = sheet.getRange(number, 6).getValue();
@@ -254,7 +290,7 @@ function saveApprovedEdit(token, id, input) {
   }
 }
 
-function patientIdentifierConflict_(workbook, register, values, patientId) {
+function patientIdentifierConflict_(workbook, register, values, patientId, allowUnlinked = false) {
   const field = patientFields_(register).progress;
   const identifier = field && values[field];
   if (!identifier) return null;
@@ -262,6 +298,6 @@ function patientIdentifierConflict_(workbook, register, values, patientId) {
   if (Array.from(patients.keys()).some(id => id !== patientId)) {
     return { [field]: 'This identifier belongs to an existing Patient ID. Use Patient Lookup to link the visit.' };
   }
-  if (unlinked && !patientId) return { [field]: 'A historical record uses this identifier without a Patient ID. Ask the administrator to link it before creating a patient.' };
+  if (unlinked && !patientId && !allowUnlinked) return { [field]: 'A historical record uses this identifier without a Patient ID. Ask the administrator to link it before creating a patient.' };
   return null;
 }

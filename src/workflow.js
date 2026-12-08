@@ -123,7 +123,7 @@ async function loadEditRequests() {
         card.append(controls);
       }
       if (!reviewMode && request.status === 'Approved') {
-        const button = node('button', 'Edit approved record', 'button primary');
+        const button = node('button', request.kind === 'Admin' ? 'Resume admin edit' : 'Edit approved record', 'button primary');
         button.type = 'button';
         button.addEventListener('click', () => changeEditRequest(button, request));
         card.append(button);
@@ -195,3 +195,20 @@ byId('edit-request-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+async function startAdminEdit(button, record) {
+  const session = operator;
+  if (!session?.canManageRecords || saving || restoringDraft) return;
+  button.disabled = true;
+  try {
+    const response = await callBackend('openAdminEdit', session.token, record.tab, record.receipt);
+    const register = schema.registers.find(item => item.tab === response.tab);
+    if (session !== operator || !register || !byId('record-dialog').open || saving || restoringDraft) return;
+    byId('record-dialog').close();
+    await renderRegister(register, false, response);
+  } catch (error) {
+    if (session === operator && !handleExpired(error)) byId('records-status').textContent = 'Could not open this record for editing.';
+  } finally {
+    button.disabled = false;
+  }
+}

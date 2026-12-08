@@ -85,3 +85,8 @@ Replace the project's `Code.gs` with the current generated file and save. Go to 
 - An existing Progress ID cannot be used to generate a second Patient ID. If a historical row matches and has no Patient ID, an administrator must link it before registration can continue.
 - Writers can open **My edit requests** and request a correction by providing the submission receipt and a reason. Add an `EDIT_ADMIN_USERS` Script Property containing the comma-separated PHD Dataverse User IDs for designated reviewers. A reviewer uses **Review edit requests** to approve or reject another user’s request. The writer reopens **My edit requests**, then selects **Edit approved record**. Each approval permits one correction to the original row and keeps its original Patient ID, serial and receipt. Review decisions and timestamps are recorded in the private **_Dataverse Edit Requests** tab.
 - Deploy the current generated `apps-script/Code.gs` as a new version of the existing web app to enable both workflows. Its status response includes `patientWorkflow: true`.
+
+
+### Administrator accounts
+
+Use an enabled `USER.<lowercase-id>` Script Property with role `admin` and a bcrypt password hash. The `admin` role can enter and view records across all registers, review edit requests, and edit individual records directly from **View saved records → Edit record**. Direct edits go through the same validation and preserve the original submitter, receipt, serial and Patient ID. Updates are recorded in the private edit-requests tab. The administrator role has review access automatically. Use `EDIT_ADMIN_USERS` to designate staff who should review requests without granting administrator access to all records.

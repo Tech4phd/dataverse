@@ -15,6 +15,9 @@ function account_(userId) {
 }
 
 function rolePermissions_(name) {
+  if (name === 'admin') return Object.fromEntries(schema.registers.map(register => [
+    register.tab, { read: 'all', write: true }
+  ]));
   const role = propertyJson_('ROLE.' + name);
   if (!role && ['assistant-officer-mis', 'officer-mis', 'program-team'].includes(name)) {
     const entry = name === 'assistant-officer-mis';
@@ -76,7 +79,8 @@ function login(userId, password) {
   CacheService.getScriptCache().put('session:' + digest_(token), JSON.stringify({
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
-  return { token, userId, role: account.role, permissions, expires, canReviewEdits: canReviewEdits_(userId) };
+  return { token, userId, role: account.role, permissions, expires,
+    canManageRecords: account.role === 'admin', canReviewEdits: account.role === 'admin' || canReviewEdits_(userId) };
 }
 
 function operator_(token, tab, action) {
@@ -91,7 +95,9 @@ function operator_(token, tab, action) {
       session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
   const permissions = rolePermissions_(account.role);
   const permission = permissions[tab];
-  const allowed = action === 'edit-review' ? canReviewEdits_(session.userId) :
+  const admin = account.role === 'admin';
+  const allowed = action === 'admin-edit' ? admin :
+    action === 'edit-review' ? admin || canReviewEdits_(session.userId) :
     action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
     action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
     permission && (action === 'write' ? permission.write : permission.read !== 'none');
@@ -100,7 +106,7 @@ function operator_(token, tab, action) {
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, spreadsheetId, readScope: permission?.read, permissions };
+  return { userId: session.userId, spreadsheetId, readScope: permission?.read, permissions, admin };
 }
 
 function logout(token) {
