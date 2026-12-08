@@ -83,8 +83,9 @@ function searchOptions(field, select, options) {
   const section = node('div', '', 'option-search');
   const search = node('input');
   search.type = 'search';
-  search.placeholder = field.options === 'clinician' ? 'Search clinicians' : 'Search registrars';
-  search.setAttribute('aria-label', search.placeholder);
+  const searchLabels = { clinician: 'Search clinicians', registrar: 'Search registrars' };
+  search.placeholder = searchLabels[field.options] || 'Search diseases';
+  search.setAttribute('aria-label', searchLabels[field.options] || 'Search ' + field.label);
   search.autocomplete = 'off';
   const results = node('ul', '', 'option-results');
   results.id = field.id + '-matches';
@@ -98,7 +99,7 @@ function searchOptions(field, select, options) {
     const matches = options.filter(option => terms.every(term => option.label.toLowerCase().includes(term)));
     results.replaceChildren();
     results.hidden = !terms.length || !matches.length;
-    status.textContent = terms.length ? (matches.length ? matches.length + ' matching names' : 'No matching names.') : '';
+    status.textContent = terms.length ? (matches.length ? matches.length + ' matches' : 'No matches.') : '';
     if (results.hidden) return;
     for (const option of matches) {
       const item = node('li');

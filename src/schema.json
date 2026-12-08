@@ -186,25 +186,29 @@
               "id": "c25",
               "label": "Disease-01",
               "type": "select",
-              "options": "disease"
+              "options": "disease",
+              "searchable": true
             },
             {
               "id": "c26",
               "label": "Disease-02",
               "type": "select",
-              "options": "disease"
+              "options": "disease",
+              "searchable": true
             },
             {
               "id": "c27",
               "label": "Disease-03",
               "type": "select",
-              "options": "disease"
+              "options": "disease",
+              "searchable": true
             },
             {
               "id": "c28",
               "label": "Disease-04",
               "type": "select",
-              "options": "disease"
+              "options": "disease",
+              "searchable": true
             },
             {
               "id": "cvdChoice",
@@ -429,25 +433,29 @@
               "id": "c23",
               "label": "Disease-01",
               "type": "select",
-              "options": "ncd"
+              "options": "ncd",
+              "searchable": true
             },
             {
               "id": "c24",
               "label": "Disease-02",
               "type": "select",
-              "options": "ncd"
+              "options": "ncd",
+              "searchable": true
             },
             {
               "id": "c25",
               "label": "Disease-03",
               "type": "select",
-              "options": "ncd"
+              "options": "ncd",
+              "searchable": true
             },
             {
               "id": "c26",
               "label": "Disease-04",
               "type": "select",
-              "options": "ncd"
+              "options": "ncd",
+              "searchable": true
             },
             {
               "id": "c27",
