@@ -132,9 +132,11 @@ function searchOptions(field, select, options) {
   return section;
 }
 
-function renderField(field) {
+function renderField(field, number) {
   const wrapper = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));
-  const label = node('label', (field.displayLabel || field.label) + (field.required ? ' *' : ''));
+  const label = node('label');
+  label.append(node('span', String(number).padStart(2, '0') + '.', 'field-number'),
+    ' ' + (field.displayLabel || field.label) + (field.required ? ' *' : ''));
   label.htmlFor = field.id;
   wrapper.append(label);
   const select = field.type === 'select';
@@ -297,11 +299,12 @@ async function renderRegister(register, restore = true) {
     openRecords();
     return;
   }
+  let fieldNumber = 0;
   byId('form-fields').replaceChildren(...register.groups.map(group => {
     const panel = node('fieldset', '', 'panel');
     panel.append(node('legend', group.title));
     const grid = node('div', '', 'fields');
-    grid.append(...group.fields.map(renderField));
+    grid.append(...group.fields.map(field => renderField(field, ++fieldNumber)));
     panel.append(grid);
     return panel;
   }));
