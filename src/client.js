@@ -540,13 +540,6 @@ function goToRegisters(event) {
   byId('registers').scrollIntoView();
 }
 byId('register-link').addEventListener('click', goToRegisters);
-byId('explore').addEventListener('click', event => {
-  if (operator) goToRegisters(event);
-  else {
-    event.preventDefault();
-    byId('login-title').focus();
-  }
-});
 byId('guide-link').addEventListener('click', openGuide);
 byId('guide-section-link').addEventListener('click', openGuide);
 byId('guide-back').addEventListener('click', () => show(beforeGuide));
@@ -576,7 +569,6 @@ function endSession(message) {
   byId('logout').hidden = true;
   byId('login-form').hidden = false;
   byId('login-status').textContent = message;
-  byId('explore').textContent = 'Staff sign-in ↓';
   show('landing');
   byId('user-id').focus();
   if (token) callBackend('logout', token).catch(() => {});
@@ -630,7 +622,6 @@ byId('login-form').addEventListener('submit', event => {
     byId('logout').hidden = false;
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
-    byId('explore').textContent = 'Open assigned registers ↓';
     for (const register of schema.registers) {
       const permission = session.permissions[register.tab];
       if (!permission || (!permission.write && permission.read === 'none')) continue;

@@ -47,7 +47,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .hero-art img,.hero-art video{object-position:center}
   .hero-art::after{background:#07192891}
   .login{justify-self:center}
-  .login-logo,.brand small,#landing:has(#registers[hidden]) #explore{display:none}
+  .login-logo,.brand small{display:none}
   .login h2{margin-top:0}
   .brand-logo{width:38px;height:38px}
   nav{gap:12px}
@@ -77,7 +77,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center;gap:12px;padding-bottom:12px}
   .hero .motion-control{left:12px;right:auto}
   .hero-copy{width:100%}
-  .hero-copy p,#landing:has(#registers[hidden]) #explore,.shell:has(#landing:not([hidden]) #registers[hidden]) footer{display:none}
+  .hero-copy p,.shell:has(#landing:not([hidden]) #registers[hidden]) footer{display:none}
   .login{justify-self:end;padding:10px 12px}
   .login h2{font-size:22px}
   #login-description{display:none}
@@ -100,7 +100,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <video id="hero-video" data-wide="media/clinic-at-golden-hour" data-portrait="media/clinic-at-golden-hour-mobile" muted loop playsinline preload="none" tabindex="-1"></video>
 </div>
 <section class="hero">
-<div class="hero-copy"><div class="eyebrow">Health information system</div><h1>Clinical data.<br><span>Better records.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p><a class="button" href="#registers" id="explore">Staff sign-in <span aria-hidden="true">↓</span></a></div>
+<div class="hero-copy"><div class="eyebrow">Health information system</div><h1>Clinical data.<br><span>Better records.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p></div>
 <section class="login" aria-labelledby="login-title">
 <img class="login-logo" src="/* PHD LOGO */" width="66" height="66" alt="">
 <h2 id="login-title" tabindex="-1">Staff sign-in</h2><p id="login-description">Sign in with your PHD Dataverse account.</p>
@@ -839,13 +839,6 @@ function goToRegisters(event) {
   byId('registers').scrollIntoView();
 }
 byId('register-link').addEventListener('click', goToRegisters);
-byId('explore').addEventListener('click', event => {
-  if (operator) goToRegisters(event);
-  else {
-    event.preventDefault();
-    byId('login-title').focus();
-  }
-});
 byId('guide-link').addEventListener('click', openGuide);
 byId('guide-section-link').addEventListener('click', openGuide);
 byId('guide-back').addEventListener('click', () => show(beforeGuide));
@@ -875,7 +868,6 @@ function endSession(message) {
   byId('logout').hidden = true;
   byId('login-form').hidden = false;
   byId('login-status').textContent = message;
-  byId('explore').textContent = 'Staff sign-in ↓';
   show('landing');
   byId('user-id').focus();
   if (token) callBackend('logout', token).catch(() => {});
@@ -929,7 +921,6 @@ byId('login-form').addEventListener('submit', event => {
     byId('logout').hidden = false;
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
-    byId('explore').textContent = 'Open assigned registers ↓';
     for (const register of schema.registers) {
       const permission = session.permissions[register.tab];
       if (!permission || (!permission.write && permission.read === 'none')) continue;
