@@ -10,8 +10,16 @@
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 79% 7%,#124959 0%,transparent 48%),var(--background);min-height:100vh}
 button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:4px}a{color:var(--mint)}button{cursor:pointer;color:inherit}button:disabled{cursor:wait;opacity:.65}[hidden]{display:none!important}
 .shell{width:min(1180px,calc(100% - 64px));margin:auto}header{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:13px;color:var(--ink);text-decoration:none;font-weight:730}.brand-logo{display:block;width:51px;height:51px;flex:none;border-radius:8px}.brand small{display:block;color:var(--muted);font-weight:450;font-size:11px;margin-top:3px}nav{display:flex;align-items:center;gap:20px}nav a{text-decoration:none;color:var(--muted);font-size:14px}nav a:hover{color:var(--ink)}
-.hero{min-height:485px;padding:72px 0 62px;display:grid;grid-template-columns:1.35fr 1fr;gap:55px;align-items:center;position:relative}.hero::before{content:'';position:absolute;inset:24px 0;z-index:-1;background-image:radial-gradient(#86e4dd55 1px,transparent 1px);background-size:23px 23px;mask-image:linear-gradient(90deg,transparent 35%,black);animation:drift 12s ease-in-out infinite alternate}@keyframes drift{to{transform:translateY(12px);opacity:.55}}
-.eyebrow{display:flex;align-items:center;gap:10px;color:var(--mint);font-weight:700;letter-spacing:.15em;text-transform:uppercase;font-size:11px}.eyebrow:before{content:'';background:var(--mint);width:8px;height:8px;border-radius:50%;box-shadow:0 0 13px var(--mint)}h1{font-size:clamp(46px,6vw,88px);letter-spacing:-.075em;line-height:.99;margin:20px 0 24px}h1 span{color:var(--mint)}.hero p{max-width:470px;font-size:17px;line-height:1.7}.muted,p{color:var(--muted)}
+.hero{min-height:538px;margin:16px 0 26px;padding:64px 36px 74px;display:grid;grid-template-columns:1.35fr 1fr;gap:55px;align-items:center;position:relative;isolation:isolate;border-radius:24px;overflow:hidden;background:#102a33}
+.hero-art,.hero-art img,.hero-art video,.hero-art::after{position:absolute;inset:0;width:100%;height:100%}
+.hero-art{z-index:-1;pointer-events:none}
+.hero-art img,.hero-art video{object-fit:cover;object-position:58% 50%}
+.hero-art video{opacity:0}
+.hero-art video[data-playing]{opacity:1}
+.hero-art::after{content:'';background:linear-gradient(90deg,#051523d9 0%,#0719289c 49%,#07192830 100%),linear-gradient(0deg,#071928b8,transparent 33%)}
+.hero .motion-control{position:absolute;right:16px;bottom:14px;padding:7px 11px;border-color:#ffffff50;background:#071928d9;font-size:12px}
+.hero .motion-control:hover{background:#173747}
+.eyebrow{display:flex;align-items:center;gap:10px;color:var(--mint);font-weight:700;letter-spacing:.15em;text-transform:uppercase;font-size:11px}.eyebrow:before{content:'';background:var(--mint);width:8px;height:8px;border-radius:50%;box-shadow:0 0 13px var(--mint)}h1{font-size:clamp(46px,6vw,88px);letter-spacing:-.075em;line-height:.99;margin:20px 0 24px}h1 span{color:var(--mint)}.hero p{max-width:470px;font-size:17px;line-height:1.7;color:#e0edf0}.muted,p{color:var(--muted)}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 17px;border-radius:9px;border:1px solid var(--line);font-weight:700;text-decoration:none;background:#153746;color:var(--ink);transition:background .2s,transform .2s}.button:hover{transform:translateY(-2px);background:#20505e}.primary{background:var(--mint);color:#062c2a;border-color:transparent}.primary:hover{background:#a4ffe9}
 .login{justify-self:end;width:min(100%,385px);background:linear-gradient(145deg,#173f50dd,#0a2537ed);border:1px solid #447080;padding:28px;border-radius:24px;box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px);animation:appear .65s ease-out both}@keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 .logo{display:inline-block;padding:11px 12px 12px;background:#0b5373;color:white;border-radius:8px;font-family:Arial,sans-serif}.logo b{display:block;font-weight:400;font-size:44px;line-height:.94;letter-spacing:.02em}.logo span{display:block;font-size:9px;line-height:1.18;letter-spacing:.08em;margin-top:6px}.login h2{margin:20px 0 6px}.login p{font-size:14px;margin:0 0 18px}.login .button{width:100%}.login .secondary{margin-top:8px}
@@ -20,8 +28,8 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .records-dialog{color:var(--ink);width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto}.records-dialog::backdrop{background:#06131bd9;backdrop-filter:blur(5px)}.records-dialog-header{display:flex;align-items:start;justify-content:space-between;gap:12px}.records-dialog-header h2{margin:0}
 .submission-dialog{width:min(500px,calc(100% - 24px));background:linear-gradient(145deg,#173f50ef,#0a2537f5);box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px)}.submission-dialog dt{color:var(--muted);margin-top:10px}.submission-dialog dd{margin:2px 0;overflow-wrap:anywhere}.submission-dialog h2{color:var(--mint)}#dob-hint{color:var(--muted)}#patient-search-form{align-items:end}.option-search-status{color:var(--muted)!important}.option-results{list-style:none;padding:0;margin:4px 0;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#081e2d}.option-results button{display:block;width:100%;text-align:left;border:0;padding:9px 12px;background:transparent}.option-results button:hover,.option-results button:focus-visible{background:#20505e;outline-offset:-3px}
 @media(max-width:850px){.hero{gap:25px}.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.quality{position:static;grid-row:1}.guide-data{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:600px){.shell{width:calc(100% - 32px)}.hero{grid-template-columns:1fr;padding:40px 0;gap:22px}.login{justify-self:start;width:100%}.brand small{display:none}nav{gap:12px}.card{padding:12px}.guide-data,.fields{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column}.panel{padding:13px}}
-@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:600px){.shell{width:calc(100% - 32px)}.hero{grid-template-columns:1fr;padding:30px 16px 61px;gap:22px;border-radius:16px}.hero-art img,.hero-art video{object-position:63% center}.hero-art::after{background:#07192899}.login{justify-self:start;width:100%}.brand small{display:none}nav{gap:12px}.card{padding:12px}.guide-data,.fields{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column}.panel{padding:13px}}
+@media(prefers-reduced-motion:reduce){.hero-art video,.motion-control{display:none!important}*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -30,6 +38,10 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <main>
 <div id="landing">
 <section class="hero">
+<div class="hero-art" aria-hidden="true">
+<img src="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour.webp" alt="" width="1280" height="720" fetchpriority="high">
+<video id="hero-video" data-src="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour.mp4" muted loop playsinline preload="none" tabindex="-1"></video>
+</div>
 <div><div class="eyebrow">Health information system</div><h1>Clinical data.<br><span>Better records.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p><a class="button" href="#registers" id="explore">Staff sign-in <span aria-hidden="true">↓</span></a></div>
 <section class="login" aria-labelledby="login-title">
 <div class="logo" role="img" aria-label="PHD, Partners in Health and Development"><b>PHD</b><span>Partners in<br>Health and<br>Development</span></div>
@@ -44,6 +56,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <button type="button" class="button primary" id="login-redirect" hidden>Open staff sign-in <span aria-hidden="true">↗</span></button>
 <div id="login-status" class="notice" role="status"></div>
 </section>
+<button type="button" class="button motion-control" id="background-motion" hidden>Pause background</button>
 </section>
 <section id="registers" hidden><div class="section-head"><div><h2>Clinical registers</h2><p>Select a register to open its form.</p></div><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div><div class="cards" id="cards"></div></section>
 </div>
@@ -294,10 +307,52 @@ function node(tag, text, className) {
   return element;
 }
 
+const heroVideo = byId('hero-video');
+const motionControl = byId('background-motion');
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+let backgroundPaused = false;
+
+function syncBackground() {
+  if (motionPreference.matches) {
+    heroVideo.pause();
+    motionControl.hidden = true;
+    return;
+  }
+  if (currentSection !== 'landing' || backgroundPaused) {
+    heroVideo.pause();
+    return;
+  }
+  if (!heroVideo.getAttribute('src')) heroVideo.src = heroVideo.dataset.src;
+  heroVideo.play().catch(() => {
+    if (!heroVideo.error && !motionPreference.matches && currentSection === 'landing' && !backgroundPaused) {
+      motionControl.hidden = false;
+      motionControl.textContent = 'Play background';
+    }
+  });
+}
+
+heroVideo.addEventListener('playing', () => {
+  heroVideo.setAttribute('data-playing', '');
+  motionControl.hidden = false;
+  motionControl.textContent = 'Pause background';
+});
+heroVideo.addEventListener('error', () => {
+  heroVideo.removeAttribute('data-playing');
+  motionControl.hidden = true;
+});
+motionControl.addEventListener('click', () => {
+  backgroundPaused = !heroVideo.paused;
+  motionControl.textContent = backgroundPaused ? 'Play background' : 'Pause background';
+  syncBackground();
+});
+motionPreference.addEventListener('change', syncBackground);
+syncBackground();
+
 function show(section) {
   if (saving) return;
   currentSection = section;
   for (const id of ['landing', 'workspace', 'guide']) byId(id).hidden = id !== section;
+  syncBackground();
   if (section === 'workspace') byId('form-title').focus();
   if (section === 'guide') byId('guide-title').focus();
 }

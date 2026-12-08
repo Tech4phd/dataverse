@@ -11,11 +11,12 @@ if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\
 const client = read('src/client.js');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
-const renderPage = url => template.replace('/* APPLICATION */', () =>
-  [schema, validation, 'const deploymentUrl = ' + JSON.stringify(url) + ';', client].join('\n'));
-write('index.html', renderPage(deploymentUrl));
+const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
+  .replace('/* APPLICATION */', () => [schema, validation,
+    'const deploymentUrl = ' + JSON.stringify(url) + ';', client].join('\n'));
+write('index.html', renderPage(deploymentUrl, 'media/'));
 
-const appsScriptPage = renderPage('');
+const appsScriptPage = renderPage('', 'https://tech4phd.github.io/dataverse/media/');
 write('apps-script/Index.html', appsScriptPage);
 // Embed the page so a deployment requires only Code.gs and the manifest.
 const pageSource = 'const dataverseHtml = [\n' +

@@ -66,10 +66,52 @@ function node(tag, text, className) {
   return element;
 }
 
+const heroVideo = byId('hero-video');
+const motionControl = byId('background-motion');
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+let backgroundPaused = false;
+
+function syncBackground() {
+  if (motionPreference.matches) {
+    heroVideo.pause();
+    motionControl.hidden = true;
+    return;
+  }
+  if (currentSection !== 'landing' || backgroundPaused) {
+    heroVideo.pause();
+    return;
+  }
+  if (!heroVideo.getAttribute('src')) heroVideo.src = heroVideo.dataset.src;
+  heroVideo.play().catch(() => {
+    if (!heroVideo.error && !motionPreference.matches && currentSection === 'landing' && !backgroundPaused) {
+      motionControl.hidden = false;
+      motionControl.textContent = 'Play background';
+    }
+  });
+}
+
+heroVideo.addEventListener('playing', () => {
+  heroVideo.setAttribute('data-playing', '');
+  motionControl.hidden = false;
+  motionControl.textContent = 'Pause background';
+});
+heroVideo.addEventListener('error', () => {
+  heroVideo.removeAttribute('data-playing');
+  motionControl.hidden = true;
+});
+motionControl.addEventListener('click', () => {
+  backgroundPaused = !heroVideo.paused;
+  motionControl.textContent = backgroundPaused ? 'Play background' : 'Pause background';
+  syncBackground();
+});
+motionPreference.addEventListener('change', syncBackground);
+syncBackground();
+
 function show(section) {
   if (saving) return;
   currentSection = section;
   for (const id of ['landing', 'workspace', 'guide']) byId(id).hidden = id !== section;
+  syncBackground();
   if (section === 'workspace') byId('form-title').focus();
   if (section === 'guide') byId('guide-title').focus();
 }
