@@ -69,6 +69,7 @@ function node(tag, text, className) {
 const heroVideo = byId('hero-video');
 const motionControl = byId('background-motion');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const mobileBackground = matchMedia('(max-width: 600px)');
 let backgroundPaused = false;
 
 function syncBackground() {
@@ -81,7 +82,15 @@ function syncBackground() {
     heroVideo.pause();
     return;
   }
-  if (!heroVideo.getAttribute('src')) heroVideo.src = heroVideo.dataset.src;
+  if (!heroVideo.children.length) {
+    const base = mobileBackground.matches ? heroVideo.dataset.portrait : heroVideo.dataset.wide;
+    for (const format of ['webm', 'mp4']) {
+      const source = node('source');
+      source.type = 'video/' + format;
+      source.src = base + '.' + format + '?motion=web';
+      heroVideo.append(source);
+    }
+  }
   heroVideo.play().catch(() => {
     if (!heroVideo.error && !motionPreference.matches && currentSection === 'landing' && !backgroundPaused) {
       motionControl.hidden = false;
@@ -105,6 +114,12 @@ motionControl.addEventListener('click', () => {
   syncBackground();
 });
 motionPreference.addEventListener('change', syncBackground);
+mobileBackground.addEventListener('change', () => {
+  heroVideo.removeAttribute('data-playing');
+  heroVideo.replaceChildren();
+  heroVideo.load();
+  syncBackground();
+});
 syncBackground();
 
 function show(section) {
