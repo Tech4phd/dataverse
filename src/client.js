@@ -87,7 +87,7 @@ function syncBackground() {
     for (const format of ['webm', 'mp4']) {
       const source = node('source');
       source.type = 'video/' + format;
-      source.src = base + '.' + format + '?motion=45s';
+      source.src = base + '.' + format + '?motion=60s';
       heroVideo.append(source);
     }
   }
