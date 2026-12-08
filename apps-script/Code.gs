@@ -1526,7 +1526,7 @@ const dataverseHtml = [
   "<section class=\"hero\">",
   "<div class=\"hero-art\" aria-hidden=\"true\">",
   "<img src=\"https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour.webp\" alt=\"\" width=\"1280\" height=\"720\" fetchpriority=\"high\">",
-  "<video id=\"hero-video\" data-src=\"https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour.mp4\" muted loop playsinline preload=\"none\" tabindex=\"-1\"></video>",
+  "<video id=\"hero-video\" data-src=\"https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour.mp4?motion=pan\" muted loop playsinline preload=\"none\" tabindex=\"-1\"></video>",
   "</div>",
   "<div><div class=\"eyebrow\">Health information system</div><h1>Clinical data.<br><span>Better records.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p><a class=\"button\" href=\"#registers\" id=\"explore\">Staff sign-in <span aria-hidden=\"true\">↓</span></a></div>",
   "<section class=\"login\" aria-labelledby=\"login-title\">",
