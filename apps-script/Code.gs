@@ -2511,7 +2511,7 @@ const dataverseHtml = [
   "    byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';",
   "    byId('register-description').textContent = admin ? 'Enter, view, or edit records across all registers.' :",
   "      'Select a register to open its form.';",
-  "    byId('my-edits').hidden = !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);",
+  "    byId('my-edits').hidden = admin || !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);",
   "    byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;",
   "    for (const register of schema.registers) {",
   "      const permission = session.permissions[register.tab];",

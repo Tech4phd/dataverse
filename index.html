@@ -318,7 +318,7 @@ function checkRecord(register, input, today) {
   return { values, errors, warnings };
 }
 
-const deploymentUrl = "https://script.google.com/macros/s/AKfycbziF92KJX4RCqwTDr38d-jsKU3pmilTbpd49h42QixsECtCXjYdc2H4V2SwA1_w-GhZCQ/exec";
+const deploymentUrl = "https://script.google.com/macros/s/AKfycbzsTuWs3STQDjAtYZa4SVeYyjeU_ASCrrDClw5F7OjnXkMGZYFOws-bqy3xrc6rlNmZng/exec";
 const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
 let signInReady = appsScriptFrame;
@@ -1017,7 +1017,7 @@ byId('login-form').addEventListener('submit', event => {
     byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
     byId('register-description').textContent = admin ? 'Enter, view, or edit records across all registers.' :
       'Select a register to open its form.';
-    byId('my-edits').hidden = !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
+    byId('my-edits').hidden = admin || !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     for (const register of schema.registers) {
       const permission = session.permissions[register.tab];
