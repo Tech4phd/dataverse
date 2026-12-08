@@ -12,7 +12,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10 }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -135,12 +135,14 @@ function createPatientId_(workbook) {
   throw new Error('Could not assign a unique Patient ID.');
 }
 
-function patientRows_(sheet, register, patientId) {
+function patientRows_(sheet, register, patientId, prefix = false) {
   const column = headers_(register).indexOf('Patient ID') + 1;
   if (sheet.getLastColumn() < column || sheet.getLastRow() < 2) return [];
   if (sheet.getRange(1, column).getValue() !== 'Patient ID') return [];
-  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1).createTextFinder(patientId)
-    .matchCase(true).matchEntireCell(true).findAll().map(cell => cell.getRow());
+  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1)
+    .createTextFinder(prefix ? '^' + patientId : patientId)
+    .matchCase(true).matchEntireCell(!prefix).useRegularExpression(prefix)
+    .findAll().map(cell => cell.getRow());
 }
 
 function recordFromRow_(register, row) {
@@ -166,7 +168,7 @@ function listRecords(token, tab, cursor) {
 
 // Search every register the signed-in reviewer may read, without returning other patients' rows.
 function findPatientRecords(token, patientId, cursor) {
-  if (!patientIdValid(patientId)) throw new Error('Invalid Patient ID.');
+  if (typeof patientId !== 'string' || patientSearchPrefix(patientId) !== patientId) throw new Error('Invalid Patient ID.');
   if (cursor !== null && (!Number.isSafeInteger(cursor?.index) || cursor.index < 0 ||
       !Number.isSafeInteger(cursor.row) || cursor.row < 2)) throw new Error('Invalid page.');
   const operator = operator_(token, null, 'search');
@@ -178,7 +180,7 @@ function findPatientRecords(token, patientId, cursor) {
     if (!rule || rule.read === 'none') continue;
     const sheet = workbook.getSheetByName(register.tab);
     if (!sheet) continue;
-    const rows = patientRows_(sheet, register, patientId)
+    const rows = patientRows_(sheet, register, patientId, true)
       .filter(row => index !== cursor?.index || row <= cursor.row).sort((a, b) => b - a);
     if (!rows.length) continue;
     const headers = headers_(register);

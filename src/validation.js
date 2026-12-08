@@ -30,6 +30,13 @@ function patientIdValid(value) {
   return typeof value === 'string' && /^PHD-(?:[A-Z0-9]{10}|[A-F0-9]{32})$/.test(value);
 }
 
+function patientSearchPrefix(value) {
+  const text = value.trim().toUpperCase();
+  if (text === 'PHD') return '';
+  const suffix = text.replace(/^PHD-/, '');
+  return /^[A-Z0-9]{3,32}$/.test(suffix) ? 'PHD-' + suffix : '';
+}
+
 function sexOptions(age, unit) {
   if (age === '' || age == null || !/^\d+(?:\.0+)?$/.test(String(age)) ||
       !['years', 'months'].includes(unit)) return [];

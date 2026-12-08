@@ -1253,6 +1253,13 @@ function patientIdValid(value) {
   return typeof value === 'string' && /^PHD-(?:[A-Z0-9]{10}|[A-F0-9]{32})$/.test(value);
 }
 
+function patientSearchPrefix(value) {
+  const text = value.trim().toUpperCase();
+  if (text === 'PHD') return '';
+  const suffix = text.replace(/^PHD-/, '');
+  return /^[A-Z0-9]{3,32}$/.test(suffix) ? 'PHD-' + suffix : '';
+}
+
 function sexOptions(age, unit) {
   if (age === '' || age == null || !/^\d+(?:\.0+)?$/.test(String(age)) ||
       !['years', 'months'].includes(unit)) return [];
@@ -1497,7 +1504,7 @@ const dataverseHtml = [
   "h2{letter-spacing:-.035em;margin:0 0 8px;font-size:30px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:0 0 20px}.section-head p{margin:0}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{padding:19px;text-align:left;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#102c3e,#0b2131);min-height:130px;transition:.22s transform,.22s border-color,.22s background}.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:var(--mint);background:#153c4a}.card span{display:block}.card .code{font-size:11px;font-weight:750;color:var(--mint);letter-spacing:.07em;text-transform:uppercase;margin-bottom:12px}.card strong{display:block;font-size:16px}.card .muted{font-size:13px;margin-top:5px;line-height:1.4}",
   "footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;color:var(--muted);font-size:13px}#workspace,#guide{padding-top:32px}.workspace-head{margin-bottom:24px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}.panel{background:#102c3b;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px;min-width:0}.panel legend{padding:0 8px;font-weight:700;color:var(--mint)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}.field.wide{grid-column:1/-1}input,select,textarea{width:100%;border:1px solid #456576;border-radius:8px;background:#081e2d;color:var(--ink);min-height:42px;padding:9px}textarea{min-height:78px;resize:vertical}.age{display:flex;gap:6px}.age input{min-width:0}.age select{width:105px;flex-shrink:0}.field small,.errors{color:var(--error)}.field [aria-invalid=true]{border-color:var(--error)}.quality{position:sticky;top:16px}.quality p,.quality li{font-size:14px;line-height:1.5}.quality ul{padding-left:20px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.notice{margin-top:12px;color:var(--mint)}.guide-data{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.guide-data details{min-width:0}.guide-data summary{cursor:pointer;color:var(--mint)}.login-fields{display:grid;gap:12px;margin:16px 0}.records-list details{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}.records-list summary{cursor:pointer}.records-list dl{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:8px}.records-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.records-list dt{color:var(--muted)}",
   ".records-dialog{color:var(--ink);width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto}.records-dialog::backdrop{background:#06131bd9;backdrop-filter:blur(5px)}.records-dialog-header{display:flex;align-items:start;justify-content:space-between;gap:12px}.records-dialog-header h2{margin:0}",
-  ".submission-dialog{width:min(500px,calc(100% - 24px));background:linear-gradient(145deg,#173f50ef,#0a2537f5);box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px)}.submission-dialog dt{color:var(--muted);margin-top:10px}.submission-dialog dd{margin:2px 0;overflow-wrap:anywhere}.submission-dialog h2{color:var(--mint)}#dob-hint{color:var(--muted)}#patient-search-form{align-items:end}",
+  ".submission-dialog{width:min(500px,calc(100% - 24px));background:linear-gradient(145deg,#173f50ef,#0a2537f5);box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px)}.submission-dialog dt{color:var(--muted);margin-top:10px}.submission-dialog dd{margin:2px 0;overflow-wrap:anywhere}.submission-dialog h2{color:var(--mint)}#dob-hint{color:var(--muted)}#patient-search-form{align-items:end}.option-search-status{color:var(--muted)!important}.option-results{list-style:none;padding:0;margin:4px 0;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#081e2d}.option-results button{display:block;width:100%;text-align:left;border:0;padding:9px 12px;background:transparent}.option-results button:hover,.option-results button:focus-visible{background:#20505e;outline-offset:-3px}",
   "@media(max-width:850px){.hero{gap:25px}.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.quality{position:static;grid-row:1}.guide-data{grid-template-columns:repeat(2,1fr)}}",
   "@media(max-width:600px){.shell{width:calc(100% - 32px)}.hero{grid-template-columns:1fr;padding:40px 0;gap:22px}.login{justify-self:start;width:100%}.brand small{display:none}nav{gap:12px}.card{padding:12px}.guide-data,.fields{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column}.panel{padding:13px}}",
   "@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}",
@@ -1533,7 +1540,7 @@ const dataverseHtml = [
   "<button type=\"button\" class=\"button\" id=\"open-records\" hidden>View saved records</button>",
   "<dialog class=\"panel records-dialog\" id=\"record-dialog\" aria-labelledby=\"records-title\">",
   "<div class=\"records-dialog-header\"><h2 id=\"records-title\">Saved records</h2><form method=\"dialog\"><button class=\"button\" autofocus>Close</button></form></div>",
-  "<form id=\"patient-search-form\" class=\"actions\"><label class=\"field\">Find visits by Patient ID<input id=\"patient-search\" placeholder=\"PHD-…\" maxlength=\"36\" autocomplete=\"off\"></label><button class=\"button\" type=\"submit\">Search</button></form>",
+  "<form id=\"patient-search-form\" class=\"actions\"><label class=\"field\">Find visits by Patient ID<input id=\"patient-search\" type=\"search\" placeholder=\"Type a Patient ID…\" maxlength=\"36\" autocomplete=\"off\"></label><button class=\"button\" type=\"submit\">Search</button></form>",
   "<p id=\"records-status\" role=\"status\"></p>",
   "<div class=\"records-list\" id=\"records-list\"></div><button type=\"button\" class=\"button\" id=\"load-records\">Load records</button>",
   "</dialog>",
@@ -1581,6 +1588,13 @@ const dataverseHtml = [
   "",
   "function patientIdValid(value) {",
   "  return typeof value === 'string' && /^PHD-(?:[A-Z0-9]{10}|[A-F0-9]{32})$/.test(value);",
+  "}",
+  "",
+  "function patientSearchPrefix(value) {",
+  "  const text = value.trim().toUpperCase();",
+  "  if (text === 'PHD') return '';",
+  "  const suffix = text.replace(/^PHD-/, '');",
+  "  return /^[A-Z0-9]{3,32}$/.test(suffix) ? 'PHD-' + suffix : '';",
   "}",
   "",
   "function sexOptions(age, unit) {",
@@ -1751,6 +1765,8 @@ const dataverseHtml = [
   "let draftWrites = Promise.resolve();",
   "let restoringDraft = false;",
   "let patientSearch = '';",
+  "let searchTimer;",
+  "let patientPrefixEnabled = appsScriptFrame;",
   "let expiresTimer;",
   "let recordsCursor;",
   "let recordsRequest;",
@@ -1777,6 +1793,58 @@ const dataverseHtml = [
   "  options.forEach(option => select.add(new Option(option.label, option.value)));",
   "}",
   "",
+  "function searchOptions(field, select, options) {",
+  "  const section = node('div', '', 'option-search');",
+  "  const search = node('input');",
+  "  search.type = 'search';",
+  "  search.placeholder = field.options === 'clinician' ? 'Search clinicians' : 'Search registrars';",
+  "  search.setAttribute('aria-label', search.placeholder);",
+  "  search.autocomplete = 'off';",
+  "  const results = node('ul', '', 'option-results');",
+  "  results.id = field.id + '-matches';",
+  "  results.hidden = true;",
+  "  search.setAttribute('aria-controls', results.id);",
+  "  const status = node('small', '', 'option-search-status');",
+  "  status.setAttribute('role', 'status');",
+  "",
+  "  function update() {",
+  "    const terms = search.value.trim().toLowerCase().split(/\\s+/).filter(Boolean);",
+  "    const matches = options.filter(option => terms.every(term => option.label.toLowerCase().includes(term)));",
+  "    results.replaceChildren();",
+  "    results.hidden = !terms.length || !matches.length;",
+  "    status.textContent = terms.length ? (matches.length ? matches.length + ' matching names' : 'No matching names.') : '';",
+  "    if (results.hidden) return;",
+  "    for (const option of matches) {",
+  "      const item = node('li');",
+  "      const button = node('button', option.label);",
+  "      button.type = 'button';",
+  "      button.addEventListener('click', () => {",
+  "        select.value = option.value;",
+  "        search.value = '';",
+  "        update();",
+  "        select.dispatchEvent(new Event('input', { bubbles: true }));",
+  "        select.focus();",
+  "      });",
+  "      item.append(button);",
+  "      results.append(item);",
+  "    }",
+  "  }",
+  "  search.addEventListener('input', update);",
+  "  search.addEventListener('keydown', event => {",
+  "    if (event.isComposing || results.hidden) return;",
+  "    if (event.key === 'Escape') {",
+  "      event.stopPropagation();",
+  "      results.hidden = true;",
+  "      status.textContent = '';",
+  "    } else if (event.key === 'ArrowDown' || event.key === 'Enter') {",
+  "      event.preventDefault();",
+  "      results.querySelector('button')?.focus();",
+  "    }",
+  "  });",
+  "  section.append(search, status, results);",
+  "  return section;",
+  "}",
+  "",
   "function renderField(field) {",
   "  const wrapper = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));",
   "  const label = node('label', (field.displayLabel || field.label) + (field.required ? ' *' : ''));",
@@ -1790,24 +1858,7 @@ const dataverseHtml = [
   "  if (select) {",
   "    const options = schema.options[field.options];",
   "    optionList(control, options);",
-  "    if (field.searchable) {",
-  "      const search = node('input');",
-  "      search.type = 'search';",
-  "      search.placeholder = field.options === 'clinician' ? 'Search clinicians' : 'Search registrars';",
-  "      search.setAttribute('aria-label', search.placeholder);",
-  "      search.setAttribute('aria-controls', field.id);",
-  "      search.autocomplete = 'off';",
-  "      search.addEventListener('input', () => {",
-  "        const terms = search.value.trim().toLowerCase().split(/\\s+/).filter(Boolean);",
-  "        const selected = control.value;",
-  "        const matches = options.filter(option => option.value === selected ||",
-  "          terms.every(term => option.label.toLowerCase().includes(term)));",
-  "        control.replaceChildren();",
-  "        optionList(control, matches);",
-  "        control.value = selected;",
-  "      });",
-  "      wrapper.append(search);",
-  "    }",
+  "    if (field.searchable) wrapper.append(searchOptions(field, control, options));",
   "  }",
   "  if (control.tagName === 'INPUT') {",
   "    control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';",
@@ -2054,6 +2105,7 @@ const dataverseHtml = [
   "form.addEventListener('input', event => {",
   "  if (saving || submitted || restoringDraft) return;",
   "  const name = event.target.name;",
+  "  if (!name) return;",
   "  if (name === 'dob') dobMode = event.target.value ? 'reported' : 'age';",
   "  touched.add(name.replace(/unit$/, ''));",
   "  byId('save-status').textContent = backendVersion < 3 ? 'Draft entry is available. The updated server is required to submit.' : '';",
@@ -2193,6 +2245,7 @@ const dataverseHtml = [
   "  }).then(status => {",
   "    if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');",
   "    backendVersion = status.version;",
+  "    patientPrefixEnabled = status.patientPrefixSearch === true;",
   "    signInReady = true;",
   "    byId('login-form').hidden = false;",
   "    byId('login-status').textContent = '';",
@@ -2269,6 +2322,7 @@ const dataverseHtml = [
   "byId('open-records').addEventListener('click', openRecords);",
   "byId('record-dialog').addEventListener('close', () => {",
   "  if (byId('record-dialog').open) return;",
+  "  clearTimeout(searchTimer);",
   "  recordsRequest = null;",
   "  recordsCursor = null;",
   "  byId('records-list').replaceChildren();",
@@ -2277,20 +2331,40 @@ const dataverseHtml = [
   "  byId('load-records').textContent = 'Load records';",
   "});",
   "",
-  "byId('patient-search-form').addEventListener('submit', event => {",
-  "  event.preventDefault();",
-  "  const field = byId('patient-search');",
-  "  const value = field.value.trim().toUpperCase();",
-  "  if (value && !patientIdValid(value)) {",
-  "    byId('records-status').textContent = 'Enter a complete Dataverse Patient ID.';",
-  "    field.focus();",
-  "    return;",
-  "  }",
-  "  patientSearch = value;",
+  "function updatePatientSearch(immediate = false) {",
+  "  clearTimeout(searchTimer);",
+  "  recordsRequest = null;",
   "  recordsCursor = null;",
   "  byId('records-list').replaceChildren();",
-  "  byId('load-records').disabled = false;",
-  "  byId('load-records').click();",
+  "  const button = byId('load-records');",
+  "  button.disabled = true;",
+  "  const text = byId('patient-search').value.trim().toUpperCase();",
+  "  const prefix = patientSearchPrefix(text);",
+  "  const query = patientPrefixEnabled ? prefix : patientIdValid(prefix) ? prefix : '';",
+  "  if (text && !query) {",
+  "    byId('records-status').textContent = patientPrefixEnabled",
+  "      ? 'Enter at least three letters or digits of the Patient ID.'",
+  "      : 'Enter a complete Patient ID.';",
+  "    return;",
+  "  }",
+  "",
+  "  patientSearch = query;",
+  "  const load = () => {",
+  "    if (!byId('record-dialog').open) return;",
+  "    button.disabled = false;",
+  "    button.click();",
+  "  };",
+  "  if (immediate || !text) load();",
+  "  else {",
+  "    byId('records-status').textContent = 'Searching…';",
+  "    searchTimer = setTimeout(load, 250);",
+  "  }",
+  "}",
+  "",
+  "byId('patient-search').addEventListener('input', () => updatePatientSearch());",
+  "byId('patient-search-form').addEventListener('submit', event => {",
+  "  event.preventDefault();",
+  "  updatePatientSearch(true);",
   "});",
   "",
   "byId('load-records').addEventListener('click', () => {",
@@ -2311,7 +2385,8 @@ const dataverseHtml = [
   "      const source = schema.registers.find(item => item.tab === record.tab) || register;",
   "      const fields = fieldsFor(source);",
   "      const details = node('details');",
-  "      details.append(node('summary', source.tab + ' · Register serial ' + record.values.c1 + ' · ' + record.submitted));",
+  "      const patient = patientSearch && record.values.patientId ? record.values.patientId + ' · ' : '';",
+  "      details.append(node('summary', patient + source.tab + ' · Register serial ' + record.values.c1 + ' · ' + record.submitted));",
   "      const list = node('dl');",
   "      list.append(node('dt', 'Submitted by'), node('dd', record.operator));",
   "      if (record.flags) list.append(node('dt', 'DQA flags'), node('dd', record.flags));",
@@ -2325,7 +2400,7 @@ const dataverseHtml = [
   "    recordsCursor = page.next;",
   "    button.disabled = page.next === null;",
   "    button.textContent = page.next === null ? 'No more records' : 'Load older records';",
-  "    byId('records-status').textContent = page.records.length ? '' : page.next === null ? 'No more matching records.' : 'No matching records on this page.';",
+  "    byId('records-status').textContent = page.records.length ? '' : page.next === null ? 'No matching records.' : 'No matching records on this page.';",
   "  }).catch(error => {",
   "    if (operator !== session || request !== recordsRequest || handleExpired(error)) return;",
   "    button.disabled = false;",
@@ -2366,7 +2441,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10 }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -2489,12 +2564,14 @@ function createPatientId_(workbook) {
   throw new Error('Could not assign a unique Patient ID.');
 }
 
-function patientRows_(sheet, register, patientId) {
+function patientRows_(sheet, register, patientId, prefix = false) {
   const column = headers_(register).indexOf('Patient ID') + 1;
   if (sheet.getLastColumn() < column || sheet.getLastRow() < 2) return [];
   if (sheet.getRange(1, column).getValue() !== 'Patient ID') return [];
-  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1).createTextFinder(patientId)
-    .matchCase(true).matchEntireCell(true).findAll().map(cell => cell.getRow());
+  return sheet.getRange(2, column, sheet.getLastRow() - 1, 1)
+    .createTextFinder(prefix ? '^' + patientId : patientId)
+    .matchCase(true).matchEntireCell(!prefix).useRegularExpression(prefix)
+    .findAll().map(cell => cell.getRow());
 }
 
 function recordFromRow_(register, row) {
@@ -2520,7 +2597,7 @@ function listRecords(token, tab, cursor) {
 
 // Search every register the signed-in reviewer may read, without returning other patients' rows.
 function findPatientRecords(token, patientId, cursor) {
-  if (!patientIdValid(patientId)) throw new Error('Invalid Patient ID.');
+  if (typeof patientId !== 'string' || patientSearchPrefix(patientId) !== patientId) throw new Error('Invalid Patient ID.');
   if (cursor !== null && (!Number.isSafeInteger(cursor?.index) || cursor.index < 0 ||
       !Number.isSafeInteger(cursor.row) || cursor.row < 2)) throw new Error('Invalid page.');
   const operator = operator_(token, null, 'search');
@@ -2532,7 +2609,7 @@ function findPatientRecords(token, patientId, cursor) {
     if (!rule || rule.read === 'none') continue;
     const sheet = workbook.getSheetByName(register.tab);
     if (!sheet) continue;
-    const rows = patientRows_(sheet, register, patientId)
+    const rows = patientRows_(sheet, register, patientId, true)
       .filter(row => index !== cursor?.index || row <= cursor.row).sort((a, b) => b - a);
     if (!rows.length) continue;
     const headers = headers_(register);

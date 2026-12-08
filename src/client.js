@@ -51,6 +51,8 @@ let draftKey;
 let draftWrites = Promise.resolve();
 let restoringDraft = false;
 let patientSearch = '';
+let searchTimer;
+let patientPrefixEnabled = appsScriptFrame;
 let expiresTimer;
 let recordsCursor;
 let recordsRequest;
@@ -77,6 +79,58 @@ function optionList(select, options, blank = true) {
   options.forEach(option => select.add(new Option(option.label, option.value)));
 }
 
+function searchOptions(field, select, options) {
+  const section = node('div', '', 'option-search');
+  const search = node('input');
+  search.type = 'search';
+  search.placeholder = field.options === 'clinician' ? 'Search clinicians' : 'Search registrars';
+  search.setAttribute('aria-label', search.placeholder);
+  search.autocomplete = 'off';
+  const results = node('ul', '', 'option-results');
+  results.id = field.id + '-matches';
+  results.hidden = true;
+  search.setAttribute('aria-controls', results.id);
+  const status = node('small', '', 'option-search-status');
+  status.setAttribute('role', 'status');
+
+  function update() {
+    const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = options.filter(option => terms.every(term => option.label.toLowerCase().includes(term)));
+    results.replaceChildren();
+    results.hidden = !terms.length || !matches.length;
+    status.textContent = terms.length ? (matches.length ? matches.length + ' matching names' : 'No matching names.') : '';
+    if (results.hidden) return;
+    for (const option of matches) {
+      const item = node('li');
+      const button = node('button', option.label);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        select.value = option.value;
+        search.value = '';
+        update();
+        select.dispatchEvent(new Event('input', { bubbles: true }));
+        select.focus();
+      });
+      item.append(button);
+      results.append(item);
+    }
+  }
+  search.addEventListener('input', update);
+  search.addEventListener('keydown', event => {
+    if (event.isComposing || results.hidden) return;
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      results.hidden = true;
+      status.textContent = '';
+    } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
+      event.preventDefault();
+      results.querySelector('button')?.focus();
+    }
+  });
+  section.append(search, status, results);
+  return section;
+}
+
 function renderField(field) {
   const wrapper = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));
   const label = node('label', (field.displayLabel || field.label) + (field.required ? ' *' : ''));
@@ -90,24 +144,7 @@ function renderField(field) {
   if (select) {
     const options = schema.options[field.options];
     optionList(control, options);
-    if (field.searchable) {
-      const search = node('input');
-      search.type = 'search';
-      search.placeholder = field.options === 'clinician' ? 'Search clinicians' : 'Search registrars';
-      search.setAttribute('aria-label', search.placeholder);
-      search.setAttribute('aria-controls', field.id);
-      search.autocomplete = 'off';
-      search.addEventListener('input', () => {
-        const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const selected = control.value;
-        const matches = options.filter(option => option.value === selected ||
-          terms.every(term => option.label.toLowerCase().includes(term)));
-        control.replaceChildren();
-        optionList(control, matches);
-        control.value = selected;
-      });
-      wrapper.append(search);
-    }
+    if (field.searchable) wrapper.append(searchOptions(field, control, options));
   }
   if (control.tagName === 'INPUT') {
     control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';
@@ -354,6 +391,7 @@ form.addEventListener('keydown', event => {
 form.addEventListener('input', event => {
   if (saving || submitted || restoringDraft) return;
   const name = event.target.name;
+  if (!name) return;
   if (name === 'dob') dobMode = event.target.value ? 'reported' : 'age';
   touched.add(name.replace(/unit$/, ''));
   byId('save-status').textContent = backendVersion < 3 ? 'Draft entry is available. The updated server is required to submit.' : '';
@@ -493,6 +531,7 @@ if (!signInReady) {
   }).then(status => {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
+    patientPrefixEnabled = status.patientPrefixSearch === true;
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
@@ -569,6 +608,7 @@ function openRecords() {
 byId('open-records').addEventListener('click', openRecords);
 byId('record-dialog').addEventListener('close', () => {
   if (byId('record-dialog').open) return;
+  clearTimeout(searchTimer);
   recordsRequest = null;
   recordsCursor = null;
   byId('records-list').replaceChildren();
@@ -577,20 +617,40 @@ byId('record-dialog').addEventListener('close', () => {
   byId('load-records').textContent = 'Load records';
 });
 
-byId('patient-search-form').addEventListener('submit', event => {
-  event.preventDefault();
-  const field = byId('patient-search');
-  const value = field.value.trim().toUpperCase();
-  if (value && !patientIdValid(value)) {
-    byId('records-status').textContent = 'Enter a complete Dataverse Patient ID.';
-    field.focus();
-    return;
-  }
-  patientSearch = value;
+function updatePatientSearch(immediate = false) {
+  clearTimeout(searchTimer);
+  recordsRequest = null;
   recordsCursor = null;
   byId('records-list').replaceChildren();
-  byId('load-records').disabled = false;
-  byId('load-records').click();
+  const button = byId('load-records');
+  button.disabled = true;
+  const text = byId('patient-search').value.trim().toUpperCase();
+  const prefix = patientSearchPrefix(text);
+  const query = patientPrefixEnabled ? prefix : patientIdValid(prefix) ? prefix : '';
+  if (text && !query) {
+    byId('records-status').textContent = patientPrefixEnabled
+      ? 'Enter at least three letters or digits of the Patient ID.'
+      : 'Enter a complete Patient ID.';
+    return;
+  }
+
+  patientSearch = query;
+  const load = () => {
+    if (!byId('record-dialog').open) return;
+    button.disabled = false;
+    button.click();
+  };
+  if (immediate || !text) load();
+  else {
+    byId('records-status').textContent = 'Searching…';
+    searchTimer = setTimeout(load, 250);
+  }
+}
+
+byId('patient-search').addEventListener('input', () => updatePatientSearch());
+byId('patient-search-form').addEventListener('submit', event => {
+  event.preventDefault();
+  updatePatientSearch(true);
 });
 
 byId('load-records').addEventListener('click', () => {
@@ -611,7 +671,8 @@ byId('load-records').addEventListener('click', () => {
       const source = schema.registers.find(item => item.tab === record.tab) || register;
       const fields = fieldsFor(source);
       const details = node('details');
-      details.append(node('summary', source.tab + ' · Register serial ' + record.values.c1 + ' · ' + record.submitted));
+      const patient = patientSearch && record.values.patientId ? record.values.patientId + ' · ' : '';
+      details.append(node('summary', patient + source.tab + ' · Register serial ' + record.values.c1 + ' · ' + record.submitted));
       const list = node('dl');
       list.append(node('dt', 'Submitted by'), node('dd', record.operator));
       if (record.flags) list.append(node('dt', 'DQA flags'), node('dd', record.flags));
@@ -625,7 +686,7 @@ byId('load-records').addEventListener('click', () => {
     recordsCursor = page.next;
     button.disabled = page.next === null;
     button.textContent = page.next === null ? 'No more records' : 'Load older records';
-    byId('records-status').textContent = page.records.length ? '' : page.next === null ? 'No more matching records.' : 'No matching records on this page.';
+    byId('records-status').textContent = page.records.length ? '' : page.next === null ? 'No matching records.' : 'No matching records on this page.';
   }).catch(error => {
     if (operator !== session || request !== recordsRequest || handleExpired(error)) return;
     button.disabled = false;
