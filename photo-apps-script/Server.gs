@@ -1,0 +1,324 @@
+const PHOTO_COLUMNS = ['id', 'created', 'owner', 'status', 'community', 'camp', 'block', 'subBlock',
+  'upazila', 'union', 'village', 'ward', 'title', 'caption', 'story', 'activity', 'captured',
+  'permission', 'creditName', 'designation', 'organization', 'department', 'phone', 'email',
+  'reviewNote', 'reviewedBy', 'reviewedAt'];
+const PEOPLE_COLUMNS = ['id', 'participant', 'age'];
+const FILE_COLUMNS = ['id', 'kind', 'name', 'fileId', 'bytes'];
+const CAMPS = ['Camp-21', 'Camp-4', 'Camp-5', 'Camp-12'];
+const UPAZILAS = ['Teknaf', 'Ukhiya'];
+const PERMISSIONS = ['Internal only', 'Donor sharing', 'Public sharing'];
+const STATUSES = ['Pending review', 'Needs correction', 'Approved'];
+const ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const MB = 1024 * 1024;
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle("PHD SCI Health Project | Photo Archive")
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function properties_() { return PropertiesService.getScriptProperties(); }
+
+function photoAccount_(user) {
+  const raw = properties_().getProperty('PHOTO_USER.' + user);
+  const account = raw && JSON.parse(raw);
+  return account?.enabled === true && ['chw', 'admin'].includes(account.role) &&
+    /^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(account.hash) ? account : null;
+}
+
+function photoFingerprint_(user, account) {
+  return digest_(user + ':' + account.role + ':' + account.hash + ':' + properties_().getProperty('PHOTO_SESSION_SECRET'));
+}
+
+function signIn(user, password) {
+  if (typeof user !== 'string' || typeof password !== 'string' || password.length > 72 || !password) return null;
+  user = user.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(user) || bcrypt.truncates(password) || !throttleLogin_(user)) return null;
+  const account = photoAccount_(user);
+  if (!bcrypt.compareSync(password, account?.hash || dummyPasswordHash) || !account) return null;
+  const secret = properties_().getProperty('PHOTO_SESSION_SECRET');
+  if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Photo portal setup is incomplete.');
+  const token = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(
+    Utilities.getUuid() + Utilities.getUuid(), secret)).replace(/=+$/, '');
+  CacheService.getScriptCache().put('photo:' + digest_(token),
+    JSON.stringify({ user, fingerprint: photoFingerprint_(user, account) }), 1800);
+  return { token, user, role: account.role };
+}
+
+function signOut(token) {
+  if (typeof token === 'string' && /^[\w-]{43}$/.test(token)) CacheService.getScriptCache().remove('photo:' + digest_(token));
+}
+
+function photoSession_(token) {
+  if (typeof token !== 'string' || !/^[\w-]{43}$/.test(token)) throw new Error('Sign in again.');
+  const raw = CacheService.getScriptCache().get('photo:' + digest_(token));
+  if (!raw) throw new Error('Sign in again.');
+  const { user, fingerprint } = JSON.parse(raw);
+  const account = photoAccount_(user);
+  if (!account || fingerprint !== photoFingerprint_(user, account)) throw new Error('Sign in again.');
+  return { user, admin: account.role === 'admin' };
+}
+
+function photoTables_() {
+  const book = SpreadsheetApp.openById(properties_().getProperty('PHOTO_SPREADSHEET_ID'));
+  return {
+    photos: photoTable_(book, 'Photos', PHOTO_COLUMNS),
+    people: photoTable_(book, 'Participants', PEOPLE_COLUMNS),
+    files: photoTable_(book, 'Attachments', FILE_COLUMNS)
+  };
+}
+
+function photoTable_(book, name, columns) {
+  const sheet = book.getSheetByName(name);
+  if (!sheet || JSON.stringify(sheet.getRange(1, 1, 1, columns.length).getDisplayValues()[0]) !== JSON.stringify(columns)) {
+    throw new Error('The photo archive needs setup.');
+  }
+  return { sheet, columns };
+}
+
+// Run once from the editor as the owner.
+function setupArchive_() {
+  const settings = properties_();
+  const book = SpreadsheetApp.openById(settings.getProperty('PHOTO_SPREADSHEET_ID'));
+  DriveApp.getFolderById(settings.getProperty('PHOTO_FOLDER_ID')).getName();
+  for (const [name, columns] of [['Photos', PHOTO_COLUMNS], ['Participants', PEOPLE_COLUMNS], ['Attachments', FILE_COLUMNS]]) {
+    const sheet = book.getSheetByName(name) || book.insertSheet(name);
+    if (sheet.getMaxColumns() < columns.length) {
+      sheet.insertColumnsAfter(sheet.getMaxColumns(), columns.length - sheet.getMaxColumns());
+    }
+    if (!sheet.getLastRow()) {
+      sheet.getRange(1, 1, 1, columns.length).setValues([columns]);
+      sheet.setFrozenRows(1);
+    }
+  }
+  photoTables_();
+}
+
+function photoRows_(table) {
+  const length = table.sheet.getLastRow() - 1;
+  return length ? table.sheet.getRange(2, 1, length, table.columns.length).getDisplayValues()
+    .map((row, index) => Object.assign({ row: index + 2 }, Object.fromEntries(table.columns.map((key, i) => [key, row[i]])))) : [];
+}
+
+function appendPhotoRows_(table, records, rollback) {
+  const start = table.sheet.getLastRow() + 1;
+  const last = start + records.length - 1;
+  if (last > table.sheet.getMaxRows()) {
+    table.sheet.insertRowsAfter(table.sheet.getMaxRows(), Math.max(500, last - table.sheet.getMaxRows()));
+  }
+  const range = table.sheet.getRange(start, 1, records.length, table.columns.length);
+  rollback.push(range);
+  range.setNumberFormat('@').setValues(records.map(record => table.columns.map(key => {
+    const value = String(record[key] ?? '');
+    return /^[=+\-@']/.test(value) ? "'" + value : value;
+  })));
+}
+
+function photoText_(input, key, limit, required = true) {
+  const value = typeof input?.[key] === 'string' ? input[key].trim() : '';
+  if ((required && !value) || value.length > limit) throw new Error('Check the ' + key + ' field.');
+  return value;
+}
+
+function photoChoice_(input, key, options) {
+  const value = photoText_(input, key, 40);
+  if (!options.includes(value)) throw new Error('Choose a valid ' + key + '.');
+  return value;
+}
+
+function photoMetadata_(input) {
+  const data = Object.fromEntries(Object.entries({
+    title: 100, caption: 300, story: 4000, activity: 100, creditName: 120,
+    designation: 100, department: 100, phone: 25, email: 254, captured: 10
+  }).map(([key, limit]) => [key, photoText_(input, key, limit)]));
+  const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
+  const date = new Date(data.captured + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data.captured) || !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== data.captured || data.captured > today) throw new Error('Check the capture date.');
+  if (!/^\+?[0-9][0-9 ()-]{6,23}$/.test(data.phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+    throw new Error('Check the photo credit phone and email.');
+  }
+  data.organization = 'PHD';
+  data.permission = photoChoice_(input, 'permission', PERMISSIONS);
+  data.community = photoChoice_(input, 'community', ['Refugee', 'Host']);
+  if (data.community === 'Refugee') {
+    data.camp = photoChoice_(input, 'camp', CAMPS);
+    data.block = photoText_(input, 'block', 60);
+    data.subBlock = photoText_(input, 'subBlock', 60);
+  } else {
+    data.upazila = photoChoice_(input, 'upazila', UPAZILAS);
+    for (const key of ['union', 'ward', 'village']) data[key] = photoText_(input, key, 100);
+  }
+  return data;
+}
+
+function photoBlob_(file, kind, index) {
+  const max = kind === 'image' ? 8 * MB : kind === 'preview' ? 300 * 1024 : 4 * MB;
+  const types = kind === 'image' ? ['image/jpeg', 'image/png', 'image/webp'] :
+    kind === 'preview' ? ['image/jpeg'] : ['application/pdf'];
+  if (!types.includes(file?.mime) || typeof file.data !== 'string' || file.data.length > Math.ceil(max / 3) * 4) {
+    throw new Error('Check the file type and size.');
+  }
+  const bytes = Utilities.base64Decode(file.data);
+  const head = Array.from(bytes.slice(0, 12), byte => (byte & 255).toString(16).padStart(2, '0')).join('');
+  const valid = file.mime === 'image/jpeg' ? head.startsWith('ffd8ff') :
+    file.mime === 'image/png' ? head.startsWith('89504e470d0a1a0a') :
+    file.mime === 'image/webp' ? head.startsWith('52494646') && head.slice(16, 24) === '57454250' : head.startsWith('255044462d');
+  if (!valid || bytes.length > max) throw new Error('The file contents or size are invalid.');
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[file.mime];
+  const name = kind === 'consent' ? 'consent-' + (index + 1) + '.pdf' : kind + '.' + extension;
+  return { kind, name, bytes: bytes.length, blob: Utilities.newBlob(bytes, file.mime, name) };
+}
+
+function submitPhoto(token, id, input) {
+  const session = photoSession_(token);
+  if (typeof id !== 'string' || !ID.test(id)) throw new Error('Invalid submission ID.');
+  const metadata = photoMetadata_(input);
+  if (!Array.isArray(input.people) || !input.people.length || input.people.length > 30) throw new Error('Add 1–30 participants.');
+  const people = input.people.map(person => {
+    const age = photoText_(person, 'age', 3);
+    if (!/^\d{1,3}$/.test(age) || Number(age) > 125) throw new Error('Enter a valid participant age.');
+    return { id, age, participant: photoText_(person, 'participant', 120) };
+  });
+  if (input.confirmed !== true || !Array.isArray(input.consents) || !input.consents.length || input.consents.length > 8) {
+    throw new Error('Attach 1–8 signed consent PDFs and confirm consent coverage.');
+  }
+  const incoming = [input.image, input.preview, ...input.consents];
+  if (incoming.reduce((sum, file) => sum + (typeof file?.data === 'string' ? file.data.length : 0), 0) > 17 * MB) {
+    throw new Error('The combined files exceed 12 MB.');
+  }
+  const files = [photoBlob_(input.image, 'image'), photoBlob_(input.preview, 'preview'),
+    ...input.consents.map((file, index) => photoBlob_(file, 'consent', index))];
+  if (files.filter(file => file.kind !== 'preview').reduce((sum, file) => sum + file.bytes, 0) > 12 * MB) {
+    throw new Error('The combined files exceed 12 MB.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  const rollback = [];
+  let folder;
+  try {
+    const tables = photoTables_();
+    const existing = photoRows_(tables.photos).find(photo => photo.id === id);
+    if (existing) {
+      if (existing.owner !== session.user) throw new Error('Invalid submission ID.');
+      return { id };
+    }
+    const month = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM');
+    const root = DriveApp.getFolderById(properties_().getProperty('PHOTO_FOLDER_ID'));
+    const months = root.getFoldersByName(month);
+    folder = (months.hasNext() ? months.next() : root.createFolder(month)).createFolder(id);
+    const attachments = files.map(file => ({ id, kind: file.kind, name: file.name, bytes: file.bytes,
+      fileId: folder.createFile(file.blob).getId() }));
+    appendPhotoRows_(tables.people, people, rollback);
+    appendPhotoRows_(tables.files, attachments, rollback);
+    appendPhotoRows_(tables.photos, [{ ...metadata, id, owner: session.user,
+      created: new Date().toISOString(), status: STATUSES[0] }], rollback);
+    SpreadsheetApp.flush();
+    return { id };
+  } catch (error) {
+    for (const range of rollback.reverse()) {
+      try { range.clearContent(); } catch (cleanupError) { console.error('Photo row cleanup failed.'); }
+    }
+    if (folder) {
+      try { folder.setTrashed(true); } catch (cleanupError) { console.error('Photo folder cleanup failed.'); }
+    }
+    throw error;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function photoAccess_(tables, session, id) {
+  const photo = photoRows_(tables.photos).find(row => row.id === id && (session.admin || row.owner === session.user));
+  if (!photo) throw new Error('Photo unavailable.');
+  return photo;
+}
+
+function listPhotos(token, filters, offset) {
+  const session = photoSession_(token);
+  const rows = photoRows_(photoTables_().photos).filter(photo => session.admin || photo.owner === session.user);
+  const query = String(filters?.query || '').trim().toLowerCase();
+  const filtered = rows.filter(photo =>
+    (!filters?.month || photo.captured.startsWith(filters.month)) &&
+    (!filters?.location || [photo.camp, photo.upazila].includes(filters.location)) &&
+    (!filters?.status || photo.status === filters.status) &&
+    (!query || [photo.title, photo.caption, photo.activity, photo.owner, photo.id].some(value => value.toLowerCase().includes(query))));
+  const start = Math.max(0, Math.trunc(Number(offset) || 0));
+  return { total: rows.length, pending: rows.filter(photo => photo.status === STATUSES[0]).length,
+    approved: rows.filter(photo => photo.status === STATUSES[2]).length, matches: filtered.length,
+    photos: filtered.reverse().slice(start, start + 12).map(({ id, title, caption, captured, owner, status, camp, upazila }) =>
+      ({ id, title, caption, captured, owner, status, location: camp || upazila })) };
+}
+
+function getPhoto(token, id) {
+  const session = photoSession_(token);
+  const tables = photoTables_();
+  const { row, ...photo } = photoAccess_(tables, session, id);
+  const people = photoRows_(tables.people).filter(person => person.id === id)
+    .map(({ participant, age }) => ({ participant, age }));
+  const attachments = photoRows_(tables.files).filter(file => file.id === id && file.kind !== 'preview')
+    .map(({ kind, name, bytes }) => ({ kind, name, bytes }));
+  return { photo, people, attachments };
+}
+
+function photoFile(token, id, name) {
+  const session = photoSession_(token);
+  const tables = photoTables_();
+  photoAccess_(tables, session, id);
+  const file = photoRows_(tables.files).find(item => item.id === id && (name === 'preview' ? item.kind === 'preview' : item.name === name));
+  if (!file) throw new Error('File unavailable.');
+  const blob = DriveApp.getFileById(file.fileId).getBlob();
+  return { data: Utilities.base64Encode(blob.getBytes()), mime: blob.getContentType(), name: file.name };
+}
+
+function reviewPhoto(token, id, status, note) {
+  const session = photoSession_(token);
+  if (!session.admin) throw new Error('Admin access required.');
+  if (!STATUSES.includes(status) || status === STATUSES[0]) throw new Error('Choose a valid review status.');
+  note = photoText_({ note }, 'note', 1500, status === STATUSES[1]);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const tables = photoTables_();
+    const photo = photoAccess_(tables, session, id);
+    tables.photos.sheet.getRange(photo.row, PHOTO_COLUMNS.indexOf('status') + 1).setValue(status);
+    tables.photos.sheet.getRange(photo.row, PHOTO_COLUMNS.indexOf('reviewNote') + 1, 1, 3).setNumberFormat('@')
+      .setValues([[note ? "'" + note : '', session.user, new Date().toISOString()]]);
+    SpreadsheetApp.flush();
+    return status;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function csvCell_(value) {
+  const text = String(value ?? '');
+  return '"' + (/^[=+\-@\t\r\n]/.test(text) ? "'" : '') + text.replace(/"/g, '""') + '"';
+}
+
+function exportPhotos(token, ids, audience) {
+  const session = photoSession_(token);
+  const donor = audience === 'donor';
+  if (!Array.isArray(ids) || !ids.length || ids.length > 12 || new Set(ids).size !== ids.length) throw new Error('Select 1–12 records.');
+  if (donor && !session.admin) throw new Error('Admin access required.');
+  const tables = photoTables_();
+  const photos = photoRows_(tables.photos).filter(photo => ids.includes(photo.id) && (session.admin || photo.owner === session.user));
+  if (photos.length !== ids.length || (donor && photos.some(photo => photo.status !== STATUSES[2] || photo.permission === PERMISSIONS[0]))) {
+    throw new Error('The export includes unavailable or unapproved photos.');
+  }
+  const files = photoRows_(tables.files).filter(file => ids.includes(file.id) && (donor ? file.kind === 'preview' : file.kind !== 'preview'));
+  if (files.reduce((sum, file) => sum + Number(file.bytes), 0) > 18 * MB) throw new Error('Select fewer records. ZIP exports support up to 18 MB.');
+  const people = donor ? [] : photoRows_(tables.people).filter(person => ids.includes(person.id));
+  const keys = donor ? ['id', 'title', 'caption', 'captured', 'creditName', 'organization'] : PHOTO_COLUMNS;
+  const csv = [keys, ...photos.map(photo => keys.map(key => photo[key]))]
+    .map(values => values.map(csvCell_).join(',')).join('\r\n');
+  const blobs = [Utilities.newBlob('\ufeff' + csv, 'text/csv', 'Photo index.csv')];
+  for (const photo of photos) {
+    const info = Object.fromEntries(keys.map(key => [key, photo[key]]));
+    if (!donor) info.participants = people.filter(person => person.id === photo.id)
+      .map(({ participant, age }) => ({ participant, age }));
+    blobs.push(Utilities.newBlob(JSON.stringify(info, null, 2), 'application/json', photo.id + '/details.json'));
+  }
+  for (const file of files) blobs.push(DriveApp.getFileById(file.fileId).getBlob().setName(file.id + '/' + (donor ? 'photo.jpg' : file.name)));
+  const name = donor ? 'donor-photo-package.zip' : 'photo-archive.zip';
+  return { name, mime: 'application/zip', data: Utilities.base64Encode(Utilities.zip(blobs, name).getBytes()) };
+}

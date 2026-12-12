@@ -1,0 +1,13 @@
+# PHD SCI Health Project photo archive
+
+Deploy this as a separate Google Apps Script web app. Use a dedicated private Google Sheet and private Google Drive folder for the archive. Keep both restricted to authorized archive staff. The web app serves records and downloads after server-side role and ownership checks.
+
+1. Create a standalone Apps Script project and copy in `Server.gs`, `Auth.gs`, `Bcrypt.gs`, and `Index.html` from this folder. Enable the manifest in Project Settings and copy `appsscript.json`.
+2. In Script Properties, set `PHOTO_SPREADSHEET_ID`, `PHOTO_FOLDER_ID`, and `PHOTO_SESSION_SECRET`. Generate the session secret with `openssl rand -hex 32`.
+3. For each user, run `node scripts/hash-password.mjs` with their new password on standard input. Store the resulting bcrypt hash in a Script Property named `PHOTO_USER.<lowercase-user-id>`. Use a JSON value like `{"enabled":true,"role":"chw","hash":"<bcrypt hash>"}`. Use `admin` for archive administrators. For the requested CHW login, the property name is `PHOTO_USER.chw-phd-blackbox`.
+4. Run `setupArchive_` in the Apps Script editor and authorize Sheets and Drive access. This initializes the Photos, Participants, and Attachments tabs.
+5. Deploy as a Web app, execute as the deploying account, and choose the narrowest access setting that reaches the intended staff. The portal always requires its own sign-in. Open the deployed `/exec` URL and verify both roles using fictional submissions and PDFs before collecting actual participant information.
+
+Each photo has its own submission ID and consent scans. CHWs can view and download their own submissions. Admins can review all records and export selected records. Internal ZIPs include originals, consent scans, structured details and a spreadsheet-compatible CSV index. Donor ZIPs include only eligible approved photos as resized JPEGs, captions and credit. Use captions cleared for the intended audience before exporting. Photos support JPEG, PNG or WebP up to 8 MB. Consent scans support up to eight PDFs, up to 4 MB each and 12 MB combined with the original photo. ZIP downloads allow up to 12 records and 18 MB of attachments per request.
+
+`Bcrypt.gs` is the Dataverse vendored bcrypt.js with the same Apps Script timer adaptation as the clinical portal. `Auth.gs` reuses the Dataverse digest and login throttling helpers.
