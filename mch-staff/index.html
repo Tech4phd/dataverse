@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./style.css?v=phd-glass-3">
 <script src="./validation.js" defer></script>
-<script src="./form.js?v=cbp-style-1" defer></script>
+<script src="./form.js?v=designation-1" defer></script>
 </head>
 <body>
 <dialog id="entry-gate" class="entry-gate" aria-label="MCH staff contact form entrance">
@@ -51,9 +51,38 @@
         <label>Institution *<select name="institution" required><option value="">Select Organization</option><option>Save The Children</option><option>PHD</option></select></label>
         <div class="designation">
           <label for="designation">Designation *</label>
-          <input id="designation" name="designation" maxlength="120" required autocomplete="off" placeholder="Type your job title" aria-describedby="designation-hint">
-          <small id="designation-hint">Choose a matching title if suggested, or enter your designation.</small>
-          <ul id="designation-options" aria-label="Suggested designations"></ul>
+          <select id="designation" name="designation" required>
+            <option value="">Select designation</option>
+            <option>Project Coordinator</option>
+            <option>Clinical Coordinator</option>
+            <option>Senior Medical Officer</option>
+            <option>Medical Officer</option>
+            <option>Medical Assistant Lead</option>
+            <option>Medical Assistant</option>
+            <option>Senior Staff Nurse</option>
+            <option>Nurse</option>
+            <option>Midwife Lead</option>
+            <option>Midwife</option>
+            <option>Manager - MIS</option>
+            <option>MIS Officer</option>
+            <option>Assistant Officer - MIS</option>
+            <option>Officer Medical Warehouse</option>
+            <option>Pharmacist</option>
+            <option>CHW Supervisor</option>
+            <option>Assistant CHW Supervisor</option>
+            <option>Laboratory Technologist</option>
+            <option>Senior Officer - IPC</option>
+            <option>Senior Officer - Admin &amp; Logistics</option>
+            <option>Assistant Officer (Logistics)</option>
+            <option>Surveillance Officer</option>
+            <option value="__other__">Other</option>
+          </select>
+          <div id="other-designation-fields" class="designation" hidden>
+            <label for="other-designation">Exact designation *</label>
+            <input id="other-designation" name="otherDesignation" maxlength="120" disabled autocomplete="off" placeholder="Type your job title" aria-describedby="designation-hint">
+            <small id="designation-hint">Type at least two letters to see saved suggestions, or enter your exact title.</small>
+            <ul id="designation-options" aria-label="Suggested designations"></ul>
+          </div>
         </div>
         <label>Working station *<select name="station" required><option value="">Select working station</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option><option>PHD-Cox-Office</option><option>SCI-Cox-Office</option></select></label>
         <label>Sub department *<input name="department" required maxlength="120" placeholder="e.g., OPD or IPD"></label>

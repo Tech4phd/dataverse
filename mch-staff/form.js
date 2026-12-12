@@ -2,10 +2,13 @@ const form = document.getElementById('contact-form');
 const submit = document.getElementById('submit');
 const status = document.getElementById('form-status');
 const designation = document.getElementById('designation');
+const otherFields = document.getElementById('other-designation-fields');
+const otherDesignation = document.getElementById('other-designation');
 const suggestions = document.getElementById('designation-options');
 let endpoint = '';
 let receipt = crypto.randomUUID();
 let suggestionTimer;
+let suggestionVersion = 0;
 
 async function request(action, args = []) {
   const response = await fetch(endpoint, {
@@ -54,9 +57,12 @@ function clearFieldError(field) {
 
 function showErrors(errors) {
   for (const field of Array.from(form.elements).filter(element => element.name)) clearFieldError(field);
-  for (const [name, text] of Object.entries(errors)) {
+  let firstField;
+  for (const [key, text] of Object.entries(errors)) {
+    const name = key === 'designation' && !otherDesignation.disabled ? otherDesignation.name : key;
     const field = form.elements.namedItem(name);
     if (!field) continue;
+    firstField ??= field;
     const message = document.createElement('small');
     message.className = 'field-error';
     message.id = 'error-' + name;
@@ -66,31 +72,48 @@ function showErrors(errors) {
     const fieldContainer = field.type === 'checkbox' ? field.closest('fieldset') : field.closest('label') || field.parentElement;
     fieldContainer.append(message);
   }
-  form.elements.namedItem(Object.keys(errors)[0])?.focus();
+  firstField?.focus();
 }
 
 form.addEventListener('input', event => {
   if (event.target.name) clearFieldError(event.target);
 });
 
-designation.addEventListener('input', () => {
+function clearSuggestions() {
   clearTimeout(suggestionTimer);
   suggestions.replaceChildren();
-  const query = designation.value.trim();
-  if (submit.disabled || query.length < 2) return;
+  return ++suggestionVersion;
+}
+
+function syncDesignation() {
+  const isOther = designation.value === '__other__';
+  otherFields.hidden = !isOther;
+  otherDesignation.disabled = !isOther;
+  otherDesignation.required = isOther;
+  clearFieldError(otherDesignation);
+  clearSuggestions();
+}
+
+designation.addEventListener('change', syncDesignation);
+syncDesignation();
+
+otherDesignation.addEventListener('input', () => {
+  const version = clearSuggestions();
+  const query = otherDesignation.value.trim();
+  if (!endpoint || query.length < 2) return;
   suggestionTimer = setTimeout(async () => {
     try {
       const matches = await request('designations', [query]);
-      if (designation.value.trim() !== query) return;
+      if (version !== suggestionVersion || otherDesignation.disabled) return;
       for (const title of matches) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = title;
         button.addEventListener('click', () => {
-          designation.value = title;
-          suggestions.replaceChildren();
-          clearFieldError(designation);
-          designation.focus();
+          otherDesignation.value = title;
+          clearSuggestions();
+          clearFieldError(otherDesignation);
+          otherDesignation.focus();
         });
         const item = document.createElement('li');
         item.append(button);
@@ -101,7 +124,7 @@ designation.addEventListener('input', () => {
     }
   }, 220);
 });
-designation.addEventListener('keydown', event => {
+otherDesignation.addEventListener('keydown', event => {
   if (event.key === 'ArrowDown' && suggestions.firstElementChild) {
     event.preventDefault();
     suggestions.querySelector('button')?.focus();
@@ -112,6 +135,7 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submit.disabled) return;
   const input = Object.fromEntries(new FormData(form));
+  if (!otherDesignation.disabled) input.designation = otherDesignation.value;
   input.consent = form.elements.consent.checked;
   const { values, errors } = mchCheck(input);
   showErrors(errors);
@@ -133,7 +157,7 @@ form.addEventListener('submit', async event => {
     } else {
       if (result.receipt !== receipt) throw new Error('Submission was not confirmed.');
       form.reset();
-      suggestions.replaceChildren();
+      syncDesignation();
       receipt = crypto.randomUUID();
       say('Thank you. Your contact details were saved.');
       document.getElementById('saved-dialog').showModal();
