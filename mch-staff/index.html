@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=cbp-style-1">
+<link rel="stylesheet" href="./style.css?v=responsive-2">
 <script src="./validation.js" defer></script>
 <script src="./form.js?v=cbp-style-1" defer></script>
 </head>
@@ -47,7 +47,7 @@
       <legend>Staff and work details</legend>
       <div class="grid">
         <label>Full name *<input name="fullName" required maxlength="120" autocomplete="name"></label>
-        <label>Nick name <small>(optional)</small><input name="nickName" maxlength="80" autocomplete="nickname"></label>
+        <label><span>Nick Name&nbsp;<small class="optional">(Optional)</small></span><input name="nickName" maxlength="80" autocomplete="nickname"></label>
         <label>Institution *<select name="institution" required><option value="">Select institution</option><option>Save The Children</option><option>PHD</option></select></label>
         <div class="designation">
           <label for="designation">Designation *</label>
@@ -64,10 +64,10 @@
       <legend>Contact details</legend>
       <div class="grid">
         <label>Primary contact number *<input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="01[0-9]{9}" required placeholder="01XXXXXXXXX"><small>Enter 11 digits, starting with 01.</small></label>
-        <label>Secondary contact number <small>(optional)</small><input name="secondaryPhone" type="tel" inputmode="numeric" maxlength="25"></label>
+        <label><span>Secondary phone&nbsp;<small class="optional">(Optional)</small></span><input name="secondaryPhone" type="tel" inputmode="numeric" maxlength="25"></label>
         <label>Primary email *<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.org"></label>
-        <label>Optional email <small>(optional)</small><input name="secondaryEmail" type="email" maxlength="254"></label>
-        <label class="wide">Other comments <small>(optional)</small><textarea name="comments" maxlength="750" rows="2"></textarea></label>
+        <label><span>Secondary email&nbsp;<small class="optional">(Optional)</small></span><input name="secondaryEmail" type="email" maxlength="254"></label>
+        <label class="wide"><span>Other comments&nbsp;<small class="optional">(Optional)</small></span><textarea name="comments" maxlength="750" rows="2"></textarea></label>
       </div>
     </fieldset>
     <fieldset class="consent">

@@ -14,7 +14,7 @@ body{margin:0;min-height:100dvh;background:#001f3f;color:var(--ink);isolation:is
 .masthead .brand-mark{display:grid}
 .masthead div span{color:var(--muted);font-size:.82rem;margin-top:3px}
 .masthead .quiet{margin-left:auto}
-main{width:min(100% - 32px,1100px);margin:0 auto 48px;display:grid;gap:20px}
+main{width:min(100% - clamp(20px,5vw,48px),1100px);margin:0 auto 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(12px,2.5vw,20px)}
 .glass{background:var(--glass);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 55px #0004,inset 0 1px 0 #fff2;-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)}
 .introduction{text-align:center;padding:10px 10px 0}.form-owner{font-size:.9rem}.form-card{padding:clamp(18px,4vw,35px)}
 h1{font-size:clamp(25px,4.2vw,42px);letter-spacing:.005em;line-height:1.18;margin:0 0 10px}
@@ -22,16 +22,17 @@ h1{font-size:clamp(25px,4.2vw,42px);letter-spacing:.005em;line-height:1.18;margi
 .required-note{color:var(--muted);font-size:.85rem;margin:0 0 20px}
 fieldset{margin:0 0 23px;padding:0;border:0;min-width:0}
 legend{display:block;width:100%;padding:0 0 9px;border-bottom:1px solid var(--accent);margin:0 0 14px;color:var(--ink);font-size:1rem;font-weight:800;text-transform:uppercase;letter-spacing:.025em}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(240px,calc((100% - 40px) / 3))),1fr));gap:16px clamp(12px,2vw,20px)}
 label,.designation{display:grid;align-content:start;gap:6px;font-size:.85rem;font-weight:700;min-width:0;color:var(--cyan)}
 #designation-options:empty{display:none}
 #designation-options{list-style:none;margin:0;padding:4px;border:1px solid var(--line);border-radius:9px;background:#0b233ce8;max-height:160px;overflow:auto}
 #designation-options button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;font-weight:500}
 #designation-options button:hover{background:#1b4b6e}
 label small,.designation small{color:var(--muted);font-weight:400}
+.optional{font-size:inherit;white-space:nowrap}
 .wide{grid-column:1/-1}
 input,select,textarea,button{font:inherit}
-input:not([type=checkbox]),select,textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:rgb(0 16 38 / 55%);color:var(--ink);font-weight:400;font-size:.92rem}
+input:not([type=checkbox]),select,textarea{width:100%;min-width:0;min-height:44px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:rgb(0 16 38 / 55%);color:var(--ink);font-weight:400;font-size:.92rem}
 textarea{resize:vertical}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 [aria-invalid=true]{border-color:var(--error)!important}
@@ -47,8 +48,9 @@ button{border-radius:9px;padding:9px 13px;cursor:pointer;font-weight:700}
 .submit-row{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;text-align:center}.submit-row .primary{min-width:min(250px,100%)}#form-status:not(:empty){flex-basis:100%}
 #form-status{margin:0;color:var(--muted)}
 #form-status[data-error]{color:var(--error)}
-@media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.grid{grid-template-columns:1fr}.masthead{padding:16px 12px;gap:8px}.brand-mark{width:42px;height:42px}.masthead strong{font-size:.87rem}.masthead div span,.quiet{font-size:.72rem}.primary{width:100%}}
+@media(max-width:600px){.masthead{padding:16px 12px;gap:8px}.brand-mark{width:42px;height:42px}.masthead strong{font-size:.87rem}.masthead div span,.quiet{font-size:.72rem}.primary{width:100%}}
+@media(max-width:600px){input:not([type=checkbox]),select,textarea{font-size:1rem}}
+@media(max-width:420px){.masthead{display:grid;grid-template-columns:auto minmax(0,1fr)}.masthead .quiet{grid-column:2;justify-self:start;margin-left:0}}
 @media(prefers-reduced-motion:reduce){.scenery video{display:none}}
 @media(prefers-reduced-transparency:reduce){:root{--glass:#0d2945}.glass{backdrop-filter:none}}
 
