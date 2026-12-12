@@ -1820,7 +1820,7 @@ const dataverseHtml = [
   "async function callPhotoApi(action, ...args) {",
   "  const response = await fetch(photoApiUrl, {",
   "    method: 'POST',",
-  "    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },",
+  "    headers: { 'Content-Type': 'text/plain' },",
   "    credentials: 'omit',",
   "    cache: 'no-store',",
   "    referrerPolicy: 'no-referrer',",
