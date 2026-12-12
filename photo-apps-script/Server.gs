@@ -45,6 +45,7 @@ function photoApi_(body) {
     const routes = new Map([
       ['status', [0, () => ({ service: 'phd-photo-archive', version: 1 })]],
       ['signIn', [2, photoSignIn_]],
+      ['exchangeAdminTicket', [1, exchangeAdminTicket_]],
       ['signOut', [1, signOut]],
       ['listPhotos', [3, listPhotos]],
       ['getPhoto', [2, getPhoto]],
@@ -100,13 +101,45 @@ function photoSignIn_(user, password) {
   const expectedRole = user.startsWith('chw-') ? 'chw' : user.startsWith('photo-admin-') ? 'admin' : '';
   const account = configured?.role === expectedRole ? configured : null;
   if (!bcrypt.compareSync(password, account?.hash || dummyPasswordHash) || !account) return null;
+  return mintPhotoSession_(user, account.role, { fingerprint: photoFingerprint_(user, account) }, 1800);
+}
+
+function mintPhotoSession_(user, role, proof, seconds) {
   const secret = properties_().getProperty('PHOTO_SESSION_SECRET');
   if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Photo portal setup is incomplete.');
   const token = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(
     Utilities.getUuid() + Utilities.getUuid(), secret)).replace(/=+$/, '');
   CacheService.getScriptCache().put('photo:' + digest_(token),
-    JSON.stringify({ user, fingerprint: photoFingerprint_(user, account) }), 1800);
-  return { token, user, role: account.role };
+    JSON.stringify({ user, ...proof }), seconds);
+  return { token, user, role };
+}
+
+function exchangeAdminTicket_(ticket) {
+  const secret = properties_().getProperty('PHOTO_ADMIN_BRIDGE_SECRET');
+  if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Photo administration is not configured.');
+  if (typeof ticket !== 'string' || !/^[\w-]{32,650}\.[\w-]{43}$/.test(ticket)) throw new Error('Invalid photo access.');
+  const [payload, signature] = ticket.split('.');
+  const expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  if (difference !== 0) throw new Error('Invalid photo access.');
+  const padding = '='.repeat((4 - payload.length % 4) % 4);
+  const claim = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(payload + padding)).getDataAsString());
+  const now = Date.now();
+  if (claim.audience !== 'phd-photo-archive' || !/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(claim.user) ||
+      !ID.test(claim.nonce) || !Number.isFinite(claim.expires) || claim.expires <= now || claim.expires > now + 45000 ||
+      !Number.isFinite(claim.parentExpires) || claim.parentExpires <= now + 1000) throw new Error('Sign in again.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const cache = CacheService.getScriptCache(), key = 'photo-admin-ticket:' + claim.nonce;
+    if (cache.get(key)) throw new Error('Sign in again.');
+    cache.put(key, 'used', 60);
+    const seconds = Math.min(900, Math.floor((claim.parentExpires - now) / 1000));
+    return mintPhotoSession_(claim.user, 'admin', { bridge: digest_(secret), bridgeExpires: now + seconds * 1000 }, seconds);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function signOut(token) {
@@ -117,7 +150,12 @@ function photoSession_(token) {
   if (typeof token !== 'string' || !/^[\w-]{43}$/.test(token)) throw new Error('Sign in again.');
   const raw = CacheService.getScriptCache().get('photo:' + digest_(token));
   if (!raw) throw new Error('Sign in again.');
-  const { user, fingerprint } = JSON.parse(raw);
+  const { user, fingerprint, bridge, bridgeExpires } = JSON.parse(raw);
+  if (bridge) {
+    const secret = properties_().getProperty('PHOTO_ADMIN_BRIDGE_SECRET');
+    if (!secret || bridge !== digest_(secret) || bridgeExpires <= Date.now()) throw new Error('Sign in again.');
+    return { user, admin: true };
+  }
   const account = photoAccount_(user);
   if (!account || fingerprint !== photoFingerprint_(user, account)) throw new Error('Sign in again.');
   return { user, admin: account.role === 'admin' };

@@ -1611,7 +1611,7 @@ const dataverseHtml = [
   "</section>",
   "<button type=\"button\" class=\"button motion-control\" id=\"background-motion\" hidden>Pause background</button>",
   "</section>",
-  "<section id=\"registers\" hidden><div class=\"section-head\"><div><h2 id=\"register-heading\">Clinical registers</h2><p id=\"register-description\">Select a register to open its form.</p></div><div class=\"actions\"><button type=\"button\" class=\"button\" id=\"my-edits\" hidden>My edit requests</button><button type=\"button\" class=\"button\" id=\"review-edits\" hidden>Review edit requests</button><a id=\"guide-section-link\" href=\"#guide\">View the coding guide ↗</a></div></div><div class=\"cards\" id=\"cards\"></div></section>",
+  "<section id=\"registers\" hidden><div class=\"section-head\"><div><h2 id=\"register-heading\">Clinical registers</h2><p id=\"register-description\">Select a register to open its form.</p></div><div class=\"actions\"><button type=\"button\" class=\"button\" id=\"my-edits\" hidden>My edit requests</button><button type=\"button\" class=\"button\" id=\"review-edits\" hidden>Review edit requests</button><button type=\"button\" class=\"button\" id=\"photo-admin\" hidden>Photo Archive</button><a id=\"guide-section-link\" href=\"#guide\">View the coding guide ↗</a></div></div><p id=\"photo-admin-status\" role=\"status\" hidden></p><div class=\"cards\" id=\"cards\"></div></section>",
   "</div>",
   "<section id=\"workspace\" hidden aria-labelledby=\"form-title\">",
   "<div class=\"workspace-head\"><button type=\"button\" class=\"button\" id=\"back\">← All registers</button><p id=\"mode\" class=\"eyebrow\"></p><h2 id=\"form-title\" tabindex=\"-1\"></h2><p id=\"form-description\"></p></div>",
@@ -2476,6 +2476,8 @@ const dataverseHtml = [
   "  byId('lookup-status').textContent = '';",
   "  byId('my-edits').hidden = true;",
   "  byId('review-edits').hidden = true;",
+  "  byId('photo-admin').hidden = true;",
+  "  byId('photo-admin-status').hidden = true;",
   "  saving = false;",
   "  clearTimeout(expiresTimer);",
   "  byId('record-dialog').close();",
@@ -2518,6 +2520,42 @@ const dataverseHtml = [
   "}",
   "byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));",
   "",
+  "function enterPhotoWorkspace(session) {",
+  "  if (!session?.token) throw new Error('Photo access was not confirmed.');",
+  "  sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000 }));",
+  "  window.location.assign(photoArchiveUrl);",
+  "}",
+  "",
+  "byId('photo-admin').addEventListener('click', async () => {",
+  "  if (!operator?.canManageRecords) return;",
+  "  const active = operator, button = byId('photo-admin'), status = byId('photo-admin-status');",
+  "  status.hidden = false;",
+  "  status.textContent = 'Opening photo administration…';",
+  "  if (appsScriptFrame) {",
+  "    status.textContent = 'Open the Dataverse website to use photo administration.';",
+  "    const link = node('a', 'Open Dataverse');",
+  "    link.href = new URL('../', photoArchiveUrl).href;",
+  "    link.target = '_top';",
+  "    status.append(' ', link);",
+  "    return;",
+  "  }",
+  "  button.disabled = true;",
+  "  try {",
+  "    const ticket = await callBackend('photoAdminTicket', active.token);",
+  "    const photoSession = await callPhotoApi('exchangeAdminTicket', ticket);",
+  "    if (operator !== active) {",
+  "      await callPhotoApi('signOut', photoSession?.token).catch(() => {});",
+  "      return;",
+  "    }",
+  "    if (photoSession?.role !== 'admin') throw new Error('Photo admin access was not confirmed.');",
+  "    enterPhotoWorkspace(photoSession);",
+  "  } catch {",
+  "    if (operator === active) status.textContent = 'Photo administration is unavailable. Check the Photo Archive deployment and admin connection.';",
+  "  } finally {",
+  "    button.disabled = false;",
+  "  }",
+  "});",
+  "",
   "async function openPhotoWorkspace(userId, password) {",
   "  byId('login').disabled = true;",
   "  byId('login-status').textContent = 'Signing in…';",
@@ -2548,8 +2586,7 @@ const dataverseHtml = [
   "      byId('password').focus();",
   "      return;",
   "    }",
-  "    sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000 }));",
-  "    window.location.assign(photoArchiveUrl);",
+  "    enterPhotoWorkspace(session);",
   "  } catch {",
   "    byId('login-status').textContent = 'Photo sign-in is unavailable. Try again in a moment.';",
   "    byId('password').focus();",
@@ -2597,6 +2634,7 @@ const dataverseHtml = [
   "    byId('registers').hidden = false;",
   "    byId('register-link').hidden = false;",
   "    const admin = adminWorkflowReady && session.canManageRecords === true;",
+  "    byId('photo-admin').hidden = !admin;",
   "    byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';",
   "    byId('register-description').textContent = admin ? 'Enter, view, or edit records across all registers.' :",
   "      'Select a register to open its form.';",
@@ -2982,6 +3020,7 @@ function doPost(event) {
     switch (action) {
       case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true }; break;
       case 'login': data = login(args[0], args[1]); break;
+      case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
@@ -3001,6 +3040,20 @@ function doPost(event) {
     result = { ok: false, error: expired ? 'Sign in again.' : 'Dataverse could not complete the request.' };
   }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function photoAdminTicket(token) {
+  const admin = operator_(token, '', 'admin-edit');
+  const rawSession = CacheService.getScriptCache().get('session:' + digest_(token));
+  if (!rawSession) throw new Error('Sign in again.');
+  const secret = PropertiesService.getScriptProperties().getProperty('PHOTO_ADMIN_BRIDGE_SECRET');
+  if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Photo administration is not configured.');
+  const payload = Utilities.base64EncodeWebSafe(JSON.stringify({
+    audience: 'phd-photo-archive', user: admin.userId, nonce: Utilities.getUuid(),
+    expires: Date.now() + 45000, parentExpires: JSON.parse(rawSession).expires
+  })).replace(/=+$/, '');
+  const signature = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
+  return payload + '.' + signature;
 }
 
 function saveRecord(token, tab, input, requestId) {

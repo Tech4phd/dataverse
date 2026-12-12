@@ -55,13 +55,26 @@ fieldset { margin:0 0 18px; padding:12px; min-width:0; border:1px solid var(--li
 legend { color:var(--mint); font-weight:750 }
 .check { display:flex; align-items:center; flex-wrap:nowrap; gap:8px }
 .check input { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--mint) }
-.stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:16px 0 }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); gap:8px; margin:16px 0 }
 .stats div { padding:12px; border:1px solid var(--line); border-radius:10px; background:#07192855; overflow-wrap:anywhere }
 .stats strong { display:block; font-size:1.3rem }
 .card { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#07192855; min-width:0; box-shadow:inset 0 1px 0 #ffffff22 }
 .thumb { width:100%; aspect-ratio:16/10; object-fit:cover; background:#183c49; display:block }
 .card-body { padding:13px }
 .card-body p { overflow-wrap:anywhere; margin-bottom:8px }
+.card-caption { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.location-group { grid-column:1/-1; display:grid; gap:12px; border-top:1px solid var(--line); padding-top:14px }
+.location-group h3 { margin:0 }
+.review-meter { display:flex; height:8px; border-radius:999px; overflow:hidden; background:#dfffff24; margin-bottom:16px }
+.review-meter span:nth-child(1) { background:#ffc980 }
+.review-meter span:nth-child(2) { background:#f9a8b8 }
+.review-meter span:nth-child(3) { background:var(--mint) }
+.stat-pending strong { color:#ffc980 }
+.stat-correction strong { color:#f9a8b8 }
+.stat-approved strong { color:var(--mint) }
+.gallery-actions { justify-content:space-between }
+.gallery-actions .actions { margin:0 }
+.card .check { margin-top:8px; font-size:.88rem }
 .status { color:var(--mint) }
 .error { color:#ffd0ca }
 dialog { width:min(calc(100% - 20px),860px); max-height:90dvh; color:inherit; overflow:auto }
@@ -109,14 +122,30 @@ summary { cursor:pointer; font-weight:750 }
   <h1 id="workspace-title">Photo archive</h1><p id="identity"></p>
   <div class="actions"><button type="button" id="show-gallery" aria-pressed="true">Gallery</button><button type="button" id="show-form" aria-pressed="false">New photo</button></div>
   <section class="panel" id="gallery">
-    <div class="stats"><div><strong id="total">0</strong>Submitted</div><div><strong id="pending">0</strong>Pending review</div><div><strong id="approved">0</strong>Approved</div></div>
+    <h2>Photo gallery</h2>
+    <div class="stats">
+      <div><strong id="total">0</strong>Submitted</div>
+      <div class="stat-pending"><strong id="pending">0</strong>Pending review</div>
+      <div class="stat-correction"><strong id="correction">0</strong>Needs correction</div>
+      <div class="stat-approved"><strong id="approved">0</strong>Approved</div>
+    </div>
+    <div class="review-meter" aria-hidden="true"><span></span><span></span><span></span></div>
     <form id="filters" class="grid">
       <label>Search<input type="search" name="query" placeholder="Title, activity, user or ID"></label>
       <label>Capture month<input type="month" name="month"></label>
       <label>Location<select name="location"><option value="">All locations</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option><option>Teknaf</option><option>Ukhiya</option></select></label>
       <label>Review status<select name="status"><option value="">All statuses</option><option>Pending review</option><option>Needs correction</option><option>Approved</option></select></label>
     </form>
-    <div class="actions"><button type="button" id="export">Download selected ZIP</button><button type="button" id="donor-export" hidden>Download donor package</button></div>
+    <div class="actions gallery-actions">
+      <div class="actions" aria-label="Gallery display">
+        <button type="button" id="grid-view" aria-pressed="true">All photos</button>
+        <button type="button" id="location-view" aria-pressed="false">Group by location</button>
+      </div>
+      <div class="actions">
+        <button type="button" id="export">Download selected ZIP</button>
+        <button type="button" id="donor-export" hidden>Download donor package</button>
+      </div>
+    </div>
     <p id="gallery-message" class="feedback" role="status"></p><div id="cards" class="grid"></div>
     <div class="actions"><button type="button" id="prev">Previous</button><span id="page"></span><button type="button" id="next">Next</button></div>
   </section>
@@ -266,6 +295,7 @@ const login = byId('login'), upload = byId('upload'), filters = byId('filters');
 const detail = byId('detail'), cards = byId('cards'), people = byId('participants');
 const selected = new Set();
 let session = consumePhotoSession();
+let groupByLocation = false;
 let offset = 0, galleryVersion = 0, detailVersion = 0, filterTimer;
 let submissionId = crypto.randomUUID(), previewUrl = '';
 
@@ -424,6 +454,25 @@ upload.addEventListener('submit', async event => {
   }
 });
 
+function setGalleryView(grouped) {
+  groupByLocation = grouped;
+  byId('grid-view').setAttribute('aria-pressed', String(!grouped));
+  byId('location-view').setAttribute('aria-pressed', String(grouped));
+  loadGallery(0);
+}
+byId('grid-view').addEventListener('click', () => setGalleryView(false));
+byId('location-view').addEventListener('click', () => setGalleryView(true));
+
+function updatePhotoCounts(data) {
+  const correction = Math.max(0, data.total - data.pending - data.approved);
+  for (const [key, value] of Object.entries({ total: data.total, pending: data.pending, correction, approved: data.approved })) {
+    byId(key).textContent = value;
+  }
+  [...document.querySelectorAll('.review-meter span')].forEach((segment, index) => {
+    segment.style.flexBasis = (100 * [data.pending, correction, data.approved][index] / Math.max(1, data.total)) + '%';
+  });
+}
+
 const previewSource = file => 'data:' + file.mime + ';base64,' + file.data;
 async function loadGallery(start) {
   if (!session) return;
@@ -433,13 +482,13 @@ async function loadGallery(start) {
   try {
     const data = await api('listPhotos', active.token, Object.fromEntries(new FormData(filters)), start);
     if (version !== galleryVersion || session !== active) return;
-    for (const key of ['total','pending','approved']) byId(key).textContent = data[key];
+    updatePhotoCounts(data);
     cards.replaceChildren();
     byId('prev').disabled = start === 0;
     byId('next').disabled = start + 12 >= data.matches;
     byId('page').textContent = data.matches ? (start + 1) + '–' + Math.min(start + 12, data.matches) + ' of ' + data.matches : '';
     message('gallery-message', data.matches ? selected.size + ' selected' : 'No photos match these filters.');
-    const queue = [];
+    const queue = [], groups = new Map();
     for (const photo of data.photos) {
       const card = text('article', '', 'card');
       const image = document.createElement('img');
@@ -455,10 +504,24 @@ async function loadGallery(start) {
       });
       const label = text('label', 'Select for download', 'check');
       label.prepend(check);
-      body.append(text('h3', photo.title), text('p', [photo.location, photo.captured].filter(Boolean).join(' · ')),
-        text('p', photo.status, 'status'), button('View details', () => openPhoto(photo.id)), label);
+      body.append(text('h3', photo.title), text('p', [photo.location, photo.captured].filter(Boolean).join(' · ')));
+      if (photo.caption) body.append(text('p', photo.caption, 'card-caption'));
+      if (active.role === 'admin') body.append(text('p', 'Submitted by ' + photo.owner));
+      body.append(text('p', photo.status, 'status'), button('View details', () => openPhoto(photo.id)), label);
       card.append(image, body);
-      cards.append(card);
+      if (groupByLocation) {
+        const location = photo.location || 'Location unspecified';
+        if (!groups.has(location)) {
+          const group = text('section', '', 'location-group');
+          const grid = text('div', '', 'grid');
+          group.append(text('h3', location), grid);
+          cards.append(group);
+          groups.set(location, grid);
+        }
+        groups.get(location).append(card);
+      } else {
+        cards.append(card);
+      }
       queue.push({ id:photo.id, image });
     }
     await Promise.all(Array.from({length:Math.min(3, queue.length)}, async () => {

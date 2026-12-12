@@ -14,6 +14,7 @@ function doPost(event) {
     switch (action) {
       case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true }; break;
       case 'login': data = login(args[0], args[1]); break;
+      case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
@@ -33,6 +34,20 @@ function doPost(event) {
     result = { ok: false, error: expired ? 'Sign in again.' : 'Dataverse could not complete the request.' };
   }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function photoAdminTicket(token) {
+  const admin = operator_(token, '', 'admin-edit');
+  const rawSession = CacheService.getScriptCache().get('session:' + digest_(token));
+  if (!rawSession) throw new Error('Sign in again.');
+  const secret = PropertiesService.getScriptProperties().getProperty('PHOTO_ADMIN_BRIDGE_SECRET');
+  if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Photo administration is not configured.');
+  const payload = Utilities.base64EncodeWebSafe(JSON.stringify({
+    audience: 'phd-photo-archive', user: admin.userId, nonce: Utilities.getUuid(),
+    expires: Date.now() + 45000, parentExpires: JSON.parse(rawSession).expires
+  })).replace(/=+$/, '');
+  const signature = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
+  return payload + '.' + signature;
 }
 
 function saveRecord(token, tab, input, requestId) {

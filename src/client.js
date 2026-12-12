@@ -624,6 +624,8 @@ function endSession(message) {
   byId('lookup-status').textContent = '';
   byId('my-edits').hidden = true;
   byId('review-edits').hidden = true;
+  byId('photo-admin').hidden = true;
+  byId('photo-admin-status').hidden = true;
   saving = false;
   clearTimeout(expiresTimer);
   byId('record-dialog').close();
@@ -666,6 +668,42 @@ if (!signInReady) {
 }
 byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));
 
+function enterPhotoWorkspace(session) {
+  if (!session?.token) throw new Error('Photo access was not confirmed.');
+  sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000 }));
+  window.location.assign(photoArchiveUrl);
+}
+
+byId('photo-admin').addEventListener('click', async () => {
+  if (!operator?.canManageRecords) return;
+  const active = operator, button = byId('photo-admin'), status = byId('photo-admin-status');
+  status.hidden = false;
+  status.textContent = 'Opening photo administration…';
+  if (appsScriptFrame) {
+    status.textContent = 'Open the Dataverse website to use photo administration.';
+    const link = node('a', 'Open Dataverse');
+    link.href = new URL('../', photoArchiveUrl).href;
+    link.target = '_top';
+    status.append(' ', link);
+    return;
+  }
+  button.disabled = true;
+  try {
+    const ticket = await callBackend('photoAdminTicket', active.token);
+    const photoSession = await callPhotoApi('exchangeAdminTicket', ticket);
+    if (operator !== active) {
+      await callPhotoApi('signOut', photoSession?.token).catch(() => {});
+      return;
+    }
+    if (photoSession?.role !== 'admin') throw new Error('Photo admin access was not confirmed.');
+    enterPhotoWorkspace(photoSession);
+  } catch {
+    if (operator === active) status.textContent = 'Photo administration is unavailable. Check the Photo Archive deployment and admin connection.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function openPhotoWorkspace(userId, password) {
   byId('login').disabled = true;
   byId('login-status').textContent = 'Signing in…';
@@ -696,8 +734,7 @@ async function openPhotoWorkspace(userId, password) {
       byId('password').focus();
       return;
     }
-    sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000 }));
-    window.location.assign(photoArchiveUrl);
+    enterPhotoWorkspace(session);
   } catch {
     byId('login-status').textContent = 'Photo sign-in is unavailable. Try again in a moment.';
     byId('password').focus();
@@ -745,6 +782,7 @@ staffLoginForm.addEventListener('submit', event => {
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
     const admin = adminWorkflowReady && session.canManageRecords === true;
+    byId('photo-admin').hidden = !admin;
     byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
     byId('register-description').textContent = admin ? 'Enter, view, or edit records across all registers.' :
       'Select a register to open its form.';
