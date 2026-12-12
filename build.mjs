@@ -27,3 +27,7 @@ const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
 write('apps-script/Code.gs', [bcryptServer, schema, validation, read('src/Auth.gs'), pageSource, read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
+
+// The staff contact form uses a separate Apps Script project and spreadsheet.
+write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'),
+  read('mch-staff-apps-script/Server.gs')].join('\n'));

@@ -90,3 +90,12 @@ Replace the project's `Code.gs` with the current generated file and save. Go to 
 ### Administrator accounts
 
 Use an enabled `USER.<lowercase-id>` Script Property with role `admin` and a bcrypt password hash. The `admin` role can enter and view records across all registers, review edit requests, and edit individual records directly from **View saved records → Edit record**. Direct edits go through the same validation and preserve the original submitter, receipt, serial and Patient ID. Updates are recorded in the private edit-requests tab. The administrator role has review access automatically. Use `EDIT_ADMIN_USERS` to designate staff who should review requests without granting administrator access to all records.
+
+## MCH staff contact form
+
+The standalone form is served at `/dataverse/mch-staff/`. It uses its own public presentation and a separate private spreadsheet. It does not require a Dataverse clinical account.
+
+1. Create a standalone Apps Script project for MCH contacts. Paste the generated `mch-staff-apps-script/Code.gs` into the editor and use the manifest in the same directory.
+2. Set Script Property `MCH_CONTACT_SPREADSHEET_ID` to the private MCH staff directory spreadsheet ID. Keep access to that spreadsheet restricted to authorized MIS staff. The script creates **Staff Contacts** on its first successful submission.
+3. Under **Deploy → New deployment**, choose **Web app**, set it to execute as the deploying account, and select **Anyone** so staff from both institutions can submit through the website. Copy the ending `/exec` URL into `mch-staff/deployment.json` as `appsScriptUrl`.
+4. Commit the updated configuration to the Pages branch. Use fictional data to verify submission and designation suggestions before sharing the form link. The suggestion endpoint returns job titles only.

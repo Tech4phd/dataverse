@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071c33">
+<title>MCH Staff Contact Form</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./validation.js" defer></script>
+<script src="./form.js" defer></script>
+</head>
+<body>
+<div class="scenery" aria-hidden="true">
+  <picture>
+    <source media="(max-width: 600px)" srcset="../media/clinic-at-golden-hour-mobile.webp">
+    <img src="../media/clinic-at-golden-hour.webp" alt="" fetchpriority="high">
+  </picture>
+  <video id="backdrop" muted loop playsinline preload="none" tabindex="-1"></video>
+</div>
+<header class="masthead">
+  <span class="brand-mark" aria-hidden="true">MCH</span>
+  <div><strong>Maternal and Child Hospital</strong><span>Save the Children and PHD</span></div>
+  <button id="motion" type="button" class="quiet" hidden>Pause background</button>
+</header>
+<main>
+  <section class="glass introduction" aria-labelledby="page-title">
+    <h1 id="page-title">Staff contact form</h1>
+    <p>Share your work contact details so the MCH MIS team can reach the right staff quickly for coordination and follow-up.</p>
+  </section>
+
+  <form id="contact-form" class="glass form-card" novalidate>
+    <p class="required-note">Fields marked * are required.</p>
+    <fieldset>
+      <legend>Staff and work details</legend>
+      <div class="grid">
+        <label>Full name *<input name="fullName" required maxlength="120" autocomplete="name"></label>
+        <label>Nick name <small>(optional)</small><input name="nickName" maxlength="80" autocomplete="nickname"></label>
+        <label>Institution *<select name="institution" required><option value="">Select institution</option><option>Save The Children</option><option>PHD</option></select></label>
+        <div class="designation">
+          <label for="designation">Designation *</label>
+          <input id="designation" name="designation" maxlength="120" required autocomplete="off" placeholder="Type your job title" aria-describedby="designation-hint">
+          <small id="designation-hint">Choose a matching title if suggested, or enter your designation.</small>
+          <ul id="designation-options" aria-label="Suggested designations"></ul>
+        </div>
+        <label>Working station *<select name="station" required><option value="">Select working station</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option><option>PHD-Cox-Office</option><option>SCI-Cox-Office</option></select></label>
+        <label>Sub department *<input name="department" required maxlength="120" placeholder="e.g., OPD or IPD"></label>
+        <label class="wide">Describe your responsibilities in one sentence *<textarea name="responsibilities" required maxlength="350" rows="2"></textarea></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Contact details</legend>
+      <div class="grid">
+        <label>Primary contact number *<input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="01[0-9]{9}" required placeholder="01XXXXXXXXX"><small>Enter 11 digits, starting with 01.</small></label>
+        <label>Secondary contact number <small>(optional)</small><input name="secondaryPhone" type="tel" inputmode="numeric" maxlength="25"></label>
+        <label>Primary email *<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.org"></label>
+        <label>Optional email <small>(optional)</small><input name="secondaryEmail" type="email" maxlength="254"></label>
+        <label class="wide">Other comments <small>(optional)</small><textarea name="comments" maxlength="750" rows="2"></textarea></label>
+      </div>
+    </fieldset>
+    <fieldset class="consent">
+      <legend>Consent</legend>
+      <p>Your details will be used by authorized MCH MIS staff for internal work communication and coordination. You can ask the MCH MIS team to update or remove your details.</p>
+      <label class="check"><input type="checkbox" name="consent" required><span>I consent to MCH collecting and using my contact details for this purpose. *</span></label>
+    </fieldset>
+    <div class="submit-row">
+      <button id="submit" type="submit" class="primary" disabled>Submit contact details</button>
+      <p id="form-status" role="status" tabindex="-1">Checking submission availability…</p>
+    </div>
+  </form>
+</main>
+</body>
+</html>
