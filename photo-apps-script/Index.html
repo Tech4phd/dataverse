@@ -18,6 +18,7 @@ h1 { font-size:clamp(1.8rem,5vw,3.1rem); line-height:1.12; margin-bottom:.6rem }
 main { padding:26px 0 56px }
 .panel,dialog { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:clamp(15px,3vw,27px) }
 #login { max-width:470px; margin:8vh auto 0 }
+.return-link { display:inline-block; padding:11px 14px; border-radius:8px; font-weight:700; text-decoration:none }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px }
 label { display:grid; align-content:start; gap:5px; min-width:0; font-weight:650 }
 input,select,textarea,button { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:9px 11px; min-height:44px; background:#0a202e }
@@ -58,12 +59,11 @@ summary { cursor:pointer; font-weight:750 }
 <header><div class="brand"><b class="badge">PHD</b><div><strong>PHD SCI Health Project</strong><br><small>Cox's Bazar</small></div></div>
 <button id="logout" type="button" hidden>Sign out</button></header>
 <main>
-<form id="login" class="panel">
-  <h1>Photo archive</h1><p>Sign in to submit or review project photos.</p>
-  <div class="grid"><label>User ID<input name="user" autocomplete="username" required maxlength="64"></label>
-  <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="72"></label></div>
-  <div class="actions"><button class="primary">Sign in</button></div><p id="login-message" class="feedback" role="status"></p>
-</form>
+<section id="login" class="panel" hidden>
+  <h1>Photo workspace</h1>
+  <p id="login-message" class="feedback" role="status"></p>
+  <a class="primary return-link" id="return-to-sign-in" href="<?= signInUrl ?>" target="_top">Return to Dataverse sign-in</a>
+</section>
 <section id="workspace" hidden>
   <h1 id="workspace-title">Photo archive</h1><p id="identity"></p>
   <div class="actions"><button type="button" id="show-gallery" aria-pressed="true">Gallery</button><button type="button" id="show-form" aria-pressed="false">New photo</button></div>
@@ -132,7 +132,8 @@ const api = (method, ...args) => new Promise((resolve, reject) =>
 const login = byId('login'), upload = byId('upload'), filters = byId('filters');
 const detail = byId('detail'), cards = byId('cards'), people = byId('participants');
 const selected = new Set();
-let session, offset = 0, galleryVersion = 0, detailVersion = 0, filterTimer;
+let session = <?!= JSON.stringify(initialSession).replace(/</g, '\\u003c') ?>;
+let offset = 0, galleryVersion = 0, detailVersion = 0, filterTimer;
 let submissionId = crypto.randomUUID(), previewUrl = '';
 
 function text(tag, value, className) {
@@ -176,26 +177,8 @@ function closeSession(note = '') {
   byId('logout').hidden = true;
   login.hidden = false;
   message('login-message', note);
-  login.elements.user.focus();
+  byId('return-to-sign-in').focus();
 }
-login.addEventListener('submit', async event => {
-  event.preventDefault();
-  const submit = event.submitter;
-  submit.disabled = true;
-  message('login-message', 'Signing in…');
-  try {
-    session = await api('signIn', login.elements.user.value, login.elements.password.value);
-    if (!session) return message('login-message', 'Sign-in failed. Check your credentials or try again later.', true);
-    login.hidden = true;
-    byId('workspace').hidden = false;
-    byId('logout').hidden = false;
-    byId('donor-export').hidden = session.role !== 'admin';
-    byId('workspace-title').textContent = session.role === 'admin' ? 'Photo review dashboard' : 'My photo archive';
-    byId('identity').textContent = session.user;
-    showGallery();
-  } catch (error) { fail('login-message', error); }
-  finally { login.elements.password.value = ''; submit.disabled = false; }
-});
 byId('logout').addEventListener('click', () => {
   if (session) api('signOut', session.token).catch(() => {});
   closeSession();
@@ -463,6 +446,18 @@ async function openPhoto(id) {
 }
 byId('close-detail').addEventListener('click', () => detail.close());
 detail.addEventListener('close', () => { detailVersion++; byId('detail-image').removeAttribute('src'); });
+
+if (session) {
+  const admin = session.role === 'admin';
+  login.hidden = true;
+  byId('workspace').hidden = false;
+  byId('logout').hidden = false;
+  byId('donor-export').hidden = !admin;
+  byId('workspace-title').textContent = admin ? 'Photo review dashboard' : 'My photo archive';
+  byId('identity').textContent = session.user;
+  if (admin) showGallery();
+  else byId('show-form').click();
+}
 </script>
 </body>
 </html>

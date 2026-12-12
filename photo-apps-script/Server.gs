@@ -11,9 +11,41 @@ const STATUSES = ['Pending review', 'Needs correction', 'Approved'];
 const ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const MB = 1024 * 1024;
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle("PHD SCI Health Project | Photo Archive")
+const DATAVERSE_SIGN_IN = 'https://tech4phd.github.io/dataverse/';
+
+function photoPage_(session, notice = '') {
+  let output;
+  if (session) {
+    const page = HtmlService.createTemplateFromFile('Index');
+    page.initialSession = session;
+    page.signInUrl = DATAVERSE_SIGN_IN;
+    output = page.evaluate();
+  } else {
+    output = HtmlService.createHtmlOutput(
+      '<main style="max-width:32rem;margin:12vh auto;padding:20px;font:1rem system-ui">' +
+      '<h1>PHD SCI Health Project</h1><p>' + notice + '</p><p><a target="_top" href="' +
+      DATAVERSE_SIGN_IN + '">Return to Dataverse sign-in</a></p></main>');
+  }
+  return output.setTitle('PHD SCI Health Project | Photo Archive')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function doGet() {
+  return photoPage_(null, 'Sign in through PHD Dataverse to open the photo workspace.');
+}
+
+function doPost(event) {
+  const user = event?.parameter?.username;
+  const password = event?.parameter?.password;
+  if (typeof user !== 'string' || !/^(?:chw-|photo-admin-)/i.test(user.trim())) {
+    return photoPage_(null, 'Sign in through PHD Dataverse.');
+  }
+  try {
+    const session = photoSignIn_(user, password);
+    return session ? photoPage_(session) : photoPage_(null, 'Sign-in failed. Check your User ID and password and try again.');
+  } catch {
+    return photoPage_(null, 'Photo sign-in is temporarily unavailable. Contact the MIS Team of PHD.');
+  }
 }
 
 function properties_() { return PropertiesService.getScriptProperties(); }
@@ -29,11 +61,13 @@ function photoFingerprint_(user, account) {
   return digest_(user + ':' + account.role + ':' + account.hash + ':' + properties_().getProperty('PHOTO_SESSION_SECRET'));
 }
 
-function signIn(user, password) {
+function photoSignIn_(user, password) {
   if (typeof user !== 'string' || typeof password !== 'string' || password.length > 72 || !password) return null;
   user = user.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(user) || bcrypt.truncates(password) || !throttleLogin_(user)) return null;
-  const account = photoAccount_(user);
+  const configured = photoAccount_(user);
+  const expectedRole = user.startsWith('chw-') ? 'chw' : user.startsWith('photo-admin-') ? 'admin' : '';
+  const account = configured?.role === expectedRole ? configured : null;
   if (!bcrypt.compareSync(password, account?.hash || dummyPasswordHash) || !account) return null;
   const secret = properties_().getProperty('PHOTO_SESSION_SECRET');
   if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Photo portal setup is incomplete.');

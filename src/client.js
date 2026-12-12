@@ -643,7 +643,6 @@ function endSession(message) {
 }
 
 byId('logout').addEventListener('click', () => endSession('You are signed out.'));
-byId('login-form').hidden = !signInReady;
 if (!signInReady) {
   byId('login-status').textContent = 'Connecting to staff sign-in…';
   loadBackendUrl().then(() => {
@@ -660,18 +659,36 @@ if (!signInReady) {
     byId('login-status').textContent = '';
   }).catch(() => {
     byId('login-status').textContent = backendUrl
-      ? 'Website sign-in is unavailable. You can open the existing staff portal.'
-      : 'Staff sign-in will open after the PHD administrator connects Apps Script.';
+      ? 'Clinical sign-in is unavailable. You can open the clinical staff portal.'
+      : 'Clinical sign-in will open after the PHD administrator connects Apps Script.';
     byId('login-redirect').hidden = !backendUrl;
   });
 }
 byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));
 
-byId('login-form').addEventListener('submit', event => {
+const staffLoginForm = byId('login-form');
+window.addEventListener('pageshow', event => {
+  if (!event.persisted || operator) return;
+  byId('login').disabled = false;
+  byId('password').value = '';
+  if (signInReady) byId('login-status').textContent = '';
+});
+staffLoginForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (!signInReady || operator) return;
-  const userId = byId('user-id').value;
+  if (operator || byId('login').disabled) return;
+  const userId = byId('user-id').value.trim();
   const password = byId('password').value;
+  // Photo credentials are verified only by the photo deployment.
+  if (/^(?:chw-|photo-admin-)/i.test(userId)) {
+    byId('login').disabled = true;
+    byId('login-status').textContent = 'Signing in…';
+    staffLoginForm.method = 'post';
+    staffLoginForm.action = staffLoginForm.dataset.photoSignIn;
+    staffLoginForm.target = '_top';
+    HTMLFormElement.prototype.submit.call(staffLoginForm);
+    return;
+  }
+  if (!signInReady) return;
   byId('password').value = '';
   byId('login').disabled = true;
   byId('login-status').textContent = 'Signing in…';
