@@ -10,6 +10,11 @@
 <script src="./form.js" defer></script>
 </head>
 <body>
+<dialog id="entry-gate" class="entry-gate" aria-label="MCH staff contact form entrance">
+  <div class="gate-panel gate-panel-left" aria-hidden="true"></div>
+  <div class="gate-panel gate-panel-right" aria-hidden="true"></div>
+  <button id="enter-form" type="button" autofocus>Enter staff contact form <span aria-hidden="true">→</span></button>
+</dialog>
 <div class="scenery" aria-hidden="true">
   <picture>
     <source media="(max-width: 600px)" srcset="../media/clinic-at-golden-hour-mobile.webp">
@@ -24,8 +29,12 @@
 </header>
 <main>
   <section class="glass introduction" aria-labelledby="page-title">
-    <h1 id="page-title">Staff contact form</h1>
-    <p>Share your work contact details so the MCH MIS team can reach the right staff quickly for coordination and follow-up.</p>
+    <h1 id="page-title" tabindex="-1">Staff contact form</h1>
+    <section class="form-description" aria-labelledby="description-title">
+      <h2 id="description-title">Form description</h2>
+      <p><span data-type-line>Share your work contact details so the MCH MIS team can reach the right staff quickly for coordination and follow-up.</span></p>
+      <p><em data-type-line>Authorized MCH MIS staff will use these details for internal work communication.</em></p>
+    </section>
   </section>
 
   <form id="contact-form" class="glass form-card" novalidate>
