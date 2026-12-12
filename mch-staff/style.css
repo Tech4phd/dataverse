@@ -23,10 +23,10 @@ fieldset{margin:0 0 23px;padding:0;border:0;min-width:0}
 legend{display:block;width:100%;padding:0 0 9px;border-bottom:1px solid var(--accent);margin:0 0 14px;color:var(--ink);font-size:1rem;font-weight:800;text-transform:uppercase;letter-spacing:.025em}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(240px,calc((100% - 40px) / 3))),1fr));gap:16px clamp(12px,2vw,20px)}
 label,.designation{display:grid;align-content:start;gap:6px;font-size:.85rem;font-weight:700;min-width:0;color:var(--cyan)}
-#designation-options:empty{display:none}
-#designation-options{list-style:none;margin:0;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--glass);max-height:160px;overflow:auto}
-#designation-options button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;font-weight:500}
-#designation-options button:hover{background:#1b4b6e}
+#designation-options:empty,#designation-search-status:empty{display:none}
+.designation-results{list-style:none;margin:0;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--glass);max-height:160px;overflow:auto;overflow-wrap:anywhere}
+.designation-results button{display:block;width:100%;min-height:44px;text-align:left;background:transparent;color:var(--ink);border:0;font-weight:500}
+.designation-results button:hover{background:#1b4b6e}
 label small,.designation small{color:var(--muted);font-weight:400}
 .optional{font-size:inherit;white-space:nowrap}
 .wide{grid-column:1/-1}

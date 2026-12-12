@@ -94,7 +94,56 @@ function syncDesignation() {
   clearSuggestions();
 }
 
-designation.addEventListener('change', syncDesignation);
+const designationSearch = document.getElementById('designation-search');
+const designationMatches = document.getElementById('designation-matches');
+const designationSearchStatus = document.getElementById('designation-search-status');
+const presetDesignations = Array.from(designation.options).filter(option => option.value);
+
+function renderDesignationMatches() {
+  const terms = designationSearch.value.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+  const matches = terms.length ? presetDesignations.filter(option =>
+    terms.every(term => option.label.toLowerCase().includes(term))
+  ) : [];
+  designationMatches.replaceChildren();
+  designationMatches.hidden = !matches.length;
+  designationSearchStatus.textContent = !terms.length ? '' :
+    matches.length ? matches.length + (matches.length === 1 ? ' match' : ' matches') : 'No matches. Choose Other to enter your title.';
+  for (const option of matches) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = option.label;
+    button.addEventListener('click', () => {
+      designation.value = option.value;
+      designation.dispatchEvent(new Event('change', { bubbles: true }));
+      (otherDesignation.disabled ? designation : otherDesignation).focus();
+    });
+    item.append(button);
+    designationMatches.append(item);
+  }
+}
+
+function clearDesignationSearch() {
+  designationSearch.value = '';
+  renderDesignationMatches();
+}
+
+designationSearch.addEventListener('input', renderDesignationMatches);
+designationSearch.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    clearDesignationSearch();
+  } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
+    event.preventDefault();
+    designationMatches.querySelector('button')?.focus();
+  }
+});
+designation.addEventListener('change', () => {
+  clearFieldError(designation);
+  clearDesignationSearch();
+  syncDesignation();
+});
 syncDesignation();
 
 otherDesignation.addEventListener('input', () => {
@@ -157,6 +206,7 @@ form.addEventListener('submit', async event => {
     } else {
       if (result.receipt !== receipt) throw new Error('Submission was not confirmed.');
       form.reset();
+      clearDesignationSearch();
       syncDesignation();
       receipt = crypto.randomUUID();
       say('Thank you. Your contact details were saved.');
