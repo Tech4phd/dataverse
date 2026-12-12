@@ -136,7 +136,7 @@ form.addEventListener('submit', async event => {
       suggestions.replaceChildren();
       receipt = crypto.randomUUID();
       say('Thank you. Your contact details were saved.');
-      status.focus();
+      document.getElementById('saved-dialog').showModal();
     }
   } catch {
     say('We couldn’t confirm your submission. Please try again.', true);
@@ -193,10 +193,6 @@ mobile.addEventListener('change', () => {
   video.load();
   syncMotion();
 });
-syncMotion();
-connect();
-
-
 const gate = document.getElementById('entry-gate');
 const enterForm = document.getElementById('enter-form');
 
@@ -212,7 +208,7 @@ async function typeDescription() {
     wrap.append(source, copy);
     return { wrap, source, copy };
   });
-  for (const { source, copy } of copies) {
+  for (const [index, { source, copy }] of copies.entries()) {
     if (reduced.matches) break;
     const content = source.textContent;
     copy.classList.add('type-cursor');
@@ -220,7 +216,7 @@ async function typeDescription() {
       let start;
       function tick(time) {
         start ??= time;
-        const length = reduced.matches ? content.length : Math.floor((time - start) / 24) + 1;
+        const length = reduced.matches ? content.length : Math.floor((time - start) / (index === 0 ? 32 : 27)) + 1;
         copy.textContent = content.slice(0, length);
         if (length >= content.length) resolve();
         else requestAnimationFrame(tick);
@@ -244,7 +240,7 @@ function openForm() {
     if (!reduced.matches) typeDescription();
   }
   if (reduced.matches) reveal();
-  else setTimeout(reveal, 640);
+  else setTimeout(reveal, 1220);
 }
 
 if (typeof gate.showModal === 'function') {
@@ -255,3 +251,6 @@ if (typeof gate.showModal === 'function') {
     openForm();
   });
 }
+
+syncMotion();
+connect();

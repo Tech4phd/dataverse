@@ -5,15 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#071c33">
 <title>MCH Staff Contact Form</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css?v=cbp-style-1">
 <script src="./validation.js" defer></script>
-<script src="./form.js" defer></script>
+<script src="./form.js?v=cbp-style-1" defer></script>
 </head>
 <body>
 <dialog id="entry-gate" class="entry-gate" aria-label="MCH staff contact form entrance">
   <div class="gate-panel gate-panel-left" aria-hidden="true"></div>
   <div class="gate-panel gate-panel-right" aria-hidden="true"></div>
-  <button id="enter-form" type="button" autofocus>Enter staff contact form <span aria-hidden="true">→</span></button>
+  <button id="enter-form" type="button" autofocus>Enter MCH staff form</button>
 </dialog>
 <div class="scenery" aria-hidden="true">
   <picture>
@@ -28,13 +31,14 @@
   <button id="motion" type="button" class="quiet" hidden>Pause background</button>
 </header>
 <main>
-  <section class="glass introduction" aria-labelledby="page-title">
-    <h1 id="page-title" tabindex="-1">Staff contact form</h1>
-    <section class="form-description" aria-labelledby="description-title">
+  <section class="introduction" aria-labelledby="page-title">
+    <h1 id="page-title" tabindex="-1">MCH Staff Contact Form</h1>
+    <p class="form-owner">Save the Children and PHD · Managed by the MCH MIS team</p>
+  </section>
+  <section class="glass form-description" aria-labelledby="description-title">
       <h2 id="description-title">Form description</h2>
       <p><span data-type-line>Share your work contact details so the MCH MIS team can reach the right staff quickly for coordination and follow-up.</span></p>
       <p><em data-type-line>Authorized MCH MIS staff will use these details for internal work communication.</em></p>
-    </section>
   </section>
 
   <form id="contact-form" class="glass form-card" novalidate>
@@ -77,5 +81,10 @@
     </div>
   </form>
 </main>
+<dialog id="saved-dialog" class="glass saved-dialog" aria-labelledby="saved-title">
+  <h2 id="saved-title">Contact details saved</h2>
+  <p>Thank you for keeping the MCH MIS contact directory up to date.</p>
+  <form method="dialog"><button class="primary" autofocus>Done</button></form>
+</dialog>
 </body>
 </html>
