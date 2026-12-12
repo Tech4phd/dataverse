@@ -666,6 +666,46 @@ if (!signInReady) {
 }
 byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));
 
+async function openPhotoWorkspace(userId, password) {
+  byId('login').disabled = true;
+  byId('login-status').textContent = 'Signing in…';
+  try {
+    const status = await callPhotoApi('status');
+    if (status?.service !== 'phd-photo-archive' || status.version !== 1) throw new Error('Photo service update required.');
+  } catch {
+    // Existing deployments keep accepting the original form POST until updated.
+    staffLoginForm.method = 'post';
+    staffLoginForm.action = photoApiUrl;
+    staffLoginForm.target = '_top';
+    HTMLFormElement.prototype.submit.call(staffLoginForm);
+    return;
+  }
+  byId('password').value = '';
+  try {
+    if (appsScriptFrame) {
+      byId('login-status').textContent = 'Open the Dataverse website to sign in to Photo Archive.';
+      const link = node('a', 'Open Dataverse');
+      link.href = new URL('../', photoArchiveUrl).href;
+      link.target = '_top';
+      byId('login-status').append(' ', link);
+      return;
+    }
+    const session = await callPhotoApi('signIn', userId, password);
+    if (!session?.token) {
+      byId('login-status').textContent = 'Sign-in failed. Check your User ID and password or try again later.';
+      byId('password').focus();
+      return;
+    }
+    sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000 }));
+    window.location.assign(photoArchiveUrl);
+  } catch {
+    byId('login-status').textContent = 'Photo sign-in is unavailable. Try again in a moment.';
+    byId('password').focus();
+  } finally {
+    byId('login').disabled = false;
+  }
+}
+
 const staffLoginForm = byId('login-form');
 window.addEventListener('pageshow', event => {
   if (!event.persisted || operator) return;
@@ -680,12 +720,7 @@ staffLoginForm.addEventListener('submit', event => {
   const password = byId('password').value;
   // Photo credentials are verified only by the photo deployment.
   if (/^(?:chw-|photo-admin-)/i.test(userId)) {
-    byId('login').disabled = true;
-    byId('login-status').textContent = 'Signing in…';
-    staffLoginForm.method = 'post';
-    staffLoginForm.action = staffLoginForm.dataset.photoSignIn;
-    staffLoginForm.target = '_top';
-    HTMLFormElement.prototype.submit.call(staffLoginForm);
+    openPhotoWorkspace(userId, password);
     return;
   }
   if (!signInReady) return;

@@ -34,7 +34,38 @@ function doGet() {
   return photoPage_(null, 'Sign in through PHD Dataverse to open the photo workspace.');
 }
 
+function photoJson_(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function photoApi_(body) {
+  try {
+    if (typeof body !== 'string' || body.length > 18 * MB) throw new Error('The photo request is too large.');
+    const { action, args } = JSON.parse(body);
+    const routes = new Map([
+      ['status', [0, () => ({ service: 'phd-photo-archive', version: 1 })]],
+      ['signIn', [2, photoSignIn_]],
+      ['signOut', [1, signOut]],
+      ['listPhotos', [3, listPhotos]],
+      ['getPhoto', [2, getPhoto]],
+      ['photoFile', [3, photoFile]],
+      ['submitPhoto', [3, submitPhoto]],
+      ['reviewPhoto', [4, reviewPhoto]],
+      ['exportPhotos', [3, exportPhotos]]
+    ]);
+    const route = routes.get(action);
+    if (!route || !Array.isArray(args) || args.length !== route[0]) throw new Error('Invalid photo request.');
+    const data = route[1](...args);
+    return photoJson_({ ok: true, data: data ?? null });
+  } catch (error) {
+    return photoJson_({ ok: false, error: error.message || 'The photo request failed.' });
+  }
+}
+
 function doPost(event) {
+  if (/^text\/plain(?:;|$)/i.test(event?.postData?.type || '')) {
+    return photoApi_(event.postData.contents);
+  }
   const user = event?.parameter?.username;
   const password = event?.parameter?.password;
   if (typeof user !== 'string' || !/^(?:chw-|photo-admin-)/i.test(user.trim())) {

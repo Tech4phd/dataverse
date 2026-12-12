@@ -13,3 +13,5 @@ Each photo has its own submission ID and consent scans. CHWs can view and downlo
 `Bcrypt.gs` is the Dataverse vendored bcrypt.js with the same Apps Script timer adaptation as the clinical portal. `Auth.gs` reuses the Dataverse digest and login throttling helpers.
 
 For an existing deployment, update `Code.gs` (or `Server.gs`) and `Index.html`, then edit the existing web app under **Manage deployments** and select **New version** to keep the same URL. The public archive URL only points users back to Dataverse sign-in.
+
+The current CHW workspace is hosted at `/dataverse/photo-archive/` on GitHub Pages. It signs in via the Dataverse landing page and uses the Apps Script deployment as a JSON service. The same header, background media and form styling are available in the Apps Script template for compatibility. To activate the Pages flow on an existing deployment, update both the server file and the HTML template and publish a new version of the same web app. Until then, Dataverse uses the original sign-in handoff.

@@ -8,7 +8,8 @@ const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || JSON.parse(read('deploym
 if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(deploymentUrl)) {
   throw new Error('PHD_DEPLOYMENT_URL must be a Google Apps Script web app URL.');
 }
-const client = [read('src/client.js'), read('src/workflow.js')].join('\n');
+const photoApi = read('src/photo-api.js');
+const client = [photoApi, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
@@ -31,3 +32,14 @@ write('apps-script/Code.gs', [bcryptServer, schema, validation, read('src/Auth.g
 // The staff contact form uses a separate Apps Script project and spreadsheet.
 write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'),
   read('mch-staff-apps-script/Server.gs')].join('\n'));
+
+// Serve the photo workspace from Pages; the Apps Script template still supports older deployments.
+const photoPage = read('photo-apps-script/Index.html')
+  .replace('/* PHOTO API */', () => photoApi)
+  .replace(/const api = \(method, \.\.\.args\)[\s\S]*?\[method\]\(\.\.\.args\)\);/, 'const api = callPhotoApi;')
+  .replace(/<\?!= JSON\.stringify\(initialSession\).*?\?>/, 'consumePhotoSession()')
+  .replace('<?= signInUrl ?>', 'https://tech4phd.github.io/dataverse/');
+if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {
+  throw new Error('The Pages photo workspace must not depend on Apps Script HTML templating.');
+}
+write('photo-archive/index.html', photoPage);

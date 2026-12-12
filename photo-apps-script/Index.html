@@ -4,47 +4,75 @@
 <meta charset="utf-8">
 <title>PHD Photo Archive</title>
 <style>
-:root { color-scheme:dark; font-family:system-ui,sans-serif; color:#f1f8f7; background:#081a28; --panel:#102c3ad9; --line:#92d9d73c; --mint:#82ebd3; --muted:#bfd4db }
+:root { color-scheme:dark; font-family:system-ui,sans-serif; color:#f1f8f7; background:#081a28; --glass:rgb(7 25 40 / 30%); --line:#cdffff47; --mint:#82ebd3; --muted:#e0edf1 }
 * { box-sizing:border-box }
-body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 80% 0%,#194f5b,#081a28 62%) }
+body { margin:0; min-height:100vh; isolation:isolate }
+.archive-scenery { position:fixed; inset:0; z-index:-1; pointer-events:none; background:#102a33 }
+.archive-scenery img,.archive-scenery video,.archive-scenery::after { position:absolute; inset:0; width:100%; height:100% }
+.archive-scenery img,.archive-scenery video { object-fit:cover; object-position:center }
+.archive-scenery video { opacity:0 }
+.archive-scenery video[data-playing] { opacity:1 }
+.archive-scenery::after { content:''; background:linear-gradient(90deg,#051523aa 0%,#0719288c 49%,#07192866 100%),linear-gradient(0deg,#0719289c,transparent 20%,transparent 83%,#071928aa) }
 [hidden] { display:none!important }
 header,main { width:min(calc(100% - 28px),1160px); margin:auto }
-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:22px 0; border-bottom:1px solid var(--line) }
+header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 0; border-bottom:1px solid var(--line) }
 .brand { display:flex; align-items:center; gap:12px }
-.badge { background:#126481; padding:.65rem; border-radius:.6rem; color:white; font-weight:800 }
+.brand-logo { flex:none; display:block; width:clamp(40px,8vw,58px); height:auto; border-radius:9px; box-shadow:0 3px 18px #07192860 }
+.header-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px }
+#background-motion { font-size:.85rem }
+@media(max-width:520px) {
+  header { flex-wrap:wrap }
+  .header-actions { justify-content:flex-start }
+}
 small,p { color:var(--muted) }
 h1,h2,h3,p { margin-top:0 }
 h1 { font-size:clamp(1.8rem,5vw,3.1rem); line-height:1.12; margin-bottom:.6rem }
 main { padding:26px 0 56px }
-.panel,dialog { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:clamp(15px,3vw,27px) }
+.panel,dialog {
+  background:linear-gradient(145deg,#b2f6ef22,transparent 50%),var(--glass);
+  border:1px solid var(--line); border-radius:20px; padding:clamp(15px,3vw,27px);
+  box-shadow:0 18px 46px #04101b54,inset 0 1px 0 #e7ffff40;
+  -webkit-backdrop-filter:blur(13px) saturate(130%);
+  backdrop-filter:blur(13px) saturate(130%);
+}
 #login { max-width:470px; margin:8vh auto 0 }
 .return-link { display:inline-block; padding:11px 14px; border-radius:8px; font-weight:700; text-decoration:none }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px }
 label { display:grid; align-content:start; gap:5px; min-width:0; font-weight:650 }
-input,select,textarea,button { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:9px 11px; min-height:44px; background:#0a202e }
+input,select,textarea,button { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:9px 11px; min-height:44px; background:#07192866 }
 input,select,textarea { width:100%; min-width:0 }
 textarea { resize:vertical }
 button { cursor:pointer; font-weight:700 }
-button:hover { border-color:var(--mint) }
+button:hover { border-color:var(--mint); box-shadow:0 0 0 2px #82ebd31f }
+button[aria-pressed=true] { border-color:#82ebd3aa; background:#82ebd331 }
+input::file-selector-button { font:inherit; border:1px solid var(--line); border-radius:6px; background:#b4f9ebdf; color:#08262a; padding:4px 8px; margin-inline-end:7px; cursor:pointer }
+select option { color:#f1f8f7; background:#102a3a }
 button:disabled { opacity:.55; cursor:default }
 .primary { background:var(--mint); color:#08262a }
 :focus-visible { outline:2px solid var(--mint); outline-offset:3px }
 .actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 }
-fieldset { margin:0 0 18px; padding:12px; min-width:0; border:1px solid var(--line); border-radius:10px }
+fieldset { margin:0 0 18px; padding:12px; min-width:0; border:1px solid var(--line); border-radius:12px; background:linear-gradient(140deg,#dfffff10,#07192836); box-shadow:inset 0 1px 0 #ffffff14 }
 legend { color:var(--mint); font-weight:750 }
 .check { display:flex; align-items:center; flex-wrap:nowrap; gap:8px }
 .check input { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--mint) }
 .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:16px 0 }
-.stats div { padding:12px; border:1px solid var(--line); border-radius:10px; background:#0a202e; overflow-wrap:anywhere }
+.stats div { padding:12px; border:1px solid var(--line); border-radius:10px; background:#07192855; overflow-wrap:anywhere }
 .stats strong { display:block; font-size:1.3rem }
-.card { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#0a202e; min-width:0 }
+.card { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#07192855; min-width:0; box-shadow:inset 0 1px 0 #ffffff22 }
 .thumb { width:100%; aspect-ratio:16/10; object-fit:cover; background:#183c49; display:block }
 .card-body { padding:13px }
 .card-body p { overflow-wrap:anywhere; margin-bottom:8px }
 .status { color:var(--mint) }
 .error { color:#ffd0ca }
-dialog { width:min(calc(100% - 20px),860px); max-height:90dvh; color:inherit; background:#102c3a; overflow:auto }
-dialog::backdrop { background:#001017bf }
+dialog { width:min(calc(100% - 20px),860px); max-height:90dvh; color:inherit; overflow:auto }
+dialog::backdrop { background:#05152380; backdrop-filter:blur(5px) }
+@media(prefers-reduced-motion:reduce) { .archive-scenery video { display:none } }
+@media(prefers-reduced-transparency:reduce) {
+  :root { --glass:#102a3a }
+  .panel,dialog { -webkit-backdrop-filter:none; backdrop-filter:none }
+  input,select,textarea,button { background:#0a202e }
+  button.primary { background:var(--mint) }
+}
 #detail-image { max-height:50vh; width:100%; object-fit:contain; background:#071924; border-radius:10px }
 dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px }
 dt { color:var(--muted); font-size:.85rem }
@@ -56,8 +84,21 @@ summary { cursor:pointer; font-weight:750 }
 </style>
 </head>
 <body>
-<header><div class="brand"><b class="badge">PHD</b><div><strong>PHD SCI Health Project</strong><br><small>Cox's Bazar</small></div></div>
-<button id="logout" type="button" hidden>Sign out</button></header>
+<div class="archive-scenery" aria-hidden="true">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour-mobile.webp">
+    <img src="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour.webp" alt="" fetchpriority="high" width="1280" height="720">
+  </picture>
+  <video id="archive-background" data-wide="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour" data-portrait="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour-mobile" muted loop playsinline preload="none" tabindex="-1"></video>
+</div>
+<header><div class="brand">
+  <img class="brand-logo" src="https://tech4phd.github.io/dataverse/mch-staff/phd-logo.png" alt="PHD logo" width="58" height="58">
+  <div><strong>PHD SCI Health Project</strong><br><small>Cox's Bazar</small></div>
+</div>
+<div class="header-actions">
+  <button id="background-motion" type="button" hidden>Pause background</button>
+  <button id="logout" type="button" hidden>Sign out</button>
+</div></header>
 <main>
 <section id="login" class="panel" hidden>
   <h1>Photo workspace</h1>
@@ -127,6 +168,63 @@ summary { cursor:pointer; font-weight:750 }
 </dialog>
 <script>
 const byId = id => document.getElementById(id);
+const background = byId('archive-background');
+const motionButton = byId('background-motion');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const portraitBackground = matchMedia('(max-width: 600px)');
+let backgroundPaused = false;
+
+function syncArchiveBackground() {
+  if (reducedMotion.matches) {
+    background.pause();
+    background.removeAttribute('data-playing');
+    motionButton.hidden = true;
+    return;
+  }
+  if (backgroundPaused) {
+    background.pause();
+    return;
+  }
+  if (!background.children.length) {
+    const base = portraitBackground.matches ? background.dataset.portrait : background.dataset.wide;
+    for (const format of ['webm', 'mp4']) {
+      const source = document.createElement('source');
+      source.src = base + '.' + format + '?motion=90s';
+      source.type = 'video/' + format;
+      background.append(source);
+    }
+  }
+  background.play().catch(error => {
+    if (error.name === 'NotAllowedError' && !backgroundPaused && !reducedMotion.matches) {
+      motionButton.textContent = 'Play background';
+      motionButton.hidden = false;
+    }
+  });
+}
+background.addEventListener('playing', () => {
+  background.setAttribute('data-playing', '');
+  motionButton.hidden = false;
+  motionButton.textContent = 'Pause background';
+});
+background.addEventListener('error', () => {
+  background.removeAttribute('data-playing');
+  motionButton.hidden = true;
+});
+motionButton.addEventListener('click', () => {
+  backgroundPaused = !background.paused;
+  motionButton.textContent = backgroundPaused ? 'Play background' : 'Pause background';
+  syncArchiveBackground();
+});
+reducedMotion.addEventListener('change', syncArchiveBackground);
+portraitBackground.addEventListener('change', () => {
+  background.removeAttribute('data-playing');
+  background.replaceChildren();
+  background.load();
+  syncArchiveBackground();
+});
+syncArchiveBackground();
+
+/* PHOTO API */
 const api = (method, ...args) => new Promise((resolve, reject) =>
   google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
 const login = byId('login'), upload = byId('upload'), filters = byId('filters');
@@ -457,6 +555,9 @@ if (session) {
   byId('identity').textContent = session.user;
   if (admin) showGallery();
   else byId('show-form').click();
+} else {
+  login.hidden = false;
+  message('login-message', 'Sign in through PHD Dataverse to open the photo workspace.');
 }
 </script>
 </body>

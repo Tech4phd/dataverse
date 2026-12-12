@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PHD Photo Archive</title>
+<style>
+:root { color-scheme:dark; font-family:system-ui,sans-serif; color:#f1f8f7; background:#081a28; --glass:rgb(7 25 40 / 30%); --line:#cdffff47; --mint:#82ebd3; --muted:#e0edf1 }
+* { box-sizing:border-box }
+body { margin:0; min-height:100vh; isolation:isolate }
+.archive-scenery { position:fixed; inset:0; z-index:-1; pointer-events:none; background:#102a33 }
+.archive-scenery img,.archive-scenery video,.archive-scenery::after { position:absolute; inset:0; width:100%; height:100% }
+.archive-scenery img,.archive-scenery video { object-fit:cover; object-position:center }
+.archive-scenery video { opacity:0 }
+.archive-scenery video[data-playing] { opacity:1 }
+.archive-scenery::after { content:''; background:linear-gradient(90deg,#051523aa 0%,#0719288c 49%,#07192866 100%),linear-gradient(0deg,#0719289c,transparent 20%,transparent 83%,#071928aa) }
+[hidden] { display:none!important }
+header,main { width:min(calc(100% - 28px),1160px); margin:auto }
+header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 0; border-bottom:1px solid var(--line) }
+.brand { display:flex; align-items:center; gap:12px }
+.brand-logo { flex:none; display:block; width:clamp(40px,8vw,58px); height:auto; border-radius:9px; box-shadow:0 3px 18px #07192860 }
+.header-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px }
+#background-motion { font-size:.85rem }
+@media(max-width:520px) {
+  header { flex-wrap:wrap }
+  .header-actions { justify-content:flex-start }
+}
+small,p { color:var(--muted) }
+h1,h2,h3,p { margin-top:0 }
+h1 { font-size:clamp(1.8rem,5vw,3.1rem); line-height:1.12; margin-bottom:.6rem }
+main { padding:26px 0 56px }
+.panel,dialog {
+  background:linear-gradient(145deg,#b2f6ef22,transparent 50%),var(--glass);
+  border:1px solid var(--line); border-radius:20px; padding:clamp(15px,3vw,27px);
+  box-shadow:0 18px 46px #04101b54,inset 0 1px 0 #e7ffff40;
+  -webkit-backdrop-filter:blur(13px) saturate(130%);
+  backdrop-filter:blur(13px) saturate(130%);
+}
+#login { max-width:470px; margin:8vh auto 0 }
+.return-link { display:inline-block; padding:11px 14px; border-radius:8px; font-weight:700; text-decoration:none }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px }
+label { display:grid; align-content:start; gap:5px; min-width:0; font-weight:650 }
+input,select,textarea,button { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:9px 11px; min-height:44px; background:#07192866 }
+input,select,textarea { width:100%; min-width:0 }
+textarea { resize:vertical }
+button { cursor:pointer; font-weight:700 }
+button:hover { border-color:var(--mint); box-shadow:0 0 0 2px #82ebd31f }
+button[aria-pressed=true] { border-color:#82ebd3aa; background:#82ebd331 }
+input::file-selector-button { font:inherit; border:1px solid var(--line); border-radius:6px; background:#b4f9ebdf; color:#08262a; padding:4px 8px; margin-inline-end:7px; cursor:pointer }
+select option { color:#f1f8f7; background:#102a3a }
+button:disabled { opacity:.55; cursor:default }
+.primary { background:var(--mint); color:#08262a }
+:focus-visible { outline:2px solid var(--mint); outline-offset:3px }
+.actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 }
+fieldset { margin:0 0 18px; padding:12px; min-width:0; border:1px solid var(--line); border-radius:12px; background:linear-gradient(140deg,#dfffff10,#07192836); box-shadow:inset 0 1px 0 #ffffff14 }
+legend { color:var(--mint); font-weight:750 }
+.check { display:flex; align-items:center; flex-wrap:nowrap; gap:8px }
+.check input { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--mint) }
+.stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:16px 0 }
+.stats div { padding:12px; border:1px solid var(--line); border-radius:10px; background:#07192855; overflow-wrap:anywhere }
+.stats strong { display:block; font-size:1.3rem }
+.card { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#07192855; min-width:0; box-shadow:inset 0 1px 0 #ffffff22 }
+.thumb { width:100%; aspect-ratio:16/10; object-fit:cover; background:#183c49; display:block }
+.card-body { padding:13px }
+.card-body p { overflow-wrap:anywhere; margin-bottom:8px }
+.status { color:var(--mint) }
+.error { color:#ffd0ca }
+dialog { width:min(calc(100% - 20px),860px); max-height:90dvh; color:inherit; overflow:auto }
+dialog::backdrop { background:#05152380; backdrop-filter:blur(5px) }
+@media(prefers-reduced-motion:reduce) { .archive-scenery video { display:none } }
+@media(prefers-reduced-transparency:reduce) {
+  :root { --glass:#102a3a }
+  .panel,dialog { -webkit-backdrop-filter:none; backdrop-filter:none }
+  input,select,textarea,button { background:#0a202e }
+  button.primary { background:var(--mint) }
+}
+#detail-image { max-height:50vh; width:100%; object-fit:contain; background:#071924; border-radius:10px }
+dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px }
+dt { color:var(--muted); font-size:.85rem }
+dd { margin:2px 0 0; overflow-wrap:anywhere; white-space:pre-wrap }
+details { padding:12px 0; border-top:1px solid var(--line) }
+summary { cursor:pointer; font-weight:750 }
+#local-preview { margin-top:10px; max-width:100%; max-height:220px; border-radius:10px }
+.feedback { min-height:1.4em; white-space:pre-wrap }
+</style>
+</head>
+<body>
+<div class="archive-scenery" aria-hidden="true">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour-mobile.webp">
+    <img src="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour.webp" alt="" fetchpriority="high" width="1280" height="720">
+  </picture>
+  <video id="archive-background" data-wide="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour" data-portrait="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour-mobile" muted loop playsinline preload="none" tabindex="-1"></video>
+</div>
+<header><div class="brand">
+  <img class="brand-logo" src="https://tech4phd.github.io/dataverse/mch-staff/phd-logo.png" alt="PHD logo" width="58" height="58">
+  <div><strong>PHD SCI Health Project</strong><br><small>Cox's Bazar</small></div>
+</div>
+<div class="header-actions">
+  <button id="background-motion" type="button" hidden>Pause background</button>
+  <button id="logout" type="button" hidden>Sign out</button>
+</div></header>
+<main>
+<section id="login" class="panel" hidden>
+  <h1>Photo workspace</h1>
+  <p id="login-message" class="feedback" role="status"></p>
+  <a class="primary return-link" id="return-to-sign-in" href="https://tech4phd.github.io/dataverse/" target="_top">Return to Dataverse sign-in</a>
+</section>
+<section id="workspace" hidden>
+  <h1 id="workspace-title">Photo archive</h1><p id="identity"></p>
+  <div class="actions"><button type="button" id="show-gallery" aria-pressed="true">Gallery</button><button type="button" id="show-form" aria-pressed="false">New photo</button></div>
+  <section class="panel" id="gallery">
+    <div class="stats"><div><strong id="total">0</strong>Submitted</div><div><strong id="pending">0</strong>Pending review</div><div><strong id="approved">0</strong>Approved</div></div>
+    <form id="filters" class="grid">
+      <label>Search<input type="search" name="query" placeholder="Title, activity, user or ID"></label>
+      <label>Capture month<input type="month" name="month"></label>
+      <label>Location<select name="location"><option value="">All locations</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option><option>Teknaf</option><option>Ukhiya</option></select></label>
+      <label>Review status<select name="status"><option value="">All statuses</option><option>Pending review</option><option>Needs correction</option><option>Approved</option></select></label>
+    </form>
+    <div class="actions"><button type="button" id="export">Download selected ZIP</button><button type="button" id="donor-export" hidden>Download donor package</button></div>
+    <p id="gallery-message" class="feedback" role="status"></p><div id="cards" class="grid"></div>
+    <div class="actions"><button type="button" id="prev">Previous</button><span id="page"></span><button type="button" id="next">Next</button></div>
+  </section>
+  <form id="upload" class="panel" hidden>
+    <h2>Submit a photo</h2>
+    <fieldset><legend>Photo and consent</legend><div class="grid">
+      <label>Original photo <small>JPEG, PNG or WebP, up to 8 MB</small><input id="image" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+      <label>Signed consent scan <small>1–8 PDFs, up to 4 MB each and 12 MB combined with the photo</small><input id="consents" type="file" accept="application/pdf,.pdf" multiple required></label>
+    </div><img id="local-preview" alt="Selected photo preview" hidden>
+    <label class="check"><input type="checkbox" id="confirmed" required> The attached consent scans cover all listed participants and the selected sharing scope.</label></fieldset>
+    <fieldset><legend>Capture location</legend>
+      <label>Community<select name="community" required><option value="">Select community</option><option>Refugee</option><option>Host</option></select></label>
+      <div id="refugee" class="grid" hidden>
+        <label>Camp<select name="camp" required disabled><option value="">Select camp</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option></select></label>
+        <label>Block<input name="block" required disabled maxlength="60"></label><label>Sub Block<input name="subBlock" required disabled maxlength="60"></label>
+      </div>
+      <div id="host" class="grid" hidden>
+        <label>Upazila<select name="upazila" required disabled><option value="">Select upazila</option><option>Teknaf</option><option>Ukhiya</option></select></label>
+        <label>Union<input name="union" required disabled maxlength="100"></label><label>Ward<input name="ward" required disabled maxlength="100"></label><label>Village<input name="village" required disabled maxlength="100"></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>Photo story</legend>
+      <div class="grid">
+        <label>Title<input name="title" required maxlength="100"></label>
+        <label>Activity<input name="activity" required maxlength="100"></label>
+        <label>Capture date<input name="captured" type="date" required></label>
+        <label>Sharing permission<select name="permission" required><option value="">Select permission</option><option>Internal only</option><option>Donor sharing</option><option>Public sharing</option></select></label>
+      </div>
+      <label>Caption<textarea name="caption" required rows="2" maxlength="300"></textarea></label>
+      <label>Background story<textarea name="story" required rows="4" maxlength="4000"></textarea></label>
+    </fieldset>
+    <fieldset><legend>Participants</legend><div id="participants"></div><button type="button" id="add-person">+ Add another participant</button></fieldset>
+    <template id="person-template"><div class="grid person"><label>Participant full name<input name="participant" required maxlength="120"></label>
+      <label>Age in years<input name="age" type="number" inputmode="numeric" min="0" max="125" required></label>
+      <button type="button" class="remove-person">Remove participant</button></div></template>
+    <fieldset><legend>Photo credit</legend><div class="grid">
+      <label>Photographer name<input name="creditName" required maxlength="120"></label><label>Designation<input name="designation" required maxlength="100"></label>
+      <label>Organization<input value="PHD" readonly></label><label>Department<input name="department" required maxlength="100" placeholder="e.g. CHW"></label>
+      <label>Contact number<input name="phone" type="tel" required maxlength="25"></label><label>Email<input name="email" type="email" required maxlength="254"></label>
+    </div></fieldset>
+    <button class="primary" id="save">Submit photo</button><p id="upload-message" class="feedback" role="status"></p>
+  </form>
+</section>
+</main>
+<dialog id="detail">
+  <div class="actions"><button id="close-detail" type="button">Close</button></div>
+  <h2 id="detail-title"></h2><img id="detail-image" alt="">
+  <div id="detail-content"></div><p id="detail-message" class="feedback" role="status"></p>
+</dialog>
+<script>
+const byId = id => document.getElementById(id);
+const background = byId('archive-background');
+const motionButton = byId('background-motion');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const portraitBackground = matchMedia('(max-width: 600px)');
+let backgroundPaused = false;
+
+function syncArchiveBackground() {
+  if (reducedMotion.matches) {
+    background.pause();
+    background.removeAttribute('data-playing');
+    motionButton.hidden = true;
+    return;
+  }
+  if (backgroundPaused) {
+    background.pause();
+    return;
+  }
+  if (!background.children.length) {
+    const base = portraitBackground.matches ? background.dataset.portrait : background.dataset.wide;
+    for (const format of ['webm', 'mp4']) {
+      const source = document.createElement('source');
+      source.src = base + '.' + format + '?motion=90s';
+      source.type = 'video/' + format;
+      background.append(source);
+    }
+  }
+  background.play().catch(error => {
+    if (error.name === 'NotAllowedError' && !backgroundPaused && !reducedMotion.matches) {
+      motionButton.textContent = 'Play background';
+      motionButton.hidden = false;
+    }
+  });
+}
+background.addEventListener('playing', () => {
+  background.setAttribute('data-playing', '');
+  motionButton.hidden = false;
+  motionButton.textContent = 'Pause background';
+});
+background.addEventListener('error', () => {
+  background.removeAttribute('data-playing');
+  motionButton.hidden = true;
+});
+motionButton.addEventListener('click', () => {
+  backgroundPaused = !background.paused;
+  motionButton.textContent = backgroundPaused ? 'Play background' : 'Pause background';
+  syncArchiveBackground();
+});
+reducedMotion.addEventListener('change', syncArchiveBackground);
+portraitBackground.addEventListener('change', () => {
+  background.removeAttribute('data-playing');
+  background.replaceChildren();
+  background.load();
+  syncArchiveBackground();
+});
+syncArchiveBackground();
+
+const photoSessionKey = 'phd.photo-session-handoff';
+const photoArchiveUrl = 'https://tech4phd.github.io/dataverse/photo-archive/';
+const photoApiUrl = 'https://script.google.com/macros/s/AKfycbxLIifttDv8jEDErPLGNJiIRXLmmcClKrIBHU209QqTAGPsh_Q_djz48pf86Tcubljp/exec';
+
+async function callPhotoApi(action, ...args) {
+  const response = await fetch(photoApiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+    body: JSON.stringify({ action, args }),
+    signal: AbortSignal.timeout(action === 'status' ? 8000 : 90000)
+  });
+  if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('Photo sign-in is unavailable. Try again in a moment.');
+  }
+  const result = await response.json();
+  if (result.ok !== true) throw new Error(result.error || 'The photo request failed.');
+  return result.data;
+}
+
+function consumePhotoSession() {
+  try {
+    const value = sessionStorage.getItem(photoSessionKey);
+    sessionStorage.removeItem(photoSessionKey);
+    const handoff = JSON.parse(value);
+    if (handoff?.expires > Date.now() && handoff.session?.token &&
+        /^[\w-]{43}$/.test(handoff.session.token) && ['chw', 'admin'].includes(handoff.session.role)) {
+      return handoff.session;
+    }
+  } catch {
+    // Browsers with storage disabled can still show the sign-in link.
+  }
+  return null;
+}
+
+const api = callPhotoApi;
+const login = byId('login'), upload = byId('upload'), filters = byId('filters');
+const detail = byId('detail'), cards = byId('cards'), people = byId('participants');
+const selected = new Set();
+let session = consumePhotoSession();
+let offset = 0, galleryVersion = 0, detailVersion = 0, filterTimer;
+let submissionId = crypto.randomUUID(), previewUrl = '';
+
+function text(tag, value, className) {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  if (className) element.className = className;
+  return element;
+}
+function button(label, action) {
+  const element = text('button', label);
+  element.type = 'button';
+  element.addEventListener('click', async () => {
+    element.disabled = true;
+    try { await action(); } finally { element.disabled = false; }
+  });
+  return element;
+}
+function message(id, value, error = false) {
+  const element = byId(id);
+  element.textContent = value;
+  element.classList.toggle('error', error);
+}
+function fail(id, error) {
+  if (/Sign in again\./.test(error.message)) closeSession('Your session expired. Sign in again.');
+  else message(id, error.message || 'The request failed. Try again.', true);
+}
+function closeSession(note = '') {
+  session = null;
+  galleryVersion++;
+  detailVersion++;
+  clearTimeout(filterTimer);
+  selected.clear();
+  cards.replaceChildren();
+  filters.reset();
+  resetUpload();
+  message('upload-message', '');
+  byId('detail-content').replaceChildren();
+  byId('detail-image').removeAttribute('src');
+  detail.close();
+  byId('workspace').hidden = true;
+  byId('logout').hidden = true;
+  login.hidden = false;
+  message('login-message', note);
+  byId('return-to-sign-in').focus();
+}
+byId('logout').addEventListener('click', () => {
+  if (session) api('signOut', session.token).catch(() => {});
+  closeSession();
+});
+
+function showGallery() {
+  upload.hidden = true;
+  byId('gallery').hidden = false;
+  byId('show-form').setAttribute('aria-pressed', 'false');
+  byId('show-gallery').setAttribute('aria-pressed', 'true');
+  loadGallery(0);
+}
+byId('show-gallery').addEventListener('click', showGallery);
+byId('show-form').addEventListener('click', () => {
+  upload.hidden = false;
+  byId('gallery').hidden = true;
+  byId('show-gallery').setAttribute('aria-pressed', 'false');
+  byId('show-form').setAttribute('aria-pressed', 'true');
+});
+function syncLocation() {
+  for (const id of ['host', 'refugee']) {
+    const section = byId(id);
+    section.hidden = upload.elements.community.value.toLowerCase() !== id;
+    for (const field of section.querySelectorAll('input, select')) field.disabled = section.hidden;
+  }
+}
+upload.elements.community.addEventListener('change', syncLocation);
+function syncParticipants() {
+  byId('add-person').disabled = people.children.length >= 30;
+  for (const row of people.children) row.querySelector('button').disabled = people.children.length <= 1;
+}
+function addPerson() {
+  const row = byId('person-template').content.firstElementChild.cloneNode(true);
+  row.querySelector('button').addEventListener('click', () => { row.remove(); syncParticipants(); });
+  people.append(row);
+  syncParticipants();
+  return row;
+}
+byId('add-person').addEventListener('click', () => addPerson().querySelector('input').focus());
+function showLocalImage() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  const file = byId('image').files[0];
+  previewUrl = file ? URL.createObjectURL(file) : '';
+  const preview = byId('local-preview');
+  if (previewUrl) preview.src = previewUrl;
+  else preview.removeAttribute('src');
+  preview.hidden = !file;
+}
+byId('image').addEventListener('change', showLocalImage);
+function resetUpload() {
+  upload.reset();
+  people.replaceChildren();
+  addPerson();
+  syncLocation();
+  showLocalImage();
+  submissionId = crypto.randomUUID();
+}
+resetUpload();
+function fileData(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ mime: file.type || 'application/pdf', data: reader.result.split(',')[1] });
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+async function makePreview(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 720 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d', { alpha:false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return { mime:'image/jpeg', data:canvas.toDataURL('image/jpeg', .76).split(',')[1] };
+  } finally { bitmap.close(); }
+}
+upload.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!session) return;
+  const active = session;
+  const data = Object.fromEntries(new FormData(upload));
+  data.people = [...people.children].map(row => ({
+    participant:row.querySelector('[name=participant]').value, age:row.querySelector('[name=age]').value
+  }));
+  delete data.participant;
+  delete data.age;
+  data.confirmed = byId('confirmed').checked;
+  const image = byId('image').files[0], consents = [...byId('consents').files];
+  const mb = 1024 * 1024;
+  if (!image || image.size > 8 * mb || !consents.length || consents.length > 8 || consents.some(file => file.size > 4 * mb) ||
+      image.size + consents.reduce((sum, file) => sum + file.size, 0) > 12 * mb) {
+    return message('upload-message', 'Check the attachment count and size limits.', true);
+  }
+  const fieldsets = [...upload.querySelectorAll('fieldset')];
+  fieldsets.forEach(field => { field.disabled = true; });
+  byId('save').disabled = true;
+  message('upload-message', 'Saving the photo and consent scans…');
+  try {
+    [data.image, data.preview, data.consents] = await Promise.all([fileData(image), makePreview(image), Promise.all(consents.map(fileData))]);
+    if (session !== active) return;
+    const result = await api('submitPhoto', active.token, submissionId, data);
+    if (session !== active) return;
+    resetUpload();
+    message('upload-message', 'Photo saved. Submission ID: ' + result.id);
+  } catch (error) { if (session === active) fail('upload-message', error); }
+  finally {
+    fieldsets.forEach(field => { field.disabled = false; });
+    byId('save').disabled = false;
+  }
+});
+
+const previewSource = file => 'data:' + file.mime + ';base64,' + file.data;
+async function loadGallery(start) {
+  if (!session) return;
+  const active = session, version = ++galleryVersion;
+  offset = start;
+  message('gallery-message', 'Loading photos…');
+  try {
+    const data = await api('listPhotos', active.token, Object.fromEntries(new FormData(filters)), start);
+    if (version !== galleryVersion || session !== active) return;
+    for (const key of ['total','pending','approved']) byId(key).textContent = data[key];
+    cards.replaceChildren();
+    byId('prev').disabled = start === 0;
+    byId('next').disabled = start + 12 >= data.matches;
+    byId('page').textContent = data.matches ? (start + 1) + '–' + Math.min(start + 12, data.matches) + ' of ' + data.matches : '';
+    message('gallery-message', data.matches ? selected.size + ' selected' : 'No photos match these filters.');
+    const queue = [];
+    for (const photo of data.photos) {
+      const card = text('article', '', 'card');
+      const image = document.createElement('img');
+      image.className = 'thumb';
+      image.alt = photo.caption;
+      const body = text('div', '', 'card-body');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = selected.has(photo.id);
+      check.addEventListener('change', () => {
+        if (check.checked) selected.add(photo.id); else selected.delete(photo.id);
+        message('gallery-message', selected.size + ' selected');
+      });
+      const label = text('label', 'Select for download', 'check');
+      label.prepend(check);
+      body.append(text('h3', photo.title), text('p', [photo.location, photo.captured].filter(Boolean).join(' · ')),
+        text('p', photo.status, 'status'), button('View details', () => openPhoto(photo.id)), label);
+      card.append(image, body);
+      cards.append(card);
+      queue.push({ id:photo.id, image });
+    }
+    await Promise.all(Array.from({length:Math.min(3, queue.length)}, async () => {
+      while (queue.length && version === galleryVersion && session === active) {
+        const {id, image} = queue.shift();
+        try {
+          const file = await api('photoFile', active.token, id, 'preview');
+          if (version === galleryVersion && session === active) image.src = previewSource(file);
+        } catch { image.alt = 'Preview unavailable'; }
+      }
+    }));
+  } catch (error) { if (version === galleryVersion && session === active) fail('gallery-message', error); }
+}
+filters.addEventListener('submit', event => { event.preventDefault(); loadGallery(0); });
+filters.addEventListener('input', () => {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(() => loadGallery(0), 220);
+});
+byId('prev').addEventListener('click', () => loadGallery(Math.max(0, offset - 12)));
+byId('next').addEventListener('click', () => loadGallery(offset + 12));
+
+function group(title, rows) {
+  const section = document.createElement('details');
+  const list = document.createElement('dl');
+  for (const [label, value] of rows) {
+    if (!value) continue;
+    const entry = document.createElement('div');
+    entry.append(text('dt', label), text('dd', value));
+    list.append(entry);
+  }
+  section.append(text('summary', title), list);
+  return section;
+}
+function saveFile(file) {
+  const binary = atob(file.data);
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], {type:file.mime}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+async function exportSelection(ids, audience, statusId) {
+  if (!session) return;
+  const active = session;
+  const trigger = statusId === 'gallery-message' ? byId(audience === 'donor' ? 'donor-export' : 'export') : null;
+  if (trigger) trigger.disabled = true;
+  message(statusId, 'Preparing ZIP…');
+  try {
+    const file = await api('exportPhotos', active.token, ids, audience);
+    if (session !== active) return;
+    saveFile(file);
+    message(statusId, 'ZIP downloaded.');
+  } catch (error) { if (session === active) fail(statusId, error); }
+  finally { if (trigger) trigger.disabled = false; }
+}
+byId('export').addEventListener('click', () => exportSelection([...selected], 'internal', 'gallery-message'));
+byId('donor-export').addEventListener('click', () => exportSelection([...selected], 'donor', 'gallery-message'));
+
+async function openPhoto(id) {
+  const active = session, version = ++detailVersion;
+  const content = byId('detail-content'), image = byId('detail-image');
+  content.replaceChildren();
+  image.removeAttribute('src');
+  image.hidden = true;
+  byId('detail-title').textContent = 'Photo details';
+  message('detail-message', 'Loading…');
+  if (!detail.open) detail.showModal();
+  try {
+    const {photo, people, attachments} = await api('getPhoto', active.token, id);
+    if (version !== detailVersion || session !== active) return;
+    byId('detail-title').textContent = photo.title;
+    image.alt = photo.caption;
+    const story = group('Photo story', [['Caption',photo.caption],['Background',photo.story],['Activity',photo.activity],['Capture date',photo.captured]]);
+    story.open = true;
+    const location = group('Location', [['Community',photo.community],['Camp',photo.camp],['Block',photo.block],['Sub Block',photo.subBlock],
+      ['Upazila',photo.upazila],['Union',photo.union],['Ward',photo.ward],['Village',photo.village]]);
+    const participants = group('Participants (' + people.length + ')', people.map((person, i) => ['Participant ' + (i + 1), person.participant + ' · Age ' + person.age]));
+    const credit = group('Photo credit', [['Photographer',photo.creditName],['Designation',photo.designation],
+      ['Organization',photo.organization],['Department',photo.department],['Contact number',photo.phone],['Email',photo.email]]);
+    const review = group('Review', [['Submission ID',photo.id],['Submitted by',photo.owner],['Submitted at',photo.created],
+      ['Sharing permission',photo.permission],['Status',photo.status],['Review note',photo.reviewNote],['Reviewed by',photo.reviewedBy],['Reviewed at',photo.reviewedAt]]);
+    const files = document.createElement('details'), actions = text('div', '', 'actions');
+    files.append(text('summary', 'Attachments and downloads'), actions);
+    for (const file of attachments) actions.append(button(file.kind === 'image' ? 'Download original' : 'Download ' + file.name, async () => {
+      try {
+        const download = await api('photoFile', active.token, id, file.name);
+        if (session === active && detailVersion === version) saveFile(download);
+      } catch (error) { if (session === active) fail('detail-message', error); }
+    }));
+    actions.append(button('Download record ZIP', () => exportSelection([id], 'internal', 'detail-message')));
+    content.append(story, location, participants, credit, review, files);
+    if (active.role === 'admin') {
+      const note = document.createElement('textarea');
+      note.maxLength = 1500;
+      note.value = photo.reviewNote;
+      const label = text('label', 'Review note');
+      label.append(note);
+      const reviewActions = text('div', '', 'actions');
+      for (const status of ['Approved', 'Needs correction']) reviewActions.append(button(status, async () => {
+        try {
+          await api('reviewPhoto', active.token, id, status, note.value);
+          if (session === active && detailVersion === version) {
+            await openPhoto(id);
+            loadGallery(offset);
+          }
+        } catch (error) { if (session === active) fail('detail-message', error); }
+      }));
+      review.append(label, reviewActions);
+    }
+    message('detail-message', '');
+    const preview = await api('photoFile', active.token, id, 'preview');
+    if (version === detailVersion && session === active) { image.src = previewSource(preview); image.hidden = false; }
+  } catch (error) { if (version === detailVersion && session === active) fail('detail-message', error); }
+}
+byId('close-detail').addEventListener('click', () => detail.close());
+detail.addEventListener('close', () => { detailVersion++; byId('detail-image').removeAttribute('src'); });
+
+if (session) {
+  const admin = session.role === 'admin';
+  login.hidden = true;
+  byId('workspace').hidden = false;
+  byId('logout').hidden = false;
+  byId('donor-export').hidden = !admin;
+  byId('workspace-title').textContent = admin ? 'Photo review dashboard' : 'My photo archive';
+  byId('identity').textContent = session.user;
+  if (admin) showGallery();
+  else byId('show-form').click();
+} else {
+  login.hidden = false;
+  message('login-message', 'Sign in through PHD Dataverse to open the photo workspace.');
+}
+</script>
+</body>
+</html>
