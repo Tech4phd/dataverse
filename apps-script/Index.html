@@ -574,11 +574,13 @@ function renderMedicationPicker(field, value, label) {
   const picker = node('div', '', 'medication-picker');
   const select = node('select');
   select.id = field.id + '-choices';
-  select.setAttribute('aria-describedby', 'error-' + field.id);
+  const description = field.id + '-medication-hint error-' + field.id;
+  select.setAttribute('aria-describedby', description);
   label.htmlFor = select.id;
   const selected = node('ul', '', 'medication-selected');
   selected.setAttribute('aria-label', 'Selected medications');
-  const hint = node('small', 'Select each item separately.');
+  const hint = node('small', 'Select only the items listed on the prescription. Leave blank if none were prescribed.', 'option-search-status');
+  hint.id = field.id + '-medication-hint';
   const status = node('small');
   status.setAttribute('role', 'status');
   const selections = () => value.value.split(';').map(item => item.trim()).filter(Boolean);
@@ -599,7 +601,7 @@ function renderMedicationPicker(field, value, label) {
 
   const searchArea = searchOptions({ ...field, options: 'medications' }, select, medicationOptions, addMedication, available);
   const search = searchArea.querySelector('input');
-  search.setAttribute('aria-describedby', 'error-' + field.id);
+  search.setAttribute('aria-describedby', description);
   select.add(new Option('Add a medication…', ''));
   optionList(select, medicationOptions, false);
   select.addEventListener('change', () => {
@@ -608,7 +610,7 @@ function renderMedicationPicker(field, value, label) {
     search.dispatchEvent(new Event('input'));
   });
 
-  picker.append(searchArea, select, hint, selected, status, value);
+  picker.append(hint, searchArea, select, selected, status, value);
   value.hidden = true;
   let renderedValue;
   value.updateMedicationPicker = error => {
