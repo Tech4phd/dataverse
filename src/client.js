@@ -141,11 +141,11 @@ function optionList(select, options, blank = true) {
   options.forEach(option => select.add(new Option(option.label, option.value)));
 }
 
-function searchOptions(field, select, options) {
+function searchOptions(field, select, options, addOption, isAvailable = () => true) {
   const section = node('div', '', 'option-search');
   const search = node('input');
   search.type = 'search';
-  const searchLabels = { clinician: 'Search clinicians', registrar: 'Search registrars' };
+  const searchLabels = { clinician: 'Search clinicians', registrar: 'Search registrars', medications: 'Search medications' };
   search.placeholder = searchLabels[field.options] || 'Search diseases';
   search.setAttribute('aria-label', searchLabels[field.options] || 'Search ' + field.label);
   search.autocomplete = 'off';
@@ -158,7 +158,8 @@ function searchOptions(field, select, options) {
 
   function update() {
     const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const matches = options.filter(option => terms.every(term => option.label.toLowerCase().includes(term)));
+    const matches = terms.length ? options.filter(option =>
+      isAvailable(option.value) && terms.every(term => option.label.toLowerCase().includes(term))) : [];
     results.replaceChildren();
     results.hidden = !terms.length || !matches.length;
     status.textContent = terms.length ? (matches.length ? matches.length + ' matches' : 'No matches.') : '';
@@ -168,11 +169,18 @@ function searchOptions(field, select, options) {
       const button = node('button', option.label);
       button.type = 'button';
       button.addEventListener('click', () => {
-        select.value = option.value;
-        search.value = '';
-        update();
-        select.dispatchEvent(new Event('input', { bubbles: true }));
-        select.focus();
+        if (addOption) {
+          addOption(option.value);
+          search.value = '';
+          update();
+          search.focus();
+        } else {
+          select.value = option.value;
+          search.value = '';
+          update();
+          select.dispatchEvent(new Event('input', { bubbles: true }));
+          select.focus();
+        }
       });
       item.append(button);
       results.append(item);
@@ -192,6 +200,71 @@ function searchOptions(field, select, options) {
   });
   section.append(search, status, results);
   return section;
+}
+
+const medicationOptions = medicationNames.map(name => ({ label: name, value: name }));
+
+function renderMedicationPicker(field, value, label) {
+  const picker = node('div', '', 'medication-picker');
+  const select = node('select');
+  select.id = field.id + '-choices';
+  select.setAttribute('aria-describedby', 'error-' + field.id);
+  label.htmlFor = select.id;
+  const selected = node('ul', '', 'medication-selected');
+  selected.setAttribute('aria-label', 'Selected medications');
+  const hint = node('small', 'Select each item separately.');
+  const status = node('small');
+  status.setAttribute('role', 'status');
+  const selections = () => value.value.split(';').map(item => item.trim()).filter(Boolean);
+  const available = item => !selections().some(selectedItem => selectedItem.toLowerCase() === item.toLowerCase());
+
+  function setValue(next) {
+    value.value = next;
+    status.textContent = '';
+    value.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function addMedication(item) {
+    if (!item || !available(item)) return;
+    const next = [value.value.trim().replace(/(?:;\s*)+$/, ''), item].filter(Boolean).join('; ');
+    if (next.length <= value.maxLength) setValue(next);
+    else status.textContent = 'This medication list is too long. Remove an item before adding another.';
+  }
+
+  const searchArea = searchOptions({ ...field, options: 'medications' }, select, medicationOptions, addMedication, available);
+  const search = searchArea.querySelector('input');
+  search.setAttribute('aria-describedby', 'error-' + field.id);
+  select.add(new Option('Add a medication…', ''));
+  optionList(select, medicationOptions, false);
+  select.addEventListener('change', () => {
+    addMedication(select.value);
+    select.value = '';
+    search.dispatchEvent(new Event('input'));
+  });
+
+  picker.append(searchArea, select, hint, selected, status, value);
+  value.hidden = true;
+  let renderedValue;
+  value.updateMedicationPicker = error => {
+    for (const control of [select, search]) control.setAttribute('aria-invalid', Boolean(error));
+    if (renderedValue === value.value) return;
+    renderedValue = value.value;
+    const items = selections();
+    selected.replaceChildren(...items.map((item, index) => {
+      const row = node('li', '', 'medication-item');
+      const remove = node('button', '×');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Remove ' + item);
+      remove.addEventListener('click', () => {
+        setValue(items.filter((_, itemIndex) => itemIndex !== index).join('; '));
+        search.dispatchEvent(new Event('input'));
+        search.focus();
+      });
+      row.append(node('span', item), remove);
+      return row;
+    }));
+  };
+  return picker;
 }
 
 function renderField(field, number) {
@@ -239,7 +312,7 @@ function renderField(field, number) {
     pair.append(control, unit);
     wrapper.append(pair);
   } else {
-    wrapper.append(control);
+    wrapper.append(field.medicationPicker ? renderMedicationPicker(field, control, label) : control);
   }
   const error = node('small');
   error.id = 'error-' + field.id;
@@ -419,7 +492,9 @@ function displayErrors(errors, all) {
   for (const field of fieldsFor(active)) {
     const error = all || touched.has(field.id) ? errors[field.id] : '';
     byId('error-' + field.id).textContent = error || '';
-    byId(field.id).setAttribute('aria-invalid', Boolean(error));
+    const control = byId(field.id);
+    control.setAttribute('aria-invalid', Boolean(error));
+    control.updateMedicationPicker?.(error);
   }
 }
 
@@ -523,7 +598,7 @@ form.addEventListener('submit', event => {
   const result = refresh(true);
   const firstError = Object.keys(result.errors)[0];
   if (firstError) {
-    byId(firstError)?.focus();
+    (byId(firstError + '-choices') ?? byId(firstError))?.focus();
     return;
   }
   if (!operator?.permissions[active.tab]?.write) return;

@@ -228,7 +228,8 @@
             {
               "id": "c30",
               "label": "Medication",
-              "type": "textarea"
+              "type": "textarea",
+              "medicationPicker": true
             },
             {
               "id": "c31",
@@ -523,7 +524,8 @@
             {
               "id": "c35",
               "label": "Medication",
-              "type": "textarea"
+              "type": "textarea",
+              "medicationPicker": true
             },
             {
               "id": "c36",
@@ -1093,7 +1095,8 @@
             {
               "id": "c17",
               "label": "Medication",
-              "type": "textarea"
+              "type": "textarea",
+              "medicationPicker": true
             }
           ]
         },
@@ -1307,7 +1310,8 @@
             {
               "id": "c23",
               "label": "Medication",
-              "type": "textarea"
+              "type": "textarea",
+              "medicationPicker": true
             },
             {
               "id": "c24",

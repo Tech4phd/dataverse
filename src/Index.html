@@ -89,6 +89,13 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 }
 @media(prefers-reduced-transparency:reduce){.login{background:#102c3b;backdrop-filter:none}.login input{background:#081e2d}}
 @media(prefers-reduced-motion:reduce){.hero-art video,.motion-control{display:none!important}*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.medication-picker{display:grid;gap:7px;min-width:0}
+.medication-selected{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.medication-selected:empty,.medication-picker small:empty{display:none}
+.medication-item{display:flex;align-items:center;gap:6px;max-width:100%;padding:3px 5px 3px 10px;background:#153d4d;border:1px solid var(--line);border-radius:9px}
+.medication-item span{overflow-wrap:anywhere}
+.medication-item button{color:inherit;background:transparent;border:0;border-radius:6px;min-width:36px;min-height:36px;padding:0;flex:none;font-size:1.2rem}
+.medication-item button:hover{background:#24566a}
 </style>
 </head>
 <body>

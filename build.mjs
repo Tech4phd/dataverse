@@ -9,7 +9,8 @@ if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\
   throw new Error('PHD_DEPLOYMENT_URL must be a Google Apps Script web app URL.');
 }
 const photoApi = read('src/photo-api.js');
-const client = [photoApi, read('src/client.js'), read('src/workflow.js')].join('\n');
+const medications = 'const medicationNames = ' + JSON.stringify(JSON.parse(read('src/medications.json'))).replaceAll('<', '\\u003c') + ';';
+const client = [photoApi, medications, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
