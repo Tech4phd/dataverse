@@ -2,6 +2,7 @@ const PHOTO_COLUMNS = ['id', 'created', 'owner', 'status', 'community', 'camp', 
   'upazila', 'union', 'village', 'ward', 'title', 'caption', 'story', 'activity', 'captured',
   'permission', 'creditName', 'designation', 'organization', 'department', 'phone', 'email',
   'reviewNote', 'reviewedBy', 'reviewedAt'];
+const PHOTO_LOCATION_COLUMN = 'locationName';
 const PEOPLE_COLUMNS = ['id', 'participant', 'age'];
 const FILE_COLUMNS = ['id', 'kind', 'name', 'fileId', 'bytes'];
 const CAMPS = ['Camp-21', 'Camp-4', 'Camp-5', 'Camp-12'];
@@ -47,6 +48,8 @@ function photoApi_(body) {
       ['signIn', [2, photoSignIn_]],
       ['exchangeAdminTicket', [1, exchangeAdminTicket_]],
       ['signOut', [1, signOut]],
+      ['photoLocationCapabilities', [0, photoLocationCapabilities]],
+      ['suggestPhotoLocations', [3, suggestPhotoLocations]],
       ['listPhotos', [3, listPhotos]],
       ['getPhoto', [2, getPhoto]],
       ['photoFile', [3, photoFile]],
@@ -175,7 +178,53 @@ function photoTable_(book, name, columns) {
   if (!sheet || JSON.stringify(sheet.getRange(1, 1, 1, columns.length).getDisplayValues()[0]) !== JSON.stringify(columns)) {
     throw new Error('The photo archive needs setup.');
   }
+  if (name === 'Photos' && sheet.getMaxColumns() > columns.length &&
+      sheet.getRange(1, columns.length + 1).getDisplayValues()[0][0] === PHOTO_LOCATION_COLUMN) {
+    columns = [...columns, PHOTO_LOCATION_COLUMN];
+  }
   return { sheet, columns };
+}
+
+// Called inside the submission lock, after validating the original headers.
+function enablePhotoLocationColumn_(table) {
+  if (table.columns.includes(PHOTO_LOCATION_COLUMN)) return;
+  const { sheet, columns } = table;
+  const index = columns.length + 1;
+  if (sheet.getMaxColumns() < index) sheet.insertColumnsAfter(sheet.getMaxColumns(), index - sheet.getMaxColumns());
+  const header = sheet.getRange(1, index);
+  if (header.getDisplayValues()[0][0] || sheet.getLastColumn() >= index) {
+    throw new Error('The locationName column is unavailable. Contact the MIS Team of PHD.');
+  }
+  header.setValue(PHOTO_LOCATION_COLUMN);
+  table.columns = [...columns, PHOTO_LOCATION_COLUMN];
+}
+
+function photoLocationCapabilities() {
+  return { customLocations: true };
+}
+
+function photoLocationName_(photo) {
+  return photo.locationName || photo.camp || photo.upazila || '';
+}
+
+function photoLocationKey_(value) {
+  return String(value || '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+function suggestPhotoLocations(token, community, query) {
+  const session = photoSession_(token);
+  if (!['Facility', 'Other'].includes(community) || typeof query !== 'string' || query.length > 120) return [];
+  const terms = photoLocationKey_(query).split(' ').filter(Boolean);
+  if (!terms.length) return [];
+  const names = new Map();
+  for (const photo of photoRows_(photoTables_().photos)) {
+    if ((!session.admin && photo.owner !== session.user) || photo.community !== community || !photo.locationName) continue;
+    const key = photoLocationKey_(photo.locationName);
+    if (terms.every(term => key.includes(term)) && !names.has(key)) names.set(key, photo.locationName);
+  }
+  return [...names].sort(([left], [right]) =>
+    Number(right.startsWith(terms.join(' '))) - Number(left.startsWith(terms.join(' '))) || left.localeCompare(right)
+  ).slice(0, 8).map(([, name]) => name);
 }
 
 // Run once from the editor as the owner.
@@ -242,14 +291,16 @@ function photoMetadata_(input) {
   }
   data.organization = 'PHD';
   data.permission = photoChoice_(input, 'permission', PERMISSIONS);
-  data.community = photoChoice_(input, 'community', ['Refugee', 'Host']);
+  data.community = photoChoice_(input, 'community', ['Refugee', 'Host', 'Facility', 'Other']);
   if (data.community === 'Refugee') {
     data.camp = photoChoice_(input, 'camp', CAMPS);
     data.block = photoText_(input, 'block', 60);
     data.subBlock = photoText_(input, 'subBlock', 60);
-  } else {
+  } else if (data.community === 'Host') {
     data.upazila = photoChoice_(input, 'upazila', UPAZILAS);
     for (const key of ['union', 'ward', 'village']) data[key] = photoText_(input, key, 100);
+  } else {
+    data.locationName = photoText_(input, 'locationName', 120).replace(/\s+/g, ' ');
   }
   return data;
 }
@@ -305,6 +356,7 @@ function submitPhoto(token, id, input) {
       if (existing.owner !== session.user) throw new Error('Invalid submission ID.');
       return { id };
     }
+    if (metadata.locationName) enablePhotoLocationColumn_(tables.photos);
     const month = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM');
     const root = DriveApp.getFolderById(properties_().getProperty('PHOTO_FOLDER_ID'));
     const months = root.getFoldersByName(month);
@@ -342,14 +394,16 @@ function listPhotos(token, filters, offset) {
   const query = String(filters?.query || '').trim().toLowerCase();
   const filtered = rows.filter(photo =>
     (!filters?.month || photo.captured.startsWith(filters.month)) &&
-    (!filters?.location || [photo.camp, photo.upazila].includes(filters.location)) &&
+    (!filters?.location || [photo.camp, photo.upazila, photo.community].includes(filters.location)) &&
     (!filters?.status || photo.status === filters.status) &&
-    (!query || [photo.title, photo.caption, photo.activity, photo.owner, photo.id].some(value => value.toLowerCase().includes(query))));
+    (!query || [photo.title, photo.caption, photo.activity, photo.owner, photo.id, photoLocationName_(photo)].some(value => value.toLowerCase().includes(query))));
   const start = Math.max(0, Math.trunc(Number(offset) || 0));
   return { total: rows.length, pending: rows.filter(photo => photo.status === STATUSES[0]).length,
     approved: rows.filter(photo => photo.status === STATUSES[2]).length, matches: filtered.length,
-    photos: filtered.reverse().slice(start, start + 12).map(({ id, title, caption, captured, owner, status, camp, upazila }) =>
-      ({ id, title, caption, captured, owner, status, location: camp || upazila })) };
+    photos: filtered.reverse().slice(start, start + 12).map(photo => {
+      const { id, title, caption, captured, owner, status } = photo;
+      return { id, title, caption, captured, owner, status, location: photoLocationName_(photo) };
+    }) };
 }
 
 function getPhoto(token, id) {
@@ -411,7 +465,7 @@ function exportPhotos(token, ids, audience) {
   const files = photoRows_(tables.files).filter(file => ids.includes(file.id) && (donor ? file.kind === 'preview' : file.kind !== 'preview'));
   if (files.reduce((sum, file) => sum + Number(file.bytes), 0) > 18 * MB) throw new Error('Select fewer records. ZIP exports support up to 18 MB.');
   const people = donor ? [] : photoRows_(tables.people).filter(person => ids.includes(person.id));
-  const keys = donor ? ['id', 'title', 'caption', 'captured', 'creditName', 'organization'] : PHOTO_COLUMNS;
+  const keys = donor ? ['id', 'title', 'caption', 'captured', 'creditName', 'organization'] : tables.photos.columns;
   const csv = [keys, ...photos.map(photo => keys.map(key => photo[key]))]
     .map(values => values.map(csvCell_).join(',')).join('\r\n');
   const blobs = [Utilities.newBlob('\ufeff' + csv, 'text/csv', 'Photo index.csv')];

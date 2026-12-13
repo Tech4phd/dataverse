@@ -19,3 +19,7 @@ The current CHW workspace is hosted at `/dataverse/photo-archive/` on GitHub Pag
 ## Existing Dataverse administrators
 
 In the **clinical Dataverse Apps Script project** and the **Photo Register Apps Script project**, set `PHOTO_ADMIN_BRIDGE_SECRET` to the same new 64-character hexadecimal value. Generate it separately from either project's session secret. Update the clinical project's generated `apps-script/Code.gs` and the photo project's `Server.gs` (or the `Code.gs` containing it). Deploy a **New version** of each existing web app. The clinical **Administration → Photo Archive** button then uses the existing verified admin login. Its photo session lasts up to 15 minutes and cannot extend past the clinical session's scheduled expiry. Dedicated `photo-admin-` accounts remain supported. CHW access is still restricted by submission ownership.
+
+## Facility and Other locations
+
+Publish the updated `Server.gs` in the existing Photo Register web app as a new version. The website enables **Facility** and **Other** when the server advertises support. The first successful custom-location submission adds `locationName` immediately after the existing Photos headers. Keep that column available. Suggestions match already saved names in the same location category and respect the viewer's record permissions.

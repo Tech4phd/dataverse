@@ -72,6 +72,9 @@ legend { color:var(--mint); font-weight:750 }
 .card-caption { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
 .location-group { grid-column:1/-1; display:grid; gap:12px; border-top:1px solid var(--line); padding-top:14px }
 .location-group h3 { margin:0 }
+#custom-location { grid-template-columns:minmax(0,1fr); gap:6px }
+#location-suggestions { list-style:none; margin:0; padding:4px; max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:8px; background:#102a3a }
+#location-suggestions button { display:block; width:100%; text-align:start; background:transparent }
 .review-meter { display:flex; height:8px; border-radius:999px; overflow:hidden; background:#dfffff24; margin-bottom:16px }
 .review-meter span:nth-child(1) { background:#ffc980 }
 .review-meter span:nth-child(2) { background:#f9a8b8 }
@@ -151,9 +154,9 @@ summary { cursor:pointer; font-weight:750 }
     </div>
     <div class="review-meter" aria-hidden="true"><span></span><span></span><span></span></div>
     <form id="filters" class="grid">
-      <label>Search<input type="search" name="query" placeholder="Title, activity, user or ID"></label>
+      <label>Search<input type="search" name="query" placeholder="Title, location, activity, user or ID"></label>
       <label>Capture month<input type="month" name="month"></label>
-      <label>Location<select name="location"><option value="">All locations</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option><option>Teknaf</option><option>Ukhiya</option></select></label>
+      <label>Location<select name="location"><option value="">All locations</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option><option>Teknaf</option><option>Ukhiya</option><option data-custom-location disabled hidden>Facility</option><option data-custom-location disabled hidden>Other</option></select></label>
       <label>Review status<select name="status"><option value="">All statuses</option><option>Pending review</option><option>Needs correction</option><option>Approved</option></select></label>
     </form>
     <div class="actions gallery-actions">
@@ -177,7 +180,7 @@ summary { cursor:pointer; font-weight:750 }
     </div><img id="local-preview" alt="Selected photo preview" hidden>
     <label class="check"><input type="checkbox" id="confirmed" required> The attached consent scans cover all listed participants and the selected sharing scope.</label></fieldset>
     <fieldset><legend>Capture location</legend>
-      <label>Community<select name="community" required><option value="">Select community</option><option>Refugee</option><option>Host</option></select></label>
+      <label>Community<select name="community" required><option value="">Select community</option><option>Refugee</option><option>Host</option><option data-custom-location disabled hidden>Facility</option><option data-custom-location disabled hidden>Other</option></select></label>
       <div id="refugee" class="grid" hidden>
         <label>Camp<select name="camp" required disabled><option value="">Select camp</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option></select></label>
         <label>Block<input name="block" required disabled maxlength="60"></label><label>Sub Block<input name="subBlock" required disabled maxlength="60"></label>
@@ -185,6 +188,12 @@ summary { cursor:pointer; font-weight:750 }
       <div id="host" class="grid" hidden>
         <label>Upazila<select name="upazila" required disabled><option value="">Select upazila</option><option>Teknaf</option><option>Ukhiya</option></select></label>
         <label>Union<input name="union" required disabled maxlength="100"></label><label>Ward<input name="ward" required disabled maxlength="100"></label><label>Village<input name="village" required disabled maxlength="100"></label>
+      </div>
+      <div id="custom-location" class="grid" hidden>
+        <label><span id="location-name-label">Location name</span>
+          <input id="location-name" name="locationName" maxlength="120" required disabled autocomplete="off" aria-controls="location-suggestions">
+        </label>
+        <ul id="location-suggestions" aria-label="Suggested locations" hidden></ul>
       </div>
     </fieldset>
     <fieldset><legend>Photo story</legend>
@@ -381,14 +390,70 @@ byId('show-form').addEventListener('click', () => {
   byId('show-gallery').setAttribute('aria-pressed', 'false');
   byId('show-form').setAttribute('aria-pressed', 'true');
 });
+const locationName = byId('location-name');
+const locationSuggestions = byId('location-suggestions');
+let locationTimer;
+let locationVersion = 0;
+
+function clearLocationSuggestions() {
+  clearTimeout(locationTimer);
+  locationSuggestions.replaceChildren();
+  locationSuggestions.hidden = true;
+  return ++locationVersion;
+}
+
 function syncLocation() {
+  const community = upload.elements.community.value;
   for (const id of ['host', 'refugee']) {
     const section = byId(id);
-    section.hidden = upload.elements.community.value.toLowerCase() !== id;
+    section.hidden = community.toLowerCase() !== id;
     for (const field of section.querySelectorAll('input, select')) field.disabled = section.hidden;
   }
+  const custom = community === 'Facility' || community === 'Other';
+  byId('custom-location').hidden = !custom;
+  locationName.disabled = !custom;
+  byId('location-name-label').textContent = community === 'Facility' ? 'Facility name' : 'Other location';
+  clearLocationSuggestions();
 }
-upload.elements.community.addEventListener('change', syncLocation);
+upload.elements.community.addEventListener('change', () => {
+  locationName.value = '';
+  syncLocation();
+});
+
+locationName.addEventListener('input', () => {
+  const version = clearLocationSuggestions();
+  const active = session;
+  const query = locationName.value.trim();
+  if (!active || locationName.disabled || !query) return;
+  locationTimer = setTimeout(async () => {
+    try {
+      const names = await api('suggestPhotoLocations', active.token, upload.elements.community.value, query);
+      if (session !== active || version !== locationVersion || locationName.disabled) return;
+      for (const name of names) {
+        const item = document.createElement('li');
+        item.append(button(name, () => {
+          locationName.value = name;
+          clearLocationSuggestions();
+          locationName.focus();
+        }));
+        locationSuggestions.append(item);
+      }
+      locationSuggestions.hidden = !locationSuggestions.firstElementChild;
+    } catch {
+      // Users can still type the location when suggestions are unavailable.
+    }
+  }, 200);
+});
+locationName.addEventListener('keydown', event => {
+  if (event.isComposing || locationSuggestions.hidden) return;
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    locationSuggestions.querySelector('button')?.focus();
+  } else if (event.key === 'Escape') {
+    clearLocationSuggestions();
+  }
+});
+
 function syncParticipants() {
   byId('add-person').disabled = people.children.length >= 30;
   for (const row of people.children) row.querySelector('button').disabled = people.children.length <= 1;
@@ -620,7 +685,7 @@ async function openPhoto(id) {
     image.alt = photo.caption;
     const story = group('Photo story', [['Caption',photo.caption],['Background',photo.story],['Activity',photo.activity],['Capture date',photo.captured]]);
     story.open = true;
-    const location = group('Location', [['Community',photo.community],['Camp',photo.camp],['Block',photo.block],['Sub Block',photo.subBlock],
+    const location = group('Location', [['Community',photo.community],[photo.community === 'Facility' ? 'Facility name' : 'Other location',photo.locationName],['Camp',photo.camp],['Block',photo.block],['Sub Block',photo.subBlock],
       ['Upazila',photo.upazila],['Union',photo.union],['Ward',photo.ward],['Village',photo.village]]);
     const participants = group('Participants (' + people.length + ')', people.map((person, i) => ['Participant ' + (i + 1), person.participant + ' · Age ' + person.age]));
     const credit = group('Photo credit', [['Photographer',photo.creditName],['Designation',photo.designation],
@@ -664,6 +729,13 @@ byId('close-detail').addEventListener('click', () => detail.close());
 detail.addEventListener('close', () => { detailVersion++; byId('detail-image').removeAttribute('src'); });
 
 if (session) {
+  api('photoLocationCapabilities').then(capabilities => {
+    if (!session || !capabilities?.customLocations) return;
+    for (const option of document.querySelectorAll('[data-custom-location]')) {
+      option.hidden = false;
+      option.disabled = false;
+    }
+  }).catch(() => {});
   const admin = session.role === 'admin';
   login.hidden = true;
   byId('workspace').hidden = false;
