@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PHD Photo Archive</title>
 <style>
 :root { color-scheme:dark; font-family:system-ui,sans-serif; color:#f1f8f7; background:#081a28; --glass:rgb(7 25 40 / 30%); --line:#cdffff47; --mint:#82ebd3; --muted:#e0edf1 }
@@ -14,9 +15,9 @@ body { margin:0; min-height:100vh; isolation:isolate }
 .archive-scenery video[data-playing] { opacity:1 }
 .archive-scenery::after { content:''; background:linear-gradient(90deg,#051523aa 0%,#0719288c 49%,#07192866 100%),linear-gradient(0deg,#0719289c,transparent 20%,transparent 83%,#071928aa) }
 [hidden] { display:none!important }
-header,main { width:min(calc(100% - 28px),1160px); margin:auto }
+header,main { width:min(calc(100% - 2 * clamp(12px,3vw,40px)),1440px); margin-inline:auto }
 header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 0; border-bottom:1px solid var(--line) }
-.brand { display:flex; align-items:center; gap:12px }
+.brand { display:flex; align-items:center; gap:12px; min-width:0 }
 .brand-logo { flex:none; display:block; width:clamp(40px,8vw,58px); height:auto; border-radius:9px; box-shadow:0 3px 18px #07192860 }
 .header-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px }
 #background-motion { font-size:.85rem }
@@ -27,7 +28,8 @@ header { display:flex; align-items:center; justify-content:space-between; gap:12
 small,p { color:var(--muted) }
 h1,h2,h3,p { margin-top:0 }
 h1 { font-size:clamp(1.8rem,5vw,3.1rem); line-height:1.12; margin-bottom:.6rem }
-main { padding:26px 0 56px }
+main { padding:clamp(16px,3vw,30px) 0 clamp(26px,5vw,56px) }
+#upload { max-width:1180px; margin-inline:auto }
 .panel,dialog {
   background:linear-gradient(145deg,#b2f6ef22,transparent 50%),var(--glass);
   border:1px solid var(--line); border-radius:20px; padding:clamp(15px,3vw,27px);
@@ -37,12 +39,17 @@ main { padding:26px 0 56px }
 }
 #login { max-width:470px; margin:8vh auto 0 }
 .return-link { display:inline-block; padding:11px 14px; border-radius:8px; font-weight:700; text-decoration:none }
-.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:clamp(10px,2vw,16px) }
+#cards.grid,.location-group > .grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr)) }
+.person { align-items:end; grid-template-columns:minmax(0,2fr) minmax(100px,1fr) auto; margin-bottom:12px }
+#upload fieldset > label:not(:first-child),#upload fieldset > .grid:not(:first-child) { margin-top:12px }
 label { display:grid; align-content:start; gap:5px; min-width:0; font-weight:650 }
 input,select,textarea,button { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:9px 11px; min-height:44px; background:#07192866 }
-input,select,textarea { width:100%; min-width:0 }
+input,select,textarea { width:100%; min-width:0; max-width:100% }
+input[type=file] { overflow:hidden; font-weight:500 }
+input[type=date] { min-inline-size:0 }
 textarea { resize:vertical }
-button { cursor:pointer; font-weight:700 }
+button { cursor:pointer; font-weight:700; max-width:100%; overflow-wrap:anywhere }
 button:hover { border-color:var(--mint); box-shadow:0 0 0 2px #82ebd31f }
 button[aria-pressed=true] { border-color:#82ebd3aa; background:#82ebd331 }
 input::file-selector-button { font:inherit; border:1px solid var(--line); border-radius:6px; background:#b4f9ebdf; color:#08262a; padding:4px 8px; margin-inline-end:7px; cursor:pointer }
@@ -51,7 +58,7 @@ button:disabled { opacity:.55; cursor:default }
 .primary { background:var(--mint); color:#08262a }
 :focus-visible { outline:2px solid var(--mint); outline-offset:3px }
 .actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 }
-fieldset { margin:0 0 18px; padding:12px; min-width:0; border:1px solid var(--line); border-radius:12px; background:linear-gradient(140deg,#dfffff10,#07192836); box-shadow:inset 0 1px 0 #ffffff14 }
+fieldset { margin:0 0 18px; padding:clamp(9px,2vw,16px); min-width:0; border:1px solid var(--line); border-radius:12px; background:linear-gradient(140deg,#dfffff10,#07192836); box-shadow:inset 0 1px 0 #ffffff14 }
 legend { color:var(--mint); font-weight:750 }
 .check { display:flex; align-items:center; flex-wrap:nowrap; gap:8px }
 .check input { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--mint) }
@@ -77,7 +84,7 @@ legend { color:var(--mint); font-weight:750 }
 .card .check { margin-top:8px; font-size:.88rem }
 .status { color:var(--mint) }
 .error { color:#ffd0ca }
-dialog { width:min(calc(100% - 20px),860px); max-height:90dvh; color:inherit; overflow:auto }
+dialog { width:min(calc(100% - 20px),860px); max-height:calc(100dvh - 20px); color:inherit; overflow:auto; overscroll-behavior:contain }
 dialog::backdrop { background:#05152380; backdrop-filter:blur(5px) }
 @media(prefers-reduced-motion:reduce) { .archive-scenery video { display:none } }
 @media(prefers-reduced-transparency:reduce) {
@@ -86,14 +93,27 @@ dialog::backdrop { background:#05152380; backdrop-filter:blur(5px) }
   input,select,textarea,button { background:#0a202e }
   button.primary { background:var(--mint) }
 }
-#detail-image { max-height:50vh; width:100%; object-fit:contain; background:#071924; border-radius:10px }
+#detail-image { max-height:50dvh; width:100%; object-fit:contain; background:#071924; border-radius:10px }
 dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px }
 dt { color:var(--muted); font-size:.85rem }
 dd { margin:2px 0 0; overflow-wrap:anywhere; white-space:pre-wrap }
 details { padding:12px 0; border-top:1px solid var(--line) }
 summary { cursor:pointer; font-weight:750 }
 #local-preview { margin-top:10px; max-width:100%; max-height:220px; border-radius:10px }
-.feedback { min-height:1.4em; white-space:pre-wrap }
+.feedback { min-height:1.4em; white-space:pre-wrap; overflow-wrap:anywhere }
+#detail-title,.card h3 { overflow-wrap:anywhere }
+@media(max-width:560px) {
+  .person { grid-template-columns:minmax(0,1fr) minmax(80px,1fr) }
+  .person label:first-child { grid-column:1/-1 }
+  #save { width:100% }
+  .gallery-actions { align-items:stretch }
+  .gallery-actions > .actions { flex:1 1 100% }
+  .gallery-actions button { flex:1 1 auto }
+}
+@media(max-width:360px) {
+  .panel,dialog { padding:12px; border-radius:14px }
+  .stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
 </style>
 </head>
 <body>
@@ -190,7 +210,7 @@ summary { cursor:pointer; font-weight:750 }
   </form>
 </section>
 </main>
-<dialog id="detail">
+<dialog id="detail" aria-labelledby="detail-title">
   <div class="actions"><button id="close-detail" type="button">Close</button></div>
   <h2 id="detail-title"></h2><img id="detail-image" alt="">
   <div id="detail-content"></div><p id="detail-message" class="feedback" role="status"></p>
