@@ -1,6 +1,8 @@
 const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
 let signInReady = appsScriptFrame;
+let campHierarchyReady = appsScriptFrame;
+let syncClinicalCamp = () => {};
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
 
@@ -459,6 +461,39 @@ async function renderRegister(register, restore = true, edit = null) {
     panel.append(grid);
     return panel;
   }));
+  const locationFields = fieldsFor(register).filter(field => field.campLocation);
+  syncClinicalCamp = () => {};
+  if (locationFields.length) {
+    const locations = Object.fromEntries(locationFields.map(field => [field.campLocation, byId(field.id)]));
+    const communityId = locationFields.find(field => field.campLocation === 'camp').communityField;
+    const useCamp = () => campHierarchyReady && (communityId ? byId(communityId).value === 'RC' : mode.value === 'camp');
+    const mode = node('select');
+    if (!communityId && campHierarchyReady) {
+      mode.setAttribute('aria-label', 'Address type');
+      mode.add(new Option('Camp address', 'camp'));
+      mode.add(new Option('Village or other address', 'other'));
+      locations.camp.closest('.field').prepend(mode);
+      mode.addEventListener('change', () => {
+        for (const input of Object.values(locations)) input.value = '';
+        syncClinicalCamp();
+        locations.camp.dispatchEvent(new Event('input', {bubbles:true}));
+      });
+    }
+    const sync = mountCampPicker(locations, useCamp,
+      input => input.dispatchEvent(new Event('input', {bubbles:true})));
+    syncClinicalCamp = () => {
+      sync();
+      for (const input of [locations.block, byId('campSubBlock')].filter(Boolean)) {
+        input.closest('.field').hidden = !useCamp();
+        input.disabled = !useCamp();
+      }
+    };
+    if (communityId) byId(communityId).addEventListener('change', () => {
+      for (const input of Object.values(locations)) input.value = '';
+      syncClinicalCamp();
+      locations.camp.dispatchEvent(new Event('input', {bubbles:true}));
+    });
+  }
   const session = operator;
   if (edit) {
     for (const field of fieldsFor(register)) {
@@ -501,6 +536,7 @@ function displayErrors(errors, all) {
 }
 
 function refresh(all = false) {
+  syncClinicalCamp();
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Dhaka' }).format(new Date());
   for (const field of fieldsFor(active)) {
     if (!field.when) continue;
@@ -730,6 +766,7 @@ if (!signInReady) {
   }).then(status => {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
+    campHierarchyReady = status.campHierarchy === true;
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;

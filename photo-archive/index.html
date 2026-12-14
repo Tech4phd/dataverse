@@ -117,6 +117,7 @@ summary { cursor:pointer; font-weight:750 }
   .panel,dialog { padding:12px; border-radius:14px }
   .stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+.camp-picker{display:grid;gap:6px;min-width:0}.camp-picker small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -319,6 +320,118 @@ function consumePhotoSession() {
   return null;
 }
 
+const campLocations = [["Camp 10",[["C10_A",["C10_A01","C10_A02","C10_A03","C10_A04","C10_A05","C10_A06"]],["C10_B",["C10_B01","C10_B02","C10_B03","C10_B04","C10_B05","C10_B06"]],["C10_C",["C10_C01","C10_C02","C10_C03","C10_C04","C10_C05"]],["C10_D",["C10_D01","C10_D02","C10_D03","C10_D04"]],["C10_E",["C10_E01","C10_E02","C10_E03","C10_E04","C10_E05","C10_E06"]],["C10_F",["C10_F01","C10_F02","C10_F03","C10_F04"]]]],["Camp 11",[["C11_A",["C11_A01","C11_A02","C11_A03","C11_A04","C11_A05"]],["C11_B",["C11_B01","C11_B02","C11_B03","C11_B04"]],["C11_C",["C11_C01","C11_C02","C11_C03","C11_C04","C11_C05","C11_C06"]],["C11_D",["C11_D01","C11_D02","C11_D03","C11_D04","C11_D05","C11_D06"]],["C11_E",["C11_E01","C11_E02","C11_E03","C11_E04","C11_E05"]],["C11_F",["C11_F01","C11_F02","C11_F03","C11_F04","C11_F05","C11_F06"]]]],["Camp 12",[["C12_A",["C12_A01","C12_A02","C12_A03","C12_A04","C12_A05","C12_A06","C12_A07"]],["C12_B",["C12_B01","C12_B02","C12_B03","C12_B04","C12_B05","C12_B06","C12_B07"]],["C12_C",["C12_C01","C12_C02","C12_C03","C12_C04","C12_C05","C12_C06"]],["C12_D",["C12_D01","C12_D02","C12_D03","C12_D04","C12_D05"]]]],["Camp 13",[["C13_A",["C13_A01","C13_A02","C13_A03","C13_A04","C13_A05","C13_A06"]],["C13_B",["C13_B01","C13_B02","C13_B03","C13_B04","C13_B05","C13_B06"]],["C13_C",["C13_C01","C13_C02","C13_C03","C13_C04","C13_C05"]],["C13_D",["C13_D01","C13_D02","C13_D03","C13_D04","C13_D05"]],["C13_E",["C13_E01","C13_E02","C13_E03","C13_E04","C13_E05"]],["C13_F",["C13_F01","C13_F02","C13_F03","C13_F04","C13_F05"]],["C13_G",["C13_G01","C13_G02","C13_G03","C13_G04","C13_G05"]]]],["Camp 14",[["C14_A",["C14_A01","C14_A02","C14_A03","C14_A04","C14_A05","C14_A06"]],["C14_B",["C14_B01","C14_B02","C14_B03","C14_B04","C14_B05","C14_B06"]],["C14_C",["C14_C01","C14_C02","C14_C03","C14_C04","C14_C05","C14_C06"]],["C14_D",["C14_D01","C14_D02","C14_D03","C14_D04","C14_D05","C14_D06"]],["C14_E",["C14_E01","C14_E02","C14_E03","C14_E04","C14_E05","C14_E06"]]]],["Camp 15",[["C15_A",["C15_A01","C15_A02","C15_A03","C15_A04","C15_A05","C15_A06"]],["C15_B",["C15_B01","C15_B02","C15_B03","C15_B04","C15_B05","C15_B06","C15_B07"]],["C15_C",["C15_C01","C15_C02","C15_C03","C15_C04","C15_C05","C15_C06"]],["C15_D",["C15_D01","C15_D02","C15_D03","C15_D04","C15_D05","C15_D06","C15_D07"]],["C15_E",["C15_E01","C15_E02","C15_E03","C15_E04","C15_E05","C15_E06"]],["C15_F",["C15_F01","C15_F02","C15_F03","C15_F04","C15_F05","C15_F06","C15_F07","C15_F08"]],["C15_G",["C15_G01","C15_G02","C15_G03","C15_G04","C15_G05","C15_G06","C15_G07","C15_G08"]],["C15_H",["C15_H01","C15_H02","C15_H03","C15_H04","C15_H05","C15_H06","C15_H07","C15_H08","C15_H09"]]]],["Camp 16",[["C16_A",["C16_A01","C16_A02","C16_A03","C16_A04","C16_A05","C16_A06","C16_A07","C16_A08"]],["C16_B",["C16_B01","C16_B02","C16_B03","C16_B04","C16_B05","C16_B06"]],["C16_C",["C16_C01","C16_C02","C16_C03","C16_C04","C16_C05","C16_C06"]],["C16_D",["C16_D01","C16_D02","C16_D03","C16_D04","C16_D05","C16_D06","C16_D07","C16_D08"]]]],["Camp 17",[["C17_A",["C17_A01","C17_A02","C17_A03","C17_A04","C17_A05","C17_A06","C17_A07"]],["C17_B",["C17_B01","C17_B03","C17_B04","C17_B05","C17_B06","C17_B07"]],["C17_C",["C17_C01","C17_C02","C17_C03","C17_C04","C17_C05","C17_C06","C17_C07"]]]],["Camp 18",[["C18_A",["C18_A01","C18_A02","C18_A03","C18_A04","C18_A05","C18_A06"]],["C18_B",["C18_B01","C18_B02","C18_B03","C18_B04","C18_B05","C18_B06"]],["C18_C",["C18_C01","C18_C02","C18_C03","C18_C04","C18_C05","C18_C06"]],["C18_D",["C18_D01","C18_D02","C18_D03","C18_D04","C18_D05","C18_D06"]],["C18_E",["C18_E01","C18_E02","C18_E03","C18_E04","C18_E05","C18_E06"]]]],["Camp 19",[["C19_A",["C19_A01","C19_A02","C19_A03","C19_A04","C19_A05"]],["C19_B",["C19_B01","C19_B02","C19_B03","C19_B04","C19_B05"]],["C19_C",["C19_C01","C19_C02","C19_C03","C19_C04","C19_C05"]],["C19_D",["C19_D01","C19_D02","C19_D03","C19_D04","C19_D05"]]]],["Camp 1E",[["C01E_A",["C01E_A01","C01E_A02","C01E_A03","C01E_A04","C01E_A05","C01E_A06","C01E_A07"]],["C01E_B",["C01E_B01","C01E_B02","C01E_B03","C01E_B04","C01E_B05","C01E_B06","C01E_B07","C01E_B08"]],["C01E_C",["C01E_C01","C01E_C02","C01E_C03","C01E_C04","C01E_C05","C01E_C06"]],["C01E_D",["C01E_D01","C01E_D02","C01E_D03","C01E_D04","C01E_D05","C01E_D06"]],["C01E_E",["C01E_E01","C01E_E02","C01E_E03","C01E_E04","C01E_E05","C01E_E06","C01E_E07"]],["C01E_F",["C01E_F01","C01E_F02","C01E_F03","C01E_F04","C01E_F05","C01E_F06","C01E_F07"]],["C01E_G",["C01E_G01","C01E_G02","C01E_G03","C01E_G04","C01E_G05"]]]],["Camp 1W",[["C01W_A",["C01W_A01","C01W_A02","C01W_A03","C01W_A04","C01W_A05","C01W_A06","C01W_A07","C01W_A08"]],["C01W_B",["C01W_B01","C01W_B02","C01W_B03","C01W_B04","C01W_B05","C01W_B06","C01W_B07","C01W_B08"]],["C01W_C",["C01W_C01","C01W_C02","C01W_C03","C01W_C04","C01W_C05","C01W_C06","C01W_C07"]],["C01W_D",["C01W_D01","C01W_D02","C01W_D03","C01W_D04","C01W_D05"]],["C01W_E",["C01W_E01","C01W_E02","C01W_E03","C01W_E04","C01W_E05"]],["C01W_F",["C01W_F01","C01W_F02","C01W_F03","C01W_F04","C01W_F05","C01W_F06","C01W_F07"]],["C01W_G",["C01W_G01","C01W_G02","C01W_G03","C01W_G04","C01W_G05","C01W_G06","C01W_G07"]]]],["Camp 20",[["C20_A",["C20_A01","C20_A02","C20_A03","C20_A04","C20_A05"]],["C20_B",["C20_B01","C20_B02","C20_B03","C20_B04","C20_B05"]]]],["Camp 20 Extension",[["C20X_A",["C20X-A01","C20X-A02","C20X-A03"]],["C20X_B",["C20X-B01","C20X-B02"]],["C20X_C",["C20X-C01","C20X-C02"]],["C20X_D",[]]]],["Camp 21",[["C21_A",["C21_A01","C21_A02","C21_A03","C21_A04","C21_A05","C21_A06","C21_A07"]],["C21_B",["C21_B01","C21_B02","C21_B03","C21_B04","C21_B05","C21_B06","C21_B07"]],["C21_C",["C21_C01","C21_C02","C21_C03","C21_C04"]],["C21_D",["C21_D01","C21_D02"]],["C21_E",["C21_E01","C21_E02"]]]],["Camp 22",[["C22_A",["C22_A01","C22_A02","C22_A03","C22_A04","C22_A05"]],["C22_B",["C22_B01","C22_B02","C22_B03","C22_B04","C22_B05","C22_B06","C22_B07"]],["C22_C",["C22_C01","C22_C02","C22_C03","C22_C04","C22_C05"]],["C22_D",["C22_D01","C22_D02","C22_D03","C22_D04"]]]],["Camp 24",[["C24_A",["C24_A01","C24_A02","C24_A03","C24_A04","C24_A05"]],["C24_B",["C24_B01","C24_B02","C24_B03","C24_B04"]],["C24_C",["C24_C01","C24_C02","C24_C03","C24_C04"]],["C24_D",["C24_D01","C24_D02","C24_D03","C24_D04"]],["C24_E",["C24_E01","C24_E02","C24_E03","C24_E04","C24_E05","C24_E06"]],["C24_F",["C24_F01","C24_F02","C24_F03","C24_F04","C24_F05","C24_F06"]],["C24_G",["C24_G01","C24_G02","C24_G03","C24_G04","C24_G05"]]]],["Camp 25",[["C25_A",["C25_A01","C25_A02","C25_A03","C25_A04","C25_A05","C25_A06"]],["C25_B",["C25_B01","C25_B02","C25_B03","C25_B04","C25_B05","C25_B06","C25_B07"]]]],["Camp 26",[["C26_A",["C26_A01","C26_A02","C26_A03"]],["C26_B",["C26_B01","C26_B02","C26_B03"]],["C26_C",["C26_C01"]],["C26_D",["C26_D01","C26_D02","C26_D03","C26_D04","C26_D05","C26_D06","C26_D07"]],["C26_E",["C26_E01","C26_E02","C26_E03","C26_E04","C26_E05","C26_E06","C26_E07"]],["C26_F",["C26_F01","C26_F02","C26_F03","C26_F04","C26_F05","C26_F06","C26_F07"]],["C26_G",["C26_G01","C26_G02","C26_G03","C26_G04","C26_G05","C26_G06","C26_G07"]],["C26_H",["C26_H01","C26_H02","C26_H03","C26_H04","C26_H05","C26_H06","C26_H07"]],["C26_I",["C26_I01","C26_I02","C26_I03","C26_I04","C26_I05","C26_I06","C26_I07","C26_I08"]]]],["Camp 27",[["C27_A",["C27_A01","C27_A02","C27_A03","C27_A04","C27_A05"]],["C27_B",["C27_B01","C27_B02","C27_B03","C27_B04","C27_B05","C27_B06","C27_B07","C27_B08"]],["C27_C",["C27_C01","C27_C02","C27_C03","C27_C04"]]]],["Camp 2E",[["C02E_A",["C02E_A01","C02E_A02","C02E_A03","C02E_A04","C02E_A05","C02E_A06","C02E_A07"]],["C02E_B",["C02E_B01","C02E_B02","C02E_B03","C02E_B04","C02E_B05"]],["C02E_C",["C02E_C01","C02E_C02","C02E_C03","C02E_C04","C02E_C05","C02E_C06","C02E_C07","C02E_C08"]],["C02E_D",["C02E_D01","C02E_D02","C02E_D03","C02E_D04","C02E_D05","C02E_D06","C02E_D07"]],["C02E_E",["C02E_E01","C02E_E02","C02E_E03","C02E_E04","C02E_E05","C02E_E06","C02E_E07","C02E_E08"]]]],["Camp 2W",[["C02W_A",["C02W_A01","C02W_A02","C02W_A03","C02W_A04","C02W_A05","C02W_A06","C02W_A07"]],["C02W_B",["C02W_B01","C02W_B02","C02W_B03","C02W_B04","C02W_B05","C02W_B06","C02W_B07","C02W_B08"]],["C02W_C",["C02W_C01","C02W_C02","C02W_C03","C02W_C04","C02W_C05","C02W_C06","C02W_C07","C02W_C08"]],["C02W_D",["C02W_D01","C02W_D02","C02W_D03","C02W_D04","C02W_D05","C02W_D06","C02W_D07","C02W_D08"]]]],["Camp 3",[["C03_A",["C03_A01","C03_A02","C03_A03","C03_A04","C03_A05","C03_A06","C03_A07","C03_A08"]],["C03_B",["C03_B01","C03_B02","C03_B03","C03_B04","C03_B05","C03_B06","C03_B07"]],["C03_C",["C03_C01","C03_C02","C03_C03","C03_C04","C03_C05"]],["C03_D",["C03_D01","C03_D02","C03_D03","C03_D04","C03_D05","C03_D06","C03_D07"]],["C03_E",["C03_E01","C03_E02","C03_E03","C03_E04","C03_E05","C03_E06","C03_E07"]],["C03_F",["C03_F01","C03_F02","C03_F03","C03_F04","C03_F05","C03_F06"]],["C03_G",["C03_G01","C03_G02","C03_G03","C03_G04","C03_G05","C03_G06","C03_G07"]]]],["Camp 4",[["C04_A",["C04_A01","C04_A02","C04_A03","C04_A04","C04_A05","C04_A06"]],["C04_B",["C04_B01","C04_B02","C04_B03","C04_B04","C04_B05","C04_B06"]],["C04_C",["C04_C01","C04_C02","C04_C03","C04_C04","C04_C05","C04_C06","C04_C07"]],["C04_D",["C04_D01","C04_D02","C04_D03","C04_D04","C04_D05","C04_D06"]],["C04_E",["C04_E01","C04_E02","C04_E03","C04_E04","C04_E05","C04_E06"]],["C04_F",["C04_F01","C04_F02","C04_F03","C04_F04"]],["C04_G",["C04_G01","C04_G02","C04_G03","C04_G04"]]]],["Camp 4 Extension",[["C04X_A",["C04X_A01"]],["C04X_B",["C04X_B01","C04X_B02"]],["C04X_C",["C04X_C01","C04X_C02","C04X_C03"]],["C04X_D",["C04X_D01"]],["C04X_E",["C04X_E01"]],["C04X_F",["C04X_F01"]],["C04X_H",["C04X_H01"]],["C04X_I",["C04X_I01"]]]],["Camp 5",[["C05_A",["C05_A01","C05_A02","C05_A03","C05_A04","C05_A05","C05_A06","C05_A07","C05_A08"]],["C05_B",["C05_B01","C05_B02","C05_B03","C05_B04","C05_B05"]],["C05_C",["C05_C01","C05_C02","C05_C03","C05_C04","C05_C05"]],["C05_D",["C05_D01","C05_D02","C05_D03","C05_D04","C05_D05","C05_D06","C05_D07"]],["C05_E",["C05_E01","C05_E02","C05_E03","C05_E04","C05_E05","C05_E06"]]]],["Camp 6",[["C06_A",["C06_A01","C06_A02","C06_A03","C06_A04","C06_A05","C06_A06","C06_A07"]],["C06_B",["C06_B01","C06_B02","C06_B03","C06_B04","C06_B05","C06_B06","C06_B07"]],["C06_C",["C06_C01","C06_C02","C06_C03","C06_C04","C06_C05","C06_C06","C06_C07","C06_C08","C06_C09"]],["C06_D",["C06_D01","C06_D02","C06_D03","C06_D04","C06_D05","C06_D06","C06_D07"]]]],["Camp 7",[["C07_A",["C07_A01","C07_A02","C07_A03","C07_A04","C07_A05","C07_A06","C07_A07"]],["C07_B",["C07_B01","C07_B02","C07_B03","C07_B04","C07_B05","C07_B06","C07_B07","C07_B08"]],["C07_C",["C07_C01","C07_C02","C07_C03","C07_C04","C07_C05","C07_C06","C07_C07"]],["C07_D",["C07_D01","C07_D02","C07_D03","C07_D04","C07_D05","C07_D06","C07_D07"]],["C07_E",["C07_E01","C07_E02","C07_E03","C07_E04","C07_E05","C07_E06"]],["C07_F",["C07_F01","C07_F02","C07_F03","C07_F04","C07_F05","C07_F06","C07_F07"]],["C07_G",["C07_G01","C07_G02","C07_G03","C07_G04","C07_G05","C07_G06","C07_G07"]]]],["Camp 8E",[["C08E_A",["C08E_A01","C08E_A02","C08E_A03","C08E_A04","C08E_A05","C08E_A06","C08E_A07"]],["C08E_B",["C08E_B01","C08E_B02","C08E_B03","C08E_B04","C08E_B05","C08E_B06"]],["C08E_C",["C08E_C01","C08E_C02","C08E_C03","C08E_C04","C08E_C05","C08E_C06","C08E_C07"]],["C08E_D",["C08E_D01","C08E_D02","C08E_D03","C08E_D04","C08E_D05"]],["C08E_E",["C08E_E01","C08E_E02","C08E_E03","C08E_E04","C08E_E05","C08E_E06"]],["C08E_F",["C08E_F01","C08E_F02","C08E_F03","C08E_F04","C08E_F05","C08E_F06","C08E_F07","C08E_F08"]]]],["Camp 8W",[["C08W_A",["C08W_A01","C08W_A02","C08W_A03","C08W_A04","C08W_A05","C08W_A06"]],["C08W_B",["C08W_B01","C08W_B02","C08W_B03","C08W_B04","C08W_B05","C08W_B06"]],["C08W_C",["C08W_C01","C08W_C02","C08W_C03","C08W_C04","C08W_C05","C08W_C06","C08W_C07"]],["C08W_D",["C08W_D01","C08W_D02","C08W_D03","C08W_D04","C08W_D05","C08W_D06"]],["C08W_E",["C08W_E01","C08W_E02","C08W_E03","C08W_E04","C08W_E05","C08W_E06"]],["C08W_F",["C08W_F01","C08W_F02","C08W_F03","C08W_F04","C08W_F05","C08W_F06"]]]],["Camp 9",[["C09_A",["C09_A01","C09_A02","C09_A03","C09_A04","C09_A05","C09_A06"]],["C09_B",["C09_B01","C09_B02","C09_B03","C09_B04","C09_B05"]],["C09_C",["C09_C01","C09_C02","C09_C03","C09_C04","C09_C05"]],["C09_D",["C09_D01","C09_D02","C09_D03","C09_D04","C09_D05","C09_D06"]],["C09_E",["C09_E01","C09_E02","C09_E03","C09_E04","C09_E05"]],["C09_F",["C09_F01","C09_F02","C09_F03","C09_F04","C09_F05"]],["C09_G",["C09_G01","C09_G02","C09_G03","C09_G04","C09_G05"]]]],["Kutupalong RC",[["KRC_A",[]],["KRC_B",[]],["KRC_C",[]],["KRC_D",[]],["KRC_E",[]],["KRC_F",[]],["KRC_G",[]]]],["Nayapara RC",[["NRC_B",[]],["NRC_C",[]],["NRC_D",[]],["NRC_E",[]],["NRC_H",[]],["NRC_I",[]],["NRC_P",[]]]]];
+// Source labels are preserved. The data contains only sub-blocks with verified parent IDs.
+const campLevels = ['camp', 'block', 'subblock'];
+const campLabels = {camp:'Camp', block:'Block', subblock:'Sub-block'};
+const campFormats = {
+  camp:'Format: Camp 21 or Camp 4 Extension. Use the official name.',
+  block:'Format: C21_A (camp code, underscore, block label).',
+  subblock:'Format: C21_A01 (camp code, underscore, block label and sub-block number). Preserve official punctuation, for example C20X-D01.'
+};
+const campKey = value => value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+
+function mountCampPicker(fields, enabled, notify) {
+  const controls = {};
+  const inputs = Object.fromEntries(campLevels.map(level => [level, fields[level]]));
+  if (campLevels.some(level => !inputs[level])) return () => {};
+  const create = tag => document.createElement(tag);
+  const other = '__other__';
+  let snapshot = '';
+
+  function choices(level) {
+    if (level === 'camp') return campLocations.map(([name]) => name);
+    const blocks = campLocations.find(([name]) => campKey(name) === campKey(inputs.camp.value))?.[1] || [];
+    return level === 'block' ? blocks.map(([name]) => name) :
+      blocks.find(([name]) => campKey(name) === campKey(inputs.block.value))?.[1] || [];
+  }
+
+  function fill(level, selection) {
+    const {select, search} = controls[level];
+    const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const values = choices(level).filter(item => item === selection ||
+      terms.every(term => item.toLowerCase().includes(term) || campKey(item).includes(campKey(term))));
+    select.replaceChildren(new Option('Select ' + campLabels[level].toLowerCase(), ''),
+      ...values.map(item => new Option(item, item)), new Option('Other', other));
+    select.value = selection;
+  }
+
+  function sync(force = false) {
+    const active = enabled();
+    const state = JSON.stringify([active, ...campLevels.map(level => inputs[level].value)]);
+    if (!force && snapshot === state) return;
+    snapshot = state;
+    for (const [index, level] of campLevels.entries()) {
+      const input = inputs[level], ui = controls[level];
+      ui.group.hidden = !active;
+      const ready = index === 0 || Boolean(inputs[campLevels[index - 1]].value.trim());
+      const known = choices(level).find(item => campKey(item) === campKey(input.value));
+      const selection = ui.manual ? other : known || (input.value ? other : '');
+      fill(level, selection);
+      ui.select.disabled = !active || !ready;
+      ui.search.disabled = !active || !ready;
+      input.hidden = active && selection !== other;
+      input.required = ui.required && (!active || selection === other);
+      ui.select.required = ui.required && active && ready;
+      ui.hint.hidden = !active || selection !== other;
+    }
+  }
+
+  for (const [index, level] of campLevels.entries()) {
+    const input = inputs[level];
+    const group = create('div'), search = create('input'), select = create('select'), hint = create('small');
+    group.className = 'camp-picker';
+    search.type = 'search';
+    input.setAttribute('aria-label', input.getAttribute('aria-label') || 'Exact ' + campLabels[level].toLowerCase());
+    search.autocomplete = 'off';
+    search.placeholder = 'Search ' + campLabels[level].toLowerCase();
+    search.setAttribute('aria-label', search.placeholder);
+    select.setAttribute('aria-label', campLabels[level] + ' options');
+    hint.textContent = campFormats[level];
+    hint.className = 'option-search-status';
+    hint.id = 'camp-format-' + level;
+    input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'),hint.id].filter(Boolean).join(' '));
+    group.append(search, select, hint);
+    input.before(group);
+    controls[level] = {group,search,select,hint,required:input.required,manual:false};
+    search.addEventListener('input', () => fill(level, select.value));
+    search.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      const options = Array.from(select.options).filter(option => option.value && option.value !== other);
+      if (options.length === 1) {
+        select.value = options[0].value;
+        select.dispatchEvent(new Event('change'));
+      } else select.focus();
+    });
+    select.addEventListener('change', () => {
+      controls[level].manual = select.value === other;
+      input.value = controls[level].manual ? '' : select.value;
+      search.value = '';
+      for (const child of campLevels.slice(index + 1)) {
+        inputs[child].value = '';
+        controls[child].search.value = '';
+        controls[child].manual = false;
+      }
+      sync(true);
+      notify(input);
+      if (controls[level].manual) input.focus();
+    });
+    input.addEventListener('input', () => {
+      if (enabled()) {
+        for (const child of campLevels.slice(index + 1)) {
+          inputs[child].value = '';
+          controls[child].manual = false;
+          controls[child].search.value = '';
+        }
+      }
+      sync(true);
+    });
+  }
+  sync();
+  return sync;
+}
+
 const api = callPhotoApi;
 const login = byId('login'), upload = byId('upload'), filters = byId('filters');
 const detail = byId('detail'), cards = byId('cards'), people = byId('participants');
@@ -402,6 +515,31 @@ function clearLocationSuggestions() {
   return ++locationVersion;
 }
 
+let syncPhotoCamp = () => {};
+function enablePhotoCamp() {
+  if (typeof mountCampPicker !== 'function') return;
+  const savedCamp = upload.elements.camp;
+  const camp = document.createElement('input');
+  camp.name = 'camp';
+  camp.value = savedCamp.value;
+  camp.required = true;
+  camp.maxLength = 120;
+  savedCamp.replaceWith(camp);
+  const block = upload.elements.block, subblock = upload.elements.subBlock;
+  block.maxLength = subblock.maxLength = 120;
+  const sync = mountCampPicker({camp,block,subblock}, () => upload.elements.community.value === 'Refugee', () => {});
+  syncPhotoCamp = () => {
+    for (const field of [camp,block,subblock]) field.disabled = upload.elements.community.value !== 'Refugee';
+    sync(true);
+  };
+  const filter = filters.elements.location;
+  const previous = filter.value;
+  for (const option of [...filter.options]) if (/^Camp-/.test(option.value)) option.remove();
+  for (const [name] of campLocations) filter.add(new Option(name, name), 1);
+  filter.value = previous.replace(/^Camp-/, 'Camp ');
+  syncLocation();
+}
+
 function syncLocation() {
   const community = upload.elements.community.value;
   for (const id of ['host', 'refugee']) {
@@ -413,6 +551,7 @@ function syncLocation() {
   byId('custom-location').hidden = !custom;
   locationName.disabled = !custom;
   byId('location-name-label').textContent = community === 'Facility' ? 'Facility name' : 'Other location';
+  syncPhotoCamp();
   clearLocationSuggestions();
 }
 upload.elements.community.addEventListener('change', () => {
@@ -731,6 +870,7 @@ detail.addEventListener('close', () => { detailVersion++; byId('detail-image').r
 if (session) {
   api('photoLocationCapabilities').then(capabilities => {
     if (!session || !capabilities?.customLocations) return;
+    if (capabilities.campHierarchy) enablePhotoCamp();
     for (const option of document.querySelectorAll('[data-custom-location]')) {
       option.hidden = false;
       option.disabled = false;

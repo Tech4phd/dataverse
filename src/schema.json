@@ -92,7 +92,20 @@
             {
               "id": "c12",
               "label": "Camp/Upazila",
-              "type": "text"
+              "type": "text",
+              "campLocation": "camp"
+            },
+            {
+              "id": "campBlock",
+              "label": "Block",
+              "type": "text",
+              "campLocation": "block"
+            },
+            {
+              "id": "campSubBlock",
+              "label": "Sub-block",
+              "type": "text",
+              "campLocation": "subblock"
             },
             {
               "id": "c13",
@@ -345,7 +358,8 @@
             {
               "id": "c10",
               "label": "Sub-block/Village",
-              "type": "text"
+              "type": "text",
+              "campLocation": "subblock"
             },
             {
               "id": "c11",
@@ -355,7 +369,15 @@
             {
               "id": "c12",
               "label": "Camp/ Upazila",
-              "type": "text"
+              "type": "text",
+              "campLocation": "camp",
+              "communityField": "c9"
+            },
+            {
+              "id": "campBlock",
+              "label": "Block",
+              "type": "text",
+              "campLocation": "block"
             }
           ]
         },
@@ -681,7 +703,8 @@
             {
               "id": "c9",
               "label": "Sub-block/ Village",
-              "type": "text"
+              "type": "text",
+              "campLocation": "subblock"
             },
             {
               "id": "c10",
@@ -691,7 +714,14 @@
             {
               "id": "c11",
               "label": "Camp/Upazila",
-              "type": "text"
+              "type": "text",
+              "campLocation": "camp"
+            },
+            {
+              "id": "campBlock",
+              "label": "Block",
+              "type": "text",
+              "campLocation": "block"
             }
           ]
         },
@@ -789,7 +819,8 @@
             {
               "id": "c9",
               "label": "Sub-block/ Village",
-              "type": "text"
+              "type": "text",
+              "campLocation": "subblock"
             },
             {
               "id": "c10",
@@ -799,7 +830,14 @@
             {
               "id": "c11",
               "label": "Camp/ Upazila",
-              "type": "text"
+              "type": "text",
+              "campLocation": "camp"
+            },
+            {
+              "id": "campBlock",
+              "label": "Block",
+              "type": "text",
+              "campLocation": "block"
             }
           ]
         },
@@ -921,7 +959,8 @@
             {
               "id": "c10",
               "label": "Sub-block/ Village",
-              "type": "text"
+              "type": "text",
+              "campLocation": "subblock"
             },
             {
               "id": "c11",
@@ -931,7 +970,15 @@
             {
               "id": "c12",
               "label": "Camp/Upazila",
-              "type": "text"
+              "type": "text",
+              "campLocation": "camp",
+              "communityField": "c9"
+            },
+            {
+              "id": "campBlock",
+              "label": "Block",
+              "type": "text",
+              "campLocation": "block"
             }
           ]
         },
@@ -1231,7 +1278,21 @@
             {
               "id": "c11",
               "label": "Camp No",
-              "type": "text"
+              "type": "text",
+              "campLocation": "camp",
+              "communityField": "c9"
+            },
+            {
+              "id": "campBlock",
+              "label": "Block",
+              "type": "text",
+              "campLocation": "block"
+            },
+            {
+              "id": "campSubBlock",
+              "label": "Sub-block",
+              "type": "text",
+              "campLocation": "subblock"
             },
             {
               "id": "c12",

@@ -10,7 +10,8 @@ if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\
 }
 const photoApi = read('src/photo-api.js');
 const medications = 'const medicationNames = ' + JSON.stringify(JSON.parse(read('src/medications.json'))).replaceAll('<', '\\u003c') + ';';
-const client = [photoApi, medications, read('src/client.js'), read('src/workflow.js')].join('\n');
+const camps = 'const campLocations = ' + JSON.stringify(JSON.parse(read('src/camp-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
+const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
@@ -36,7 +37,7 @@ write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'),
 
 // Serve the photo workspace from Pages; the Apps Script template still supports older deployments.
 const photoPage = read('photo-apps-script/Index.html')
-  .replace('/* PHOTO API */', () => photoApi)
+  .replace('/* PHOTO API */', () => photoApi + '\n' + camps)
   .replace(/const api = \(method, \.\.\.args\)[\s\S]*?\[method\]\(\.\.\.args\)\);/, 'const api = callPhotoApi;')
   .replace(/<\?!= JSON\.stringify\(initialSession\).*?\?>/, 'consumePhotoSession()')
   .replace('<?= signInUrl ?>', 'https://tech4phd.github.io/dataverse/');

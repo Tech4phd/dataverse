@@ -5,7 +5,6 @@ const PHOTO_COLUMNS = ['id', 'created', 'owner', 'status', 'community', 'camp', 
 const PHOTO_LOCATION_COLUMN = 'locationName';
 const PEOPLE_COLUMNS = ['id', 'participant', 'age'];
 const FILE_COLUMNS = ['id', 'kind', 'name', 'fileId', 'bytes'];
-const CAMPS = ['Camp-21', 'Camp-4', 'Camp-5', 'Camp-12'];
 const UPAZILAS = ['Teknaf', 'Ukhiya'];
 const PERMISSIONS = ['Internal only', 'Donor sharing', 'Public sharing'];
 const STATUSES = ['Pending review', 'Needs correction', 'Approved'];
@@ -200,7 +199,7 @@ function enablePhotoLocationColumn_(table) {
 }
 
 function photoLocationCapabilities() {
-  return { customLocations: true };
+  return { customLocations: true, campHierarchy: true };
 }
 
 function photoLocationName_(photo) {
@@ -293,9 +292,9 @@ function photoMetadata_(input) {
   data.permission = photoChoice_(input, 'permission', PERMISSIONS);
   data.community = photoChoice_(input, 'community', ['Refugee', 'Host', 'Facility', 'Other']);
   if (data.community === 'Refugee') {
-    data.camp = photoChoice_(input, 'camp', CAMPS);
-    data.block = photoText_(input, 'block', 60);
-    data.subBlock = photoText_(input, 'subBlock', 60);
+    data.camp = photoText_(input, 'camp', 120);
+    data.block = photoText_(input, 'block', 120);
+    data.subBlock = photoText_(input, 'subBlock', 120);
   } else if (data.community === 'Host') {
     data.upazila = photoChoice_(input, 'upazila', UPAZILAS);
     for (const key of ['union', 'ward', 'village']) data[key] = photoText_(input, key, 100);
@@ -394,7 +393,7 @@ function listPhotos(token, filters, offset) {
   const query = String(filters?.query || '').trim().toLowerCase();
   const filtered = rows.filter(photo =>
     (!filters?.month || photo.captured.startsWith(filters.month)) &&
-    (!filters?.location || [photo.camp, photo.upazila, photo.community].includes(filters.location)) &&
+    (!filters?.location || [photo.camp, photo.upazila, photo.community].some(value => photoLocationKey_(value).replace(/[-\s]/g, '') === photoLocationKey_(filters.location).replace(/[-\s]/g, ''))) &&
     (!filters?.status || photo.status === filters.status) &&
     (!query || [photo.title, photo.caption, photo.activity, photo.owner, photo.id, photoLocationName_(photo)].some(value => value.toLowerCase().includes(query))));
   const start = Math.max(0, Math.trunc(Number(offset) || 0));

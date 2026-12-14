@@ -117,6 +117,7 @@ summary { cursor:pointer; font-weight:750 }
   .panel,dialog { padding:12px; border-radius:14px }
   .stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+.camp-picker{display:grid;gap:6px;min-width:0}.camp-picker small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -367,6 +368,31 @@ function clearLocationSuggestions() {
   return ++locationVersion;
 }
 
+let syncPhotoCamp = () => {};
+function enablePhotoCamp() {
+  if (typeof mountCampPicker !== 'function') return;
+  const savedCamp = upload.elements.camp;
+  const camp = document.createElement('input');
+  camp.name = 'camp';
+  camp.value = savedCamp.value;
+  camp.required = true;
+  camp.maxLength = 120;
+  savedCamp.replaceWith(camp);
+  const block = upload.elements.block, subblock = upload.elements.subBlock;
+  block.maxLength = subblock.maxLength = 120;
+  const sync = mountCampPicker({camp,block,subblock}, () => upload.elements.community.value === 'Refugee', () => {});
+  syncPhotoCamp = () => {
+    for (const field of [camp,block,subblock]) field.disabled = upload.elements.community.value !== 'Refugee';
+    sync(true);
+  };
+  const filter = filters.elements.location;
+  const previous = filter.value;
+  for (const option of [...filter.options]) if (/^Camp-/.test(option.value)) option.remove();
+  for (const [name] of campLocations) filter.add(new Option(name, name), 1);
+  filter.value = previous.replace(/^Camp-/, 'Camp ');
+  syncLocation();
+}
+
 function syncLocation() {
   const community = upload.elements.community.value;
   for (const id of ['host', 'refugee']) {
@@ -378,6 +404,7 @@ function syncLocation() {
   byId('custom-location').hidden = !custom;
   locationName.disabled = !custom;
   byId('location-name-label').textContent = community === 'Facility' ? 'Facility name' : 'Other location';
+  syncPhotoCamp();
   clearLocationSuggestions();
 }
 upload.elements.community.addEventListener('change', () => {
@@ -696,6 +723,7 @@ detail.addEventListener('close', () => { detailVersion++; byId('detail-image').r
 if (session) {
   api('photoLocationCapabilities').then(capabilities => {
     if (!session || !capabilities?.customLocations) return;
+    if (capabilities.campHierarchy) enablePhotoCamp();
     for (const option of document.querySelectorAll('[data-custom-location]')) {
       option.hidden = false;
       option.disabled = false;
