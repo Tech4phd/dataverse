@@ -118,6 +118,10 @@ summary { cursor:pointer; font-weight:750 }
   .stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
 .camp-picker{display:grid;gap:6px;min-width:0}.camp-picker small{color:var(--muted)}
+.camp-picker .option-search-status:empty{display:none}
+.camp-matches{list-style:none;margin:0;padding:3px;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#102a3a}
+.camp-matches button{display:block;width:100%;text-align:start;background:transparent;border:0;padding:9px 12px;color:inherit}
+.camp-matches button:hover,.camp-matches button:focus-visible{background:#20505e;outline-offset:-3px}
 </style>
 </head>
 <body>

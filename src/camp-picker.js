@@ -24,13 +24,33 @@ function mountCampPicker(fields, enabled, notify) {
   }
 
   function fill(level, selection) {
-    const {select, search} = controls[level];
-    const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    const values = choices(level).filter(item => item === selection ||
-      terms.every(term => item.toLowerCase().includes(term) || campKey(item).includes(campKey(term))));
+    const {select, search, matches, status} = controls[level];
+    const terms = search.value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+    const values = choices(level);
+    const filtered = values.filter(item => terms.every(term => campKey(item.normalize('NFKC')).includes(term)));
+    const options = values.filter(item => item === selection || filtered.includes(item));
     select.replaceChildren(new Option('Select ' + campLabels[level].toLowerCase(), ''),
-      ...values.map(item => new Option(item, item)), new Option('Other', other));
+      ...options.map(item => new Option(item, item)), new Option('Other', other));
     select.value = selection;
+    matches.replaceChildren();
+    matches.hidden = !terms.length;
+    status.textContent = terms.length ? (filtered.length
+      ? filtered.length + (filtered.length === 1 ? ' match' : ' matches')
+      : 'No matches. Choose Other to enter the exact name.') : '';
+    if (!terms.length) return;
+    for (const item of filtered.length ? filtered : [other]) {
+      const row = create('li');
+      const choice = create('button');
+      choice.type = 'button';
+      choice.textContent = item === other ? 'Other' : item;
+      choice.addEventListener('click', () => {
+        select.value = item;
+        select.dispatchEvent(new Event('change'));
+        if (item !== other) search.focus();
+      });
+      row.append(choice);
+      matches.append(row);
+    }
   }
 
   function sync(force = false) {
@@ -57,7 +77,14 @@ function mountCampPicker(fields, enabled, notify) {
   for (const [index, level] of campLevels.entries()) {
     const input = inputs[level];
     const group = create('div'), search = create('input'), select = create('select'), hint = create('small');
+    const matches = create('ul'), status = create('small');
     group.className = 'camp-picker';
+    matches.className = 'camp-matches';
+    matches.id = 'camp-matches-' + level;
+    matches.setAttribute('aria-label', 'Matching ' + campLabels[level].toLowerCase() + ' choices');
+    status.className = 'option-search-status';
+    status.setAttribute('role', 'status');
+    search.setAttribute('aria-controls', matches.id);
     search.type = 'search';
     input.setAttribute('aria-label', input.getAttribute('aria-label') || 'Exact ' + campLabels[level].toLowerCase());
     search.autocomplete = 'off';
@@ -68,18 +95,24 @@ function mountCampPicker(fields, enabled, notify) {
     hint.className = 'option-search-status';
     hint.id = 'camp-format-' + level;
     input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'),hint.id].filter(Boolean).join(' '));
-    group.append(search, select, hint);
+    group.append(search, status, matches, select, hint);
     input.before(group);
-    controls[level] = {group,search,select,hint,required:input.required,manual:false};
+    controls[level] = {group,search,select,hint,matches,status,required:input.required,manual:false};
     search.addEventListener('input', () => fill(level, select.value));
-    search.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.isComposing) return;
-      event.preventDefault();
-      const options = Array.from(select.options).filter(option => option.value && option.value !== other);
-      if (options.length === 1) {
-        select.value = options[0].value;
-        select.dispatchEvent(new Event('change'));
-      } else select.focus();
+    group.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape' && !matches.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        search.value = '';
+        fill(level, select.value);
+        search.focus();
+      } else if (event.target === search && ['Enter', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        const first = matches.querySelector('button');
+        if (first) first.focus();
+        else select.focus();
+      }
     });
     select.addEventListener('change', () => {
       controls[level].manual = select.value === other;
