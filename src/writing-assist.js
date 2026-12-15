@@ -158,6 +158,8 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
   control.setAttribute('autocorrect', 'off');
   let composing = false;
   let dismissed = false;
+  let reviewedValue;
+  let grammarEdits = [];
 
   const hide = () => {
     panel.hidden = true;
@@ -169,11 +171,19 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
         control.selectionStart !== control.selectionEnd) return;
     const value = control.value;
     const suggestions = writingSuggestions(value, control.selectionStart, topic);
-    if (!suggestions.length) return;
+    if (value !== reviewedValue) {
+      reviewedValue = value;
+      grammarEdits = reviewWritingGrammar(value);
+    }
+    if (!suggestions.length && !grammarEdits.length) return;
     const title = document.createElement('small');
     title.textContent = value.trim() ? 'Writing suggestions' : 'Sentence starters';
-    panel.append(title);
-    for (const suggestion of suggestions) {
+    if (suggestions.length) panel.append(title);
+    const grammar = document.createElement('div');
+    grammar.className = 'writing-grammar';
+    grammar.setAttribute('role', 'group');
+    grammar.setAttribute('aria-label', 'English grammar review');
+    for (const suggestion of [...suggestions, ...grammarEdits]) {
       const {label, text, start, end} = suggestion;
       if (control.maxLength >= 0 && value.length - (end - start) + text.length > control.maxLength) continue;
       const choice = document.createElement('button');
@@ -190,9 +200,28 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
         control.dispatchEvent(new Event('input', {bubbles: true}));
         hide();
       });
-      panel.append(choice);
+      if (!suggestion.reasons) {
+        panel.append(choice);
+        continue;
+      }
+      const review = document.createElement('div');
+      review.className = 'writing-grammar-item';
+      const reason = document.createElement('small');
+      reason.textContent = suggestion.reasons.join(' ');
+      const original = document.createElement('p');
+      original.textContent = 'Original: ' + suggestion.original;
+      const preview = document.createElement('p');
+      preview.textContent = 'Suggested: ' + text;
+      review.append(reason, original, preview, choice);
+      grammar.append(review);
     }
-    panel.hidden = panel.childElementCount <= 1;
+    if (grammar.childElementCount) {
+      const heading = document.createElement('strong');
+      heading.textContent = 'English grammar review';
+      grammar.prepend(heading);
+      panel.append(grammar);
+    }
+    panel.hidden = !panel.querySelector('button');
   };
 
   control.addEventListener('focus', () => {
