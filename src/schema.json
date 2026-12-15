@@ -111,6 +111,13 @@
               "type": "text",
               "identityExtension": true,
               "inputMode": "numeric"
+            },
+            {
+              "id": "refugeeHolding",
+              "label": "Holding Number (Optional)",
+              "sheetLabel": "Holding Number",
+              "type": "text",
+              "identityExtension": true
             }
           ]
         },
@@ -336,7 +343,8 @@
         "fcn": "c6",
         "hostType": "hostIdType",
         "nid": "hostNid",
-        "birthRegistration": "hostBirthRegistration"
+        "birthRegistration": "hostBirthRegistration",
+        "holding": "refugeeHolding"
       }
     },
     {
@@ -470,6 +478,13 @@
               "type": "text",
               "identityExtension": true,
               "inputMode": "numeric"
+            },
+            {
+              "id": "refugeeHolding",
+              "label": "Holding Number (Optional)",
+              "sheetLabel": "Holding Number",
+              "type": "text",
+              "identityExtension": true
             }
           ]
         },
@@ -745,7 +760,8 @@
         "fcn": "c6",
         "hostType": "hostIdType",
         "nid": "hostNid",
-        "birthRegistration": "hostBirthRegistration"
+        "birthRegistration": "hostBirthRegistration",
+        "holding": "refugeeHolding"
       }
     },
     {
@@ -890,6 +906,13 @@
               "type": "text",
               "identityExtension": true,
               "inputMode": "numeric"
+            },
+            {
+              "id": "refugeeHolding",
+              "label": "Holding Number (Optional)",
+              "sheetLabel": "Holding Number",
+              "type": "text",
+              "identityExtension": true
             }
           ]
         },
@@ -937,7 +960,8 @@
         "fcn": "refugeeFcn",
         "hostType": "hostIdType",
         "nid": "hostNid",
-        "birthRegistration": "hostBirthRegistration"
+        "birthRegistration": "hostBirthRegistration",
+        "holding": "refugeeHolding"
       }
     },
     {
@@ -1082,6 +1106,13 @@
               "type": "text",
               "identityExtension": true,
               "inputMode": "numeric"
+            },
+            {
+              "id": "refugeeHolding",
+              "label": "Holding Number (Optional)",
+              "sheetLabel": "Holding Number",
+              "type": "text",
+              "identityExtension": true
             }
           ]
         },
@@ -1146,7 +1177,8 @@
         "fcn": "refugeeFcn",
         "hostType": "hostIdType",
         "nid": "hostNid",
-        "birthRegistration": "hostBirthRegistration"
+        "birthRegistration": "hostBirthRegistration",
+        "holding": "refugeeHolding"
       }
     },
     {
@@ -1280,6 +1312,13 @@
               "type": "text",
               "identityExtension": true,
               "inputMode": "numeric"
+            },
+            {
+              "id": "refugeeHolding",
+              "label": "Holding Number (Optional)",
+              "sheetLabel": "Holding Number",
+              "type": "text",
+              "identityExtension": true
             }
           ]
         },
@@ -1336,7 +1375,8 @@
         "fcn": "c6",
         "hostType": "hostIdType",
         "nid": "hostNid",
-        "birthRegistration": "hostBirthRegistration"
+        "birthRegistration": "hostBirthRegistration",
+        "holding": "refugeeHolding"
       }
     },
     {
@@ -1491,6 +1531,13 @@
               "type": "text",
               "identityExtension": true,
               "inputMode": "numeric"
+            },
+            {
+              "id": "refugeeHolding",
+              "label": "Holding Number (Optional)",
+              "sheetLabel": "Holding Number",
+              "type": "text",
+              "identityExtension": true
             }
           ]
         },
@@ -1619,7 +1666,8 @@
         "fcn": "c6",
         "hostType": "hostIdType",
         "nid": "hostNid",
-        "birthRegistration": "hostBirthRegistration"
+        "birthRegistration": "hostBirthRegistration",
+        "holding": "refugeeHolding"
       }
     },
     {
@@ -1778,6 +1826,13 @@
               "type": "text",
               "identityExtension": true,
               "inputMode": "numeric"
+            },
+            {
+              "id": "refugeeHolding",
+              "label": "Holding Number (Optional)",
+              "sheetLabel": "Holding Number",
+              "type": "text",
+              "identityExtension": true
             }
           ]
         },
@@ -1971,7 +2026,8 @@
         "fcn": "c6",
         "hostType": "hostIdType",
         "nid": "hostNid",
-        "birthRegistration": "hostBirthRegistration"
+        "birthRegistration": "hostBirthRegistration",
+        "holding": "refugeeHolding"
       }
     }
   ],

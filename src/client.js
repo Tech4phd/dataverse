@@ -5,6 +5,7 @@ let campHierarchyReady = appsScriptFrame;
 let separatedLocationsReady = appsScriptFrame;
 let refugeeUpazilaReady = appsScriptFrame;
 let communityIdentifiersReady = appsScriptFrame;
+let holdingNumberReady = appsScriptFrame;
 let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
 let backendVersion = appsScriptFrame ? 3 : 0;
@@ -508,8 +509,9 @@ async function renderRegister(register, restore = true, edit = null) {
   }
   syncClinicalIdentity = () => {};
   for (const field of fieldsFor(register).filter(field => field.identityExtension)) {
-    byId(field.id).disabled = !communityIdentifiersReady;
-    byId(field.id).closest('.field').hidden = !communityIdentifiersReady;
+    const available = communityIdentifiersReady && (field.id !== register.clinicalIdentity.holding || holdingNumberReady);
+    byId(field.id).disabled = !available;
+    byId(field.id).closest('.field').hidden = !available;
   }
   if (communityIdentifiersReady && register.clinicalIdentity) {
     syncClinicalIdentity = mountClinicalIdentity(register.clinicalIdentity, byId(register.clinicalLocation.community));
@@ -547,8 +549,9 @@ async function renderRegister(register, restore = true, edit = null) {
 }
 
 function mountClinicalIdentity(identity, community) {
-  const inputs = Object.fromEntries(Object.entries(identity).map(([key, id]) => [key, byId(id)]));
-  const {progress, fcn, hostType, nid, birthRegistration} = inputs;
+  const inputs = Object.fromEntries(Object.entries(identity).filter(([key]) => key !== 'holding' || holdingNumberReady)
+    .map(([key, id]) => [key, byId(id)]));
+  const {progress, fcn, holding, hostType, nid, birthRegistration} = inputs;
   const section = node('section', '', 'clinical-location wide');
   const heading = node('h3', 'Patient identification', 'clinical-location-heading');
   const fields = node('div', '', 'fields');
@@ -558,6 +561,15 @@ function mountClinicalIdentity(identity, community) {
   for (const input of Object.values(inputs)) fields.append(input.closest('.field'));
   for (const [control, name] of [[progress, 'ProGres ID'], [fcn, 'FCN']]) {
     control.closest('.field').querySelector('label').lastChild.textContent = ' ' + name;
+  }
+
+  if (holding) {
+    const field = holding.closest('.field');
+    fcn.closest('.field').after(field);
+    const hint = node('small', 'Enter the holding number only if FCN is unavailable.', 'option-search-status');
+    hint.id = 'holding-number-hint';
+    holding.setAttribute('aria-describedby', holding.getAttribute('aria-describedby') + ' ' + hint.id);
+    field.append(hint);
   }
 
   let lastCommunity = community.value;
@@ -573,7 +585,7 @@ function mountClinicalIdentity(identity, community) {
   return () => {
     lastCommunity = community.value;
     const refugee = lastCommunity === 'RC', host = lastCommunity === 'HC';
-    const visible = refugee ? [progress, fcn] : host
+    const visible = refugee ? [progress, fcn, ...(holding && !fcn.value.trim() ? [holding] : [])] : host
       ? [hostType, ...(hostType.value === 'NID' ? [nid] : hostType.value === 'Birth registration' ? [birthRegistration] : [])] : [];
     for (const input of Object.values(inputs)) {
       input.disabled = !visible.includes(input);
@@ -960,6 +972,7 @@ if (!signInReady) {
     separatedLocationsReady = status.separatedClinicalLocations === true;
     refugeeUpazilaReady = status.refugeeUpazila === true;
     communityIdentifiersReady = status.communityIdentifiers === true;
+    holdingNumberReady = status.separateHoldingNumber === true;
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;
