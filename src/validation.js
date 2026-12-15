@@ -67,6 +67,12 @@ function checkRecord(register, input, today) {
   const community = location && input[location.community];
   const inactiveLocations = community === 'RC' ? Object.values(location.host).filter(id => !Object.values(location.refugee).includes(id)) :
     community === 'HC' ? Object.values(location.refugee).filter(id => !Object.values(location.host).includes(id)) : [];
+  if (community === 'RC' && location.refugee.upazila && input[location.refugee.upazila] && typeof CAMP_UPAZILAS !== 'undefined') {
+    const key = String(input[location.refugee.camp] || '').toLowerCase().replace(/[\s_-]+/g, '');
+    const known = Object.keys(CAMP_UPAZILAS).find(upazila => CAMP_UPAZILAS[upazila].some(camp =>
+      camp.toLowerCase().replace(/[\s_-]+/g, '') === key));
+    if (known && known !== input[location.refugee.upazila]) errors[location.refugee.camp] = 'Choose a camp in the selected upazila.';
+  }
   for (const field of fieldsFor(register)) {
     if (['calculated', 'serial'].includes(field.type) || inactiveLocations.includes(field.id)) continue;
     if (field.when && input[field.when] !== conditionalValue(field)) continue;

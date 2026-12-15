@@ -83,6 +83,13 @@
               "id": "c11",
               "label": "Houshold Number/ Union",
               "type": "text"
+            },
+            {
+              "id": "refugeeUpazila",
+              "label": "Refugee Upazila",
+              "type": "select",
+              "options": "refugeeUpazilas",
+              "locationExtension": true
             }
           ]
         },
@@ -289,6 +296,7 @@
       "clinicalLocation": {
         "community": "c9",
         "refugee": {
+          "upazila": "refugeeUpazila",
           "camp": "c12",
           "block": "campBlock",
           "subblock": "campSubBlock",
@@ -405,6 +413,13 @@
               "id": "hostWard",
               "label": "Ward",
               "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "refugeeUpazila",
+              "label": "Refugee Upazila",
+              "type": "select",
+              "options": "refugeeUpazilas",
               "locationExtension": true
             }
           ]
@@ -663,6 +678,7 @@
       "clinicalLocation": {
         "community": "c9",
         "refugee": {
+          "upazila": "refugeeUpazila",
           "camp": "c12",
           "block": "campBlock",
           "subblock": "c10",
@@ -778,6 +794,13 @@
               "label": "Ward",
               "type": "text",
               "locationExtension": true
+            },
+            {
+              "id": "refugeeUpazila",
+              "label": "Refugee Upazila",
+              "type": "select",
+              "options": "refugeeUpazilas",
+              "locationExtension": true
             }
           ]
         },
@@ -807,6 +830,7 @@
       "clinicalLocation": {
         "community": "addressCommunity",
         "refugee": {
+          "upazila": "refugeeUpazila",
           "camp": "c11",
           "block": "campBlock",
           "subblock": "c9",
@@ -922,6 +946,13 @@
               "label": "Ward",
               "type": "text",
               "locationExtension": true
+            },
+            {
+              "id": "refugeeUpazila",
+              "label": "Refugee Upazila",
+              "type": "select",
+              "options": "refugeeUpazilas",
+              "locationExtension": true
             }
           ]
         },
@@ -968,6 +999,7 @@
       "clinicalLocation": {
         "community": "addressCommunity",
         "refugee": {
+          "upazila": "refugeeUpazila",
           "camp": "c11",
           "block": "campBlock",
           "subblock": "c9",
@@ -1084,6 +1116,13 @@
               "label": "Ward",
               "type": "text",
               "locationExtension": true
+            },
+            {
+              "id": "refugeeUpazila",
+              "label": "Refugee Upazila",
+              "type": "select",
+              "options": "refugeeUpazilas",
+              "locationExtension": true
             }
           ]
         },
@@ -1122,6 +1161,7 @@
       "clinicalLocation": {
         "community": "c9",
         "refugee": {
+          "upazila": "refugeeUpazila",
           "camp": "c12",
           "block": "campBlock",
           "subblock": "c10",
@@ -1259,6 +1299,13 @@
               "label": "Village",
               "type": "text",
               "locationExtension": true
+            },
+            {
+              "id": "refugeeUpazila",
+              "label": "Refugee Upazila",
+              "type": "select",
+              "options": "refugeeUpazilas",
+              "locationExtension": true
             }
           ]
         },
@@ -1369,6 +1416,7 @@
       "clinicalLocation": {
         "community": "addressCommunity",
         "refugee": {
+          "upazila": "refugeeUpazila",
           "camp": "addressCamp",
           "block": "addressBlock",
           "subblock": "addressSubBlock"
@@ -1509,6 +1557,13 @@
               "id": "hostVillage",
               "label": "Village",
               "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "refugeeUpazila",
+              "label": "Refugee Upazila",
+              "type": "select",
+              "options": "refugeeUpazilas",
               "locationExtension": true
             }
           ]
@@ -1685,6 +1740,7 @@
       "clinicalLocation": {
         "community": "c9",
         "refugee": {
+          "upazila": "refugeeUpazila",
           "camp": "c11",
           "block": "campBlock",
           "subblock": "campSubBlock"
@@ -2434,6 +2490,16 @@
       {
         "value": "Completed",
         "label": "Completed"
+      }
+    ],
+    "refugeeUpazilas": [
+      {
+        "label": "Teknaf",
+        "value": "Teknaf"
+      },
+      {
+        "label": "Ukhiya",
+        "value": "Ukhiya"
       }
     ]
   }

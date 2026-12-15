@@ -10,7 +10,9 @@ if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\
 }
 const photoApi = read('src/photo-api.js');
 const medications = 'const medicationNames = ' + JSON.stringify(JSON.parse(read('src/medications.json'))).replaceAll('<', '\\u003c') + ';';
-const camps = 'const campLocations = ' + JSON.stringify(JSON.parse(read('src/camp-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
+const campUpazilas = read('photo-apps-script/Server.gs').match(/^const CAMP_UPAZILAS = .+;$/m)?.[0];
+if (!campUpazilas) throw new Error('The Map Studio camp-to-upazila list is missing.');
+const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JSON.parse(read('src/camp-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
 const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
@@ -29,7 +31,7 @@ const pageSource = 'const dataverseHtml = [\n' +
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, validation, read('src/Auth.gs'), pageSource, read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
 
 // The staff contact form uses a separate Apps Script project and spreadsheet.
 write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'),

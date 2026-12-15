@@ -6,6 +6,7 @@ const PHOTO_LOCATION_COLUMN = 'locationName';
 const PEOPLE_COLUMNS = ['id', 'participant', 'age'];
 const CONSENT_COLUMNS = ['contributorType', 'consentDate', 'consentPhone', 'consentEmail', 'consentAddress', 'preferredName'];
 const FILE_COLUMNS = ['id', 'kind', 'name', 'fileId', 'bytes'];
+const CAMP_UPAZILAS = {"Ukhiya": ["Camp 10", "Camp 11", "Camp 12", "Camp 13", "Camp 14", "Camp 15", "Camp 16", "Camp 17", "Camp 18", "Camp 19", "Camp 1E", "Camp 1W", "Camp 20", "Camp 20 Extension", "Camp 2E", "Camp 2W", "Camp 3", "Camp 4", "Camp 4 Extension", "Camp 5", "Camp 6", "Camp 7", "Camp 8E", "Camp 8W", "Camp 9", "Kutupalong RC"], "Teknaf": ["Camp 21", "Camp 22", "Camp 24", "Camp 25", "Camp 26", "Camp 27", "Nayapara RC"]};
 const UPAZILAS = ['Teknaf', 'Ukhiya'];
 const PERMISSIONS = ['Internal only', 'Donor sharing', 'Public sharing'];
 const STATUSES = ['Pending review', 'Needs correction', 'Approved'];
@@ -199,7 +200,7 @@ function extendPhotoTable_(table, extras) {
 }
 
 function photoLocationCapabilities() {
-  return { customLocations: true, campHierarchy: true, participantConsentDetails: true };
+  return { customLocations: true, campHierarchy: true, participantConsentDetails: true, refugeeUpazila: true };
 }
 
 function participantConsent_(person) {
@@ -315,6 +316,13 @@ function photoMetadata_(input) {
   data.community = photoChoice_(input, 'community', ['Refugee', 'Host', 'Facility', 'Other']);
   if (data.community === 'Refugee') {
     data.camp = photoText_(input, 'camp', 120);
+    const canonicalCamp = data.camp.toLowerCase().replace(/[\s_-]+/g, '');
+    const knownUpazila = UPAZILAS.find(upazila => CAMP_UPAZILAS[upazila].some(camp =>
+      camp.toLowerCase().replace(/[\s_-]+/g, '') === canonicalCamp));
+    if (Object.prototype.hasOwnProperty.call(input, 'refugeeUpazila')) {
+      data.upazila = photoChoice_(input, 'refugeeUpazila', UPAZILAS);
+      if (knownUpazila && data.upazila !== knownUpazila) throw new Error('Choose a camp in the selected upazila.');
+    } else if (knownUpazila) data.upazila = knownUpazila;
     data.block = photoText_(input, 'block', 120);
     data.subBlock = photoText_(input, 'subBlock', 120);
   } else if (data.community === 'Host') {

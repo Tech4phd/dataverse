@@ -7,9 +7,12 @@ const campFormats = {
   subblock:'Format: C21_A01 (camp code, underscore, block label and sub-block number). Preserve official punctuation, for example C20X-D01.'
 };
 const campKey = value => value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+const campUpazilaFor = value => Object.keys(CAMP_UPAZILAS).find(area =>
+  CAMP_UPAZILAS[area].some(camp => campKey(camp) === campKey(value))) || '';
 
 function mountCampPicker(fields, enabled, notify) {
   const controls = {};
+  const upazila = fields.upazila;
   const inputs = Object.fromEntries(campLevels.map(level => [level, fields[level]]));
   if (campLevels.some(level => !inputs[level])) return () => {};
   const create = tag => document.createElement(tag);
@@ -17,7 +20,11 @@ function mountCampPicker(fields, enabled, notify) {
   let snapshot = '';
 
   function choices(level) {
-    if (level === 'camp') return campLocations.map(([name]) => name);
+    if (level === 'camp') return upazila ? (CAMP_UPAZILAS[upazila.value] || []) : campLocations.map(([name]) => name);
+    if (upazila) {
+      const known = campUpazilaFor(inputs.camp.value);
+      if (!upazila.value || (known && known !== upazila.value)) return [];
+    }
     const blocks = campLocations.find(([name]) => campKey(name) === campKey(inputs.camp.value))?.[1] || [];
     return level === 'block' ? blocks.map(([name]) => name) :
       blocks.find(([name]) => campKey(name) === campKey(inputs.block.value))?.[1] || [];
@@ -55,23 +62,25 @@ function mountCampPicker(fields, enabled, notify) {
 
   function sync(force = false) {
     const active = enabled();
-    const state = JSON.stringify([active, ...campLevels.map(level => inputs[level].value)]);
+    if (active && upazila && !upazila.value) upazila.value = campUpazilaFor(inputs.camp.value);
+    const state = JSON.stringify([active, upazila?.value, ...campLevels.map(level => inputs[level].value)]);
     if (!force && snapshot === state) return;
     snapshot = state;
     for (const [index, level] of campLevels.entries()) {
       const input = inputs[level], ui = controls[level];
       ui.group.hidden = !active;
       if (!active) { ui.manual = false; ui.search.value = ''; }
-      const ready = index === 0 || Boolean(inputs[campLevels[index - 1]].value.trim());
+      const ready = (!upazila || Boolean(upazila.value)) &&
+        (index === 0 || Boolean(inputs[campLevels[index - 1]].value.trim()));
       const known = choices(level).find(item => campKey(item) === campKey(input.value));
       const selection = ui.manual ? other : known || (input.value ? other : '');
       fill(level, selection);
       ui.select.disabled = !active || !ready;
       ui.search.disabled = !active || !ready;
-      input.hidden = active && selection !== other;
-      input.required = ui.required && (!active || selection === other);
+      input.hidden = active && (selection !== other || !ready);
+      input.required = ui.required && (!active || (ready && selection === other));
       ui.select.required = ui.required && active && ready;
-      ui.hint.hidden = !active || selection !== other;
+      ui.hint.hidden = !active || !ready || selection !== other;
     }
   }
 
@@ -139,6 +148,14 @@ function mountCampPicker(fields, enabled, notify) {
       sync(true);
     });
   }
+  if (upazila) upazila.addEventListener('input', () => {
+    for (const level of campLevels) {
+      inputs[level].value = '';
+      controls[level].search.value = '';
+      controls[level].manual = false;
+    }
+    sync(true);
+  });
   sync();
   return sync;
 }

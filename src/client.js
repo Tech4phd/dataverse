@@ -3,6 +3,7 @@ const appsScriptFrame = Boolean(window.google?.script?.run);
 let signInReady = appsScriptFrame;
 let campHierarchyReady = appsScriptFrame;
 let separatedLocationsReady = appsScriptFrame;
+let refugeeUpazilaReady = appsScriptFrame;
 let syncClinicalCamp = () => {};
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
@@ -465,8 +466,9 @@ async function renderRegister(register, restore = true, edit = null) {
   const locationFields = fieldsFor(register).filter(field => field.campLocation);
   syncClinicalCamp = () => {};
   for (const field of fieldsFor(register).filter(field => field.locationExtension)) {
-    byId(field.id).disabled = !separatedLocationsReady;
-    byId(field.id).closest('.field').hidden = !separatedLocationsReady;
+    const available = separatedLocationsReady && (field.id !== 'refugeeUpazila' || refugeeUpazilaReady);
+    byId(field.id).disabled = !available;
+    byId(field.id).closest('.field').hidden = !available;
   }
   if (register.clinicalLocation && separatedLocationsReady) {
     syncClinicalCamp = mountClinicalLocation(register.clinicalLocation);
@@ -530,7 +532,8 @@ function mountClinicalLocation(location) {
     if (option.value === 'RC') option.text = 'Refugee (Rohingya) community';
     if (option.value === 'HC') option.text = 'Host community';
   }
-  const refugee = location.refugee, host = location.host;
+  const refugee = {...location.refugee}, host = location.host;
+  if (!refugeeUpazilaReady) delete refugee.upazila;
   const addressIds = [...new Set([...Object.values(refugee), ...Object.values(host)])];
   const addressControls = addressIds.map(byId);
   const wrappers = Object.fromEntries(addressIds.map(id => [id, byId(id).closest('.field')]));
@@ -542,11 +545,11 @@ function mountClinicalLocation(location) {
   inactive.hidden = true;
   group.append(heading, grid, inactive);
   community.closest('.field').after(group);
-  const rcLabels = {camp:'Camp',block:'Block',subblock:'Sub-block',household:'Household number'};
+  const rcLabels = {upazila:'Upazila',camp:'Camp',block:'Block',subblock:'Sub-block',household:'Household number'};
   const hcLabels = {upazila:'Upazila',union:'Union',ward:'Ward',village:'Village'};
   const notify = input => input.dispatchEvent(new Event('input', {bubbles:true}));
   const syncCamp = mountCampPicker(Object.fromEntries(
-    ['camp','block','subblock'].map(level => [level, byId(refugee[level])])
+    ['upazila','camp','block','subblock'].filter(level => refugee[level]).map(level => [level, byId(refugee[level])])
   ), () => community.value === 'RC', notify);
 
   const upazila = byId(host.upazila);
@@ -885,6 +888,7 @@ if (!signInReady) {
     backendVersion = status.version;
     campHierarchyReady = status.campHierarchy === true;
     separatedLocationsReady = status.separatedClinicalLocations === true;
+    refugeeUpazilaReady = status.refugeeUpazila === true;
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;

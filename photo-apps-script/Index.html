@@ -388,7 +388,7 @@ function clearLocationSuggestions() {
 }
 
 let syncPhotoCamp = () => {};
-function enablePhotoCamp() {
+function enablePhotoCamp(needsUpazila) {
   if (typeof mountCampPicker !== 'function') return;
   const savedCamp = upload.elements.camp;
   const camp = document.createElement('input');
@@ -399,9 +399,21 @@ function enablePhotoCamp() {
   savedCamp.replaceWith(camp);
   const block = upload.elements.block, subblock = upload.elements.subBlock;
   block.maxLength = subblock.maxLength = 120;
-  const sync = mountCampPicker({camp,block,subblock}, () => upload.elements.community.value === 'Refugee', () => {});
+  let upazila;
+  if (needsUpazila) {
+    const label = document.createElement('label');
+    label.textContent = 'Upazila';
+    upazila = document.createElement('select');
+    upazila.name = 'refugeeUpazila';
+    upazila.required = true;
+    upazila.add(new Option('Select upazila', ''));
+    for (const name of Object.keys(CAMP_UPAZILAS).sort()) upazila.add(new Option(name, name));
+    label.append(upazila);
+    byId('refugee').prepend(label);
+  }
+  const sync = mountCampPicker({camp,block,subblock,upazila}, () => upload.elements.community.value === 'Refugee', () => {});
   syncPhotoCamp = () => {
-    for (const field of [camp,block,subblock]) field.disabled = upload.elements.community.value !== 'Refugee';
+    for (const field of [camp,block,subblock,upazila].filter(Boolean)) field.disabled = upload.elements.community.value !== 'Refugee';
     sync(true);
   };
   const filter = filters.elements.location;
@@ -752,7 +764,7 @@ if (session) {
     participantConsentEnabled = capabilities?.participantConsentDetails === true;
     if (participantConsentEnabled) for (const section of people.querySelectorAll('.person-consent')) section.hidden = false;
     if (!capabilities?.customLocations) return;
-    if (capabilities.campHierarchy) enablePhotoCamp();
+    if (capabilities.campHierarchy) enablePhotoCamp(capabilities.refugeeUpazila === true);
     for (const option of document.querySelectorAll('[data-custom-location]')) {
       option.hidden = false;
       option.disabled = false;
