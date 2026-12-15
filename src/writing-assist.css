@@ -30,3 +30,34 @@
 .writing-grammar-item + .writing-grammar-item { border-top: 1px solid var(--line); }
 .writing-grammar-item p { margin: .25rem 0; white-space: pre-wrap; }
 .writing-grammar-item small { color: var(--mint); }
+.writing-spelling-frame { position: relative; width: 100%; min-width: 0; }
+.writing-spelling-frame textarea { display: block; }
+.writing-spelling-overlay {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+}
+.writing-spelling-overlay mark {
+  color: transparent;
+  background: transparent;
+  text-decoration: underline wavy #ff717b;
+  text-decoration-skip-ink: none;
+  text-underline-offset: .13em;
+}
+.writing-spelling-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+  margin-block-start: .4rem;
+}
+.writing-spelling-word {
+  color: #ff9ba2;
+  text-decoration: underline wavy;
+  overflow-wrap: anywhere;
+}
+.writing-spelling-row small { flex-basis: auto; }

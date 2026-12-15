@@ -41,11 +41,13 @@ function loadEnglishDictionary() {
         const [frequent, alphabetical] = data.trim().split(/\r?\n\r?\n/);
         if (!alphabetical) throw new Error('English dictionary has an invalid format');
         const byFirstLetter = new Map();
+        const rank = new Map();
         for (const word of frequent.split(/\r?\n/)) {
+          rank.set(word, rank.size);
           if (!byFirstLetter.has(word[0])) byFirstLetter.set(word[0], []);
           byFirstLetter.get(word[0]).push(word);
         }
-        englishDictionary = {byFirstLetter, alphabetical: alphabetical.split(/\r?\n/)};
+        englishDictionary = {rank, byFirstLetter, alphabetical: alphabetical.split(/\r?\n/)};
         return true;
       })
       .catch(() => {
@@ -154,28 +156,32 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
   anchor.insertAdjacentElement(position, panel);
 
   // Spellcheck runs through this local assistant, including on browsers with enhanced online spellcheck.
+  const markSpelling = makeSpellingOverlay(control);
   control.spellcheck = false;
   control.setAttribute('autocorrect', 'off');
   let composing = false;
   let dismissed = false;
   let reviewedValue;
   let grammarEdits = [];
+  let spellingTimer;
 
   const hide = () => {
     panel.hidden = true;
     panel.replaceChildren();
   };
-  const refresh = () => {
+  const refresh = (includeActiveWord = false) => {
+    if (document.activeElement !== control) return;
     hide();
-    if (composing || control.disabled || control.readOnly || document.activeElement !== control ||
-        control.selectionStart !== control.selectionEnd) return;
+    if (composing || control.disabled || control.readOnly || control.selectionStart !== control.selectionEnd) return;
     const value = control.value;
     const suggestions = writingSuggestions(value, control.selectionStart, topic);
     if (value !== reviewedValue) {
       reviewedValue = value;
       grammarEdits = reviewWritingGrammar(value);
     }
-    if (!suggestions.length && !grammarEdits.length) return;
+    const spellingIssues = reviewWritingSpelling(value, includeActiveWord ? -1 : control.selectionStart);
+    markSpelling(value, spellingIssues);
+    if (!suggestions.length && !grammarEdits.length && !spellingIssues.length) return;
     const title = document.createElement('small');
     title.textContent = value.trim() ? 'Writing suggestions' : 'Sentence starters';
     if (suggestions.length) panel.append(title);
@@ -183,9 +189,8 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
     grammar.className = 'writing-grammar';
     grammar.setAttribute('role', 'group');
     grammar.setAttribute('aria-label', 'English grammar review');
-    for (const suggestion of [...suggestions, ...grammarEdits]) {
-      const {label, text, start, end} = suggestion;
-      if (control.maxLength >= 0 && value.length - (end - start) + text.length > control.maxLength) continue;
+    const makeChoice = ({label, text, start, end}, keepOpen = false) => {
+      if (control.maxLength >= 0 && value.length - (end - start) + text.length > control.maxLength) return null;
       const choice = document.createElement('button');
       choice.type = 'button';
       choice.textContent = label;
@@ -198,8 +203,44 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
         control.setRangeText(text, start, end, 'end');
         control.focus();
         control.dispatchEvent(new Event('input', {bubbles: true}));
-        hide();
+        if (keepOpen) refresh(true);
+        else hide();
       });
+      return choice;
+    };
+    const spelling = document.createElement('div');
+    if (spellingIssues.length) {
+      spelling.className = 'writing-grammar writing-spelling';
+      spelling.setAttribute('role', 'group');
+      spelling.setAttribute('aria-label', 'Spelling review');
+      const heading = document.createElement('strong');
+      heading.textContent = 'Spelling review';
+      spelling.append(heading);
+      for (const issue of spellingIssues) {
+        const row = document.createElement('div');
+        row.className = 'writing-spelling-row';
+        const original = document.createElement('span');
+        original.textContent = issue.original;
+        original.className = 'writing-spelling-word';
+        row.append(original);
+        for (const text of issue.corrections) {
+          const choice = makeChoice({...issue, text, label: text}, true);
+          if (!choice) continue;
+          choice.setAttribute('aria-label', 'Replace ' + issue.original + ' with ' + text);
+          row.append(choice);
+        }
+        if (row.childElementCount === 1) {
+          const note = document.createElement('small');
+          note.textContent = 'No close match';
+          row.append(note);
+        }
+        spelling.append(row);
+      }
+    }
+    for (const suggestion of [...suggestions, ...grammarEdits]) {
+      const choice = makeChoice(suggestion);
+      if (!choice) continue;
+      const {text} = suggestion;
       if (!suggestion.reasons) {
         panel.append(choice);
         continue;
@@ -221,7 +262,8 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
       grammar.prepend(heading);
       panel.append(grammar);
     }
-    panel.hidden = !panel.querySelector('button');
+    if (spellingIssues.length) panel.append(spelling);
+    panel.hidden = !spellingIssues.length && !panel.querySelector('button');
   };
 
   control.addEventListener('focus', () => {
@@ -235,13 +277,18 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
       if (event !== 'keyup' || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
         dismissed = false;
         refresh();
+        clearTimeout(spellingTimer);
+        spellingTimer = setTimeout(() => { if (!dismissed) refresh(true); }, 500);
       }
     });
   }
-  control.addEventListener('compositionstart', () => { composing = true; hide(); });
-  control.addEventListener('compositionend', () => { composing = false; refresh(); });
+  control.addEventListener('compositionstart', () => { composing = true; hide(); markSpelling('', []); });
+  control.addEventListener('compositionend', () => { composing = false; refresh(true); });
   control.addEventListener('blur', event => {
-    if (!panel.contains(event.relatedTarget)) hide();
+    if (!panel.contains(event.relatedTarget)) {
+      hide();
+      markSpelling(control.value, reviewWritingSpelling(control.value));
+    }
   });
   panel.addEventListener('focusout', event => {
     if (event.relatedTarget !== control && !panel.contains(event.relatedTarget)) hide();
@@ -256,5 +303,5 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
   };
   control.addEventListener('keydown', dismiss);
   panel.addEventListener('keydown', dismiss);
-  control.form?.addEventListener('reset', hide);
+  control.form?.addEventListener('reset', () => { hide(); markSpelling('', []); });
 }

@@ -211,8 +211,8 @@ summary { cursor:pointer; font-weight:750 }
         <label>Capture date<input name="captured" type="date" required></label>
         <label>Sharing permission<select name="permission" required><option value="">Select permission</option><option>Internal only</option><option>Donor sharing</option><option>Public sharing</option></select></label>
       </div>
-      <label>Caption<textarea name="caption" required rows="2" maxlength="300"></textarea></label>
-      <label>Background story<textarea name="story" required rows="4" maxlength="4000"></textarea></label>
+      <label><span id="photo-caption-label">Caption</span><textarea aria-labelledby="photo-caption-label" name="caption" required rows="2" maxlength="300"></textarea></label>
+      <label><span id="photo-story-label">Background story</span><textarea aria-labelledby="photo-story-label" name="story" required rows="4" maxlength="4000"></textarea></label>
     </fieldset>
     <fieldset><legend>Participants</legend><div id="participants"></div><button type="button" id="add-person">+ Add another participant</button></fieldset>
     <template id="person-template"><div class="grid person"><label>Participant full name<input name="participant" required maxlength="120"></label>
