@@ -194,7 +194,7 @@ summary { cursor:pointer; font-weight:750 }
       </div>
       <div id="host" class="grid" hidden>
         <label>Upazila<select name="upazila" required disabled><option value="">Select upazila</option><option>Teknaf</option><option>Ukhiya</option></select></label>
-        <label>Union<input name="union" required disabled maxlength="100"></label><label>Ward<input name="ward" required disabled maxlength="100"></label><label>Village<input name="village" required disabled maxlength="100"></label>
+        <label>Union / Municipality<input name="union" required disabled maxlength="100"></label><label>Ward<input name="ward" required disabled maxlength="100"></label><label>Village / Para<input name="village" required disabled maxlength="100"></label>
       </div>
       <div id="custom-location" class="grid" hidden>
         <label><span id="location-name-label">Location name</span>
@@ -388,6 +388,9 @@ function clearLocationSuggestions() {
 }
 
 let syncPhotoCamp = () => {};
+const syncPhotoHost = typeof mountHostLocationPicker === 'function' ? mountHostLocationPicker({
+  upazila: upload.elements.upazila, union: upload.elements.union, ward: upload.elements.ward, village: upload.elements.village
+}, () => upload.elements.community.value === 'Host', () => {}) : () => {};
 function enablePhotoCamp(needsUpazila) {
   if (typeof mountCampPicker !== 'function') return;
   const savedCamp = upload.elements.camp;
@@ -436,6 +439,7 @@ function syncLocation() {
   locationName.disabled = !custom;
   byId('location-name-label').textContent = community === 'Facility' ? 'Facility name' : 'Other location';
   syncPhotoCamp();
+  syncPhotoHost(true);
   clearLocationSuggestions();
 }
 upload.elements.community.addEventListener('change', () => {

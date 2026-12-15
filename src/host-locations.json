@@ -1,0 +1,2248 @@
+{
+  "Teknaf": [
+    [
+      "Baharchhara",
+      [
+        "বাহারছড়া",
+        "Baharchara"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Achar Bonia Para",
+              "আচার বনিয়া পাড়া"
+            ],
+            [
+              "Bajar Para",
+              "বাজার পাড়া"
+            ],
+            [
+              "Hatkhula Para",
+              "হাটখোলা পাড়া"
+            ],
+            [
+              "Horachi Para",
+              "হরাচি পাড়া"
+            ],
+            [
+              "Kãta chhorar Mukh",
+              "কাঁটা ছড়ার মুখ"
+            ],
+            [
+              "Mora Para",
+              "মোরা পাড়া"
+            ],
+            [
+              "Poshchim Nayapara",
+              "পশ্চিম নয়া পাড়া"
+            ],
+            [
+              "Purbo Noyapara",
+              "পূর্ব নয়া পাড়া"
+            ],
+            [
+              "Shamlapur Poshchim Para",
+              "শামলাপুর পশ্চিম পাড়া"
+            ],
+            [
+              "ghona Para",
+              "ঘোনা পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Poshchim Jum Para",
+              "পশ্চিম জুম পাড়া"
+            ],
+            [
+              "Purbo Jum Para",
+              "পূর্ব জুম পাড়া"
+            ],
+            [
+              "Uttor Puran Para",
+              "উত্তর পুরান পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Deil Para",
+              "ডেইল পাড়া"
+            ],
+            [
+              "Dokkhin Bajar Para",
+              "দক্ষিণ বাজার পাড়া"
+            ],
+            [
+              "Majher Para",
+              "মাঝের পাড়া"
+            ],
+            [
+              "Poshchim Bajar Para",
+              "পশ্চিম বাজার পাড়া"
+            ],
+            [
+              "Purbo Bajar Para",
+              "পূর্ব বাজার পাড়া"
+            ],
+            [
+              "Uttor Poshchim Para",
+              "উত্তর-পশ্চিম পাড়া"
+            ],
+            [
+              "Uttor-Purbo Para",
+              "উত্তর-পূর্ব পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Chakma Para",
+              "চাকমা পাড়া"
+            ],
+            [
+              "Chokidar Para",
+              "চকিদার পাড়া"
+            ],
+            [
+              "Jum Para",
+              "জুম পারা"
+            ],
+            [
+              "Notun Para",
+              "নতুন পাড়া"
+            ],
+            [
+              "Poshchim Para",
+              "পশ্চিম পাড়া"
+            ],
+            [
+              "Sordarpara / Deilpara",
+              "সর্দারপাড়া/ ডেইলপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Bainna Para / Kader Para",
+              "বাইন্না পারা/ কাদের পাড়া"
+            ],
+            [
+              "Chakma Para",
+              "চাকমা পাড়া"
+            ],
+            [
+              "Holobonia",
+              "হলবনিয়া"
+            ],
+            [
+              "Mat Para",
+              "মাঠ পাড়া"
+            ],
+            [
+              "Miyar Para",
+              "মিয়ার পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Guchchho Gram",
+              "গুচ্ছ গ্রাম"
+            ],
+            [
+              "Jahaj Purbo Para / Deilor Mukh Para",
+              "জাহাজ পূর্ব পাড়া/ ডেইলের মুখ পাড়া"
+            ],
+            [
+              "Jahajpura Mat Para",
+              "জাহাজপুরা মাঠ পাড়া"
+            ],
+            [
+              "Jahajpura Poshchim Para",
+              "জাহাজপুরা পশ্চিম পাড়া"
+            ],
+            [
+              "Jum Para",
+              "জুম  পাড়া"
+            ],
+            [
+              "Mistri Para",
+              "মিস্ত্রি পাড়া"
+            ],
+            [
+              "Puran Bajar Para",
+              "পুরান বাজার পাড়া"
+            ],
+            [
+              "Uttor Del Para",
+              "উত্তর ডেইল পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Deil Para",
+              "ডেইল পাড়া"
+            ],
+            [
+              "Dokkhin Hajom Para",
+              "দক্ষিণ হাজম পাড়া"
+            ],
+            [
+              "Dokkhin Marishbonia",
+              "দক্ষিণ মারিশবনিয়া"
+            ],
+            [
+              "Dokkhin Mathabhanga",
+              "দক্ষিণ মাথাভাঙ্গা"
+            ],
+            [
+              "Uttor Hajom Para",
+              "উত্তর হাজম পাড়া"
+            ],
+            [
+              "Uttor Marishbonia",
+              "উত্তর মারিশবনিয়া"
+            ],
+            [
+              "Uttor Mathabhanga",
+              "উত্তর মাথাভাঙ্গা"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Dokkhin Boro Del",
+              "দক্ষিণ  বড়ডেইল"
+            ],
+            [
+              "Dokkhin Kochchhopia",
+              "দক্ষিণ কচ্ছপিয়া"
+            ],
+            [
+              "Uttor Boro Del",
+              "উত্তর বড়ডেইল"
+            ],
+            [
+              "Uttor Koch'cchopia",
+              "উত্তর কচ্ছপিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Baag ghona",
+              "বাগ ঘোনা"
+            ],
+            [
+              "Farom Para",
+              "ফারম পাড়া"
+            ],
+            [
+              "Ghonar Para",
+              "ঘোনার পাড়া"
+            ],
+            [
+              "Jumma Para",
+              "জুম্মা পাড়া"
+            ],
+            [
+              "Khobora Para",
+              "খোবরা পাড়া"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Nhila",
+      [
+        "হ্নীলা",
+        "Nhilla"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Ali Akbar Para",
+              "আলী আকবর পাড়া"
+            ],
+            [
+              "Bazar ghona",
+              "রোজার ঘোনা"
+            ],
+            [
+              "Morichchha ghona",
+              "মরচ্ছিা ঘোনা"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Naikkaung Khali",
+              "নাইক্ষং খালী"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Fuler Deil",
+              "ফুলের ডেইল"
+            ],
+            [
+              "Gudam Para",
+              "গুদাম পাড়া"
+            ],
+            [
+              "Mog Para",
+              "মগ পাড়া"
+            ],
+            [
+              "Purbo Sikdar Para",
+              "পূর্ব সিকদার পাড়া"
+            ],
+            [
+              "Teli Para",
+              "তেলি পাড়া"
+            ],
+            [
+              "Wabrang",
+              "ওয়াবরাং"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Poshchim Pankhali",
+              "পশ্চিম পানখালী"
+            ],
+            [
+              "Purbo Pankhali",
+              "পূর্ব পানখালী"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Dakshin Natmura Para",
+              "দক্ষিণ নাটমুরা পাড়া"
+            ],
+            [
+              "Dorga Para",
+              "দরগা পাড়া"
+            ],
+            [
+              "Jalia Para",
+              "জালিয়া পাড়া"
+            ],
+            [
+              "Natmura Para",
+              "নাটমুরা পাড়া"
+            ],
+            [
+              "Poshchim Sikdar Para",
+              "পশ্চিম সিকদার পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Boro Lechowa Prang",
+              "বড় লেচোয়া প্রাং"
+            ],
+            [
+              "Chhoto Lechowa Prang",
+              "ছোট লেচোয়া প্রাং"
+            ],
+            [
+              "Ulochhamari",
+              "উলোছামরি"
+            ],
+            [
+              "Ulochhamari Ashroyon Kendro",
+              "উলোছামরি আশ্রয়ন কেন্দ্র"
+            ],
+            [
+              "Ulochhamari Konar Para",
+              "উলোছামরি কোনার পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Chowdhury Para",
+              "চৌধুরী পাড়া"
+            ],
+            [
+              "Eskul Para",
+              "স্কুল পাড়া"
+            ],
+            [
+              "Gazi Para",
+              "গাজি পাড়া"
+            ],
+            [
+              "Jhumma Para",
+              "ঝুম্মা পাড়া"
+            ],
+            [
+              "Madrasha Para",
+              "মাদ্রাসা পাড়া"
+            ],
+            [
+              "Poshchim Rongi Khali",
+              "পশ্চিম রংগি খালী"
+            ],
+            [
+              "Purbo Rongi Khali",
+              "পূর্ব রংগি খালী"
+            ],
+            [
+              "Uttor Alikhali",
+              "উত্তর আলীখালী"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Dokkhin Alikhali",
+              "দক্ষিণ আলীখালী"
+            ],
+            [
+              "Dokkhin Leda",
+              "দক্ষিণ লেদা"
+            ],
+            [
+              "Poshchim Leda",
+              "পশ্চিম লেদা"
+            ],
+            [
+              "Purbo Leda",
+              "পূর্ব লেদা"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Domdomia",
+              "দমদমিয়া"
+            ],
+            [
+              "Jadimura",
+              "যাদিমুরা"
+            ],
+            [
+              "Moucholi Para",
+              "মৌচলী পাড়া"
+            ],
+            [
+              "Noyapara",
+              "নয়াপাড়া"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Sabrang",
+      [
+        "সাবরাং"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Bahar chhora",
+              "বাহার ছড়া"
+            ],
+            [
+              "Beinga Para",
+              "বেইঙ্গা পাড়া"
+            ],
+            [
+              "Chandoli Pari",
+              "চান্দলী পাড়া"
+            ],
+            [
+              "Fote Ali Para",
+              "ফতে আলী পাড়া"
+            ],
+            [
+              "Kurabuijja Para",
+              "কুরাবুইজ্যা পাড়া"
+            ],
+            [
+              "Mundar Deil",
+              "মুন্ডার ডেইল"
+            ],
+            [
+              "Uttor Noyapara",
+              "উত্তর নয়া পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Alir Del",
+              "আলীর ডেইল"
+            ],
+            [
+              "Ashroyon",
+              "আশ্রয়ন"
+            ],
+            [
+              "Guchchho Gram",
+              "গুচ্ছ গ্রাম"
+            ],
+            [
+              "Hadur chhora",
+              "হাদুর ছড়া"
+            ],
+            [
+              "Khurer Mukh",
+              "খুরের মুখ"
+            ],
+            [
+              "Korachi Para",
+              "করাচি পাড়া"
+            ],
+            [
+              "Koyangchhari",
+              "কোয়াংছড়ি"
+            ],
+            [
+              "Kuwangchhori",
+              "কোয়াংছড়ি"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Haria Khali",
+              "হারিয়া খালী"
+            ],
+            [
+              "Kata Bonia",
+              "কাটা বনিয়া"
+            ],
+            [
+              "Kochu Bonia",
+              "কচু বনিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Bajar Para",
+              "বাজার পাড়া"
+            ],
+            [
+              "Khoirati Para",
+              "খয়রাতি পাড়া"
+            ],
+            [
+              "Mog Para",
+              "মগ পাড়া"
+            ],
+            [
+              "Mondol Para",
+              "মন্ডল পাড়া"
+            ],
+            [
+              "Panchhori Para",
+              "পানছড়ি পাড়া"
+            ],
+            [
+              "Shikdar Para",
+              "সিকদার পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Achhar Bonia",
+              "আছার বনিয়া"
+            ],
+            [
+              "Degillar Bil",
+              "ডেগিল্যার বিল"
+            ],
+            [
+              "Lejir Para",
+              "লেজির পাড়া"
+            ],
+            [
+              "Pendal Para",
+              "পেন্ডাল পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Jhina Para",
+              "ঝিনা পাড়া"
+            ],
+            [
+              "Lafar ghona",
+              "লাফার ঘোনা"
+            ],
+            [
+              "Noya Para",
+              "নোয়া পাড়া"
+            ],
+            [
+              "Puran Para",
+              "পুরান পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Dokkhin",
+              "দক্ষিণ"
+            ],
+            [
+              "Ghola Para",
+              "ঘোলা পাড়া"
+            ],
+            [
+              "Haji Para",
+              "হাজী পাড়া"
+            ],
+            [
+              "Majher",
+              "মাঝের"
+            ],
+            [
+              "Poshchim Para",
+              "পশ্চিম পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Deil Para",
+              "ডেইল পাড়া"
+            ],
+            [
+              "Konar Para",
+              "কোনার পাড়া"
+            ],
+            [
+              "Uttor Para",
+              "উত্তর পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Bajar Para",
+              "বাজার পাড়া"
+            ],
+            [
+              "Jalia Para",
+              "জালিয়া পাড়া"
+            ],
+            [
+              "Kemp Para",
+              "ক্যাম্প পাড়া"
+            ],
+            [
+              "Mistri Para",
+              "মিস্ত্রী পাড়া"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Saint Martin",
+      [
+        "সেন্ট মার্টিন"
+      ],
+      []
+    ],
+    [
+      "Teknaf",
+      [
+        "টেকনাফ"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Dorgar chhora",
+              "দরগার ছড়া"
+            ],
+            [
+              "Habir chhora",
+              "হাবিব ছড়া"
+            ],
+            [
+              "Mita Panir chhora",
+              "মিঠা পানির ছড়া"
+            ],
+            [
+              "Rajarchhora",
+              "রাজার ছড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Hatiyar ghona",
+              "হাতিয়ার ঘোনা"
+            ],
+            [
+              "Jahalia Para",
+              "জাহালিয়া পাড়া"
+            ],
+            [
+              "Uttor Lengur Bil",
+              "উত্তর লেঙ্গুর বিল"
+            ],
+            [
+              "Uttor Lombori Para",
+              "উত্তর লম্বরী পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Dokkhin Lengur Bil",
+              "দক্ষিণ লেঙ্গুর বিল"
+            ],
+            [
+              "Matpara",
+              "মাঠ পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Notun Pollongpara",
+              "নতুন পল্লান পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Khondokar Para",
+              "খন্দকার পাড়া"
+            ],
+            [
+              "Moheshkhalipara",
+              "মহেষখালিয়াপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Deilpara",
+              "ডেইলপাড়া"
+            ],
+            [
+              "Godarbil",
+              "গোদারবিল"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Chhoto Habir Para",
+              "ছোট হাবির পাড়া"
+            ],
+            [
+              "Hajompara",
+              "হাজমপাড়া"
+            ],
+            [
+              "Kochubonia",
+              "কচুবনিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Borohabir Para",
+              "বড়হাবির পাড়া"
+            ],
+            [
+              "Moulovi Para",
+              "মৌলভী পাড়া"
+            ],
+            [
+              "Najir Para",
+              "নাজির পাড়া"
+            ],
+            [
+              "Shilbonia Para",
+              "শীলবনিয়া পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Boroitoli",
+              "বড়ইতলি"
+            ],
+            [
+              "Keromtoli",
+              "কেরমতলি"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Teknaf Pourasabha",
+      [
+        "টেকনাফ পৌরসভা",
+        "Teknaf Municipality"
+      ],
+      [
+        [
+          "Ward No. 01",
+          []
+        ],
+        [
+          "Ward No. 02",
+          []
+        ],
+        [
+          "Ward No. 03",
+          []
+        ],
+        [
+          "Ward No. 04",
+          []
+        ],
+        [
+          "Ward No. 05",
+          []
+        ],
+        [
+          "Ward No. 06",
+          []
+        ],
+        [
+          "Ward No. 07",
+          []
+        ],
+        [
+          "Ward No. 08",
+          []
+        ],
+        [
+          "Ward No. 09",
+          []
+        ]
+      ]
+    ],
+    [
+      "Whykyong",
+      [
+        "হোয়াইক্যং",
+        "Whykong"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Ghilatoli",
+              "ঘিলাতলী"
+            ],
+            [
+              "Katakhali",
+              "কাটাখালী"
+            ],
+            [
+              "Keruntoli",
+              "কেরুনতলী"
+            ],
+            [
+              "Monirghona",
+              "মনিরঘোনা"
+            ],
+            [
+              "Ulubonia",
+              "উলুবনিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Amtoli",
+              "আমতলী"
+            ],
+            [
+              "Balukhali",
+              "বালুখালী"
+            ],
+            [
+              "Huwaikaung",
+              "হোয়াইক্যং"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Kanjor Para",
+              "কানজর পাড়া"
+            ],
+            [
+              "Lombabil",
+              "লম্বাবিল"
+            ],
+            [
+              "Zimaungkhali",
+              "ঝিমংখালী"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Doingakata",
+              "দৈংগ্যাকাটা"
+            ],
+            [
+              "Horikhola",
+              "হরিখোলা"
+            ],
+            [
+              "Laturilkhola",
+              "লাতুরীখোলা"
+            ],
+            [
+              "Lombaghona",
+              "লম্বাঘোনা"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Kombonia Para",
+              "কম্বনিয়া পাড়া"
+            ],
+            [
+              "Kutubdia Para",
+              "কুতুবদিয়া পাড়া"
+            ],
+            [
+              "Noyapara",
+              "নয়াপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Roikkaung",
+              "রইক্ষ্যং"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Purbo Shatghoria Para",
+              "পূর্ব সাতঘরিয়া পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Kharangkhali",
+              "খারাংখালী"
+            ],
+            [
+              "Nachhor Para",
+              "নাছর পাড়া"
+            ],
+            [
+              "Poshchim Moheshkhalia Para",
+              "পঃ মহেশখালীয়া পাড়া"
+            ],
+            [
+              "Purbo Moheshkhalia Para",
+              "পূর্ব মহেশখালীয়া পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Poshchim Shatghoria Para",
+              "পঃ সাতঘরিয়া পাড়া"
+            ],
+            [
+              "Rujarghona",
+              "রোজারঘোনা"
+            ],
+            [
+              "Uncchiprang",
+              "উনছিপ্রাং"
+            ]
+          ]
+        ]
+      ]
+    ]
+  ],
+  "Ukhiya": [
+    [
+      "Haldia Palang",
+      [
+        "হলদিয়াপালং",
+        "Haldia Palong"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Dakshin Mariccha",
+              "দক্ষিণ মরিচ্যা"
+            ],
+            [
+              "Goraiyadwip",
+              "গোরাইয়াদ্বীপ"
+            ],
+            [
+              "Mariccha Modhughona",
+              "মরিচ্যা মধুঘোনা"
+            ],
+            [
+              "Mariccha Palong",
+              "মরিচ্যা পালং"
+            ],
+            [
+              "Paschim Mariccha",
+              "পশ্চিম মরিচ্যা"
+            ],
+            [
+              "Purba Mariccha",
+              "পূর্ব মরিচ্যা"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Baindojja Ghona",
+              "বান্দজ্যা ঘোনা"
+            ],
+            [
+              "Chayakhola",
+              "ছায়াখোলা"
+            ],
+            [
+              "Halukia",
+              "হালুকিয়া"
+            ],
+            [
+              "Paglir Bil",
+              "পাগলির বিল"
+            ],
+            [
+              "Paschim Paglir Bil",
+              "পশ্চিম পাগরির বিল"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Boktatoli",
+              "বক্তাতলী"
+            ],
+            [
+              "Chayakhola",
+              "ছায়াখোলা"
+            ],
+            [
+              "Lengur Bil",
+              "লেঙ্গুর বিল"
+            ],
+            [
+              "Uttor Borobil",
+              "উত্তর বড়বিল"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Adorshogram",
+              "আদর্শগ্রাম"
+            ],
+            [
+              "Angshik Nalbania",
+              "আংশিক নলবনিয়া"
+            ],
+            [
+              "Khewachari",
+              "খেওয়াছড়ি"
+            ],
+            [
+              "Lomba Bill",
+              "লম্বাবিল"
+            ],
+            [
+              "Pata Bari",
+              "পাতাবাড়ী"
+            ],
+            [
+              "Purba Haldiya",
+              "পূর্ব হলদিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Ghatir Para",
+              "ঘাটির পাড়া"
+            ],
+            [
+              "Holudbonia",
+              "হলুদবনিয়া"
+            ],
+            [
+              "Jolar Para",
+              "জোলার পাড়া"
+            ],
+            [
+              "Madhyam Haldia",
+              "মধ্যম হলদিয়া"
+            ],
+            [
+              "Nalbania",
+              "নলবনিয়া"
+            ],
+            [
+              "Nasir Para",
+              "নাসির পাড়া"
+            ],
+            [
+              "Sikdar Para",
+              "সিকদার পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Dakua Para",
+              "ডাকুয়া পাড়া"
+            ],
+            [
+              "Jambagan",
+              "জামবাগান"
+            ],
+            [
+              "Moulavi Para",
+              "মৌলভী পাড়া"
+            ],
+            [
+              "Paschim Haldia",
+              "পশ্চিম হলদিয়া"
+            ],
+            [
+              "Pollan Para",
+              "পল্লান পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Achot Ali Para",
+              "আছত আলী পাড়া"
+            ],
+            [
+              "Class para",
+              "ক্লাস পাড়া"
+            ],
+            [
+              "Dakshin Class Para",
+              "দক্ষিণ ক্লাস পাড়া"
+            ],
+            [
+              "Hatir Ghona",
+              "হাতির ঘোনা"
+            ],
+            [
+              "Moulavi Para",
+              "মৌলভী পাড়া"
+            ],
+            [
+              "Paschim Borobill",
+              "পশ্চিম বড়বিল"
+            ],
+            [
+              "Rumkha Borobill",
+              "রুমখা বড়বিল"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Hajir Para",
+              "হাজীর পাড়া"
+            ],
+            [
+              "Jonab Ali Para",
+              "জনাব আলী পাড়া"
+            ],
+            [
+              "Mohajon Para",
+              "মহাজন পাড়া"
+            ],
+            [
+              "Notun Para",
+              "নতুন পাড়া"
+            ],
+            [
+              "Rumkha Barua para",
+              "রুমখা বড়ুয়া পাড়া"
+            ],
+            [
+              "Rumkha Napit Para",
+              "রুমখা নাপিত পাড়া"
+            ],
+            [
+              "Rumkha Shil Para",
+              "রুমখা শীল পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Hajir Para",
+              "হাজীর পাড়া"
+            ],
+            [
+              "Paschim Barua Para",
+              "পশ্চিম বড়ুয়া পাড়া"
+            ],
+            [
+              "Rumkha Bazar",
+              "রুমখা বাজার"
+            ],
+            [
+              "Rumkha Chowdhury Para",
+              "রুমখা চৌধুরী পাড়া"
+            ],
+            [
+              "Rumkha Kolal Para",
+              "রুমখা কোলাল পাড়া"
+            ],
+            [
+              "Rumkha Matobbor Para",
+              "রুমখা মাতব্বর পাড়া"
+            ],
+            [
+              "Rumkha Palong",
+              "রুমখা পালং"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Jalia Palang",
+      [
+        "জালিয়াপালং",
+        "Jalia Palong"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Anair Para",
+              "আনাইরপাড়া"
+            ],
+            [
+              "Chak Kata",
+              "চাক কাটা"
+            ],
+            [
+              "Char Para",
+              "চরপাড়া"
+            ],
+            [
+              "Dakshin Painyashia",
+              "দঃ পাইন্যাশিয়া"
+            ],
+            [
+              "Fokira Baper para",
+              "ফকিরা বাপেরপাড়া"
+            ],
+            [
+              "Jumma para",
+              "জুম্মাপাড়া"
+            ],
+            [
+              "Miyaji Para",
+              "মিয়াজীপড়া"
+            ],
+            [
+              "Paschim Painyashia",
+              "পঃ পাইন্যাশিয়া"
+            ],
+            [
+              "Purba Painyashia (Barua Para)",
+              "পূর্ব পাইন্যাশিয়া (বড়ুয়া পাড়া)"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Bit Office Para",
+              "বিট অফিসপাড়া"
+            ],
+            [
+              "Dakshin Paschim Sonaichori",
+              "দঃ পঃ সোনাইছড়ি"
+            ],
+            [
+              "Dakshin Sonaichori",
+              "দঃ সোনাইছড়ি"
+            ],
+            [
+              "Dopar Dail",
+              "দোপার ডেইল"
+            ],
+            [
+              "Goraiar dip",
+              "গোরাইয়ারদ্বীপ"
+            ],
+            [
+              "Lambori Para",
+              "লম্বরীপাড়া"
+            ],
+            [
+              "Paschim Sonaichori",
+              "পঃ সোনাইছড়ি"
+            ],
+            [
+              "Somitir Ghona",
+              "সমিতির ঘোনা"
+            ],
+            [
+              "Sowdagar para",
+              "সওদাগরপাড়া"
+            ],
+            [
+              "Uttar Sonaichori",
+              "উত্তর সোনাইছড়ি"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Dakshin Sonar Para",
+              "দঃ সোনারপাড়া"
+            ],
+            [
+              "Ghatghor Para",
+              "ঘাটঘরপাড়া"
+            ],
+            [
+              "Ghonar Mor",
+              "ঘোনার মোড়"
+            ],
+            [
+              "Paschim Sonarpara",
+              "পঃ সোনারপাড়া"
+            ],
+            [
+              "Purba Sonarpara",
+              "পূর্ব সোনারপাড়া"
+            ],
+            [
+              "Union Parishad Para",
+              "ইউনিয়ন পরিষদ পাড়া"
+            ],
+            [
+              "Uttar Sonar para",
+              "উত্তর সোনারপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Dail Para",
+              "ডেইল পাড়া"
+            ],
+            [
+              "Toin Para (Ashrayan Kendro)",
+              "টইন পাড়া (আশ্রয়ণ কেন্দ্র)"
+            ],
+            [
+              "Uttar Nidaniya",
+              "উত্তর নিদানিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Dakshin Nidaniya",
+              "দঃ নিদানিয়া"
+            ],
+            [
+              "Madhyam Nidaniya",
+              "মধ্যম নিদানিয়া"
+            ],
+            [
+              "Nidaniya",
+              "নিদানিয়া"
+            ],
+            [
+              "Purba Nurar Dail",
+              "পূর্ব নুরার ডেইল"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Boro Inani",
+              "বড় ইনানী"
+            ],
+            [
+              "Choto Inani",
+              "ছোট ইনানী"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Bailla Khali",
+              "বাইল্যাখালী"
+            ],
+            [
+              "Chengchori",
+              "চেংছড়ি"
+            ],
+            [
+              "Imamer Dail",
+              "ইমামের ডেইল"
+            ],
+            [
+              "Mohammad Shofir Bill",
+              "মোঃ শফির বিল"
+            ],
+            [
+              "Patuartek",
+              "পাটুয়ারটেক"
+            ],
+            [
+              "Rupopoti",
+              "রূপপতি"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Chepot khali",
+              "ছেপটখালী"
+            ],
+            [
+              "Chowang Khali",
+              "চোয়াংখালী"
+            ],
+            [
+              "Guccgho Grame",
+              "গুচ্ছ গ্রাম"
+            ],
+            [
+              "Madar Boniya",
+              "মাদার বনিয়া"
+            ],
+            [
+              "Madar Boniya (Chakmapara)",
+              "মাদার বনিয়া (চাকমাপাড়া)"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Chepot khali",
+              "ছেপটখালী"
+            ],
+            [
+              "Konar Para",
+              "কোনারপাড়া"
+            ],
+            [
+              "Mon khali",
+              "মনখালী"
+            ],
+            [
+              "Mon khali(Chakmapara)",
+              "মনখালী (চাকমা পাড়া)"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Palangkhali",
+      [
+        "পালংখালী",
+        "Palong Khali"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Hindupara Balukhali",
+              "হিন্দুপাড়া বালুখালী"
+            ],
+            [
+              "Jumerchara Balukhali",
+              "জুমেরছড়া বালুখালী"
+            ],
+            [
+              "Paschim Balukhali",
+              "পশ্চিম বালুখালী"
+            ],
+            [
+              "Purba Para Balukhali",
+              "পূর্বপাড়া বালুখালী"
+            ],
+            [
+              "Ukhiarghat Balukhali",
+              "উখিয়ারঘাট বালুখালী"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Balukhali Pan Bazar",
+              "বালুখালী পান বাজার"
+            ],
+            [
+              "Balukhalir chara",
+              "বালুখালীর ছড়া"
+            ],
+            [
+              "Banurkhil",
+              "বানুর খিল"
+            ],
+            [
+              "Dakshin Balukhali",
+              "দক্ষিণ বালখালী"
+            ],
+            [
+              "Dhamankhali",
+              "ধামনখালী"
+            ],
+            [
+              "Shialiapara",
+              "শিয়ালিয়া পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "North Rahmater Bill",
+              "উত্তর রহমতেরবিল"
+            ],
+            [
+              "Rahmater Bill",
+              "রহমতেরবিল"
+            ],
+            [
+              "South Rahmater Bill",
+              "দক্ষিণ রহমতেরবিল"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Churakhola",
+              "চুরাখোলা"
+            ],
+            [
+              "Ghonarpara",
+              "ঘোনারপাড়া"
+            ],
+            [
+              "Goujoghona",
+              "গৌজঘোনা"
+            ],
+            [
+              "Paschim Thaingkhali",
+              "পশ্চিম থাইংখালী"
+            ],
+            [
+              "Tenjimarkhola",
+              "তাজনিমারখোলা"
+            ],
+            [
+              "Thaingkhali",
+              "থাইংখালী"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Asharpara",
+              "আশার পাড়া"
+            ],
+            [
+              "Hakimpara",
+              "হাকিমপাড়া"
+            ],
+            [
+              "Jamtali",
+              "জামতলী"
+            ],
+            [
+              "Panditpara",
+              "পন্ডিতপাড়া"
+            ],
+            [
+              "Putibania",
+              "পুটিবনিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Bottoli",
+              "বটতলী"
+            ],
+            [
+              "Mocharkhola",
+              "মোছারখোলা"
+            ],
+            [
+              "Telkhola",
+              "তেলখোলা"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Gayalmara",
+              "গয়ালমারা"
+            ],
+            [
+              "Palong Khali",
+              "পালংখালী"
+            ],
+            [
+              "Paschim Palong Khali",
+              "পশ্চিম পালংখালী"
+            ],
+            [
+              "Purba Palong Khali",
+              "পূর্ব পালংখালী"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Madhyam Farir bil",
+              "মধ্যম ফারিরবিল"
+            ],
+            [
+              "Nalbania",
+              "নলবনিয়া"
+            ],
+            [
+              "Paschim Farir bil",
+              "পশ্চিম ফারিরবিল"
+            ],
+            [
+              "Vaditali",
+              "ভাদিতলী"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Anjuman Para",
+              "আনজুমানপাড়া"
+            ],
+            [
+              "Purba Farir Bil",
+              "পূর্ব ফারিরবিল"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Rajapalang",
+      [
+        "রাজাপালং",
+        "Raja Palong"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Pinjir Kul",
+              "পিনজিরকুল"
+            ],
+            [
+              "Rajarkul",
+              "রাজারকুল"
+            ],
+            [
+              "Tutur Bill",
+              "তুতুর বিল"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Dakshin Pukuria",
+              "দক্ষিণ পুকুরিয়া"
+            ],
+            [
+              "Kamariar Bill",
+              "কামারিয়ারবিল"
+            ],
+            [
+              "Kashiyar Bill",
+              "কাশিয়ারবিল"
+            ],
+            [
+              "Raja Palong",
+              "রাজা পালং"
+            ],
+            [
+              "Uttar Pukuria",
+              "উত্তর পুকুরিয়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Bagan Pahar",
+              "বাগান পাহাড়"
+            ],
+            [
+              "Chengkhola",
+              "চেংখোলা"
+            ],
+            [
+              "Dochori",
+              "দোছড়ী"
+            ],
+            [
+              "Harashiya",
+              "হারাশিয়া"
+            ],
+            [
+              "Horin Mara",
+              "হরিণ মারা"
+            ],
+            [
+              "Khoyrati Para",
+              "খয়রাতি পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Chakboita",
+              "চাকবৈটা"
+            ],
+            [
+              "Paschaim Digliya Palong",
+              "পশ্চিম ডিগলিয়া পালং"
+            ],
+            [
+              "Purba Digliya Palong",
+              "পূর্ব ডিগলিয়া পাল"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Gilatoli",
+              "গিলাতলী"
+            ],
+            [
+              "Malvita",
+              "মালভিটা"
+            ],
+            [
+              "Patabari",
+              "পাতাবাড়ি"
+            ],
+            [
+              "Sikdar Bill",
+              "সিকদার বিল"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Ali vita",
+              "আলীভিটা"
+            ],
+            [
+              "Falia para",
+              "ফালিয়াপাড়া"
+            ],
+            [
+              "Ghila toil",
+              "ঘিলাতলী"
+            ],
+            [
+              "Ghonar para",
+              "ঘোনারপাড়া"
+            ],
+            [
+              "Hajir para",
+              "হাজীরপাড়া"
+            ],
+            [
+              "Kajir para",
+              "কাজীরপাড়া"
+            ],
+            [
+              "Konar para",
+              "কোনারপাড়া"
+            ],
+            [
+              "Machkaria",
+              "মাছকারিয়া"
+            ],
+            [
+              "Modhur chora",
+              "মধুর ছড়া"
+            ],
+            [
+              "Moulavi Para",
+              "মৌলভী পাড়া"
+            ],
+            [
+              "Muhuri para",
+              "মুহুরিপাড়া"
+            ],
+            [
+              "Oala palong",
+              "ওয়ালাপালং"
+            ],
+            [
+              "Paschim Dargah bill",
+              "পঃ দরগাবিল"
+            ],
+            [
+              "Shiler chora",
+              "শিলের ছড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Dail para",
+              "ডেইলপাড়া"
+            ],
+            [
+              "Koroiboniya",
+              "করইবনিয়া"
+            ],
+            [
+              "Purba taipalong",
+              "পূর্ব টাইপালং"
+            ],
+            [
+              "Taipalong",
+              "টাইপালং"
+            ],
+            [
+              "Tulatoli",
+              "তুলাতলি"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Lomba Ghona",
+              "লম্বাঘোনা"
+            ],
+            [
+              "Paschim Dargar Bill",
+              "পশ্চিম দরগারবিল"
+            ],
+            [
+              "Purba Dargar Bill",
+              "পূর্ব দরগারবিল"
+            ],
+            [
+              "TNT Para",
+              "টি এন্ড টি পাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Dhollaghona",
+              "ধল্যাঘোনা"
+            ],
+            [
+              "Hajom Para",
+              "হাজমপাড়া"
+            ],
+            [
+              "Hangor Ghona",
+              "হাঙ্গর ঘোনা"
+            ],
+            [
+              "Kutu Palong PF Para",
+              "কুতুপালং পি এফ পাড়া"
+            ],
+            [
+              "Kutu Palong Paschim Para",
+              "কুতুপালং পশ্চিম পাড়া"
+            ],
+            [
+              "Patabari",
+              "পাতাবাড়ি"
+            ],
+            [
+              "Soiler Dheba",
+              "শৈলেরঢেবা"
+            ]
+          ]
+        ]
+      ]
+    ],
+    [
+      "Ratnapalang",
+      [
+        "রত্নাপালং",
+        "Ratna Palong"
+      ],
+      [
+        [
+          "Ward 1",
+          [
+            [
+              "Amirjan Baperpara",
+              "আমিরজান বাপেরপাড়া"
+            ],
+            [
+              "Hakim Ali Matborpara",
+              "হাকিমআলী মাতবরপাড়া"
+            ],
+            [
+              "Khondokarpara",
+              "খোন্দকারপাড়া"
+            ],
+            [
+              "Kot Bazar",
+              "কোটবাজার"
+            ],
+            [
+              "Moddho Ratnapalong",
+              "মধ্যরত্নাপালং"
+            ],
+            [
+              "Purboratna Sardarpara",
+              "পূর্বরত্না সর্দারপাড়া"
+            ],
+            [
+              "Valukia Matborpara",
+              "ভালুকিয়া মাতবরপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 2",
+          [
+            [
+              "Abchharbaperpara",
+              "আবছারবাপেরপাড়া"
+            ],
+            [
+              "Sardarpara Telipara",
+              "সর্দারপাড়া তেলীপাড়া"
+            ],
+            [
+              "Thimchhari",
+              "থিমছড়ি"
+            ],
+            [
+              "Valukia Majherpara",
+              "ভালূকিয়া মাঝেরপাড়া"
+            ],
+            [
+              "Valukia Matborpara",
+              "ভালুকিয়া মাতবরপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 3",
+          [
+            [
+              "Kholur Baperpara",
+              "খলুর বাপেরপাড়া"
+            ],
+            [
+              "Moddho Valukia Majherpara",
+              "মধ্য ভালুকিয়া মাঝেরপাড়া"
+            ],
+            [
+              "Purbokul",
+              "পূর্বকুল"
+            ],
+            [
+              "Thimchhari",
+              "থিমছড়ি"
+            ],
+            [
+              "Tulatali",
+              "তুলাতলী"
+            ]
+          ]
+        ],
+        [
+          "Ward 4",
+          [
+            [
+              "Aamtali",
+              "আমতলী"
+            ],
+            [
+              "Foizabaperpara",
+              "ফৈজাবাপেরপাড়া"
+            ],
+            [
+              "Harufakirpara",
+              "হারুফকিরপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 5",
+          [
+            [
+              "Chakboitha",
+              "চাকবৈঠা"
+            ],
+            [
+              "Koroibonia",
+              "করইবনিয়া"
+            ],
+            [
+              "Lombaghona",
+              "লম্বাঘোনা"
+            ],
+            [
+              "Sikoler Deba",
+              "সিকলের ডেবা"
+            ]
+          ]
+        ],
+        [
+          "Ward 6",
+          [
+            [
+              "Goyalmara",
+              "গয়ালমারা"
+            ],
+            [
+              "Jafor Pollanpara",
+              "জাফর পল্লানপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 7",
+          [
+            [
+              "Ruhullardeba",
+              "রুহুল্লারডেবা"
+            ],
+            [
+              "Telipara",
+              "তেলীপাড়া"
+            ]
+          ]
+        ],
+        [
+          "Ward 8",
+          [
+            [
+              "Ratnapalong Tekpara",
+              "রত্নাপালং টেকপাড়া"
+            ],
+            [
+              "Ruhullardeba",
+              "রুহুল্লারডেবা"
+            ]
+          ]
+        ],
+        [
+          "Ward 9",
+          [
+            [
+              "Paschimratna",
+              "পশ্চিমরত্না"
+            ],
+            [
+              "Sadrikata",
+              "সাদৃকাটা"
+            ]
+          ]
+        ]
+      ]
+    ]
+  ]
+}

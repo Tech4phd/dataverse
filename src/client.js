@@ -546,11 +546,11 @@ function mountClinicalLocation(location) {
   group.append(heading, grid, inactive);
   community.closest('.field').after(group);
   const rcLabels = {upazila:'Upazila',camp:'Camp',block:'Block',subblock:'Sub-block',household:'Household number'};
-  const hcLabels = {upazila:'Upazila',union:'Union',ward:'Ward',village:'Village'};
+  const hcLabels = {upazila:'Upazila',union:'Union / Municipality',ward:'Ward',village:'Village / Para'};
   const notify = input => input.dispatchEvent(new Event('input', {bubbles:true}));
   const syncCamp = mountCampPicker(Object.fromEntries(
     ['upazila','camp','block','subblock'].filter(level => refugee[level]).map(level => [level, byId(refugee[level])])
-  ), () => community.value === 'RC', notify);
+  ), () => community.value === 'RC', notify, true);
 
   const upazila = byId(host.upazila);
   const hostMenu = node('div', '', 'camp-picker');
@@ -566,6 +566,8 @@ function mountClinicalLocation(location) {
   }), hostSelect, otherHint);
   hostMenu.querySelector('input').placeholder = 'Search upazila';
   upazila.before(hostMenu);
+  const syncHost = mountHostLocationPicker(Object.fromEntries(Object.entries(host).map(([key,id]) => [key, byId(id)])),
+    () => community.value === 'HC', notify, true);
   let otherUpazila = false;
   let currentCommunity;
 
@@ -608,6 +610,7 @@ function mountClinicalLocation(location) {
       const fieldLabels = Object.fromEntries(Object.entries(mapping || {}).map(([key,id]) => [id, labels[key]]));
       for (const id of addressIds) {
         byId(id).disabled = !active.has(id);
+        byId(id).hidden = false;
         wrappers[id].hidden = !active.has(id);
         wrappers[id].querySelector('label').lastChild.textContent = fieldLabels[id] ? ' ' + fieldLabels[id] : originalLabels[id];
       }
@@ -625,6 +628,7 @@ function mountClinicalLocation(location) {
       if (address.value) address.closest('.field').querySelector('label').lastChild.textContent = ' Previous address';
     }
     syncCamp();
+    syncHost();
     const isHost = mode === 'HC';
     hostMenu.hidden = !isHost;
     hostSelect.disabled = !isHost;

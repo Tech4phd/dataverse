@@ -12,7 +12,8 @@ const photoApi = read('src/photo-api.js');
 const medications = 'const medicationNames = ' + JSON.stringify(JSON.parse(read('src/medications.json'))).replaceAll('<', '\\u003c') + ';';
 const campUpazilas = read('photo-apps-script/Server.gs').match(/^const CAMP_UPAZILAS = .+;$/m)?.[0];
 if (!campUpazilas) throw new Error('The Map Studio camp-to-upazila list is missing.');
-const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JSON.parse(read('src/camp-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
+const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JSON.parse(read('src/camp-locations.json'))).replaceAll('<', '\\u003c') + ';\n' +
+  'const hostLocations = ' + JSON.stringify(JSON.parse(read('src/host-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
 const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
