@@ -3,6 +3,7 @@ const PHOTO_COLUMNS = ['id', 'created', 'owner', 'status', 'community', 'camp', 
   'permission', 'creditName', 'designation', 'organization', 'department', 'phone', 'email',
   'reviewNote', 'reviewedBy', 'reviewedAt'];
 const PHOTO_LOCATION_COLUMN = 'locationName';
+const DONOR_COLUMNS = ['donorName', 'donorSubmittedDate', 'donorMaterial', 'donorRecordedBy', 'donorRecordedAt'];
 const PEOPLE_COLUMNS = ['id', 'participant', 'age'];
 const CONSENT_COLUMNS = ['contributorType', 'consentDate', 'consentPhone', 'consentEmail', 'consentAddress', 'preferredName'];
 const FILE_COLUMNS = ['id', 'kind', 'name', 'fileId', 'bytes'];
@@ -56,6 +57,7 @@ function photoApi_(body) {
       ['photoFile', [3, photoFile]],
       ['submitPhoto', [3, submitPhoto]],
       ['reviewPhoto', [4, reviewPhoto]],
+      ['saveDonorSubmission', [3, saveDonorSubmission]],
       ['exportPhotos', [3, exportPhotos]]
     ]);
     const route = routes.get(action);
@@ -184,6 +186,11 @@ function photoTable_(book, name, columns) {
     const trailing = sheet.getRange(1, columns.length + 1, 1, extras.length).getDisplayValues()[0];
     if (extras.every((column, index) => trailing[index] === column)) columns = [...columns, ...extras];
   }
+  if (name === 'Photos' && columns.includes(PHOTO_LOCATION_COLUMN) &&
+      sheet.getMaxColumns() >= columns.length + DONOR_COLUMNS.length) {
+    const trailing = sheet.getRange(1, columns.length + 1, 1, DONOR_COLUMNS.length).getDisplayValues()[0];
+    if (DONOR_COLUMNS.every((column, index) => trailing[index] === column)) columns = [...columns, ...DONOR_COLUMNS];
+  }
   return { sheet, columns };
 }
 
@@ -200,7 +207,7 @@ function extendPhotoTable_(table, extras) {
 }
 
 function photoLocationCapabilities() {
-  return { customLocations: true, campHierarchy: true, participantConsentDetails: true, refugeeUpazila: true };
+  return { customLocations: true, campHierarchy: true, participantConsentDetails: true, refugeeUpazila: true, donorSubmissions: true };
 }
 
 function participantConsent_(person) {
@@ -426,13 +433,18 @@ function listPhotos(token, filters, offset) {
     (!filters?.month || photo.captured.startsWith(filters.month)) &&
     (!filters?.location || [photo.camp, photo.upazila, photo.community].some(value => photoLocationKey_(value).replace(/[-\s]/g, '') === photoLocationKey_(filters.location).replace(/[-\s]/g, ''))) &&
     (!filters?.status || photo.status === filters.status) &&
+    (!session.admin || !['sent', 'unsent'].includes(filters?.donorStatus) ||
+      Boolean(photo.donorSubmittedDate) === (filters.donorStatus === 'sent')) &&
     (!query || [photo.title, photo.caption, photo.activity, photo.owner, photo.id, photoLocationName_(photo)].some(value => value.toLowerCase().includes(query))));
   const start = Math.max(0, Math.trunc(Number(offset) || 0));
   return { total: rows.length, pending: rows.filter(photo => photo.status === STATUSES[0]).length,
     approved: rows.filter(photo => photo.status === STATUSES[2]).length, matches: filtered.length,
     photos: filtered.reverse().slice(start, start + 12).map(photo => {
       const { id, title, caption, captured, owner, status } = photo;
-      return { id, title, caption, captured, owner, status, location: photoLocationName_(photo) };
+      return { id, title, caption, captured, owner, status, location: photoLocationName_(photo),
+        ...(session.admin && photo.donorSubmittedDate ? {
+          donorName: photo.donorName, donorSubmittedDate: photo.donorSubmittedDate
+        } : {}) };
     }) };
 }
 
@@ -440,6 +452,7 @@ function getPhoto(token, id) {
   const session = photoSession_(token);
   const tables = photoTables_();
   const { row, ...photo } = photoAccess_(tables, session, id);
+  if (!session.admin) for (const key of DONOR_COLUMNS) delete photo[key];
   const people = photoRows_(tables.people).filter(person => person.id === id)
     .map(participantDetails_);
   const attachments = photoRows_(tables.files).filter(file => file.id === id && file.kind !== 'preview')
@@ -477,6 +490,36 @@ function reviewPhoto(token, id, status, note) {
   }
 }
 
+function saveDonorSubmission(token, id, input) {
+  const session = photoSession_(token);
+  if (!session.admin) throw new Error('Admin access required.');
+  const donorName = photoText_(input, 'donorName', 150);
+  const donorSubmittedDate = photoText_(input, 'donorSubmittedDate', 10);
+  const donorMaterial = photoText_(input, 'donorMaterial', 250, false);
+  const date = new Date(donorSubmittedDate + 'T00:00:00Z');
+  const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(donorSubmittedDate) || !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== donorSubmittedDate || donorSubmittedDate > today) {
+    throw new Error('Enter a valid donor submission date, up to today.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const tables = photoTables_();
+    const photo = photoAccess_(tables, session, id);
+    extendPhotoTable_(tables.photos, [PHOTO_LOCATION_COLUMN]);
+    extendPhotoTable_(tables.photos, DONOR_COLUMNS);
+    const values = [donorName, donorSubmittedDate, donorMaterial, session.user, new Date().toISOString()]
+      .map(value => /^[=+\-@']/.test(value) ? "'" + value : value);
+    tables.photos.sheet.getRange(photo.row, tables.photos.columns.indexOf(DONOR_COLUMNS[0]) + 1, 1, DONOR_COLUMNS.length)
+      .setNumberFormat('@').setValues([values]);
+    SpreadsheetApp.flush();
+    return { donorName, donorSubmittedDate, donorMaterial };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function csvCell_(value) {
   const text = String(value ?? '');
   return '"' + (/^[=+\-@\t\r\n]/.test(text) ? "'" : '') + text.replace(/"/g, '""') + '"';
@@ -495,7 +538,7 @@ function exportPhotos(token, ids, audience) {
   const files = photoRows_(tables.files).filter(file => ids.includes(file.id) && (donor ? file.kind === 'preview' : file.kind !== 'preview'));
   if (files.reduce((sum, file) => sum + Number(file.bytes), 0) > 18 * MB) throw new Error('Select fewer records. ZIP exports support up to 18 MB.');
   const people = donor ? [] : photoRows_(tables.people).filter(person => ids.includes(person.id));
-  const keys = donor ? ['id', 'title', 'caption', 'captured', 'creditName', 'organization'] : tables.photos.columns;
+  const keys = donor ? ['id', 'title', 'caption', 'captured', 'creditName', 'organization'] : tables.photos.columns.filter(key => session.admin || !DONOR_COLUMNS.includes(key));
   const csv = [keys, ...photos.map(photo => keys.map(key => photo[key]))]
     .map(values => values.map(csvCell_).join(',')).join('\r\n');
   const blobs = [Utilities.newBlob('\ufeff' + csv, 'text/csv', 'Photo index.csv')];

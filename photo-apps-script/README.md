@@ -23,3 +23,8 @@ In the **clinical Dataverse Apps Script project** and the **Photo Register Apps 
 ## Facility and Other locations
 
 Publish the updated `Server.gs` in the existing Photo Register web app as a new version. The website enables **Facility** and **Other** when the server advertises support. The first successful custom-location submission adds `locationName` immediately after the existing Photos headers. Keep that column available. Suggestions match already saved names in the same location category and respect the viewer's record permissions.
+
+
+## Donor submission tracking
+
+Publish the updated `Server.gs` as a new version of the Photo Register web app. Administrators can mark a photo as submitted from **View details → Donor submission**, enter the donor and submission date, and optionally record the material or program. The first save adds five donor-tracking columns to Photos (and reserves `locationName` if it is absent). The saved record can be updated, appears on the admin gallery card, and can be filtered by donor submission status. Each photo has one current donor submission record.

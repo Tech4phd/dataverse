@@ -125,6 +125,9 @@ summary { cursor:pointer; font-weight:750 }
 .camp-matches button{display:block;width:100%;text-align:start;background:transparent;border:0;padding:9px 12px;color:inherit}
 .camp-matches button:hover,.camp-matches button:focus-visible{background:#20505e;outline-offset:-3px}
 /* WRITING STYLES */
+.card.donor-sent { border: 2px solid #5bde90; box-shadow: 0 0 0 2px #5bde9030; }
+.donor-sent-label { color: #9df4b7; font-weight: 700; overflow-wrap: anywhere; }
+.donor-submission-form { display: grid; gap: .65rem; }
 </style>
 </head>
 <body>
@@ -166,6 +169,9 @@ summary { cursor:pointer; font-weight:750 }
       <label>Capture month<input type="month" name="month"></label>
       <label>Location<select name="location"><option value="">All locations</option><option>Camp-21</option><option>Camp-4</option><option>Camp-5</option><option>Camp-12</option><option>Teknaf</option><option>Ukhiya</option><option data-custom-location disabled hidden>Facility</option><option data-custom-location disabled hidden>Other</option></select></label>
       <label>Review status<select name="status"><option value="">All statuses</option><option>Pending review</option><option>Needs correction</option><option>Approved</option></select></label>
+      <label id="donor-filter" hidden>Donor submission<select name="donorStatus" disabled>
+        <option value="">All photos</option><option value="sent">Submitted to donor</option><option value="unsent">Not marked as submitted</option>
+      </select></label>
     </form>
     <div class="actions gallery-actions">
       <div class="actions" aria-label="Gallery display">
@@ -307,6 +313,7 @@ const api = (method, ...args) => new Promise((resolve, reject) =>
   google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
 const login = byId('login'), upload = byId('upload'), filters = byId('filters');
 let participantConsentEnabled = false;
+let donorSubmissionsEnabled = false;
 const consentFields = ['contributorType', 'consentDate', 'consentPhone', 'consentEmail', 'consentAddress', 'preferredName'];
 const detail = byId('detail'), cards = byId('cards'), people = byId('participants');
 const selected = new Set();
@@ -620,7 +627,14 @@ async function loadGallery(start) {
       label.prepend(check);
       body.append(text('h3', photo.title), text('p', [photo.location, photo.captured].filter(Boolean).join(' · ')));
       if (photo.caption) body.append(text('p', photo.caption, 'card-caption'));
-      if (active.role === 'admin') body.append(text('p', 'Submitted by ' + photo.owner));
+      if (active.role === 'admin') {
+        body.append(text('p', 'Submitted by ' + photo.owner));
+        if (photo.donorSubmittedDate) {
+          card.classList.add('donor-sent');
+          body.append(text('p', '✓ Submitted to donor', 'donor-sent-label'),
+            text('p', photo.donorName + ' · ' + photo.donorSubmittedDate));
+        }
+      }
       body.append(text('p', photo.status, 'status'), button('View details', () => openPhoto(photo.id)), label);
       card.append(image, body);
       if (groupByLocation) {
@@ -726,6 +740,58 @@ async function exportSelection(ids, audience, statusId) {
 byId('export').addEventListener('click', () => exportSelection([...selected], 'internal', 'gallery-message'));
 byId('donor-export').addEventListener('click', () => exportSelection([...selected], 'donor', 'gallery-message'));
 
+function donorSubmissionSection(photo, active, version) {
+  const section = group('Donor submission', []);
+  section.open = Boolean(photo.donorSubmittedDate);
+  if (photo.donorSubmittedDate) section.append(text('p', '✓ Submitted to donor', 'donor-sent-label'));
+  const form = text('form', '', 'donor-submission-form');
+  const fields = [
+    ['Donor name', 'donorName', 'text', 150, true],
+    ['Submission date', 'donorSubmittedDate', 'date', 10, true],
+    ['Material or program (Optional)', 'donorMaterial', 'text', 250, false]
+  ];
+  for (const [title, name, type, maxLength, required] of fields) {
+    const label = text('label', title);
+    const input = document.createElement('input');
+    input.name = name;
+    input.type = type;
+    input.required = required;
+    if (type === 'text') input.maxLength = maxLength;
+    if (type === 'date') input.max = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Dhaka',
+      year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+    input.value = photo[name] || '';
+    if (name === 'donorMaterial') input.placeholder = 'Example: PPT, program presentation, or direct submission';
+    label.append(input);
+    form.append(label);
+  }
+  const save = text('button', photo.donorSubmittedDate ? 'Update donor submission' : 'Mark as submitted to donor');
+  save.type = 'submit';
+  form.append(save);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    save.disabled = true;
+    message('detail-message', 'Saving donor submission…');
+    try {
+      await api('saveDonorSubmission', active.token, photo.id, Object.fromEntries(new FormData(form)));
+      if (session !== active) return;
+      loadGallery(offset);
+      if (detailVersion === version) {
+        const reopened = openPhoto(photo.id);
+        const nextVersion = detailVersion;
+        await reopened;
+        if (session === active && detailVersion === nextVersion && detail.open) message('detail-message', 'Donor submission saved.');
+      }
+    } catch (error) {
+      if (session === active && detailVersion === version) fail('detail-message', error);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  section.append(form);
+  return section;
+}
+
 async function openPhoto(id) {
   const active = session, version = ++detailVersion;
   const content = byId('detail-content'), image = byId('detail-image');
@@ -767,6 +833,7 @@ async function openPhoto(id) {
     actions.append(button('Download record ZIP', () => exportSelection([id], 'internal', 'detail-message')));
     content.append(story, location, participants, credit, review, files);
     if (active.role === 'admin') {
+      if (donorSubmissionsEnabled) content.append(donorSubmissionSection(photo, active, version));
       const note = document.createElement('textarea');
       note.maxLength = 1500;
       note.value = photo.reviewNote;
@@ -795,6 +862,11 @@ detail.addEventListener('close', () => { detailVersion++; byId('detail-image').r
 if (session) {
   api('photoLocationCapabilities').then(capabilities => {
     if (!session) return;
+    donorSubmissionsEnabled = admin && capabilities?.donorSubmissions === true;
+    if (donorSubmissionsEnabled) {
+      byId('donor-filter').hidden = false;
+      filters.elements.donorStatus.disabled = false;
+    }
     participantConsentEnabled = capabilities?.participantConsentDetails === true;
     if (participantConsentEnabled) for (const section of people.querySelectorAll('.person-consent')) section.hidden = false;
     if (!capabilities?.customLocations) return;
