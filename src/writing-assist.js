@@ -26,6 +26,65 @@ const writingTypos = new Map(Object.entries({
   সন্মতি: 'সম্মতি', জ়্বর: 'জ্বর', পুস্টি: 'পুষ্টি', সচেতনা: 'সচেতনতা'
 }));
 
+let englishDictionary;
+let englishDictionaryRequest;
+
+function loadEnglishDictionary() {
+  if (!englishDictionaryRequest) {
+    // The request is identical for every field and never contains any typed text.
+    englishDictionaryRequest = fetch('/* ENGLISH DICTIONARY URL */', {credentials: 'omit'})
+      .then(response => {
+        if (!response.ok) throw new Error('English dictionary unavailable');
+        return response.text();
+      })
+      .then(data => {
+        const [frequent, alphabetical] = data.trim().split(/\r?\n\r?\n/);
+        if (!alphabetical) throw new Error('English dictionary has an invalid format');
+        const byFirstLetter = new Map();
+        for (const word of frequent.split(/\r?\n/)) {
+          if (!byFirstLetter.has(word[0])) byFirstLetter.set(word[0], []);
+          byFirstLetter.get(word[0]).push(word);
+        }
+        englishDictionary = {byFirstLetter, alphabetical: alphabetical.split(/\r?\n/)};
+        return true;
+      })
+      .catch(() => {
+        englishDictionaryRequest = null;
+        return false;
+      });
+  }
+  return englishDictionaryRequest;
+}
+
+function completeWritingWord(prefix, limit) {
+  const matches = new Set();
+  const collect = words => {
+    for (const word of words) {
+      if (matches.size >= limit) break;
+      if (word !== prefix && word.startsWith(prefix)) matches.add(word);
+    }
+  };
+  const frequent = englishDictionary?.byFirstLetter.get(prefix[0]) ?? [];
+  if (prefix.length === 1) collect(frequent);
+  collect(writingWords);
+  if (prefix.length > 1) collect(frequent);
+
+  const words = englishDictionary?.alphabetical;
+  if (words && matches.size < limit) {
+    let start = 0;
+    let end = words.length;
+    while (start < end) {
+      const middle = Math.floor((start + end) / 2);
+      if (words[middle] < prefix) start = middle + 1;
+      else end = middle;
+    }
+    for (let index = start; words[index]?.startsWith(prefix) && matches.size < limit; index++) {
+      if (words[index] !== prefix) matches.add(words[index]);
+    }
+  }
+  return matches;
+}
+
 function clinicalWritingTopic(field) {
   if (field.type !== 'textarea' || field.medicationPicker) return '';
   const label = field.displayLabel || field.label;
@@ -77,9 +136,10 @@ function writingSuggestions(value, caret, topic) {
     const originalCase = text => /^[A-Z]/.test(token) ? text[0].toUpperCase() + text.slice(1) : text;
     const correction = writingTypos.get(key);
     if (correction) add('Spelling: ' + originalCase(correction), originalCase(correction), start, end);
-    if (!correction && word && Array.from(key).length >= 2) {
-      const matches = writingWords.filter(candidate => candidate.startsWith(key) && candidate !== key);
-      for (const match of matches.slice(0, 5 - items.length)) add(originalCase(match), originalCase(match), start, end);
+    if (!correction && word && (/^[a-z]+$/.test(key) || Array.from(key).length >= 2)) {
+      for (const match of completeWritingWord(key, 5 - items.length)) {
+        add(originalCase(match), originalCase(match), start, end);
+      }
     }
   }
   return items;
@@ -97,6 +157,7 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
   control.spellcheck = false;
   control.setAttribute('autocorrect', 'off');
   let composing = false;
+  let dismissed = false;
 
   const hide = () => {
     panel.hidden = true;
@@ -134,9 +195,18 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
     panel.hidden = panel.childElementCount <= 1;
   };
 
+  control.addEventListener('focus', () => {
+    if (englishDictionary) return;
+    loadEnglishDictionary().then(loaded => {
+      if (loaded && !dismissed && document.activeElement === control) refresh();
+    });
+  });
   for (const event of ['focus', 'input', 'click', 'select', 'keyup']) {
     control.addEventListener(event, e => {
-      if (event !== 'keyup' || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) refresh();
+      if (event !== 'keyup' || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+        dismissed = false;
+        refresh();
+      }
     });
   }
   control.addEventListener('compositionstart', () => { composing = true; hide(); });
@@ -151,6 +221,7 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
     if (event.key === 'Escape' && !panel.hidden) {
       event.preventDefault();
       control.focus();
+      dismissed = true;
       hide();
     }
   };

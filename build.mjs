@@ -16,12 +16,13 @@ const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JS
   'const hostLocations = ' + JSON.stringify(JSON.parse(read('src/host-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
 const writingAssist = read('src/writing-assist.js');
 const writingStyles = read('src/writing-assist.css');
-const client = [writingAssist, photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
+const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo).replace('/* WRITING STYLES */', writingStyles);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
   .replace('/* APPLICATION */', () => [schema, validation,
-    'const deploymentUrl = ' + JSON.stringify(url) + ';', client].join('\n'));
+    'const deploymentUrl = ' + JSON.stringify(url) + ';',
+    writingAssist.replace('/* ENGLISH DICTIONARY URL */', mediaPath + 'english-words-v1.txt'), client].join('\n'));
 write('index.html', renderPage(deploymentUrl, 'media/'));
 
 const appsScriptPage = renderPage('', 'https://tech4phd.github.io/dataverse/media/');
@@ -43,7 +44,7 @@ write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'),
 // Serve the photo workspace from Pages; the Apps Script template still supports older deployments.
 const photoPage = read('photo-apps-script/Index.html')
   .replace('/* WRITING STYLES */', writingStyles)
-  .replace('/* WRITING ASSIST */', () => writingAssist + '\n' +
+  .replace('/* WRITING ASSIST */', () => writingAssist.replace('/* ENGLISH DICTIONARY URL */', '../media/english-words-v1.txt') + '\n' +
     "for (const name of ['caption', 'story']) {\n" +
     "  const control = document.querySelector('#upload textarea[name=' + name + ']');\n" +
     "  addWritingAssist(control, name, control.closest('label'), 'afterend');\n}")
