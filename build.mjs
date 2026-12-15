@@ -14,9 +14,11 @@ const campUpazilas = read('photo-apps-script/Server.gs').match(/^const CAMP_UPAZ
 if (!campUpazilas) throw new Error('The Map Studio camp-to-upazila list is missing.');
 const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JSON.parse(read('src/camp-locations.json'))).replaceAll('<', '\\u003c') + ';\n' +
   'const hostLocations = ' + JSON.stringify(JSON.parse(read('src/host-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
-const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
+const writingAssist = read('src/writing-assist.js');
+const writingStyles = read('src/writing-assist.css');
+const client = [writingAssist, photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
-const template = read('src/Index.html').replace('/* PHD LOGO */', logo);
+const template = read('src/Index.html').replace('/* PHD LOGO */', logo).replace('/* WRITING STYLES */', writingStyles);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
   .replace('/* APPLICATION */', () => [schema, validation,
     'const deploymentUrl = ' + JSON.stringify(url) + ';', client].join('\n'));
@@ -40,6 +42,11 @@ write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'),
 
 // Serve the photo workspace from Pages; the Apps Script template still supports older deployments.
 const photoPage = read('photo-apps-script/Index.html')
+  .replace('/* WRITING STYLES */', writingStyles)
+  .replace('/* WRITING ASSIST */', () => writingAssist + '\n' +
+    "for (const name of ['caption', 'story']) {\n" +
+    "  const control = document.querySelector('#upload textarea[name=' + name + ']');\n" +
+    "  addWritingAssist(control, name, control.closest('label'), 'afterend');\n}")
   .replace('/* PHOTO API */', () => photoApi + '\n' + camps)
   .replace(/const api = \(method, \.\.\.args\)[\s\S]*?\[method\]\(\.\.\.args\)\);/, 'const api = callPhotoApi;')
   .replace(/<\?!= JSON\.stringify\(initialSession\).*?\?>/, 'consumePhotoSession()')

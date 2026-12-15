@@ -324,6 +324,8 @@ function renderField(field, number) {
   } else {
     wrapper.append(field.medicationPicker ? renderMedicationPicker(field, control, label) : control);
   }
+  const writingTopic = clinicalWritingTopic(field);
+  if (writingTopic) addWritingAssist(control, writingTopic, wrapper);
   const error = node('small');
   error.id = 'error-' + field.id;
   if (field.id === 'dob') {

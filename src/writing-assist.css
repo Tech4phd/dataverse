@@ -1,0 +1,17 @@
+.writing-assist:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-block-start: .45rem;
+}
+.writing-assist small { flex-basis: 100%; color: inherit; }
+.writing-assist button {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: .35rem .65rem;
+  font-size: .875rem;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

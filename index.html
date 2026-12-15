@@ -103,6 +103,24 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .camp-matches button:hover,.camp-matches button:focus-visible{background:#20505e;outline-offset:-3px}
 .clinical-location{padding:14px;border:1px solid var(--line);border-radius:12px;background:#0a25374d}
 .clinical-location-heading{margin:0 0 12px;color:var(--mint);font-size:1rem}
+.writing-assist:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-block-start: .45rem;
+}
+.writing-assist small { flex-basis: 100%; color: inherit; }
+.writing-assist button {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: .35rem .65rem;
+  font-size: .875rem;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 </style>
 </head>
 <body>
@@ -357,6 +375,167 @@ function checkRecord(register, input, today) {
 }
 
 const deploymentUrl = "https://script.google.com/macros/s/AKfycbzsTuWs3STQDjAtYZa4SVeYyjeU_ASCrrDClw5F7OjnXkMGZYFOws-bqy3xrc6rlNmZng/exec";
+const writingStarters = {
+  complaint: ['Patient reports ', 'The symptoms began ', 'রোগী জানান যে '],
+  history: ['Relevant medical history includes ', 'Family history includes ', 'পূর্বের চিকিৎসার ইতিহাসে '],
+  followup: ['At follow-up, the patient reported ', 'The next review is scheduled for ', 'ফলো-আপে রোগী জানান যে '],
+  findings: ['On examination, ', 'Investigation results showed ', 'পরীক্ষায় দেখা গেছে যে '],
+  referral: ['The patient was referred for ', 'Services provided included ', 'রোগীকে রেফার করা হয়েছে '],
+  notes: ['Additional observations include ', 'অতিরিক্ত পর্যবেক্ষণ '],
+  caption: ['The photo shows ', 'ছবিতে দেখা যাচ্ছে '],
+  story: ['The team conducted ', 'The photo was taken during ', 'এই ছবির পেছনের গল্প হলো ']
+};
+
+const writingWords = [...new Set([
+  ...Object.values(writingStarters).flat().join(' ').match(/[\p{L}\p{M}]+/gu).map(word => word.toLowerCase()),
+  ...('assessment examination consultation diagnosis diarrhoea diarrheal dizziness headache vomiting nausea fever cough abdominal follow-up symptoms medication prescribed treatment referral referred respiratory hypertension diabetes blood pressure outreach community participant consent photograph photography education vaccination immunization nutrition antenatal postnatal counselling clinic facility caregiver maternal neonatal pediatric paediatric hospital temperature breathing fatigue swelling bleeding improved appointment attendance received provided completed discharge monitoring screening pain history pregnancy service rehabilitation coordination distribution activity children families household awareness followup observation observations').split(' '),
+  ...('স্বাস্থ্য হাসপাতাল চিকিৎসা চিকিৎসক স্বাস্থ্যকর্মী রোগীর পরামর্শ উপসর্গ লক্ষণ পরীক্ষা পর্যবেক্ষণ ডায়রিয়া মাথাব্যথা কাশি জ্বর বমি পেটব্যথা রক্তচাপ ওষুধ টিকাদান পুষ্টি সেবা কার্যক্রম অংশগ্রহণকারী সম্মতি পরিবার শিশু গর্ভকালীন মাতৃস্বাস্থ্য কমিউনিটি কর্মী সচেতনতা যোগাযোগ পরবর্তী অবস্থান ছবিটি তোলা অনুষ্ঠিত হয়েছে').split(' ')
+])];
+
+const writingTypos = new Map(Object.entries({
+  pateint: 'patient', patinet: 'patient', symtoms: 'symptoms', symtom: 'symptom',
+  feaver: 'fever', diarhoea: 'diarrhoea', diarhea: 'diarrhea', nausia: 'nausea',
+  vomitting: 'vomiting', referal: 'referral', refered: 'referred', treatement: 'treatment',
+  assesment: 'assessment', examinaton: 'examination', recieved: 'received',
+  temparature: 'temperature', comunity: 'community', participent: 'participant',
+  vaccinatoin: 'vaccination', activty: 'activity', neccessary: 'necessary',
+  সাস্থ্য়: 'স্বাস্থ্য', স্বাস্থ: 'স্বাস্থ্য', পরিক্ষা: 'পরীক্ষা', চিকিত্সা: 'চিকিৎসা',
+  সন্মতি: 'সম্মতি', জ়্বর: 'জ্বর', পুস্টি: 'পুষ্টি', সচেতনা: 'সচেতনতা'
+}));
+
+function clinicalWritingTopic(field) {
+  if (field.type !== 'textarea' || field.medicationPicker) return '';
+  const label = field.displayLabel || field.label;
+  if (/complaint/i.test(label)) return 'complaint';
+  if (/history/i.test(label)) return 'history';
+  if (/follow[ -]?up|f\/u outcome/i.test(label)) return 'followup';
+  if (/investigation|findings/i.test(label)) return 'findings';
+  if (/service received|referral/i.test(label)) return 'referral';
+  return /remarks/i.test(label) ? 'notes' : '';
+}
+
+function writingSuggestions(value, caret, topic) {
+  if (!value.trim()) {
+    return writingStarters[topic].map(text => ({label: text.trim() + '…', text, start: 0, end: value.length}));
+  }
+
+  const before = value.slice(0, caret);
+  const after = value.slice(caret);
+  const word = before.match(/[\p{L}\p{M}]+$/u)?.[0];
+  const previous = before.match(/([\p{L}\p{M}]+)([ \t.,!?।]+)$/u);
+  const token = word || previous?.[1];
+  const items = [];
+  const add = (label, text, start, end) => items.push({label, text, start, end});
+  const typed = before.toLowerCase().normalize('NFC');
+  if (!after && typed.length >= 4) {
+    for (const starter of writingStarters[topic]) {
+      if (starter.toLowerCase().startsWith(typed) && starter.length > before.length) {
+        add(starter.trim() + '…', starter, 0, caret);
+      }
+    }
+  }
+  const repeated = before.match(/(?:^|[^\p{L}\p{M}])(the|and|of|to|in|with|এবং|এর)( +)(\1)( *[.,!?।]?)$/iu);
+  if (repeated && !/^[\p{L}\p{M}]/u.test(after)) {
+    const [, , spacing, duplicate, tail] = repeated;
+    const start = caret - spacing.length - duplicate.length - tail.length;
+    add('Remove repeated “' + duplicate + '”', '', start, caret - tail.length);
+  }
+  const punctuation = before.match(/ {2,}$| +[!?।]$/u);
+  if (punctuation) {
+    const text = /[!?।]/u.test(punctuation[0]) ? punctuation[0].trim() : ' ';
+    add('Fix spacing', text, punctuation.index, caret);
+  }
+  if (token && !/^[\p{L}\p{M}\d@_-]/u.test(after)) {
+    const key = token.toLowerCase().normalize('NFC');
+    const end = word ? caret : caret - previous[2].length;
+    const start = end - token.length;
+    const preceding = value.slice(0, start);
+    if (/[\p{L}\p{M}\d@_/'’.-]$/u.test(preceding)) return items;
+    const originalCase = text => /^[A-Z]/.test(token) ? text[0].toUpperCase() + text.slice(1) : text;
+    const correction = writingTypos.get(key);
+    if (correction) add('Spelling: ' + originalCase(correction), originalCase(correction), start, end);
+    if (!correction && word && Array.from(key).length >= 2) {
+      const matches = writingWords.filter(candidate => candidate.startsWith(key) && candidate !== key);
+      for (const match of matches.slice(0, 5 - items.length)) add(originalCase(match), originalCase(match), start, end);
+    }
+  }
+  return items;
+}
+
+function addWritingAssist(control, topic, anchor, position = 'beforeend') {
+  const panel = document.createElement('div');
+  panel.className = 'writing-assist';
+  panel.hidden = true;
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', 'Writing suggestions');
+  anchor.insertAdjacentElement(position, panel);
+
+  // Spellcheck runs through this local assistant, including on browsers with enhanced online spellcheck.
+  control.spellcheck = false;
+  control.setAttribute('autocorrect', 'off');
+  let composing = false;
+
+  const hide = () => {
+    panel.hidden = true;
+    panel.replaceChildren();
+  };
+  const refresh = () => {
+    hide();
+    if (composing || control.disabled || control.readOnly || document.activeElement !== control ||
+        control.selectionStart !== control.selectionEnd) return;
+    const value = control.value;
+    const suggestions = writingSuggestions(value, control.selectionStart, topic);
+    if (!suggestions.length) return;
+    const title = document.createElement('small');
+    title.textContent = value.trim() ? 'Writing suggestions' : 'Sentence starters';
+    panel.append(title);
+    for (const suggestion of suggestions) {
+      const {label, text, start, end} = suggestion;
+      if (control.maxLength >= 0 && value.length - (end - start) + text.length > control.maxLength) continue;
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.textContent = label;
+      choice.addEventListener('pointerdown', event => event.preventDefault());
+      choice.addEventListener('click', () => {
+        if (control.disabled || control.readOnly || control.value !== value || !control.getClientRects().length) {
+          hide();
+          return;
+        }
+        control.setRangeText(text, start, end, 'end');
+        control.focus();
+        control.dispatchEvent(new Event('input', {bubbles: true}));
+        hide();
+      });
+      panel.append(choice);
+    }
+    panel.hidden = panel.childElementCount <= 1;
+  };
+
+  for (const event of ['focus', 'input', 'click', 'select', 'keyup']) {
+    control.addEventListener(event, e => {
+      if (event !== 'keyup' || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) refresh();
+    });
+  }
+  control.addEventListener('compositionstart', () => { composing = true; hide(); });
+  control.addEventListener('compositionend', () => { composing = false; refresh(); });
+  control.addEventListener('blur', event => {
+    if (!panel.contains(event.relatedTarget)) hide();
+  });
+  panel.addEventListener('focusout', event => {
+    if (event.relatedTarget !== control && !panel.contains(event.relatedTarget)) hide();
+  });
+  const dismiss = event => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      event.preventDefault();
+      control.focus();
+      hide();
+    }
+  };
+  control.addEventListener('keydown', dismiss);
+  panel.addEventListener('keydown', dismiss);
+  control.form?.addEventListener('reset', hide);
+}
+
 const photoSessionKey = 'phd.photo-session-handoff';
 const photoArchiveUrl = 'https://tech4phd.github.io/dataverse/photo-archive/';
 const photoApiUrl = 'https://script.google.com/macros/s/AKfycbxLIifttDv8jEDErPLGNJiIRXLmmcClKrIBHU209QqTAGPsh_Q_djz48pf86Tcubljp/exec';
@@ -934,6 +1113,8 @@ function renderField(field, number) {
   } else {
     wrapper.append(field.medicationPicker ? renderMedicationPicker(field, control, label) : control);
   }
+  const writingTopic = clinicalWritingTopic(field);
+  if (writingTopic) addWritingAssist(control, writingTopic, wrapper);
   const error = node('small');
   error.id = 'error-' + field.id;
   if (field.id === 'dob') {
