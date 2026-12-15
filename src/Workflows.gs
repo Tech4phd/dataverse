@@ -90,12 +90,14 @@ function patientIdentifierMatches_(register, values, method, query, location) {
 function patientIdentity_(register, values, mode) {
   const id = register.clinicalIdentity;
   const type = values[id.hostType];
-  if (mode === 'RC' && (values[id.progress] || values[id.fcn] || values[id.holding])) {
-    return { mode, progress:values[id.progress], fcn:values[id.fcn], holding:values[id.fcn] ? '' : values[id.holding] };
+  if (mode === 'RC' && (values[id.progress] || values[id.fcn])) {
+    return { mode, progress:values[id.progress], fcn:values[id.fcn] };
   }
-  if (mode === 'HC' && ['NID', 'Birth registration'].includes(type)) {
-    const key = type === 'NID' ? 'nid' : 'birthRegistration';
-    if (values[id[key]]) return { mode, hostType:type, [key]:values[id[key]] };
+  if (mode === 'HC') {
+    const holding = values[id.holding];
+    const key = type === 'NID' ? 'nid' : type === 'Birth registration' ? 'birthRegistration' : '';
+    if (key && values[id[key]]) return { mode, hostType:type, [key]:values[id[key]], holding };
+    if (holding) return { mode, holding };
   }
   return null;
 }
@@ -364,7 +366,7 @@ function saveApprovedEdit(token, id, input, revision) {
     const serialKey = sheet.getRange(number, 5).getValue();
     const identity = register.clinicalIdentity;
     const community = register.clinicalLocation.community;
-    if (input[community] === 'RC' && original[community] === 'RC' && !result.values[identity.fcn] &&
+    if ((input[community] || '') === original[community] &&
         !Object.prototype.hasOwnProperty.call(input, identity.holding) && original[identity.holding]) {
       result.values[identity.holding] = original[identity.holding];
     }

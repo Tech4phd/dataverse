@@ -563,15 +563,6 @@ function mountClinicalIdentity(identity, community) {
     control.closest('.field').querySelector('label').lastChild.textContent = ' ' + name;
   }
 
-  if (holding) {
-    const field = holding.closest('.field');
-    fcn.closest('.field').after(field);
-    const hint = node('small', 'Enter the holding number only if FCN is unavailable.', 'option-search-status');
-    hint.id = 'holding-number-hint';
-    holding.setAttribute('aria-describedby', holding.getAttribute('aria-describedby') + ' ' + hint.id);
-    field.append(hint);
-  }
-
   let lastCommunity = community.value;
   hostType.addEventListener('input', () => {
     nid.value = '';
@@ -585,8 +576,8 @@ function mountClinicalIdentity(identity, community) {
   return () => {
     lastCommunity = community.value;
     const refugee = lastCommunity === 'RC', host = lastCommunity === 'HC';
-    const visible = refugee ? [progress, fcn, ...(holding && !fcn.value.trim() ? [holding] : [])] : host
-      ? [hostType, ...(hostType.value === 'NID' ? [nid] : hostType.value === 'Birth registration' ? [birthRegistration] : [])] : [];
+    const hostNumber = hostType.value === 'NID' ? nid : hostType.value === 'Birth registration' ? birthRegistration : null;
+    const visible = refugee ? [progress, fcn] : host ? [hostType, hostNumber, holding].filter(Boolean) : [];
     for (const input of Object.values(inputs)) {
       input.disabled = !visible.includes(input);
       input.closest('.field').hidden = input.disabled;
@@ -972,7 +963,7 @@ if (!signInReady) {
     separatedLocationsReady = status.separatedClinicalLocations === true;
     refugeeUpazilaReady = status.refugeeUpazila === true;
     communityIdentifiersReady = status.communityIdentifiers === true;
-    holdingNumberReady = status.separateHoldingNumber === true;
+    holdingNumberReady = status.hostHoldingNumber === true;
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;

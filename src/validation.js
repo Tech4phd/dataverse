@@ -73,7 +73,7 @@ function checkRecord(register, input, today) {
     idType === 'Birth registration' ? identity.birthRegistration : '';
   const inactiveIdentifiers = identity ? [
     ...(community === 'HC' && Object.prototype.hasOwnProperty.call(input, identity.hostType) ? [identity.progress, identity.fcn] : []),
-    ...(community !== 'RC' || String(input[identity.fcn] ?? '').trim() ? [identity.holding] : []),
+    ...(community !== 'HC' ? [identity.holding] : []),
     ...[identity.hostType, identity.nid, identity.birthRegistration].filter(id =>
       community !== 'HC' || (id !== identity.hostType && id !== activeHostId))
   ] : [];
