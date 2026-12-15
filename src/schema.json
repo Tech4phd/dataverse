@@ -179,6 +179,12 @@
               "id": "c22",
               "label": "Lab Investigation/ Examination findings",
               "type": "textarea"
+            },
+            {
+              "id": "hostWard",
+              "label": "Ward",
+              "type": "text",
+              "locationExtension": true
             }
           ]
         },
@@ -279,7 +285,23 @@
           ]
         }
       ],
-      "ageField": "c4"
+      "ageField": "c4",
+      "clinicalLocation": {
+        "community": "c9",
+        "refugee": {
+          "camp": "c12",
+          "block": "campBlock",
+          "subblock": "campSubBlock",
+          "household": "c11"
+        },
+        "host": {
+          "upazila": "c12",
+          "union": "c11",
+          "ward": "hostWard",
+          "village": "c10"
+        },
+        "legacySubBlock": "c10"
+      }
     },
     {
       "tab": "NCD",
@@ -378,6 +400,12 @@
               "label": "Block",
               "type": "text",
               "campLocation": "block"
+            },
+            {
+              "id": "hostWard",
+              "label": "Ward",
+              "type": "text",
+              "locationExtension": true
             }
           ]
         },
@@ -631,7 +659,22 @@
           ]
         }
       ],
-      "ageField": "c4"
+      "ageField": "c4",
+      "clinicalLocation": {
+        "community": "c9",
+        "refugee": {
+          "camp": "c12",
+          "block": "campBlock",
+          "subblock": "c10",
+          "household": "c11"
+        },
+        "host": {
+          "upazila": "c12",
+          "union": "c11",
+          "ward": "hostWard",
+          "village": "c10"
+        }
+      }
     },
     {
       "tab": "Referred In",
@@ -722,6 +765,19 @@
               "label": "Block",
               "type": "text",
               "campLocation": "block"
+            },
+            {
+              "id": "addressCommunity",
+              "label": "Community",
+              "type": "select",
+              "locationExtension": true,
+              "options": "community"
+            },
+            {
+              "id": "hostWard",
+              "label": "Ward",
+              "type": "text",
+              "locationExtension": true
             }
           ]
         },
@@ -747,7 +803,22 @@
           ]
         }
       ],
-      "ageField": "c6"
+      "ageField": "c6",
+      "clinicalLocation": {
+        "community": "addressCommunity",
+        "refugee": {
+          "camp": "c11",
+          "block": "campBlock",
+          "subblock": "c9",
+          "household": "c10"
+        },
+        "host": {
+          "upazila": "c11",
+          "union": "c10",
+          "ward": "hostWard",
+          "village": "c9"
+        }
+      }
     },
     {
       "tab": "Referred Out",
@@ -838,6 +909,19 @@
               "label": "Block",
               "type": "text",
               "campLocation": "block"
+            },
+            {
+              "id": "addressCommunity",
+              "label": "Community",
+              "type": "select",
+              "locationExtension": true,
+              "options": "community"
+            },
+            {
+              "id": "hostWard",
+              "label": "Ward",
+              "type": "text",
+              "locationExtension": true
             }
           ]
         },
@@ -880,7 +964,22 @@
           ]
         }
       ],
-      "ageField": "c7"
+      "ageField": "c7",
+      "clinicalLocation": {
+        "community": "addressCommunity",
+        "refugee": {
+          "camp": "c11",
+          "block": "campBlock",
+          "subblock": "c9",
+          "household": "c10"
+        },
+        "host": {
+          "upazila": "c11",
+          "union": "c10",
+          "ward": "hostWard",
+          "village": "c9"
+        }
+      }
     },
     {
       "tab": "PWD",
@@ -979,6 +1078,12 @@
               "label": "Block",
               "type": "text",
               "campLocation": "block"
+            },
+            {
+              "id": "hostWard",
+              "label": "Ward",
+              "type": "text",
+              "locationExtension": true
             }
           ]
         },
@@ -1013,7 +1118,22 @@
           ]
         }
       ],
-      "ageField": "c4"
+      "ageField": "c4",
+      "clinicalLocation": {
+        "community": "c9",
+        "refugee": {
+          "camp": "c12",
+          "block": "campBlock",
+          "subblock": "c10",
+          "household": "c11"
+        },
+        "host": {
+          "upazila": "c12",
+          "union": "c11",
+          "ward": "hostWard",
+          "village": "c10"
+        }
+      }
     },
     {
       "tab": "Circumcision",
@@ -1087,6 +1207,58 @@
               "label": "Person with Disability",
               "type": "select",
               "options": "yesno"
+            },
+            {
+              "id": "addressCommunity",
+              "label": "Community",
+              "type": "select",
+              "locationExtension": true,
+              "options": "community"
+            },
+            {
+              "id": "addressCamp",
+              "label": "Camp",
+              "type": "text",
+              "locationExtension": true,
+              "campLocation": "camp"
+            },
+            {
+              "id": "addressBlock",
+              "label": "Block",
+              "type": "text",
+              "locationExtension": true,
+              "campLocation": "block"
+            },
+            {
+              "id": "addressSubBlock",
+              "label": "Sub-block",
+              "type": "text",
+              "locationExtension": true,
+              "campLocation": "subblock"
+            },
+            {
+              "id": "hostUpazila",
+              "label": "Upazila",
+              "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "hostUnion",
+              "label": "Union",
+              "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "hostWard",
+              "label": "Ward",
+              "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "hostVillage",
+              "label": "Village",
+              "type": "text",
+              "locationExtension": true
             }
           ]
         },
@@ -1193,7 +1365,22 @@
           ]
         }
       ],
-      "ageField": "c4"
+      "ageField": "c4",
+      "clinicalLocation": {
+        "community": "addressCommunity",
+        "refugee": {
+          "camp": "addressCamp",
+          "block": "addressBlock",
+          "subblock": "addressSubBlock"
+        },
+        "host": {
+          "upazila": "hostUpazila",
+          "union": "hostUnion",
+          "ward": "hostWard",
+          "village": "hostVillage"
+        },
+        "address": "c8"
+      }
     },
     {
       "tab": "Hep-C",
@@ -1299,6 +1486,30 @@
               "label": "Person with Disability",
               "type": "select",
               "options": "yesno"
+            },
+            {
+              "id": "hostUpazila",
+              "label": "Upazila",
+              "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "hostUnion",
+              "label": "Union",
+              "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "hostWard",
+              "label": "Ward",
+              "type": "text",
+              "locationExtension": true
+            },
+            {
+              "id": "hostVillage",
+              "label": "Village",
+              "type": "text",
+              "locationExtension": true
             }
           ]
         },
@@ -1470,7 +1681,22 @@
           ]
         }
       ],
-      "ageField": "c4"
+      "ageField": "c4",
+      "clinicalLocation": {
+        "community": "c9",
+        "refugee": {
+          "camp": "c11",
+          "block": "campBlock",
+          "subblock": "campSubBlock"
+        },
+        "host": {
+          "upazila": "hostUpazila",
+          "union": "hostUnion",
+          "ward": "hostWard",
+          "village": "hostVillage"
+        },
+        "address": "c10"
+      }
     }
   ],
   "options": {

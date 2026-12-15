@@ -63,8 +63,12 @@ function checkRecord(register, input, today) {
   } else if (input.dobMode === 'age') {
     input = { ...input, dob: '' };
   }
+  const location = register.clinicalLocation;
+  const community = location && input[location.community];
+  const inactiveLocations = community === 'RC' ? Object.values(location.host).filter(id => !Object.values(location.refugee).includes(id)) :
+    community === 'HC' ? Object.values(location.refugee).filter(id => !Object.values(location.host).includes(id)) : [];
   for (const field of fieldsFor(register)) {
-    if (['calculated', 'serial'].includes(field.type)) continue;
+    if (['calculated', 'serial'].includes(field.type) || inactiveLocations.includes(field.id)) continue;
     if (field.when && input[field.when] !== conditionalValue(field)) continue;
     const raw = field.fixed ?? input[field.id] ?? '';
     if (typeof raw !== 'string') {

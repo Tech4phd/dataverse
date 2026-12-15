@@ -12,7 +12,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, campHierarchy: true }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, campHierarchy: true, separatedClinicalLocations: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
@@ -123,8 +123,8 @@ function ensureRegisterHeaders_(sheet, register) {
 function sheetFields_(register) {
   const fields = fieldsFor(register);
   const original = fields.filter(field => /^c\d+$/.test(field.id));
-  const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac' && !['campBlock', 'campSubBlock'].includes(field.id));
-  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id))];
+  const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac' && !field.locationExtension && !['campBlock', 'campSubBlock'].includes(field.id));
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id)), ...fields.filter(field => field.locationExtension)];
 }
 
 function headers_(register) {

@@ -37,6 +37,15 @@ byId('patient-lookup-form').addEventListener('submit', async event => {
           status.textContent = 'Clear Form before switching to a different patient.';
           return;
         }
+        const location = register.clinicalLocation;
+        const linkedCommunity = location && match.data[location.community];
+        if (linkedCommunity && linkedCommunity !== form.elements.namedItem(location.community)?.value) {
+          const addressIds = [...new Set([...Object.values(location.refugee), ...Object.values(location.host), location.address])];
+          for (const id of addressIds) {
+            const control = id && form.elements.namedItem(id);
+            if (control) control.value = '';
+          }
+        }
         for (const [id, value] of Object.entries(match.data)) {
           const field = form.elements.namedItem(id);
           if (field && !field.readOnly) field.value = value;

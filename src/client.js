@@ -2,6 +2,7 @@ const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
 let signInReady = appsScriptFrame;
 let campHierarchyReady = appsScriptFrame;
+let separatedLocationsReady = appsScriptFrame;
 let syncClinicalCamp = () => {};
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
@@ -463,7 +464,13 @@ async function renderRegister(register, restore = true, edit = null) {
   }));
   const locationFields = fieldsFor(register).filter(field => field.campLocation);
   syncClinicalCamp = () => {};
-  if (locationFields.length) {
+  for (const field of fieldsFor(register).filter(field => field.locationExtension)) {
+    byId(field.id).disabled = !separatedLocationsReady;
+    byId(field.id).closest('.field').hidden = !separatedLocationsReady;
+  }
+  if (register.clinicalLocation && separatedLocationsReady) {
+    syncClinicalCamp = mountClinicalLocation(register.clinicalLocation);
+  } else if (locationFields.length && locationFields.every(field => !field.locationExtension)) {
     const locations = Object.fromEntries(locationFields.map(field => [field.campLocation, byId(field.id)]));
     const communityId = locationFields.find(field => field.campLocation === 'camp').communityField;
     const useCamp = () => campHierarchyReady && (communityId ? byId(communityId).value === 'RC' : mode.value === 'camp');
@@ -515,6 +522,116 @@ async function renderRegister(register, restore = true, edit = null) {
   if (session !== operator) return;
   refresh();
   show('workspace');
+}
+
+function mountClinicalLocation(location) {
+  const community = byId(location.community);
+  for (const option of community.options) {
+    if (option.value === 'RC') option.text = 'Refugee (Rohingya) community';
+    if (option.value === 'HC') option.text = 'Host community';
+  }
+  const refugee = location.refugee, host = location.host;
+  const addressIds = [...new Set([...Object.values(refugee), ...Object.values(host)])];
+  const addressControls = addressIds.map(byId);
+  const wrappers = Object.fromEntries(addressIds.map(id => [id, byId(id).closest('.field')]));
+  const originalLabels = Object.fromEntries(addressIds.map(id => [id, wrappers[id].querySelector('label').lastChild.textContent]));
+  const group = node('section', '', 'clinical-location wide');
+  const heading = node('h3', '', 'clinical-location-heading');
+  const grid = node('div', '', 'fields');
+  const inactive = node('div');
+  inactive.hidden = true;
+  group.append(heading, grid, inactive);
+  community.closest('.field').after(group);
+  const rcLabels = {camp:'Camp',block:'Block',subblock:'Sub-block',household:'Household number'};
+  const hcLabels = {upazila:'Upazila',union:'Union',ward:'Ward',village:'Village'};
+  const notify = input => input.dispatchEvent(new Event('input', {bubbles:true}));
+  const syncCamp = mountCampPicker(Object.fromEntries(
+    ['camp','block','subblock'].map(level => [level, byId(refugee[level])])
+  ), () => community.value === 'RC', notify);
+
+  const upazila = byId(host.upazila);
+  const hostMenu = node('div', '', 'camp-picker');
+  const hostSelect = node('select');
+  hostSelect.setAttribute('aria-label', 'Upazila options');
+  hostSelect.add(new Option('Select upazila', ''));
+  const options = ['Ukhiya','Teknaf','Other'].map(value => ({label:value,value}));
+  optionList(hostSelect, options, false);
+  const otherHint = node('small', 'Format: enter the official upazila name, for example Ukhiya.', 'option-search-status');
+  hostMenu.append(searchOptions({id:'host-upazila',label:'upazila',options:'upazila'}, hostSelect, options, value => {
+    hostSelect.value = value;
+    hostSelect.dispatchEvent(new Event('change'));
+  }), hostSelect, otherHint);
+  hostMenu.querySelector('input').placeholder = 'Search upazila';
+  upazila.before(hostMenu);
+  let otherUpazila = false;
+  let currentCommunity;
+
+  hostSelect.addEventListener('change', () => {
+    otherUpazila = hostSelect.value === 'Other';
+    upazila.value = otherUpazila ? '' : hostSelect.value;
+    notify(upazila);
+    if (otherUpazila) upazila.focus();
+  });
+
+  community.addEventListener('input', () => {
+    if (currentCommunity === community.value) return;
+    for (const control of addressControls) control.value = '';
+    if (location.address) byId(location.address).value = '';
+    otherUpazila = false;
+  });
+
+  return () => {
+    if (!community.value) {
+      const legacy = byId(refugee.camp).value;
+      if (campLocations.some(([name]) => campKey(name) === campKey(legacy))) community.value = 'RC';
+      else if (['ukhiya','ukhia','teknaf'].includes(campKey(upazila.value))) community.value = 'HC';
+    }
+    const mode = community.value;
+    const legacyCamp = byId(refugee.camp).value;
+    if (mode === 'HC' && !upazila.value && ['ukhia','ukhiya','teknaf'].includes(campKey(legacyCamp))) {
+      upazila.value = legacyCamp;
+    }
+    if (mode === 'RC' && location.legacySubBlock && !byId(refugee.subblock).value) {
+      byId(refugee.subblock).value = byId(location.legacySubBlock).value;
+    }
+    if (currentCommunity !== mode) {
+      currentCommunity = mode;
+      const mapping = mode === 'RC' ? refugee : mode === 'HC' ? host : null;
+      const labels = mode === 'RC' ? rcLabels : hcLabels;
+      const ordered = mapping ? Object.values(mapping) : addressIds.filter(id => Boolean(byId(id).value));
+      const active = new Set(ordered);
+      heading.textContent = mode === 'RC' ? 'Refugee camp location' : mode === 'HC' ? 'Host community location' : 'Previous location';
+      group.hidden = !ordered.length;
+      const fieldLabels = Object.fromEntries(Object.entries(mapping || {}).map(([key,id]) => [id, labels[key]]));
+      for (const id of addressIds) {
+        byId(id).disabled = !active.has(id);
+        wrappers[id].hidden = !active.has(id);
+        wrappers[id].querySelector('label').lastChild.textContent = fieldLabels[id] ? ' ' + fieldLabels[id] : originalLabels[id];
+      }
+      grid.append(...ordered.map(id => wrappers[id]));
+      inactive.append(...addressIds.filter(id => !active.has(id)).map(id => wrappers[id]));
+    } else if (!mode) {
+      const previous = addressIds.filter(id => Boolean(byId(id).value));
+      group.hidden = !previous.length;
+      for (const id of previous) { byId(id).disabled = false; wrappers[id].hidden = false; }
+      if (previous.some(id => wrappers[id].parentElement !== grid)) grid.append(...previous.map(id => wrappers[id]));
+    }
+    if (location.address) {
+      const address = byId(location.address);
+      address.closest('.field').hidden = !address.value;
+      if (address.value) address.closest('.field').querySelector('label').lastChild.textContent = ' Previous address';
+    }
+    syncCamp();
+    const isHost = mode === 'HC';
+    hostMenu.hidden = !isHost;
+    hostSelect.disabled = !isHost;
+    const key = campKey(upazila.value);
+    const known = key === 'ukhia' || key === 'ukhiya' ? 'Ukhiya' : key === 'teknaf' ? 'Teknaf' : '';
+    hostSelect.value = otherUpazila || (upazila.value && !known) ? 'Other' : known;
+    const manual = isHost && hostSelect.value === 'Other';
+    otherHint.hidden = !manual;
+    if (isHost) upazila.hidden = !manual;
+  };
 }
 
 function readForm() {
@@ -767,6 +884,7 @@ if (!signInReady) {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
     campHierarchyReady = status.campHierarchy === true;
+    separatedLocationsReady = status.separatedClinicalLocations === true;
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;

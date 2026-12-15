@@ -61,6 +61,7 @@ function mountCampPicker(fields, enabled, notify) {
     for (const [index, level] of campLevels.entries()) {
       const input = inputs[level], ui = controls[level];
       ui.group.hidden = !active;
+      if (!active) { ui.manual = false; ui.search.value = ''; }
       const ready = index === 0 || Boolean(inputs[campLevels[index - 1]].value.trim());
       const known = choices(level).find(item => campKey(item) === campKey(input.value));
       const selection = ui.manual ? other : known || (input.value ? other : '');

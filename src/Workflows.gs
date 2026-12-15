@@ -21,11 +21,6 @@ function patientFields_(register) {
     sex: /^sex$/i,
     progress: /progress id|\bNID\b/i,
     fcn: /^fcn/i,
-    community: /^(type of )?community$/i,
-    village: /sub-block/i,
-    household: /houshold number|household number/i,
-    locality: /camp\s*\/\s*upazila/i,
-    address: /^address/i,
     contact: /^contact\s*\(number\)/i
   };
   const fields = fieldsFor(register);
@@ -35,6 +30,37 @@ function patientFields_(register) {
     if (field) mapped[key] = field.id;
   }
   return mapped;
+}
+
+function patientLocation_(register, values) {
+  const config = register.clinicalLocation;
+  if (!config) return null;
+  const rawIds = [...new Set([config.community, config.address, config.legacySubBlock,
+    ...Object.values(config.refugee), ...Object.values(config.host)].filter(Boolean))];
+  const raw = Object.fromEntries(rawIds.filter(id => values[id]).map(id => [id, values[id]]));
+  if (!Object.keys(raw).length) return null;
+  const upazila = values[config.host.upazila] || values[config.refugee.camp] || '';
+  const camp = values[config.refugee.camp] || '';
+  const mode = values[config.community] || (/^(ukhia|ukhiya|teknaf)$/i.test(upazila) ? 'HC' :
+    /^(camp[ -]|kutupalong rc$|nayapara rc$)/i.test(camp) ? 'RC' : '');
+  const fields = mode === 'RC' ? config.refugee : mode === 'HC' ? config.host : {};
+  const data = Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, values[id] || '']));
+  if (mode === 'RC' && !data.subblock && config.legacySubBlock) data.subblock = values[config.legacySubBlock] || '';
+  if (mode === 'HC' && !data.upazila && /^(ukhia|ukhiya|teknaf)$/i.test(upazila)) data.upazila = upazila;
+  return { mode, data, raw, tab: register.tab, address: config.address && values[config.address] };
+}
+
+function copyPatientLocation_(target, previous, data) {
+  const config = target.clinicalLocation;
+  if (!config || !previous) return;
+  if (!['RC', 'HC'].includes(previous.mode)) {
+    if (target.tab === previous.tab) Object.assign(data, previous.raw);
+    return;
+  }
+  data[config.community] = previous.mode;
+  const fields = previous.mode === 'RC' ? config.refugee : config.host;
+  for (const [key, id] of Object.entries(fields)) if (previous.data[key]) data[id] = previous.data[key];
+  if (config.address && previous.address) data[config.address] = previous.address;
 }
 
 function patientMatches_(workbook, method, value) {
@@ -63,15 +89,21 @@ function patientMatches_(workbook, method, value) {
       }
       const time = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
       const previous = patients.get(record.values.patientId);
+      const location = patientLocation_(register, record.values);
       const details = Object.fromEntries(Object.entries(map).map(([key, id]) => [key, String(record.values[id] || '')]));
       if (record.values.dobSource === 'Reported' && validDate(record.values.dob)) details.dob = record.values.dob;
       if (previous && previous.time > time) {
         for (const [key, value] of Object.entries(details)) if (!previous.details[key]) previous.details[key] = value;
+        if (location && (!previous.location || time > previous.locationTime)) {
+          previous.location = location;
+          previous.locationTime = time;
+        }
       } else {
         if (previous) {
           for (const [key, value] of Object.entries(previous.details)) if (!details[key]) details[key] = value;
         }
-        patients.set(record.values.patientId, { id: record.values.patientId, time, details });
+        patients.set(record.values.patientId, { id: record.values.patientId, time, details,
+          location: location || previous?.location, locationTime: location ? time : previous?.locationTime });
       }
     }
   }
@@ -91,11 +123,12 @@ function lookupPatient(token, tab, method, value) {
   if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
   const target = schema.registers.find(register => register.tab === tab);
   const mapped = patientFields_(target);
-  const matches = Array.from(patients.values(), ({ id, details }) => {
+  const matches = Array.from(patients.values(), ({ id, details, location }) => {
     const data = { patientId: id };
     for (const [key, targetId] of Object.entries(mapped)) {
       if (details[key]) data[targetId] = details[key];
     }
+    copyPatientLocation_(target, location, data);
     if (details.dob) data.dob = details.dob;
     return { id, name: details.name || '', dob: details.dob || '', data };
   });
