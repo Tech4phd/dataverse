@@ -4,6 +4,7 @@ const PHOTO_COLUMNS = ['id', 'created', 'owner', 'status', 'community', 'camp', 
   'reviewNote', 'reviewedBy', 'reviewedAt'];
 const PHOTO_LOCATION_COLUMN = 'locationName';
 const PEOPLE_COLUMNS = ['id', 'participant', 'age'];
+const CONSENT_COLUMNS = ['contributorType', 'consentDate', 'consentPhone', 'consentEmail', 'consentAddress', 'preferredName'];
 const FILE_COLUMNS = ['id', 'kind', 'name', 'fileId', 'bytes'];
 const UPAZILAS = ['Teknaf', 'Ukhiya'];
 const PERMISSIONS = ['Internal only', 'Donor sharing', 'Public sharing'];
@@ -177,29 +178,50 @@ function photoTable_(book, name, columns) {
   if (!sheet || JSON.stringify(sheet.getRange(1, 1, 1, columns.length).getDisplayValues()[0]) !== JSON.stringify(columns)) {
     throw new Error('The photo archive needs setup.');
   }
-  if (name === 'Photos' && sheet.getMaxColumns() > columns.length &&
-      sheet.getRange(1, columns.length + 1).getDisplayValues()[0][0] === PHOTO_LOCATION_COLUMN) {
-    columns = [...columns, PHOTO_LOCATION_COLUMN];
+  const extras = name === 'Photos' ? [PHOTO_LOCATION_COLUMN] : name === 'Participants' ? CONSENT_COLUMNS : [];
+  if (extras.length && sheet.getMaxColumns() >= columns.length + extras.length) {
+    const trailing = sheet.getRange(1, columns.length + 1, 1, extras.length).getDisplayValues()[0];
+    if (extras.every((column, index) => trailing[index] === column)) columns = [...columns, ...extras];
   }
   return { sheet, columns };
 }
 
 // Called inside the submission lock, after validating the original headers.
-function enablePhotoLocationColumn_(table) {
-  if (table.columns.includes(PHOTO_LOCATION_COLUMN)) return;
+function extendPhotoTable_(table, extras) {
+  if (extras.every(column => table.columns.includes(column))) return;
   const { sheet, columns } = table;
   const index = columns.length + 1;
-  if (sheet.getMaxColumns() < index) sheet.insertColumnsAfter(sheet.getMaxColumns(), index - sheet.getMaxColumns());
-  const header = sheet.getRange(1, index);
-  if (header.getDisplayValues()[0][0] || sheet.getLastColumn() >= index) {
-    throw new Error('The locationName column is unavailable. Contact the MIS Team of PHD.');
-  }
-  header.setValue(PHOTO_LOCATION_COLUMN);
-  table.columns = [...columns, PHOTO_LOCATION_COLUMN];
+  if (sheet.getLastColumn() >= index) throw new Error('The required columns are unavailable. Contact the MIS Team of PHD.');
+  const needed = columns.length + extras.length - sheet.getMaxColumns();
+  if (needed > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), needed);
+  sheet.getRange(1, index, 1, extras.length).setValues([extras]);
+  table.columns = [...columns, ...extras];
 }
 
 function photoLocationCapabilities() {
-  return { customLocations: true, campHierarchy: true };
+  return { customLocations: true, campHierarchy: true, participantConsentDetails: true };
+}
+
+function participantConsent_(person) {
+  const limits = [10, 10, 30, 254, 500, 120];
+  const values = Object.fromEntries(CONSENT_COLUMNS.map((key, index) => [key, photoText_(person, key, limits[index], false)]));
+  if (values.contributorType && !['Adult', 'Child'].includes(values.contributorType)) throw new Error('Choose Adult or Child.');
+  if (values.consentEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.consentEmail)) throw new Error('Check the participant consent email.');
+  if (values.consentPhone && !/^\+?[0-9][0-9 ()-]{5,28}$/.test(values.consentPhone)) throw new Error('Check the participant consent phone.');
+  if (values.consentDate) {
+    const date = new Date(values.consentDate + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(values.consentDate) || !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== values.consentDate ||
+        values.consentDate > Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd')) {
+      throw new Error('Check the consent or assent date.');
+    }
+  }
+  return values;
+}
+
+function participantDetails_(person) {
+  return Object.fromEntries(['participant', 'age', ...CONSENT_COLUMNS].filter(key => person[key] !== undefined)
+    .map(key => [key, person[key]]));
 }
 
 function photoLocationName_(photo) {
@@ -330,7 +352,7 @@ function submitPhoto(token, id, input) {
   const people = input.people.map(person => {
     const age = photoText_(person, 'age', 3);
     if (!/^\d{1,3}$/.test(age) || Number(age) > 125) throw new Error('Enter a valid participant age.');
-    return { id, age, participant: photoText_(person, 'participant', 120) };
+    return { id, age, participant: photoText_(person, 'participant', 120), ...participantConsent_(person) };
   });
   if (input.confirmed !== true || !Array.isArray(input.consents) || !input.consents.length || input.consents.length > 8) {
     throw new Error('Attach 1–8 signed consent PDFs and confirm consent coverage.');
@@ -355,7 +377,8 @@ function submitPhoto(token, id, input) {
       if (existing.owner !== session.user) throw new Error('Invalid submission ID.');
       return { id };
     }
-    if (metadata.locationName) enablePhotoLocationColumn_(tables.photos);
+    if (metadata.locationName) extendPhotoTable_(tables.photos, [PHOTO_LOCATION_COLUMN]);
+    if (people.some(person => CONSENT_COLUMNS.some(key => person[key]))) extendPhotoTable_(tables.people, CONSENT_COLUMNS);
     const month = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM');
     const root = DriveApp.getFolderById(properties_().getProperty('PHOTO_FOLDER_ID'));
     const months = root.getFoldersByName(month);
@@ -410,7 +433,7 @@ function getPhoto(token, id) {
   const tables = photoTables_();
   const { row, ...photo } = photoAccess_(tables, session, id);
   const people = photoRows_(tables.people).filter(person => person.id === id)
-    .map(({ participant, age }) => ({ participant, age }));
+    .map(participantDetails_);
   const attachments = photoRows_(tables.files).filter(file => file.id === id && file.kind !== 'preview')
     .map(({ kind, name, bytes }) => ({ kind, name, bytes }));
   return { photo, people, attachments };
@@ -471,7 +494,7 @@ function exportPhotos(token, ids, audience) {
   for (const photo of photos) {
     const info = Object.fromEntries(keys.map(key => [key, photo[key]]));
     if (!donor) info.participants = people.filter(person => person.id === photo.id)
-      .map(({ participant, age }) => ({ participant, age }));
+      .map(participantDetails_);
     blobs.push(Utilities.newBlob(JSON.stringify(info, null, 2), 'application/json', photo.id + '/details.json'));
   }
   for (const file of files) blobs.push(DriveApp.getFileById(file.fileId).getBlob().setName(file.id + '/' + (donor ? 'photo.jpg' : file.name)));

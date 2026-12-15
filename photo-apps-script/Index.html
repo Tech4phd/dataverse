@@ -41,6 +41,8 @@ main { padding:clamp(16px,3vw,30px) 0 clamp(26px,5vw,56px) }
 .return-link { display:inline-block; padding:11px 14px; border-radius:8px; font-weight:700; text-decoration:none }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:clamp(10px,2vw,16px) }
 #cards.grid,.location-group > .grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr)) }
+.person-consent { grid-column:1/-1 }
+.person-consent .grid { margin-top:10px }
 .person { align-items:end; grid-template-columns:minmax(0,2fr) minmax(100px,1fr) auto; margin-bottom:12px }
 #upload fieldset > label:not(:first-child),#upload fieldset > .grid:not(:first-child) { margin-top:12px }
 label { display:grid; align-content:start; gap:5px; min-width:0; font-weight:650 }
@@ -107,7 +109,7 @@ summary { cursor:pointer; font-weight:750 }
 #detail-title,.card h3 { overflow-wrap:anywhere }
 @media(max-width:560px) {
   .person { grid-template-columns:minmax(0,1fr) minmax(80px,1fr) }
-  .person label:first-child { grid-column:1/-1 }
+  .person > label:first-child { grid-column:1/-1 }
   #save { width:100% }
   .gallery-actions { align-items:stretch }
   .gallery-actions > .actions { flex:1 1 100% }
@@ -214,7 +216,18 @@ summary { cursor:pointer; font-weight:750 }
     <fieldset><legend>Participants</legend><div id="participants"></div><button type="button" id="add-person">+ Add another participant</button></fieldset>
     <template id="person-template"><div class="grid person"><label>Participant full name<input name="participant" required maxlength="120"></label>
       <label>Age in years<input name="age" type="number" inputmode="numeric" min="0" max="125" required></label>
-      <button type="button" class="remove-person">Remove participant</button></div></template>
+      <button type="button" class="remove-person">Remove participant</button>
+      <details class="person-consent" hidden><summary>Consent details (Optional)</summary>
+        <div class="grid">
+          <label>Contributor type<select name="contributorType"><option value="">Select if known</option><option>Adult</option><option>Child</option></select></label>
+          <label>Consent or assent date<input name="consentDate" type="date"></label>
+          <label>Consent contact phone<input name="consentPhone" type="tel" maxlength="30"></label>
+          <label>Consent contact email<input name="consentEmail" type="email" maxlength="254"></label>
+          <label>Consent contact address<textarea name="consentAddress" rows="2" maxlength="500"></textarea></label>
+          <label>Preferred name if the original name is changed<input name="preferredName" maxlength="120"></label>
+        </div>
+      </details>
+    </div></template>
     <fieldset><legend>Photo credit</legend><div class="grid">
       <label>Photographer name<input name="creditName" required maxlength="120"></label><label>Designation<input name="designation" required maxlength="100"></label>
       <label>Organization<input value="PHD" readonly></label><label>Department<input name="department" required maxlength="100" placeholder="e.g. CHW"></label>
@@ -291,6 +304,8 @@ syncArchiveBackground();
 const api = (method, ...args) => new Promise((resolve, reject) =>
   google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
 const login = byId('login'), upload = byId('upload'), filters = byId('filters');
+let participantConsentEnabled = false;
+const consentFields = ['contributorType', 'consentDate', 'consentPhone', 'consentEmail', 'consentAddress', 'preferredName'];
 const detail = byId('detail'), cards = byId('cards'), people = byId('participants');
 const selected = new Set();
 let session = <?!= JSON.stringify(initialSession).replace(/</g, '\\u003c') ?>;
@@ -456,6 +471,7 @@ function syncParticipants() {
 }
 function addPerson() {
   const row = byId('person-template').content.firstElementChild.cloneNode(true);
+  row.querySelector('.person-consent').hidden = !participantConsentEnabled;
   row.querySelector('button').addEventListener('click', () => { row.remove(); syncParticipants(); });
   people.append(row);
   syncParticipants();
@@ -505,11 +521,10 @@ upload.addEventListener('submit', async event => {
   if (!session) return;
   const active = session;
   const data = Object.fromEntries(new FormData(upload));
-  data.people = [...people.children].map(row => ({
-    participant:row.querySelector('[name=participant]').value, age:row.querySelector('[name=age]').value
-  }));
-  delete data.participant;
-  delete data.age;
+  const participantFields = ['participant', 'age', ...(participantConsentEnabled ? consentFields : [])];
+  data.people = [...people.children].map(row => Object.fromEntries(
+    participantFields.map(key => [key, row.querySelector('[name=' + key + ']').value])));
+  for (const key of ['participant', 'age', ...consentFields]) delete data[key];
   data.confirmed = byId('confirmed').checked;
   const image = byId('image').files[0], consents = [...byId('consents').files];
   const mb = 1024 * 1024;
@@ -683,7 +698,14 @@ async function openPhoto(id) {
     story.open = true;
     const location = group('Location', [['Community',photo.community],[photo.community === 'Facility' ? 'Facility name' : 'Other location',photo.locationName],['Camp',photo.camp],['Block',photo.block],['Sub Block',photo.subBlock],
       ['Upazila',photo.upazila],['Union',photo.union],['Ward',photo.ward],['Village',photo.village]]);
-    const participants = group('Participants (' + people.length + ')', people.map((person, i) => ['Participant ' + (i + 1), person.participant + ' · Age ' + person.age]));
+    const participants = group('Participants (' + people.length + ')', []);
+    for (const [index, person] of people.entries()) {
+      participants.append(group('Participant ' + (index + 1) + ' · ' + person.participant, [
+        ['Age',person.age], ['Contributor type',person.contributorType], ['Consent or assent date',person.consentDate],
+        ['Consent contact phone',person.consentPhone], ['Consent contact email',person.consentEmail],
+        ['Consent contact address',person.consentAddress], ['Preferred name',person.preferredName]
+      ]));
+    }
     const credit = group('Photo credit', [['Photographer',photo.creditName],['Designation',photo.designation],
       ['Organization',photo.organization],['Department',photo.department],['Contact number',photo.phone],['Email',photo.email]]);
     const review = group('Review', [['Submission ID',photo.id],['Submitted by',photo.owner],['Submitted at',photo.created],
@@ -726,7 +748,10 @@ detail.addEventListener('close', () => { detailVersion++; byId('detail-image').r
 
 if (session) {
   api('photoLocationCapabilities').then(capabilities => {
-    if (!session || !capabilities?.customLocations) return;
+    if (!session) return;
+    participantConsentEnabled = capabilities?.participantConsentDetails === true;
+    if (participantConsentEnabled) for (const section of people.querySelectorAll('.person-consent')) section.hidden = false;
+    if (!capabilities?.customLocations) return;
     if (capabilities.campHierarchy) enablePhotoCamp();
     for (const option of document.querySelectorAll('[data-custom-location]')) {
       option.hidden = false;
