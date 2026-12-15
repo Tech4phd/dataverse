@@ -40,7 +40,7 @@ byId('patient-lookup-form').addEventListener('submit', async event => {
         const location = register.clinicalLocation;
         const linkedCommunity = location && match.data[location.community];
         if (linkedCommunity && linkedCommunity !== form.elements.namedItem(location.community)?.value) {
-          const addressIds = [...new Set([...Object.values(location.refugee), ...Object.values(location.host), location.address])];
+          const addressIds = [...new Set([...Object.values(location.refugee), ...Object.values(location.host), location.address, ...Object.values(register.clinicalIdentity || {})])];
           for (const id of addressIds) {
             const control = id && form.elements.namedItem(id);
             if (control) control.value = '';

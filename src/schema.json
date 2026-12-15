@@ -90,6 +90,27 @@
               "type": "select",
               "options": "refugeeUpazilas",
               "locationExtension": true
+            },
+            {
+              "id": "hostIdType",
+              "label": "Identification type",
+              "type": "select",
+              "identityExtension": true,
+              "options": "hostIdentification"
+            },
+            {
+              "id": "hostNid",
+              "label": "NID number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
+            },
+            {
+              "id": "hostBirthRegistration",
+              "label": "Birth registration number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
             }
           ]
         },
@@ -309,6 +330,13 @@
           "village": "c10"
         },
         "legacySubBlock": "c10"
+      },
+      "clinicalIdentity": {
+        "progress": "c7",
+        "fcn": "c6",
+        "hostType": "hostIdType",
+        "nid": "hostNid",
+        "birthRegistration": "hostBirthRegistration"
       }
     },
     {
@@ -421,6 +449,27 @@
               "type": "select",
               "options": "refugeeUpazilas",
               "locationExtension": true
+            },
+            {
+              "id": "hostIdType",
+              "label": "Identification type",
+              "type": "select",
+              "identityExtension": true,
+              "options": "hostIdentification"
+            },
+            {
+              "id": "hostNid",
+              "label": "NID number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
+            },
+            {
+              "id": "hostBirthRegistration",
+              "label": "Birth registration number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
             }
           ]
         },
@@ -690,6 +739,13 @@
           "ward": "hostWard",
           "village": "c10"
         }
+      },
+      "clinicalIdentity": {
+        "progress": "c7",
+        "fcn": "c6",
+        "hostType": "hostIdType",
+        "nid": "hostNid",
+        "birthRegistration": "hostBirthRegistration"
       }
     },
     {
@@ -801,6 +857,39 @@
               "type": "select",
               "options": "refugeeUpazilas",
               "locationExtension": true
+            },
+            {
+              "id": "refugeeProgress",
+              "label": "ProGres ID",
+              "type": "text",
+              "identityExtension": true
+            },
+            {
+              "id": "refugeeFcn",
+              "label": "FCN",
+              "type": "text",
+              "identityExtension": true
+            },
+            {
+              "id": "hostIdType",
+              "label": "Identification type",
+              "type": "select",
+              "identityExtension": true,
+              "options": "hostIdentification"
+            },
+            {
+              "id": "hostNid",
+              "label": "NID number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
+            },
+            {
+              "id": "hostBirthRegistration",
+              "label": "Birth registration number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
             }
           ]
         },
@@ -842,6 +931,13 @@
           "ward": "hostWard",
           "village": "c9"
         }
+      },
+      "clinicalIdentity": {
+        "progress": "refugeeProgress",
+        "fcn": "refugeeFcn",
+        "hostType": "hostIdType",
+        "nid": "hostNid",
+        "birthRegistration": "hostBirthRegistration"
       }
     },
     {
@@ -953,6 +1049,39 @@
               "type": "select",
               "options": "refugeeUpazilas",
               "locationExtension": true
+            },
+            {
+              "id": "refugeeProgress",
+              "label": "ProGres ID",
+              "type": "text",
+              "identityExtension": true
+            },
+            {
+              "id": "refugeeFcn",
+              "label": "FCN",
+              "type": "text",
+              "identityExtension": true
+            },
+            {
+              "id": "hostIdType",
+              "label": "Identification type",
+              "type": "select",
+              "identityExtension": true,
+              "options": "hostIdentification"
+            },
+            {
+              "id": "hostNid",
+              "label": "NID number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
+            },
+            {
+              "id": "hostBirthRegistration",
+              "label": "Birth registration number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
             }
           ]
         },
@@ -1011,6 +1140,13 @@
           "ward": "hostWard",
           "village": "c9"
         }
+      },
+      "clinicalIdentity": {
+        "progress": "refugeeProgress",
+        "fcn": "refugeeFcn",
+        "hostType": "hostIdType",
+        "nid": "hostNid",
+        "birthRegistration": "hostBirthRegistration"
       }
     },
     {
@@ -1123,6 +1259,27 @@
               "type": "select",
               "options": "refugeeUpazilas",
               "locationExtension": true
+            },
+            {
+              "id": "hostIdType",
+              "label": "Identification type",
+              "type": "select",
+              "identityExtension": true,
+              "options": "hostIdentification"
+            },
+            {
+              "id": "hostNid",
+              "label": "NID number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
+            },
+            {
+              "id": "hostBirthRegistration",
+              "label": "Birth registration number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
             }
           ]
         },
@@ -1173,6 +1330,13 @@
           "ward": "hostWard",
           "village": "c10"
         }
+      },
+      "clinicalIdentity": {
+        "progress": "c7",
+        "fcn": "c6",
+        "hostType": "hostIdType",
+        "nid": "hostNid",
+        "birthRegistration": "hostBirthRegistration"
       }
     },
     {
@@ -1306,6 +1470,27 @@
               "type": "select",
               "options": "refugeeUpazilas",
               "locationExtension": true
+            },
+            {
+              "id": "hostIdType",
+              "label": "Identification type",
+              "type": "select",
+              "identityExtension": true,
+              "options": "hostIdentification"
+            },
+            {
+              "id": "hostNid",
+              "label": "NID number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
+            },
+            {
+              "id": "hostBirthRegistration",
+              "label": "Birth registration number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
             }
           ]
         },
@@ -1428,6 +1613,13 @@
           "village": "hostVillage"
         },
         "address": "c8"
+      },
+      "clinicalIdentity": {
+        "progress": "c7",
+        "fcn": "c6",
+        "hostType": "hostIdType",
+        "nid": "hostNid",
+        "birthRegistration": "hostBirthRegistration"
       }
     },
     {
@@ -1565,6 +1757,27 @@
               "type": "select",
               "options": "refugeeUpazilas",
               "locationExtension": true
+            },
+            {
+              "id": "hostIdType",
+              "label": "Identification type",
+              "type": "select",
+              "identityExtension": true,
+              "options": "hostIdentification"
+            },
+            {
+              "id": "hostNid",
+              "label": "NID number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
+            },
+            {
+              "id": "hostBirthRegistration",
+              "label": "Birth registration number",
+              "type": "text",
+              "identityExtension": true,
+              "inputMode": "numeric"
             }
           ]
         },
@@ -1752,6 +1965,13 @@
           "village": "hostVillage"
         },
         "address": "c10"
+      },
+      "clinicalIdentity": {
+        "progress": "c7",
+        "fcn": "c6",
+        "hostType": "hostIdType",
+        "nid": "hostNid",
+        "birthRegistration": "hostBirthRegistration"
       }
     }
   ],
@@ -2500,6 +2720,16 @@
       {
         "label": "Ukhiya",
         "value": "Ukhiya"
+      }
+    ],
+    "hostIdentification": [
+      {
+        "value": "NID",
+        "label": "National ID (NID)"
+      },
+      {
+        "value": "Birth registration",
+        "label": "Birth registration"
       }
     ]
   }

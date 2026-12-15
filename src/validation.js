@@ -67,6 +67,18 @@ function checkRecord(register, input, today) {
   const community = location && input[location.community];
   const inactiveLocations = community === 'RC' ? Object.values(location.host).filter(id => !Object.values(location.refugee).includes(id)) :
     community === 'HC' ? Object.values(location.refugee).filter(id => !Object.values(location.host).includes(id)) : [];
+  const identity = register.clinicalIdentity;
+  const idType = identity && input[identity.hostType];
+  const activeHostId = idType === 'NID' ? identity.nid :
+    idType === 'Birth registration' ? identity.birthRegistration : '';
+  const inactiveIdentifiers = identity ? [
+    ...(community === 'HC' && Object.prototype.hasOwnProperty.call(input, identity.hostType) ? [identity.progress, identity.fcn] : []),
+    ...[identity.hostType, identity.nid, identity.birthRegistration].filter(id =>
+      community !== 'HC' || (id !== identity.hostType && id !== activeHostId))
+  ] : [];
+  if (community === 'HC' && activeHostId && !/^\d{1,30}$/.test(String(input[activeHostId] || '').trim())) {
+    errors[activeHostId] = 'Enter the number using digits only.';
+  }
   if (community === 'RC' && location.refugee.upazila && input[location.refugee.upazila] && typeof CAMP_UPAZILAS !== 'undefined') {
     const key = String(input[location.refugee.camp] || '').toLowerCase().replace(/[\s_-]+/g, '');
     const known = Object.keys(CAMP_UPAZILAS).find(upazila => CAMP_UPAZILAS[upazila].some(camp =>
@@ -74,8 +86,12 @@ function checkRecord(register, input, today) {
     if (known && known !== input[location.refugee.upazila]) errors[location.refugee.camp] = 'Choose a camp in the selected upazila.';
   }
   for (const field of fieldsFor(register)) {
-    if (['calculated', 'serial'].includes(field.type) || inactiveLocations.includes(field.id)) continue;
+    if (['calculated', 'serial'].includes(field.type) || inactiveLocations.includes(field.id) || inactiveIdentifiers.includes(field.id)) continue;
     if (field.when && input[field.when] !== conditionalValue(field)) continue;
+    if (['OPD', 'NCD'].includes(register.tab) && field.id === 'c14' && input.c13 !== 'Yes') {
+      if (input.c13 === 'No') values.c14 = 'Not applicable';
+      continue;
+    }
     const raw = field.fixed ?? input[field.id] ?? '';
     if (typeof raw !== 'string') {
       errors[field.id] = 'Enter a valid value.';
@@ -133,9 +149,6 @@ function checkRecord(register, input, today) {
   if (['OPD', 'NCD'].includes(register.tab)) {
     if (values.c13 === 'Yes' && (!values.c14 || values.c14 === 'Not applicable')) {
       errors.c14 = 'Choose the applicable disability type.';
-    }
-    if (values.c13 === 'No' && values.c14 && values.c14 !== 'Not applicable') {
-      errors.c14 = 'Use Not applicable when disability is marked No.';
     }
     const firstDisease = register.tab === 'OPD' ? 25 : 23;
     const codes = Array.from({length: 4}, (_, index) => values['c' + (firstDisease + index)])

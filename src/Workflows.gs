@@ -19,8 +19,6 @@ function patientFields_(register) {
   const definitions = {
     name: /^(patient name|name of patient|name)$/i,
     sex: /^sex$/i,
-    progress: /progress id|\bNID\b/i,
-    fcn: /^fcn/i,
     contact: /^contact\s*\(number\)/i
   };
   const fields = fieldsFor(register);
@@ -63,6 +61,53 @@ function copyPatientLocation_(target, previous, data) {
   if (config.address && previous.address) data[config.address] = previous.address;
 }
 
+function patientIdentifierColumns_(register, method) {
+  const id = register.clinicalIdentity;
+  if (method === 'patientId') return ['patientId'];
+  if (method === 'fcn') return [id.fcn];
+  if (method === 'refugeeProgress') return [id.progress];
+  if (method === 'nid' || method === 'birthRegistration') return [id[method], id.progress];
+  if (method === 'progress') return [id.progress, id.nid, id.birthRegistration];
+  const fallback = patientFields_(register)[method];
+  return fallback ? [fallback] : [];
+}
+
+function patientIdentifierMatches_(register, values, method, query, location) {
+  const identity = register.clinicalIdentity;
+  const same = value => String(value ?? '').toLowerCase() === query.toLowerCase();
+  const mode = location?.mode;
+  if (method === 'refugeeProgress' || method === 'fcn') {
+    return mode !== 'HC' && same(values[method === 'fcn' ? identity.fcn : identity.progress]);
+  }
+  if (method === 'nid' || method === 'birthRegistration') {
+    const expected = method === 'nid' ? 'NID' : 'Birth registration';
+    return mode !== 'RC' && (values[identity.hostType] === expected && same(values[identity[method]]) ||
+      !values[identity.hostType] && same(values[identity.progress]));
+  }
+  return patientIdentifierColumns_(register, method).some(field => same(values[field]));
+}
+
+function patientIdentity_(register, values, mode) {
+  const id = register.clinicalIdentity;
+  const type = values[id.hostType];
+  if (mode === 'RC' && (values[id.progress] || values[id.fcn])) {
+    return { mode, progress:values[id.progress], fcn:values[id.fcn] };
+  }
+  if (mode === 'HC' && ['NID', 'Birth registration'].includes(type)) {
+    const key = type === 'NID' ? 'nid' : 'birthRegistration';
+    if (values[id[key]]) return { mode, hostType:type, [key]:values[id[key]] };
+  }
+  return null;
+}
+
+function copyPatientIdentity_(target, identity, community, data) {
+  if (!identity || identity.mode !== community) return;
+  const ids = target.clinicalIdentity;
+  for (const key of ['progress', 'fcn', 'hostType', 'nid', 'birthRegistration']) {
+    if (identity[key]) data[ids[key]] = identity[key];
+  }
+}
+
 function patientMatches_(workbook, method, value) {
   const patients = new Map();
   let unlinked = false;
@@ -71,11 +116,12 @@ function patientMatches_(workbook, method, value) {
     if (!sheet) continue;
     const fields = sheetFields_(register);
     const map = patientFields_(register);
-    const field = method === 'patientId' ? 'patientId' : map[method];
-    const column = fields.findIndex(item => item.id === field);
-    if (column < 0) continue;
-    const rows = findExactRows_(sheet, column + 6, value);
-    if (!rows.length) continue;
+    const rows = new Set();
+    for (const id of patientIdentifierColumns_(register, method)) {
+      const column = fields.findIndex(field => field.id === id);
+      if (column >= 0) for (const row of findExactRows_(sheet, column + 6, value)) rows.add(row);
+    }
+    if (!rows.size) continue;
     const headers = headers_(register);
     const width = Math.min(headers.length, sheet.getLastColumn());
     verifyHeaders_(sheet, headers, register);
@@ -83,13 +129,19 @@ function patientMatches_(workbook, method, value) {
       const row = sheet.getRange(number, 1, 1, width).getValues()[0];
       const record = recordFromRow_(register, row);
       if (!record.receipt) continue;
+      const location = patientLocation_(register, record.values);
+      if (!patientIdentifierMatches_(register, record.values, method, value, location)) continue;
       if (!patientIdValid(record.values.patientId)) {
         unlinked = true;
         continue;
       }
       const time = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
       const previous = patients.get(record.values.patientId);
-      const location = patientLocation_(register, record.values);
+      const identity = patientIdentity_(register, record.values, location?.mode);
+      const identityByMode = previous?.identityByMode || {};
+      if (identity && (!identityByMode[identity.mode] || time >= identityByMode[identity.mode].time)) {
+        identityByMode[identity.mode] = { identity, time };
+      }
       const details = Object.fromEntries(Object.entries(map).map(([key, id]) => [key, String(record.values[id] || '')]));
       if (record.values.dobSource === 'Reported' && validDate(record.values.dob)) details.dob = record.values.dob;
       if (previous && previous.time > time) {
@@ -103,7 +155,7 @@ function patientMatches_(workbook, method, value) {
           for (const [key, value] of Object.entries(previous.details)) if (!details[key]) details[key] = value;
         }
         patients.set(record.values.patientId, { id: record.values.patientId, time, details,
-          location: location || previous?.location, locationTime: location ? time : previous?.locationTime });
+          location: location || previous?.location, locationTime: location ? time : previous?.locationTime, identityByMode });
       }
     }
   }
@@ -112,7 +164,7 @@ function patientMatches_(workbook, method, value) {
 
 function lookupPatient(token, tab, method, value) {
   const operator = operator_(token, tab, 'write');
-  if (!['patientId', 'progress', 'fcn'].includes(method) || typeof value !== 'string') throw new Error('Invalid lookup.');
+  if (!['patientId', 'progress', 'refugeeProgress', 'fcn', 'nid', 'birthRegistration'].includes(method) || typeof value !== 'string') throw new Error('Invalid lookup.');
   value = value.trim();
   if (method === 'patientId') value = value.toUpperCase();
   if (method === 'patientId' ? !patientIdValid(value) : !/^[\p{L}\p{N}][\p{L}\p{N} ./-]{0,79}$/u.test(value)) {
@@ -123,12 +175,13 @@ function lookupPatient(token, tab, method, value) {
   if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
   const target = schema.registers.find(register => register.tab === tab);
   const mapped = patientFields_(target);
-  const matches = Array.from(patients.values(), ({ id, details, location }) => {
+  const matches = Array.from(patients.values(), ({ id, details, location, identityByMode }) => {
     const data = { patientId: id };
     for (const [key, targetId] of Object.entries(mapped)) {
       if (details[key]) data[targetId] = details[key];
     }
     copyPatientLocation_(target, location, data);
+    copyPatientIdentity_(target, identityByMode[location?.mode]?.identity, location?.mode, data);
     if (details.dob) data.dob = details.dob;
     return { id, name: details.name || '', dob: details.dob || '', data };
   });
@@ -309,6 +362,17 @@ function saveApprovedEdit(token, id, input, revision) {
     ensureRegisterHeaders_(sheet, register);
     const serial = sheet.getRange(number, 6).getValue();
     const serialKey = sheet.getRange(number, 5).getValue();
+    const identity = register.clinicalIdentity;
+    const community = register.clinicalLocation.community;
+    if ((input[community] || '') === original[community] && input[community] !== 'RC') {
+      const legacyFields = [identity.progress, identity.fcn];
+      if (!Object.prototype.hasOwnProperty.call(input, identity.hostType)) {
+        legacyFields.push(identity.hostType, identity.nid, identity.birthRegistration);
+      }
+      for (const field of legacyFields) {
+        if (!Object.prototype.hasOwnProperty.call(input, field) && original[field]) result.values[field] = original[field];
+      }
+    }
     Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id });
     const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
       ...fields.map(field => sheetText_(result.values[field.id]))];
@@ -324,10 +388,14 @@ function saveApprovedEdit(token, id, input, revision) {
 }
 
 function patientIdentifierConflict_(workbook, register, values, patientId, allowUnlinked = false) {
-  const field = patientFields_(register).progress;
-  const identifier = field && values[field];
+  const identity = register.clinicalIdentity;
+  const mode = values[register.clinicalLocation.community];
+  const type = values[identity.hostType];
+  const method = mode === 'RC' ? 'refugeeProgress' : type === 'NID' ? 'nid' : type === 'Birth registration' ? 'birthRegistration' : 'progress';
+  const field = method === 'nid' || method === 'birthRegistration' ? identity[method] : identity.progress;
+  const identifier = values[field];
   if (!identifier) return null;
-  const { patients, unlinked } = patientMatches_(workbook, 'progress', identifier);
+  const { patients, unlinked } = patientMatches_(workbook, method, identifier);
   if (Array.from(patients.keys()).some(id => id !== patientId)) {
     return { [field]: 'This identifier belongs to an existing Patient ID. Use Patient Lookup to link the visit.' };
   }

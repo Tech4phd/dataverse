@@ -4,6 +4,8 @@ let signInReady = appsScriptFrame;
 let campHierarchyReady = appsScriptFrame;
 let separatedLocationsReady = appsScriptFrame;
 let refugeeUpazilaReady = appsScriptFrame;
+let communityIdentifiersReady = appsScriptFrame;
+let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
@@ -293,7 +295,8 @@ function renderField(field, number) {
   if (control.tagName === 'INPUT') {
     control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';
     if (['age', 'number'].includes(field.type)) control.inputMode = 'decimal';
-    control.maxLength = 250;
+    control.maxLength = field.inputMode === 'numeric' ? 30 : 250;
+    if (field.inputMode) control.inputMode = field.inputMode;
     if (field.fixed) {
       control.value = field.fixed;
       control.readOnly = true;
@@ -503,6 +506,23 @@ async function renderRegister(register, restore = true, edit = null) {
       locations.camp.dispatchEvent(new Event('input', {bubbles:true}));
     });
   }
+  syncClinicalIdentity = () => {};
+  for (const field of fieldsFor(register).filter(field => field.identityExtension)) {
+    byId(field.id).disabled = !communityIdentifiersReady;
+    byId(field.id).closest('.field').hidden = !communityIdentifiersReady;
+  }
+  if (communityIdentifiersReady && register.clinicalIdentity) {
+    syncClinicalIdentity = mountClinicalIdentity(register.clinicalIdentity, byId(register.clinicalLocation.community));
+  }
+  const methods = byId('lookup-method');
+  methods.replaceChildren(new Option('Unique Patient ID', 'patientId'));
+  methods.add(new Option(communityIdentifiersReady ? 'ProGres ID' : 'Progress ID / NID / Birth Registration Number',
+    communityIdentifiersReady ? 'refugeeProgress' : 'progress'));
+  methods.add(new Option('FCN', 'fcn'));
+  if (communityIdentifiersReady) {
+    methods.add(new Option('NID number', 'nid'));
+    methods.add(new Option('Birth registration number', 'birthRegistration'));
+  }
   const session = operator;
   if (edit) {
     for (const field of fieldsFor(register)) {
@@ -524,6 +544,46 @@ async function renderRegister(register, restore = true, edit = null) {
   if (session !== operator) return;
   refresh();
   show('workspace');
+}
+
+function mountClinicalIdentity(identity, community) {
+  const inputs = Object.fromEntries(Object.entries(identity).map(([key, id]) => [key, byId(id)]));
+  const {progress, fcn, hostType, nid, birthRegistration} = inputs;
+  const section = node('section', '', 'clinical-location wide');
+  const heading = node('h3', 'Patient identification', 'clinical-location-heading');
+  const fields = node('div', '', 'fields');
+  const previous = node('p', '', 'muted');
+  section.append(heading, fields, previous);
+  community.closest('.field').after(section);
+  for (const input of Object.values(inputs)) fields.append(input.closest('.field'));
+  for (const [control, name] of [[progress, 'ProGres ID'], [fcn, 'FCN']]) {
+    control.closest('.field').querySelector('label').lastChild.textContent = ' ' + name;
+  }
+
+  let lastCommunity = community.value;
+  hostType.addEventListener('input', () => {
+    nid.value = '';
+    birthRegistration.value = '';
+  });
+  community.addEventListener('input', () => {
+    if (community.value === lastCommunity) return;
+    for (const input of Object.values(inputs)) input.value = '';
+    previous.textContent = '';
+  });
+  return () => {
+    lastCommunity = community.value;
+    const refugee = lastCommunity === 'RC', host = lastCommunity === 'HC';
+    const visible = refugee ? [progress, fcn] : host
+      ? [hostType, ...(hostType.value === 'NID' ? [nid] : hostType.value === 'Birth registration' ? [birthRegistration] : [])] : [];
+    for (const input of Object.values(inputs)) {
+      input.disabled = !visible.includes(input);
+      input.closest('.field').hidden = input.disabled;
+    }
+    const legacy = !refugee && [progress.value, fcn.value].filter(Boolean).join(' · ');
+    previous.textContent = legacy ? 'Previous record identifier (type unconfirmed) · ' + legacy : '';
+    previous.hidden = !legacy;
+    section.hidden = !visible.length && !legacy;
+  };
 }
 
 function mountClinicalLocation(location) {
@@ -661,12 +721,18 @@ function displayErrors(errors, all) {
 
 function refresh(all = false) {
   syncClinicalCamp();
+  syncClinicalIdentity();
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Dhaka' }).format(new Date());
   for (const field of fieldsFor(active)) {
     if (!field.when) continue;
     const control = byId(field.id);
     control.disabled = byId(field.when).value !== conditionalValue(field);
     control.closest('.field').hidden = control.disabled;
+  }
+  if (['OPD', 'NCD'].includes(active.tab)) {
+    const disability = byId('c14');
+    disability.disabled = byId('c13').value !== 'Yes';
+    disability.closest('.field').hidden = disability.disabled;
   }
   const data = readForm();
   let result = checkRecord(active, data, today);
@@ -893,6 +959,7 @@ if (!signInReady) {
     campHierarchyReady = status.campHierarchy === true;
     separatedLocationsReady = status.separatedClinicalLocations === true;
     refugeeUpazilaReady = status.refugeeUpazila === true;
+    communityIdentifiersReady = status.communityIdentifiers === true;
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;
