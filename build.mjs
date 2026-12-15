@@ -51,6 +51,7 @@ const photoPage = read('photo-apps-script/Index.html')
   .replace('/* PHOTO API */', () => photoApi + '\n' + camps)
   .replace(/const api = \(method, \.\.\.args\)[\s\S]*?\[method\]\(\.\.\.args\)\);/, 'const api = callPhotoApi;')
   .replace(/<\?!= JSON\.stringify\(initialSession\).*?\?>/, 'consumePhotoSession()')
+  .replace('https://tech4phd.github.io/dataverse/media/photo-export/archive.js', '../media/photo-export/archive.js')
   .replace('<?= signInUrl ?>', 'https://tech4phd.github.io/dataverse/');
 if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {
   throw new Error('The Pages photo workspace must not depend on Apps Script HTML templating.');

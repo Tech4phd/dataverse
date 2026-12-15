@@ -1496,6 +1496,23 @@ function saveFile(file) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+let photoZipTools;
+function loadPhotoZipTools() {
+  photoZipTools ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '../media/photo-export/archive.js';
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('Could not load ZIP tools. Please try again.'));
+    };
+    document.head.append(script);
+  }).catch(error => {
+    photoZipTools = null;
+    throw error;
+  });
+  return photoZipTools;
+}
 async function exportSelection(ids, audience, statusId) {
   if (!session) return;
   const active = session;
@@ -1503,7 +1520,18 @@ async function exportSelection(ids, audience, statusId) {
   if (trigger) trigger.disabled = true;
   message(statusId, 'Preparing ZIP…');
   try {
-    const file = await api('exportPhotos', active.token, ids, audience);
+    let file;
+    if (audience === 'internal') {
+      const startedAt = new Date();
+      await loadPhotoZipTools();
+      const authorizedApi = async (...args) => {
+        if (session !== active) throw new Error('The archive session ended.');
+        return api(...args);
+      };
+      file = await window.buildPhotoArchiveZip(authorizedApi, active.token, ids, startedAt);
+    } else {
+      file = await api('exportPhotos', active.token, ids, audience);
+    }
     if (session !== active) return;
     saveFile(file);
     message(statusId, 'ZIP downloaded.');
