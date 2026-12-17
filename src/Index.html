@@ -112,6 +112,13 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .register-section>summary::before{content:"";position:absolute;inset-inline-start:14px;top:50%;width:7px;height:7px;border:solid var(--mint);border-width:0 2px 2px 0;transform:translateY(-50%) rotate(-45deg)}
 .register-section[open]>summary::before{transform:translateY(-65%) rotate(45deg)}
 .register-section>summary:focus-visible{outline-offset:-4px;border-radius:12px}
+@media(hover:hover){
+  .register-section>summary{border-radius:12px}
+  .register-section>summary:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.36),0 0 14px rgba(255,255,255,.22)}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .register-section>summary{transition:background-color 160ms ease,box-shadow 160ms ease}
+}
 .register-subsections,.register-section>.cards{margin:0 10px 10px}
 .register-subsections>.register-section{background:#0d2638}
 .register-section-description{min-width:0;font-size:.85em;font-weight:400;color:var(--muted)}
