@@ -63,6 +63,7 @@ let patientPrefixEnabled = appsScriptFrame;
 let patientWorkflowReady = appsScriptFrame;
 let adminWorkflowReady = appsScriptFrame;
 let scopedEditsReady = appsScriptFrame;
+let editHistoryReady = appsScriptFrame;
 let activeEdit = null;
 let lastSubmission = null;
 let linkedPatient = false;
@@ -997,6 +998,7 @@ if (!signInReady) {
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;
     scopedEditsReady = status.scopedRecordEdits === true;
+    editHistoryReady = status.recordEditHistory === true;
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
@@ -1245,6 +1247,7 @@ byId('load-records').addEventListener('click', () => {
         edit.type = 'button';
         edit.addEventListener('click', () => startAdminEdit(edit, record));
         details.append(edit);
+        if (editHistoryReady) details.append(recordEditHistoryPanel(record));
       }
       byId('records-list').append(details);
     }

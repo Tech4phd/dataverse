@@ -1563,7 +1563,7 @@ const dataverseHtml = [
   "footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;color:var(--muted);font-size:13px}#workspace,#guide{padding-top:32px}.workspace-head{margin-bottom:24px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}.panel{background:#102c3b;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px;min-width:0}.panel legend{padding:0 8px;font-weight:700;color:var(--mint)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px}.field-number{color:var(--mint);font-variant-numeric:tabular-nums;font-weight:700;margin-right:4px}.field.wide{grid-column:1/-1}input,select,textarea{width:100%;border:1px solid #456576;border-radius:8px;background:#081e2d;color:var(--ink);min-height:42px;padding:9px}textarea{min-height:78px;resize:vertical}.age{display:flex;gap:6px}.age input{min-width:0}.age select{width:105px;flex-shrink:0}.field small,.errors{color:var(--error)}.field [aria-invalid=true]{border-color:var(--error)}.quality{position:sticky;top:16px}.quality p,.quality li{font-size:14px;line-height:1.5}.quality ul{padding-left:20px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.notice{margin-top:12px;color:var(--mint)}.guide-data{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.guide-data details{min-width:0}.guide-data summary{cursor:pointer;color:var(--mint)}.login-fields{display:grid;gap:clamp(6px,1.5svh,12px);margin:clamp(9px,1.9svh,16px) 0}.records-list details{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:8px}.records-list summary{cursor:pointer}.records-list dl{display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:8px}.records-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.records-list dt{color:var(--muted)}",
   ".records-dialog{color:var(--ink);width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto}.records-dialog::backdrop{background:#06131bd9;backdrop-filter:blur(5px)}.records-dialog-header{display:flex;align-items:start;justify-content:space-between;gap:12px}.records-dialog-header h2{margin:0}",
   ".submission-dialog{width:min(500px,calc(100% - 24px));background:linear-gradient(145deg,#173f50ef,#0a2537f5);box-shadow:0 25px 70px #020d17a0;backdrop-filter:blur(14px)}.submission-dialog dt{color:var(--muted);margin-top:10px}.submission-dialog dd{margin:2px 0;overflow-wrap:anywhere}.submission-dialog h2{color:var(--mint)}#dob-hint{color:var(--muted)}#patient-search-form{align-items:end}.option-search-status{color:var(--muted)!important}.option-results{list-style:none;padding:0;margin:4px 0;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#081e2d}.option-results button{display:block;width:100%;text-align:left;border:0;padding:9px 12px;background:transparent}.option-results button:hover,.option-results button:focus-visible{background:#20505e;outline-offset:-3px}",
-  "#patient-lookup-form{align-items:end}.edit-request-form{display:grid;gap:12px;margin-top:16px}.edit-field-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}.edit-field-options label{display:flex;align-items:flex-start;gap:8px}.edit-field-options input{width:auto;min-height:0;margin:4px 0 0}.edit-locked{opacity:.7}.edit-request p{overflow-wrap:anywhere;margin:7px 0}#lookup-results{padding-left:18px}#lookup-results li{margin-top:6px}#lookup-status:empty,#edit-list-status:empty,#edit-action-status:empty{display:none}",
+  "#patient-lookup-form{align-items:end}.edit-request-form{display:grid;gap:12px;margin-top:16px}.edit-field-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}.edit-field-options label{display:flex;align-items:flex-start;gap:8px}.edit-field-options input{width:auto;min-height:0;margin:4px 0 0}.edit-locked{opacity:.7}.record-edit-history-entry{border-top:1px solid var(--line);padding:8px 0}.record-edit-history-entry p{overflow-wrap:anywhere}.edit-request p{overflow-wrap:anywhere;margin:7px 0}#lookup-results{padding-left:18px}#lookup-results li{margin-top:6px}#lookup-status:empty,#edit-list-status:empty,#edit-action-status:empty{display:none}",
   "@media(max-width:850px){.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.quality{position:static;grid-row:1}.guide-data{grid-template-columns:repeat(2,1fr)}}",
   "@media(max-width:600px){",
   "  .shell{width:calc(100% - 24px)}",
@@ -2771,6 +2771,7 @@ const dataverseHtml = [
   "let patientWorkflowReady = appsScriptFrame;",
   "let adminWorkflowReady = appsScriptFrame;",
   "let scopedEditsReady = appsScriptFrame;",
+  "let editHistoryReady = appsScriptFrame;",
   "let activeEdit = null;",
   "let lastSubmission = null;",
   "let linkedPatient = false;",
@@ -3705,6 +3706,7 @@ const dataverseHtml = [
   "    patientWorkflowReady = status.patientWorkflow === true;",
   "    adminWorkflowReady = status.adminWorkflow === true;",
   "    scopedEditsReady = status.scopedRecordEdits === true;",
+  "    editHistoryReady = status.recordEditHistory === true;",
   "    signInReady = true;",
   "    byId('login-form').hidden = false;",
   "    byId('login-status').textContent = '';",
@@ -3953,6 +3955,7 @@ const dataverseHtml = [
   "        edit.type = 'button';",
   "        edit.addEventListener('click', () => startAdminEdit(edit, record));",
   "        details.append(edit);",
+  "        if (editHistoryReady) details.append(recordEditHistoryPanel(record));",
   "      }",
   "      byId('records-list').append(details);",
   "    }",
@@ -4289,6 +4292,53 @@ const dataverseHtml = [
   "  }",
   "}",
   "",
+  "",
+  "function recordEditHistoryPanel(record) {",
+  "  const panel = node('details', '', 'record-edit-history');",
+  "  const content = node('div');",
+  "  const status = node('p');",
+  "  status.setAttribute('role', 'status');",
+  "  panel.append(node('summary', 'Edit history'), status, content);",
+  "  let loading = false;",
+  "  let loaded = false;",
+  "  panel.addEventListener('toggle', async () => {",
+  "    if (!panel.open || loading || loaded || !operator?.canManageRecords) return;",
+  "    const session = operator;",
+  "    loading = true;",
+  "    status.textContent = 'Loading edit history…';",
+  "    try {",
+  "      const history = await callBackend('editRecordHistory', session.token, record.tab, record.receipt);",
+  "      if (session !== operator || !panel.isConnected) return;",
+  "      loaded = true;",
+  "      status.textContent = history.fields.length ? '' : 'No field changes have been recorded for this record.';",
+  "      if (history.legacy) content.append(node('p', 'Some earlier edits predate before-and-after tracking.'));",
+  "      for (const field of history.fields) {",
+  "        const section = node('details');",
+  "        section.append(node('summary', field.label + ' · ' + field.count + (field.count === 1 ? ' change' : ' changes')));",
+  "        for (const change of field.changes) {",
+  "          const time = new Intl.DateTimeFormat('en-GB', {dateStyle:'medium', timeStyle:'medium', timeZone:'Asia/Dhaka'})",
+  "            .format(new Date(change.at));",
+  "          const entry = node('div', '', 'record-edit-history-entry');",
+  "          entry.append(node('p', time + ' (Dhaka) · ' + change.editor));",
+  "          const values = node('dl');",
+  "          values.append(node('dt', 'Before'), node('dd', change.before === '' ? '(blank)' : change.before),",
+  "            node('dt', 'After'), node('dd', change.after === '' ? '(blank)' : change.after));",
+  "          entry.append(values);",
+  "          section.append(entry);",
+  "        }",
+  "        content.append(section);",
+  "      }",
+  "    } catch (error) {",
+  "      if (session === operator && panel.isConnected && !handleExpired(error)) {",
+  "        status.textContent = 'Edit history could not be loaded. Close and reopen this section to try again.';",
+  "      }",
+  "    } finally {",
+  "      loading = false;",
+  "    }",
+  "  });",
+  "  return panel;",
+  "}",
+  "",
   "</script>",
   "</body>",
   "</html>",
@@ -4309,7 +4359,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
@@ -4322,6 +4372,7 @@ function doPost(event) {
       case 'reviewRecordEdit': data = reviewRecordEdit(args[0], args[1], args[2], args[3]); break;
       case 'openApprovedEdit': data = openApprovedEdit(args[0], args[1]); break;
       case 'openAdminEdit': data = openAdminEdit(args[0], args[1], args[2]); break;
+      case 'editRecordHistory': data = editRecordHistory(args[0], args[1], args[2]); break;
       case 'saveApprovedEdit': data = saveApprovedEdit(args[0], args[1], args[2], args[3]); break;
       default: throw new Error('Invalid request.');
     }
@@ -4522,9 +4573,10 @@ function findPatientRecords(token, patientId, cursor) {
 }
 
 const editQueueName = '_Dataverse Edit Requests';
+const editHistoryHeaders = ['Change history 1', 'Change history 2', 'Change history 3', 'Change history 4'];
 const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at', 'Edit kind',
   'Editor name', 'Editor email', 'Editor contact number', 'Requested fields', 'Approved fields',
-  'Reviewer name', 'Reviewer email'];
+  'Reviewer name', 'Reviewer email', ...editHistoryHeaders];
 
 function isReceipt_(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -4736,7 +4788,7 @@ function editQueue_(workbook, create = false) {
 }
 
 function editRow_(sheet, number) {
-  const width = Math.min(sheet.getLastColumn(), editHeaders.length);
+  const width = Math.min(sheet.getLastColumn(), editHeaders.length - editHistoryHeaders.length);
   const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind,
     editorName, editorEmail, editorPhone, requestedFields, approvedFields, reviewerName, reviewerEmail] =
     sheet.getRange(number, 1, 1, width).getDisplayValues()[0];
@@ -4843,7 +4895,7 @@ function reviewRecordEdit(token, id, decision, details) {
       }
     }
     editQueue_(workspace, true);
-    const audit = queue.getRange(number, 7, 1, editHeaders.length - 6);
+    const audit = queue.getRange(number, 7, 1, editHeaders.length - editHistoryHeaders.length - 6);
     const values = audit.getValues()[0];
     values.splice(0, 3, decision, operator.userId, new Date());
     values.splice(9, 3, approved.join(','), sheetText_(person.name), sheetText_(person.email));
@@ -4944,6 +4996,69 @@ function scopedEditResult_(register, original, input, approved, today) {
   return { values, warnings: result.warnings };
 }
 
+function editHistoryColumn_() {
+  return editHeaders.length - editHistoryHeaders.length + 1;
+}
+
+function writeEditHistory_(queue, request, fields, original, values, updated) {
+  const changes = fields.filter(field => field.id !== 'lastEditRequest' && updated.has(field.id))
+    .flatMap(field => {
+      const before = String(original[field.id] ?? '');
+      const after = String(values[field.id] ?? '');
+      return before === after ? [] : [{ field: field.id, before, after }];
+    });
+  const json = JSON.stringify({ at: new Date().toISOString(), changes })
+    .replace(/[\uD800-\uDFFF]/g, character => '\\u' + character.charCodeAt(0).toString(16));
+  const size = 40000;
+  if (json.length > size * editHistoryHeaders.length) throw new Error('The edit history is too large to save.');
+  const chunks = editHistoryHeaders.map((_, i) => sheetText_(json.slice(i * size, (i + 1) * size)));
+  queue.getRange(request.number, editHistoryColumn_(), 1, chunks.length).setValues([chunks]);
+  SpreadsheetApp.flush();
+}
+
+function markEditApplied_(queue, number) {
+  queue.getRange(number, 10).setValue(new Date());
+  queue.getRange(number, 7).setValue('Applied');
+  SpreadsheetApp.flush();
+}
+
+function editRecordHistory(token, tab, receipt) {
+  const operator = operator_(token, tab, 'admin-edit');
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const record = submittedRow_(workbook, tab, receipt, null);
+    const queue = editQueue_(workbook);
+    if (!queue) return { fields: [], legacy: false };
+    const latest = recordFromRow_(record.register, record.row).values.lastEditRequest;
+    const historyWidth = Math.min(editHistoryHeaders.length,
+      Math.max(0, queue.getLastColumn() - editHistoryColumn_() + 1));
+    const groups = new Map();
+    const labels = new Map(sheetFields_(record.register).map(field => [field.id, field.displayLabel || field.label]));
+    let legacy = false;
+    for (const number of findExactRows_(queue, 3, receipt)) {
+      const request = editRow_(queue, number);
+      if (request.tab !== tab || (request.status !== 'Applied' && request.id !== latest)) continue;
+      const json = historyWidth ? queue.getRange(number, editHistoryColumn_(), 1, historyWidth).getDisplayValues()[0].join('') : '';
+      if (!json) {
+        legacy = true;
+        continue;
+      }
+      const entry = JSON.parse(json);
+      for (const change of entry.changes) {
+        if (!groups.has(change.field)) groups.set(change.field, []);
+        groups.get(change.field).push({ before: change.before, after: change.after, at: entry.at,
+          editor: request.editorName || request.user });
+      }
+    }
+    return { fields: [...groups].map(([id, changes]) => ({ id, label: labels.get(id) || id,
+      count: changes.length, changes: changes.sort((a, b) => b.at.localeCompare(a.at)) })), legacy };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function saveApprovedEdit(token, id, input, revision) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -4953,11 +5068,7 @@ function saveApprovedEdit(token, id, input, revision) {
     const fields = sheetFields_(register);
     const original = recordFromRow_(register, row).values;
     if (request.status === 'Applied' || original.lastEditRequest === id) {
-      if (request.status !== 'Applied') {
-        queue.getRange(request.number, 7).setValue('Applied');
-        queue.getRange(request.number, 10).setValue(new Date());
-        SpreadsheetApp.flush();
-      }
+      if (request.status !== 'Applied') markEditApplied_(queue, request.number);
       return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
     }
     if ((revision ?? '') !== original.lastEditRequest) {
@@ -5003,11 +5114,18 @@ function saveApprovedEdit(token, id, input, revision) {
     const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
       ...fields.map((field, index) => direct || updated.has(field.id)
         ? sheetText_(result.values[field.id]) : formulas[index] || sheetText_(preserved[index]))];
+    editQueue_(workbook, true);
+    if (original.lastEditRequest) {
+      const previousNumber = findExactRows_(queue, 1, original.lastEditRequest)[0];
+      const previous = previousNumber && editRow_(queue, previousNumber);
+      if (previous && previous.status === 'Approved' && previous.tab === request.tab &&
+          previous.receipt === request.receipt) markEditApplied_(queue, previousNumber);
+    }
+    const changedFields = direct ? new Set(fields.map(field => field.id)) : updated;
+    writeEditHistory_(queue, request, fields, original, result.values, changedFields);
     sheet.getRange(number, 4, 1, update.length).setValues([update]);
     SpreadsheetApp.flush();
-    queue.getRange(request.number, 7).setValue('Applied');
-    queue.getRange(request.number, 10).setValue(new Date());
-    SpreadsheetApp.flush();
+    markEditApplied_(queue, request.number);
     return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
   } finally {
     lock.releaseLock();

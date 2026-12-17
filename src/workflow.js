@@ -306,3 +306,50 @@ async function startAdminEdit(button, record) {
     button.disabled = false;
   }
 }
+
+
+function recordEditHistoryPanel(record) {
+  const panel = node('details', '', 'record-edit-history');
+  const content = node('div');
+  const status = node('p');
+  status.setAttribute('role', 'status');
+  panel.append(node('summary', 'Edit history'), status, content);
+  let loading = false;
+  let loaded = false;
+  panel.addEventListener('toggle', async () => {
+    if (!panel.open || loading || loaded || !operator?.canManageRecords) return;
+    const session = operator;
+    loading = true;
+    status.textContent = 'Loading edit history…';
+    try {
+      const history = await callBackend('editRecordHistory', session.token, record.tab, record.receipt);
+      if (session !== operator || !panel.isConnected) return;
+      loaded = true;
+      status.textContent = history.fields.length ? '' : 'No field changes have been recorded for this record.';
+      if (history.legacy) content.append(node('p', 'Some earlier edits predate before-and-after tracking.'));
+      for (const field of history.fields) {
+        const section = node('details');
+        section.append(node('summary', field.label + ' · ' + field.count + (field.count === 1 ? ' change' : ' changes')));
+        for (const change of field.changes) {
+          const time = new Intl.DateTimeFormat('en-GB', {dateStyle:'medium', timeStyle:'medium', timeZone:'Asia/Dhaka'})
+            .format(new Date(change.at));
+          const entry = node('div', '', 'record-edit-history-entry');
+          entry.append(node('p', time + ' (Dhaka) · ' + change.editor));
+          const values = node('dl');
+          values.append(node('dt', 'Before'), node('dd', change.before === '' ? '(blank)' : change.before),
+            node('dt', 'After'), node('dd', change.after === '' ? '(blank)' : change.after));
+          entry.append(values);
+          section.append(entry);
+        }
+        content.append(section);
+      }
+    } catch (error) {
+      if (session === operator && panel.isConnected && !handleExpired(error)) {
+        status.textContent = 'Edit history could not be loaded. Close and reopen this section to try again.';
+      }
+    } finally {
+      loading = false;
+    }
+  });
+  return panel;
+}

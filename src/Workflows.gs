@@ -1,7 +1,8 @@
 const editQueueName = '_Dataverse Edit Requests';
+const editHistoryHeaders = ['Change history 1', 'Change history 2', 'Change history 3', 'Change history 4'];
 const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at', 'Edit kind',
   'Editor name', 'Editor email', 'Editor contact number', 'Requested fields', 'Approved fields',
-  'Reviewer name', 'Reviewer email'];
+  'Reviewer name', 'Reviewer email', ...editHistoryHeaders];
 
 function isReceipt_(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -213,7 +214,7 @@ function editQueue_(workbook, create = false) {
 }
 
 function editRow_(sheet, number) {
-  const width = Math.min(sheet.getLastColumn(), editHeaders.length);
+  const width = Math.min(sheet.getLastColumn(), editHeaders.length - editHistoryHeaders.length);
   const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind,
     editorName, editorEmail, editorPhone, requestedFields, approvedFields, reviewerName, reviewerEmail] =
     sheet.getRange(number, 1, 1, width).getDisplayValues()[0];
@@ -320,7 +321,7 @@ function reviewRecordEdit(token, id, decision, details) {
       }
     }
     editQueue_(workspace, true);
-    const audit = queue.getRange(number, 7, 1, editHeaders.length - 6);
+    const audit = queue.getRange(number, 7, 1, editHeaders.length - editHistoryHeaders.length - 6);
     const values = audit.getValues()[0];
     values.splice(0, 3, decision, operator.userId, new Date());
     values.splice(9, 3, approved.join(','), sheetText_(person.name), sheetText_(person.email));
@@ -421,6 +422,69 @@ function scopedEditResult_(register, original, input, approved, today) {
   return { values, warnings: result.warnings };
 }
 
+function editHistoryColumn_() {
+  return editHeaders.length - editHistoryHeaders.length + 1;
+}
+
+function writeEditHistory_(queue, request, fields, original, values, updated) {
+  const changes = fields.filter(field => field.id !== 'lastEditRequest' && updated.has(field.id))
+    .flatMap(field => {
+      const before = String(original[field.id] ?? '');
+      const after = String(values[field.id] ?? '');
+      return before === after ? [] : [{ field: field.id, before, after }];
+    });
+  const json = JSON.stringify({ at: new Date().toISOString(), changes })
+    .replace(/[\uD800-\uDFFF]/g, character => '\\u' + character.charCodeAt(0).toString(16));
+  const size = 40000;
+  if (json.length > size * editHistoryHeaders.length) throw new Error('The edit history is too large to save.');
+  const chunks = editHistoryHeaders.map((_, i) => sheetText_(json.slice(i * size, (i + 1) * size)));
+  queue.getRange(request.number, editHistoryColumn_(), 1, chunks.length).setValues([chunks]);
+  SpreadsheetApp.flush();
+}
+
+function markEditApplied_(queue, number) {
+  queue.getRange(number, 10).setValue(new Date());
+  queue.getRange(number, 7).setValue('Applied');
+  SpreadsheetApp.flush();
+}
+
+function editRecordHistory(token, tab, receipt) {
+  const operator = operator_(token, tab, 'admin-edit');
+  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const record = submittedRow_(workbook, tab, receipt, null);
+    const queue = editQueue_(workbook);
+    if (!queue) return { fields: [], legacy: false };
+    const latest = recordFromRow_(record.register, record.row).values.lastEditRequest;
+    const historyWidth = Math.min(editHistoryHeaders.length,
+      Math.max(0, queue.getLastColumn() - editHistoryColumn_() + 1));
+    const groups = new Map();
+    const labels = new Map(sheetFields_(record.register).map(field => [field.id, field.displayLabel || field.label]));
+    let legacy = false;
+    for (const number of findExactRows_(queue, 3, receipt)) {
+      const request = editRow_(queue, number);
+      if (request.tab !== tab || (request.status !== 'Applied' && request.id !== latest)) continue;
+      const json = historyWidth ? queue.getRange(number, editHistoryColumn_(), 1, historyWidth).getDisplayValues()[0].join('') : '';
+      if (!json) {
+        legacy = true;
+        continue;
+      }
+      const entry = JSON.parse(json);
+      for (const change of entry.changes) {
+        if (!groups.has(change.field)) groups.set(change.field, []);
+        groups.get(change.field).push({ before: change.before, after: change.after, at: entry.at,
+          editor: request.editorName || request.user });
+      }
+    }
+    return { fields: [...groups].map(([id, changes]) => ({ id, label: labels.get(id) || id,
+      count: changes.length, changes: changes.sort((a, b) => b.at.localeCompare(a.at)) })), legacy };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function saveApprovedEdit(token, id, input, revision) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -430,11 +494,7 @@ function saveApprovedEdit(token, id, input, revision) {
     const fields = sheetFields_(register);
     const original = recordFromRow_(register, row).values;
     if (request.status === 'Applied' || original.lastEditRequest === id) {
-      if (request.status !== 'Applied') {
-        queue.getRange(request.number, 7).setValue('Applied');
-        queue.getRange(request.number, 10).setValue(new Date());
-        SpreadsheetApp.flush();
-      }
+      if (request.status !== 'Applied') markEditApplied_(queue, request.number);
       return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
     }
     if ((revision ?? '') !== original.lastEditRequest) {
@@ -480,11 +540,18 @@ function saveApprovedEdit(token, id, input, revision) {
     const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
       ...fields.map((field, index) => direct || updated.has(field.id)
         ? sheetText_(result.values[field.id]) : formulas[index] || sheetText_(preserved[index]))];
+    editQueue_(workbook, true);
+    if (original.lastEditRequest) {
+      const previousNumber = findExactRows_(queue, 1, original.lastEditRequest)[0];
+      const previous = previousNumber && editRow_(queue, previousNumber);
+      if (previous && previous.status === 'Approved' && previous.tab === request.tab &&
+          previous.receipt === request.receipt) markEditApplied_(queue, previousNumber);
+    }
+    const changedFields = direct ? new Set(fields.map(field => field.id)) : updated;
+    writeEditHistory_(queue, request, fields, original, result.values, changedFields);
     sheet.getRange(number, 4, 1, update.length).setValues([update]);
     SpreadsheetApp.flush();
-    queue.getRange(request.number, 7).setValue('Applied');
-    queue.getRange(request.number, 10).setValue(new Date());
-    SpreadsheetApp.flush();
+    markEditApplied_(queue, request.number);
     return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
   } finally {
     lock.releaseLock();
