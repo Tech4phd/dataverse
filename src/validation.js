@@ -53,6 +53,47 @@ function conditionalValue(field) {
   return field.whenValue || 'Yes';
 }
 
+function workbookAgeCategory(years) {
+  if (years < 5) return '';
+  if (years < 10) return '5-9Y';
+  if (years < 15) return '10-14Y';
+  if (years < 18) return '15-17Y';
+  if (years < 20) return '18-19Y';
+  if (years < 51) return '20-50Y';
+  return years < 60 ? '51-59Y' : '60+Y';
+}
+
+function applyRegisterCalculations(register, values, errors, dobValid, serviceDate) {
+  for (const field of fieldsFor(register)) {
+    if (!field.calculation || field.derivedFrom.some(id => errors[id] || values[id] === '' || values[id] == null)) continue;
+    const input = values[field.derivedFrom[0]];
+    const number = parseFloat(input);
+    switch (field.calculation) {
+      case 'ageCategory': values[field.id] = workbookAgeCategory(number); break;
+      case 'femaleAgeBand': values[field.id] = number < 18 ? 'Girl' : 'Female'; break;
+      case 'childMuac':
+      case 'maternalMuac': {
+        const child = field.calculation === 'childMuac';
+        if (number > 0) values[field.id] = number < (child ? 11.5 : 21) ? 'Severe Acute Malnutrition (SAM)' :
+          number < (child ? 12.5 : 23) ? 'Moderate Acute Malnutrition (MAM)' :
+          child ? 'Not Wasted' : 'Normal Nutritional Status';
+        break;
+      }
+      case 'ageInMonthsAndDays': {
+        if (!dobValid) break;
+        const months = Number(ageFromBirth(values.dob, serviceDate, 'months'));
+        const [year, month, day] = values.dob.split('-').map(Number);
+        const start = new Date(Date.UTC(year, month - 1 + months, 1));
+        const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+        start.setUTCDate(Math.min(day, lastDay));
+        const days = (Date.parse(serviceDate + 'T00:00:00Z') - start.getTime()) / 86400000;
+        values[field.id] = months + ' months ' + days + ' days';
+        break;
+      }
+    }
+  }
+}
+
 function checkRecord(register, input, today) {
   const values = {};
   const errors = {};
@@ -60,11 +101,14 @@ function checkRecord(register, input, today) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { values, errors: { record: 'Enter a valid record.' }, warnings };
   }
-  const unit = input[register.ageField + 'unit'];
+  const ageField = fieldsFor(register).find(field => field.id === register.ageField);
+  const unit = ageField.ageUnit || input[register.ageField + 'unit'];
+  const enteredServiceDate = register.serviceDateField && input[register.serviceDateField];
+  const serviceDate = validDate(enteredServiceDate) && enteredServiceDate <= today ? enteredServiceDate : today;
   const suppliedDob = input.dobMode === 'age' ? '' : input.dob;
-  const validDob = validDate(suppliedDob) && suppliedDob <= today;
+  const validDob = validDate(suppliedDob) && suppliedDob <= serviceDate;
   if (validDob && ['years', 'months'].includes(unit)) {
-    input = { ...input, [register.ageField]: ageFromBirth(suppliedDob, today, unit) };
+    input = { ...input, [register.ageField]: ageFromBirth(suppliedDob, serviceDate, unit) };
   } else if (input.dobMode === 'age') {
     input = { ...input, dob: '' };
   }
@@ -118,8 +162,9 @@ function checkRecord(register, input, today) {
       errors[field.id] = 'Choose an option from the list.';
     } else if (field.type === 'number' || field.type === 'age') {
       const number = Number(value);
-      const max = field.type === 'age' && unit === 'months' ? 125 * 12 : field.max;
-      if (!/^\d+(\.\d+)?$/.test(value) || (field.type === 'age' && !Number.isInteger(number)) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
+      const maximumInMonths = field.ageUnit === 'months' ? field.max : 125 * 12;
+      const max = field.type === 'age' && unit === 'months' ? maximumInMonths : field.max;
+      if (!/^\d+(\.\d+)?$/.test(value) || ((field.type === 'age' || field.integer) && !Number.isInteger(number)) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
         errors[field.id] = max === undefined ? 'Enter a valid non-negative number.' : 'Enter a number between ' + field.min + ' and ' + max + '.';
       } else if (field.type === 'age' && !['years', 'months'].includes(unit)) {
         errors[field.id] = 'Select years or months.';
@@ -132,6 +177,8 @@ function checkRecord(register, input, today) {
       } else if (field.past && value > today) {
         errors[field.id] = 'This date cannot be in the future.';
       }
+    } else if (field.type === 'month' && !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(value)) {
+      errors[field.id] = 'Enter a valid reporting month.';
     } else if (field.type === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
       errors[field.id] = 'Enter a valid time.';
     }
@@ -142,14 +189,18 @@ function checkRecord(register, input, today) {
       !sexOptions(age, unit).some(option => option.value === values[sexField.id])) {
     errors[sexField.id] = 'Choose a sex option that matches the patient’s age.';
   }
+  if (register.serviceDateField && validDate(suppliedDob) && suppliedDob > serviceDate) {
+    errors.dob = 'Date of birth cannot be after the service date.';
+  }
   if (!validDob && values[register.ageField] && !errors[register.ageField] && !errors.dob) {
-    values.dob = birthFromAge(age, today, unit);
+    values.dob = birthFromAge(age, serviceDate, unit);
     values.dobSource = 'Estimated from age';
   } else if (validDob) {
     values.dobSource = 'Reported';
   }
   const consultation = fieldsFor(register).find(field => field.options === 'consultation');
-  if (consultation && values[consultation.id] === 'FC' && !values.patientId) {
+  const followUp = consultation && values[consultation.id] === 'FC' || register.department === 'iycf' && values.iycfServiceType === 'Follow-up';
+  if (followUp && !values.patientId) {
     errors.patientId = 'Enter the Patient ID from an earlier visit for this follow-up.';
   }
   if (['OPD', 'NCD'].includes(register.tab)) {
@@ -176,6 +227,12 @@ function checkRecord(register, input, today) {
       if (previous && values[id] < previous) errors[id] = 'Use a date on or after the previous recorded milestone.';
       previous = values[id];
     }
+  }
+  if (register.serviceDateField) {
+    if (!values.reportingMonth && !errors.reportingMonth && validDate(values[register.serviceDateField])) {
+      values.reportingMonth = values[register.serviceDateField].slice(0, 7);
+    }
+    applyRegisterCalculations(register, values, errors, validDob, serviceDate);
   }
   return { values, errors, warnings };
 }

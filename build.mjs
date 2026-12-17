@@ -1,8 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { addIycfRegisters } from './src/iycf-schema.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const write = (path, content) => writeFileSync(new URL(path, import.meta.url), content);
-const schema = 'const schema = ' + JSON.stringify(JSON.parse(read('src/schema.json'))).replaceAll('<', '\\u003c') + ';\n';
+const registerSchema = JSON.parse(read('src/schema.json'));
+addIycfRegisters(registerSchema);
+const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const validation = read('src/validation.js');
 const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || JSON.parse(read('deployment.json')).appsScriptUrl;
 if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(deploymentUrl)) {

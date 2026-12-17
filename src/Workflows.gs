@@ -113,11 +113,11 @@ function copyPatientIdentity_(target, identity, community, data) {
   }
 }
 
-function patientMatches_(workbook, method, value) {
+function patientMatches_(books, method, value) {
   const patients = new Map();
   let unlinked = false;
   for (const register of schema.registers) {
-    const sheet = workbook.getSheetByName(register.tab);
+    const sheet = registerBook_(books, register)?.getSheetByName(register.tab);
     if (!sheet) continue;
     const fields = sheetFields_(register);
     const map = patientFields_(register);
@@ -175,8 +175,8 @@ function lookupPatient(token, tab, method, value) {
   if (method === 'patientId' ? !patientIdValid(value) : !/^[\p{L}\p{N}][\p{L}\p{N} ./-]{0,79}$/u.test(value)) {
     return { error: 'Enter a complete identifier.' };
   }
-  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
-  const { patients, unlinked } = patientMatches_(workbook, method, value);
+  const books = clinicalBooks_(operator);
+  const { patients, unlinked } = patientMatches_(books, method, value);
   if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
   const target = schema.registers.find(register => register.tab === tab);
   const mapped = patientFields_(target);
@@ -262,7 +262,8 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
   if (!person || !/^\+?[0-9][0-9 ()-]{5,29}$/.test(phone)) {
     return { error: 'Enter your name, email and contact number.' };
   }
-  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const register = schema.registers.find(item => item.tab === tab);
+  const workbook = requiredRegisterBook_(clinicalBooks_(operator), register);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -281,31 +282,50 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
   }
 }
 
+function editWorkbooks_(books) {
+  return [...new Set([books.general, books.iycf].filter(Boolean))];
+}
+
+function findEditRequest_(books, id) {
+  for (const workbook of editWorkbooks_(books)) {
+    const queue = editQueue_(workbook);
+    const number = queue && findExactRows_(queue, 1, id)[0];
+    if (number) return { workbook, queue, number };
+  }
+  throw new Error('Request not found.');
+}
+
 function listEditRequests(token, review, before) {
   const operator = operator_(token, null, review === true ? 'edit-review' : 'edit-own');
-  const queue = editQueue_(SpreadsheetApp.openById(operator.spreadsheetId));
-  if (!queue || queue.getLastRow() < 2) return { requests: [], next: null };
-  if (before !== null && (!Number.isSafeInteger(before) || before < 2)) throw new Error('Invalid page.');
-  const end = Math.min(before ?? queue.getLastRow(), queue.getLastRow());
-  const start = Math.max(2, end - 49);
-  const requests = [];
-  for (let row = end; row >= start; row--) {
-    const item = editRow_(queue, row);
-    if (review === true || (item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
+  const workbooks = editWorkbooks_(clinicalBooks_(operator));
+  const cursor = typeof before === 'number' ? {book:0, row:before} : before;
+  if (cursor !== null && (!Number.isSafeInteger(cursor?.book) || cursor.book < 0 ||
+      (cursor.row !== null && (!Number.isSafeInteger(cursor.row) || cursor.row < 2)))) {
+    throw new Error('Invalid page.');
   }
-  return { requests, next: start > 2 ? start - 1 : null };
+  const requests = [];
+  for (let book = cursor?.book ?? 0; book < workbooks.length; book++) {
+    const queue = editQueue_(workbooks[book]);
+    if (!queue || queue.getLastRow() < 2) continue;
+    const end = Math.min((book === cursor?.book && cursor.row) || queue.getLastRow(), queue.getLastRow());
+    const start = Math.max(2, end - 49);
+    for (let row = end; row >= start; row--) {
+      const item = editRow_(queue, row);
+      if (review === true || (item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
+    }
+    if (start > 2) return { requests, next: {book, row:start - 1} };
+  }
+  return { requests, next: null };
 }
 
 function reviewRecordEdit(token, id, decision, details) {
   const operator = operator_(token, null, 'edit-review');
   if (!isReceipt_(id) || !['Approved', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
-  const workspace = SpreadsheetApp.openById(operator.spreadsheetId);
+  const books = clinicalBooks_(operator);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const queue = editQueue_(workspace);
-    const number = queue && findExactRows_(queue, 1, id)[0];
-    if (!number) throw new Error('Request not found.');
+    const { workbook: workspace, queue, number } = findEditRequest_(books, id);
     const request = editRow_(queue, number);
     if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
     if (request.status === decision) return { status: decision };
@@ -338,10 +358,8 @@ function reviewRecordEdit(token, id, decision, details) {
 function approvedEdit_(token, id) {
   const operator = operator_(token, null, 'edit-own');
   if (!isReceipt_(id)) throw new Error('Invalid edit request.');
-  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
-  const queue = editQueue_(workbook);
-  const number = queue && findExactRows_(queue, 1, id)[0];
-  if (!number) throw new Error('Request not found.');
+  const books = clinicalBooks_(operator);
+  const { workbook, queue, number } = findEditRequest_(books, id);
   const request = editRow_(queue, number);
   if (request.user !== operator.userId || !operator.permissions[request.tab]?.write ||
       !['Approved', 'Applied'].includes(request.status)) throw new Error('Edit approval required.');
@@ -349,7 +367,7 @@ function approvedEdit_(token, id) {
   if (!direct && !request.approvedFields.length) throw new Error('Submit a new request with specific fields.');
   if (direct && !operator.admin) throw new Error('Administrator access required.');
   const record = submittedRow_(workbook, request.tab, request.receipt, direct ? null : operator.userId);
-  return { queue, request, record, workbook };
+  return { queue, request, record, workbook, books };
 }
 
 function openApprovedEdit(token, id) {
@@ -366,7 +384,8 @@ function editPayload_(request, record) {
 
 function openAdminEdit(token, tab, receipt) {
   const operator = operator_(token, tab, 'admin-edit');
-  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const register = schema.registers.find(item => item.tab === tab);
+  const workbook = requiredRegisterBook_(clinicalBooks_(operator), register);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -418,6 +437,9 @@ function scopedEditResult_(register, original, input, approved, today) {
   if (scope.has('dob') || scope.has(ageId)) {
     values.dobSource = (values.dob && result.values.dobSource) || original.dobSource;
   }
+  for (const field of fieldsFor(register)) {
+    if (field.derivedFrom?.some(id => scope.has(id))) values[field.id] = result.values[field.id] ?? '';
+  }
   if (register.tab === 'NCD' && (scope.has('c43') || scope.has('c44'))) values.c45 = result.values.c45 ?? '';
   return { values, warnings: result.warnings };
 }
@@ -450,7 +472,8 @@ function markEditApplied_(queue, number) {
 
 function editRecordHistory(token, tab, receipt) {
   const operator = operator_(token, tab, 'admin-edit');
-  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const register = schema.registers.find(item => item.tab === tab);
+  const workbook = requiredRegisterBook_(clinicalBooks_(operator), register);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -489,7 +512,7 @@ function saveApprovedEdit(token, id, input, revision) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const { queue, request, record, workbook } = approvedEdit_(token, id);
+    const { queue, request, record, workbook, books } = approvedEdit_(token, id);
     const { register, sheet, number, row } = record;
     const fields = sheetFields_(register);
     const original = recordFromRow_(register, row).values;
@@ -510,7 +533,7 @@ function saveApprovedEdit(token, id, input, revision) {
     if (direct && !original.patientId) delete errors.patientId;
     if (Object.keys(errors).length) return { errors };
     const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation.community];
-    const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(workbook, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
+    const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(books, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
     if (conflict) return { errors: conflict };
     ensureRegisterHeaders_(sheet, register);
     const serial = sheet.getRange(number, 6).getValue();
@@ -536,6 +559,9 @@ function saveApprovedEdit(token, id, input, revision) {
     const formulas = currentFields?.getFormulas()[0];
     const updated = new Set([...request.approvedFields, 'lastEditRequest']);
     if (updated.has('dob') || updated.has(register.ageField)) updated.add('dobSource');
+    for (const field of fields) {
+      if (field.derivedFrom?.some(id => updated.has(id))) updated.add(field.id);
+    }
     if (register.tab === 'NCD' && (updated.has('c43') || updated.has('c44'))) updated.add('c45');
     const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
       ...fields.map((field, index) => direct || updated.has(field.id)
@@ -558,7 +584,7 @@ function saveApprovedEdit(token, id, input, revision) {
   }
 }
 
-function patientIdentifierConflict_(workbook, register, values, patientId, allowUnlinked = false) {
+function patientIdentifierConflict_(books, register, values, patientId, allowUnlinked = false) {
   const identity = register.clinicalIdentity;
   const mode = values[register.clinicalLocation.community];
   const type = values[identity.hostType];
@@ -566,7 +592,7 @@ function patientIdentifierConflict_(workbook, register, values, patientId, allow
   const field = method === 'nid' || method === 'birthRegistration' ? identity[method] : identity.progress;
   const identifier = values[field];
   if (!identifier) return null;
-  const { patients, unlinked } = patientMatches_(workbook, method, identifier);
+  const { patients, unlinked } = patientMatches_(books, method, identifier);
   if (Array.from(patients.keys()).some(id => id !== patientId)) {
     return { [field]: 'This identifier belongs to an existing Patient ID. Use Patient Lookup to link the visit.' };
   }

@@ -151,7 +151,7 @@ const registerSections = [
       registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
     { title: 'SRH-OPD', description: 'Sexual and reproductive health consultations and referrals.' },
     { title: 'EPI', description: 'Routine immunization and vaccination follow-up.' },
-    { title: 'IYCF-E', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
+    { title: 'IYCF-E', department: 'iycf', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
     { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
   ] },
   { title: 'IPD', description: 'Inpatient admissions, ward care and discharge.' },
@@ -180,7 +180,9 @@ function renderRegisterSections(session) {
     }
 
     const cards = node('div', '', 'cards');
-    for (const tab of section.registers || []) {
+    const tabs = section.department ? schema.registers.filter(register => register.department === section.department)
+      .map(register => register.tab) : section.registers || [];
+    for (const tab of tabs) {
       const register = registers.get(tab);
       const permission = session.permissions[tab];
       if (!register || !permission || (!permission.write && permission.read === 'none')) continue;
@@ -357,7 +359,7 @@ function renderField(field, number) {
     if (field.searchable) wrapper.append(searchOptions(field, control, options));
   }
   if (control.tagName === 'INPUT') {
-    control.type = ['date', 'time'].includes(field.type) ? field.type : 'text';
+    control.type = ['date', 'time', 'month'].includes(field.type) ? field.type : 'text';
     if (['age', 'number'].includes(field.type)) control.inputMode = 'decimal';
     control.maxLength = field.inputMode === 'numeric' ? 30 : 250;
     if (field.inputMode) control.inputMode = field.inputMode;
@@ -381,13 +383,14 @@ function renderField(field, number) {
     const unit = node('select');
     unit.name = field.id + 'unit';
     unit.setAttribute('aria-label', 'Age unit');
-    optionList(unit, [{value:'years',label:'Years'},{value:'months',label:'Months'}], false);
+    const units = [{value:'years',label:'Years'},{value:'months',label:'Months'}];
+    optionList(unit, field.ageUnit ? units.filter(option => option.value === field.ageUnit) : units, false);
     pair.append(control, unit);
     wrapper.append(pair);
   } else {
     wrapper.append(field.medicationPicker ? renderMedicationPicker(field, control, label) : control);
   }
-  const writingTopic = clinicalWritingTopic(field);
+  const writingTopic = field.writingTopic || clinicalWritingTopic(field);
   if (writingTopic) addWritingAssist(control, writingTopic, wrapper);
   const error = node('small');
   error.id = 'error-' + field.id;
@@ -822,19 +825,24 @@ function refresh(all = false) {
   const ageValue = result.errors[active.ageField] || result.errors.dob
     ? '' : String(result.values[active.ageField] || '').split(' ')[0];
   const options = sexOptions(ageValue, data[active.ageField + 'unit']);
-  const available = Array.from(sex.options).slice(1).map(option => option.value).join();
-  if (available !== options.map(option => option.value).join()) {
-    const selected = sex.value;
-    sex.replaceChildren();
-    optionList(sex, options);
-    if (options.some(option => option.value === selected)) sex.value = selected;
-    else if (selected) {
-      data[sexField.id] = '';
-      result = checkRecord(active, data, today);
-      touched.add(sexField.id);
+  if (sex.tagName === 'SELECT') {
+    const available = Array.from(sex.options).slice(1).map(option => option.value).join();
+    if (available !== options.map(option => option.value).join()) {
+      const selected = sex.value;
+      sex.replaceChildren();
+      optionList(sex, options);
+      if (options.some(option => option.value === selected)) sex.value = selected;
+      else if (selected) {
+        data[sexField.id] = '';
+        result = checkRecord(active, data, today);
+        touched.add(sexField.id);
+      }
     }
+    sex.disabled = !options.length;
   }
-  sex.disabled = !options.length;
+  for (const field of fieldsFor(active).filter(field => field.calculation)) {
+    byId(field.id).value = result.values[field.id] ?? '';
+  }
   if (activeEdit && !activeEdit.direct) {
     const approved = new Set(activeEdit.approvedFields);
     for (const field of Object.keys(result.errors)) {

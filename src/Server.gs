@@ -31,8 +31,8 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const expired = error.message === 'Sign in again.';
-    result = { ok: false, error: expired ? 'Sign in again.' : 'Dataverse could not complete the request.' };
+    const readable = ['Sign in again.', 'The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.'];
+    result = { ok: false, error: readable.includes(error.message) ? error.message : 'Dataverse could not complete the request.' };
   }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -51,6 +51,29 @@ function photoAdminTicket(token) {
   return payload + '.' + signature;
 }
 
+const iycfWorkbookId = '1Clfw_q2xCfT05IhCZxZWgGzU76okS8MuYzx0lUZTZWI';
+
+function clinicalBooks_(operator) {
+  const general = SpreadsheetApp.openById(operator.spreadsheetId);
+  let iycf = null;
+  try {
+    iycf = operator.spreadsheetId === iycfWorkbookId ? general : SpreadsheetApp.openById(iycfWorkbookId);
+  } catch (error) {
+    // The general registers remain available if the IYCF workbook has not been shared.
+  }
+  return { general, iycf };
+}
+
+function registerBook_(books, register) {
+  return register.department === 'iycf' ? books.iycf : books.general;
+}
+
+function requiredRegisterBook_(books, register) {
+  const book = registerBook_(books, register);
+  if (!book) throw new Error('The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.');
+  return book;
+}
+
 function saveRecord(token, tab, input, requestId) {
   const operator = operator_(token, tab, 'write');
   const register = schema.registers.find(item => item.tab === tab);
@@ -60,7 +83,8 @@ function saveRecord(token, tab, input, requestId) {
   const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
   const result = checkRecord(register, input, today);
   if (Object.keys(result.errors).length) return { errors: result.errors };
-  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const books = clinicalBooks_(operator);
+  const workbook = requiredRegisterBook_(books, register);
   const fields = sheetFields_(register);
   const headers = headers_(register);
   const lock = LockService.getScriptLock();
@@ -79,13 +103,13 @@ function saveRecord(token, tab, input, requestId) {
       }
     }
     const suppliedId = result.values.patientId;
-    if (suppliedId && !patientIdExists_(workbook, suppliedId)) {
+    if (suppliedId && !patientIdExists_(books, suppliedId)) {
       return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
     }
 
-    const conflict = patientIdentifierConflict_(workbook, register, result.values, suppliedId);
+    const conflict = patientIdentifierConflict_(books, register, result.values, suppliedId);
     if (conflict) return { errors: conflict };
-    const patientId = suppliedId || createPatientId_(workbook);
+    const patientId = suppliedId || createPatientId_(books);
     const previous = count ? sheet.getRange(2, 6, count, 1).getValues() : [];
     const highest = previous.reduce((max, [value]) =>
       Number.isSafeInteger(Number(value)) ? Math.max(max, Number(value)) : max, 0);
@@ -143,14 +167,14 @@ function verifyHeaders_(sheet, headers, register) {
   }
 }
 
-function patientIdExists_(workbook, patientId) {
+function patientIdExists_(books, patientId) {
   return schema.registers.some(register => {
-    const sheet = workbook.getSheetByName(register.tab);
+    const sheet = registerBook_(books, register)?.getSheetByName(register.tab);
     return sheet && patientRows_(sheet, register, patientId).length > 0;
   });
 }
 
-function createPatientId_(workbook) {
+function createPatientId_(books) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   for (let attempt = 0; attempt < 10; attempt++) {
     const bytes = Utilities.getUuid().replace(/-/g, '').match(/../g);
@@ -160,7 +184,7 @@ function createPatientId_(workbook) {
       .slice(0, 10).map(byte => alphabet[byte % alphabet.length]).join('');
     if (suffix.length !== 10 || !/[A-Z]/.test(suffix) || !/[0-9]/.test(suffix)) continue;
     const patientId = 'PHD-' + suffix;
-    if (!patientIdExists_(workbook, patientId)) return patientId;
+    if (!patientIdExists_(books, patientId)) return patientId;
   }
   throw new Error('Could not assign a unique Patient ID.');
 }
@@ -183,7 +207,7 @@ function recordFromRow_(register, row) {
 function listRecords(token, tab, cursor) {
   const operator = operator_(token, tab, 'read');
   const register = schema.registers.find(item => item.tab === tab);
-  const sheet = SpreadsheetApp.openById(operator.spreadsheetId).getSheetByName(tab);
+  const sheet = requiredRegisterBook_(clinicalBooks_(operator), register).getSheetByName(tab);
   if (!sheet || sheet.getLastRow() < 2) return { records: [], next: null };
   const headers = headers_(register);
   verifyHeaders_(sheet, headers, register);
@@ -202,13 +226,13 @@ function findPatientRecords(token, patientId, cursor) {
   if (cursor !== null && (!Number.isSafeInteger(cursor?.index) || cursor.index < 0 ||
       !Number.isSafeInteger(cursor.row) || cursor.row < 2)) throw new Error('Invalid page.');
   const operator = operator_(token, null, 'search');
-  const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
+  const books = clinicalBooks_(operator);
   const records = [];
   for (let index = cursor?.index ?? 0; index < schema.registers.length; index++) {
     const register = schema.registers[index];
     const rule = operator.permissions[register.tab];
     if (!rule || rule.read === 'none') continue;
-    const sheet = workbook.getSheetByName(register.tab);
+    const sheet = registerBook_(books, register)?.getSheetByName(register.tab);
     if (!sheet) continue;
     const rows = patientRows_(sheet, register, patientId, true)
       .filter(row => index !== cursor?.index || row <= cursor.row).sort((a, b) => b - a);
