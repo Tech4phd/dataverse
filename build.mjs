@@ -7,9 +7,15 @@ const registerSchema = JSON.parse(read('src/schema.json'));
 addIycfRegisters(registerSchema);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const validation = read('src/validation.js');
-const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || JSON.parse(read('deployment.json')).appsScriptUrl;
-if (deploymentUrl && !/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(deploymentUrl)) {
+const deployment = JSON.parse(read('deployment.json'));
+const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || deployment.appsScriptUrl;
+const iycfDeploymentUrl = deployment.iycfAppsScriptUrl;
+const deploymentPattern = /^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/;
+if (deploymentUrl && !deploymentPattern.test(deploymentUrl)) {
   throw new Error('PHD_DEPLOYMENT_URL must be a Google Apps Script web app URL.');
+}
+if (!deploymentPattern.test(iycfDeploymentUrl || '')) {
+  throw new Error('iycfAppsScriptUrl must be a Google Apps Script web app URL.');
 }
 const photoApi = read('src/photo-api.js');
 const medications = 'const medicationNames = ' + JSON.stringify(JSON.parse(read('src/medications.json'))).replaceAll('<', '\\u003c') + ';';
@@ -25,6 +31,7 @@ const template = read('src/Index.html').replace('/* PHD LOGO */', logo).replace(
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
   .replace('/* APPLICATION */', () => [schema, validation,
     'const deploymentUrl = ' + JSON.stringify(url) + ';',
+    'const iycfDeploymentUrl = ' + JSON.stringify(iycfDeploymentUrl) + ';',
     writingAssist.replace('/* ENGLISH DICTIONARY URL */', mediaPath + 'english-words-v1.txt'), client].join('\n'));
 write('index.html', renderPage(deploymentUrl, 'media/'));
 

@@ -191,6 +191,7 @@ async function loadEditRequests() {
     const page = await callBackend('listEditRequests', session.token, reviewMode, editsCursor);
     if (session !== operator || !editsDialog.open || generation !== editListGeneration) return;
     for (const request of page.requests) {
+      if (!registerInWorkspace(schema.registers.find(register => register.tab === request.tab))) continue;
       const card = node('article', '', 'panel edit-request');
       card.append(node('strong', request.tab + ' · ' + request.status),
         node('p', 'Receipt ' + request.receipt),

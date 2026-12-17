@@ -1,5 +1,11 @@
 const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
+const iycfWorkspace = !appsScriptFrame && new URLSearchParams(window.location.search).get('workspace') === 'iycf';
+
+function registerInWorkspace(register) {
+  return Boolean(register) && (appsScriptFrame || (register.department === 'iycf') === iycfWorkspace);
+}
+
 let signInReady = appsScriptFrame;
 let campHierarchyReady = appsScriptFrame;
 let separatedLocationsReady = appsScriptFrame;
@@ -9,13 +15,14 @@ let holdingNumberReady = appsScriptFrame;
 let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
 let backendVersion = appsScriptFrame ? 3 : 0;
-let backendUrl = deploymentUrl;
+let backendUrl = iycfWorkspace ? iycfDeploymentUrl : deploymentUrl;
 
 async function loadBackendUrl() {
   try {
     const response = await fetch('deployment.json', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (!response.ok) return;
-    const { appsScriptUrl } = await response.json();
+    const config = await response.json();
+    const appsScriptUrl = iycfWorkspace ? config.iycfAppsScriptUrl : config.appsScriptUrl;
     if (typeof appsScriptUrl === 'string' &&
         /^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(appsScriptUrl)) {
       backendUrl = appsScriptUrl;
@@ -179,6 +186,16 @@ function renderRegisterSections(session) {
       return details;
     }
 
+    if (section.department === 'iycf' && !iycfWorkspace) {
+      const entry = node('p', '', 'register-section-empty');
+      const link = node('a', 'Open IYCF-E register ↗', 'button');
+      link.href = './?workspace=iycf';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      entry.append(link);
+      details.append(entry);
+      return details;
+    }
     const cards = node('div', '', 'cards');
     const tabs = section.department ? schema.registers.filter(register => register.department === section.department)
       .map(register => register.tab) : section.registers || [];
@@ -201,11 +218,13 @@ function renderRegisterSections(session) {
       cards.append(card);
     }
     details.append(cards.childElementCount ? cards : node('p',
-      section.registers?.length ? 'No forms available to your account.' : 'No forms are configured for this section.',
+      tabs.length ? 'No forms available to your account.' : 'No forms are configured for this section.',
       'register-section-empty muted'));
     return details;
   }
-  byId('cards').replaceChildren(...registerSections.map(renderSection));
+  const sections = iycfWorkspace ? registerSections[0].sections.filter(section => section.department === 'iycf') : registerSections;
+  byId('cards').replaceChildren(...sections.map(renderSection));
+  if (iycfWorkspace) byId('cards').firstElementChild.open = true;
 }
 
 function optionList(select, options, blank = true) {
@@ -491,6 +510,7 @@ async function restoreDraft() {
 }
 
 async function renderRegister(register, restore = true, edit = null) {
+  if (!registerInWorkspace(register)) return;
   const permission = operator?.permissions[register.tab];
   if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;
   active = register;
@@ -1050,6 +1070,12 @@ function endSession(message) {
 }
 
 byId('logout').addEventListener('click', () => endSession('You are signed out.'));
+if (iycfWorkspace) {
+  byId('login-title').textContent = 'IYCF-E sign-in';
+  byId('login-description').textContent = 'Use your IYCF-E account to open the five nutrition registers.';
+  byId('workspace-switch').textContent = 'Main Dataverse';
+  byId('workspace-switch').href = './';
+}
 if (!signInReady) {
   byId('login-status').textContent = 'Connecting to staff sign-in…';
   loadBackendUrl().then(() => {
@@ -1075,7 +1101,7 @@ if (!signInReady) {
     byId('login-status').textContent = backendUrl
       ? 'Clinical sign-in is unavailable. You can open the clinical staff portal.'
       : 'Clinical sign-in will open after the PHD administrator connects Apps Script.';
-    byId('login-redirect').hidden = !backendUrl;
+    byId('login-redirect').hidden = !backendUrl || iycfWorkspace;
   });
 }
 byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));
@@ -1168,7 +1194,7 @@ staffLoginForm.addEventListener('submit', event => {
   const userId = byId('user-id').value.trim();
   const password = byId('password').value;
   // Photo credentials are verified only by the photo deployment.
-  if (/^(?:chw-|photo-admin-)/i.test(userId)) {
+  if (!iycfWorkspace && /^(?:chw-|photo-admin-)/i.test(userId)) {
     openPhotoWorkspace(userId, password);
     return;
   }
@@ -1186,6 +1212,10 @@ staffLoginForm.addEventListener('submit', event => {
     try { draftKey = await unlockDrafts(session.userId, password); }
     catch { draftKey = null; }
     byId('login').disabled = false;
+    if (!appsScriptFrame) {
+      const accessibleTabs = new Set(schema.registers.filter(registerInWorkspace).map(register => register.tab));
+      session.permissions = Object.fromEntries(Object.entries(session.permissions).filter(([tab]) => accessibleTabs.has(tab)));
+    }
     operator = session;
     expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
     byId('login-form').hidden = true;
@@ -1194,9 +1224,9 @@ staffLoginForm.addEventListener('submit', event => {
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
     const admin = adminWorkflowReady && session.canManageRecords === true;
-    byId('photo-admin').hidden = !admin;
-    byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
-    byId('register-description').textContent = admin ? 'Enter, view, or edit records across all registers.' :
+    byId('photo-admin').hidden = !admin || iycfWorkspace;
+    byId('register-heading').textContent = iycfWorkspace ? 'IYCF-E registers' : admin ? 'Administration' : 'Clinical registers';
+    byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
       'Select a register to open its form.';
     byId('my-edits').hidden = admin || !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
@@ -1284,6 +1314,7 @@ byId('load-records').addEventListener('click', () => {
     if (operator !== session || request !== recordsRequest) return;
     for (const record of page.records) {
       const source = schema.registers.find(item => item.tab === record.tab) || register;
+      if (!registerInWorkspace(source)) continue;
       const fields = fieldsFor(source);
       const details = node('details');
       const patient = patientSearch && record.values.patientId ? record.values.patientId + ' · ' : '';
