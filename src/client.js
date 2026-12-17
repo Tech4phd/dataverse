@@ -145,6 +145,65 @@ function show(section) {
   if (section === 'guide') byId('guide-title').focus();
 }
 
+const registerSections = [
+  { title: 'OPD', sections: [
+    { title: 'General OPD', registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
+    { title: 'SRH-OPD', description: 'Sexual and Reproductive Health' },
+    { title: 'EPI' },
+    { title: 'IYCF-E', description: 'Infant and Young Child Feeding in Emergencies' },
+    { title: 'Rehabilitation' }
+  ] },
+  { title: 'IPD' },
+  { title: 'Emergency Unit' },
+  { title: 'SCANU' },
+  { title: 'OT' },
+  { title: 'Maternity Department' },
+  { title: 'MHPSS' },
+  { title: 'CHW' },
+  { title: 'Lab' }
+];
+
+function renderRegisterSections(session) {
+  const registers = new Map(schema.registers.map(register => [register.tab, register]));
+  function renderSection(section) {
+    const details = node('details', '', 'register-section');
+    const summary = node('summary', section.title);
+    if (section.description) summary.append(node('span', section.description, 'register-section-description'));
+    details.append(summary);
+    if (section.sections) {
+      const children = node('div', '', 'register-subsections');
+      children.append(...section.sections.map(renderSection));
+      details.append(children);
+      return details;
+    }
+
+    const cards = node('div', '', 'cards');
+    for (const tab of section.registers || []) {
+      const register = registers.get(tab);
+      const permission = session.permissions[tab];
+      if (!register || !permission || (!permission.write && permission.read === 'none')) continue;
+      const card = node('button', '', 'card');
+      card.type = 'button';
+      const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
+      card.append(node('span', tab + ' · ' + access, 'code'), node('strong', register.title),
+        node('span', register.description, 'muted'));
+      card.addEventListener('click', () => {
+        if (active !== register || activeEdit) renderRegister(register);
+        else {
+          show('workspace');
+          if (!permission.write) openRecords();
+        }
+      });
+      cards.append(card);
+    }
+    details.append(cards.childElementCount ? cards : node('p',
+      section.registers?.length ? 'No forms available to your account.' : 'No forms are configured for this section.',
+      'register-section-empty muted'));
+    return details;
+  }
+  byId('cards').replaceChildren(...registerSections.map(renderSection));
+}
+
 function optionList(select, options, blank = true) {
   if (blank) select.add(new Option('Select…', ''));
   options.forEach(option => select.add(new Option(option.label, option.value)));
@@ -1131,24 +1190,9 @@ staffLoginForm.addEventListener('submit', event => {
       'Select a register to open its form.';
     byId('my-edits').hidden = admin || !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
-    for (const register of schema.registers) {
-      const permission = session.permissions[register.tab];
-      if (!permission || (!permission.write && permission.read === 'none')) continue;
-      const card = node('button', '', 'card');
-      card.type = 'button';
-      const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
-      card.append(node('span', register.tab + ' · ' + access, 'code'), node('strong', register.title), node('span', register.description, 'muted'));
-      card.addEventListener('click', () => {
-        if (active !== register || activeEdit) renderRegister(register);
-        else {
-          show('workspace');
-          if (!permission.write) openRecords();
-        }
-      });
-      byId('cards').append(card);
-    }
+    renderRegisterSections(session);
     byId('registers').scrollIntoView();
-    byId('cards').querySelector('button')?.focus({ preventScroll: true });
+    byId('cards').querySelector('summary')?.focus({ preventScroll: true });
   }).catch(() => {
     byId('login').disabled = false;
     byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';
