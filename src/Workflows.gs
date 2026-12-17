@@ -1,5 +1,7 @@
 const editQueueName = '_Dataverse Edit Requests';
-const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at', 'Edit kind'];
+const editHeaders = ['Request ID', 'Register', 'Receipt', 'Requested by', 'Reason', 'Requested at', 'Status', 'Reviewed by', 'Reviewed at', 'Applied at', 'Edit kind',
+  'Editor name', 'Editor email', 'Editor contact number', 'Requested fields', 'Approved fields',
+  'Reviewer name', 'Reviewer email'];
 
 function isReceipt_(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -197,6 +199,9 @@ function canReviewEdits_(userId) {
 
 function editQueue_(workbook, create = false) {
   const sheet = workbook.getSheetByName(editQueueName) || (create ? workbook.insertSheet(editQueueName) : null);
+  if (sheet && create && sheet.getMaxColumns() < editHeaders.length) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), editHeaders.length - sheet.getMaxColumns());
+  }
   if (sheet && create && !sheet.getLastRow()) {
     sheet.getRange(1, 1, 1, editHeaders.length).setValues([editHeaders]).setFontWeight('bold');
     sheet.setFrozenRows(1);
@@ -208,9 +213,30 @@ function editQueue_(workbook, create = false) {
 }
 
 function editRow_(sheet, number) {
-  const values = sheet.getRange(number, 1, 1, editHeaders.length).getDisplayValues()[0];
-  const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind] = values;
-  return { id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind, number };
+  const width = Math.min(sheet.getLastColumn(), editHeaders.length);
+  const [id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind,
+    editorName, editorEmail, editorPhone, requestedFields, approvedFields, reviewerName, reviewerEmail] =
+    sheet.getRange(number, 1, 1, width).getDisplayValues()[0];
+  return { id, tab, receipt, user, reason, requestedAt, status, reviewedBy, reviewedAt, appliedAt, kind, number,
+    editorName, editorEmail, editorPhone, requestedFields: editFieldList_(requestedFields),
+    approvedFields: editFieldList_(approvedFields), reviewerName, reviewerEmail };
+}
+
+function editFieldList_(value) {
+  return typeof value === 'string' ? value.split(',').filter(Boolean) : [];
+}
+
+function editPerson_(input) {
+  const name = typeof input?.name === 'string' ? input.name.trim() : '';
+  const email = typeof input?.email === 'string' ? input.email.trim() : '';
+  return name && name.length <= 120 && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ? { name, email } : null;
+}
+
+function validEditFields_(register, selection) {
+  const allowed = new Set(editableRecordFields(register).map(field => field.id));
+  return Array.isArray(selection) && selection.length > 0 && new Set(selection).size === selection.length &&
+    selection.every(id => allowed.has(id));
 }
 
 function submittedRow_(workbook, tab, receipt, userId) {
@@ -227,19 +253,26 @@ function submittedRow_(workbook, tab, receipt, userId) {
   return { sheet, register, row, number, headers };
 }
 
-function requestRecordEdit(token, tab, receipt, reason) {
+function requestRecordEdit(token, tab, receipt, reason, details) {
   const operator = operator_(token, tab, 'write');
   if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) return { error: 'Enter a reason of up to 500 characters.' };
+  const person = editPerson_(details);
+  const phone = typeof details?.phone === 'string' ? details.phone.trim() : '';
+  if (!person || !/^\+?[0-9][0-9 ()-]{5,29}$/.test(phone)) {
+    return { error: 'Enter your name, email and contact number.' };
+  }
   const workbook = SpreadsheetApp.openById(operator.spreadsheetId);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const record = submittedRow_(workbook, tab, receipt, operator.userId);
+    if (!validEditFields_(record.register, details.fields)) return { error: 'Select the specific fields you want to edit.' };
     const queue = editQueue_(workbook, true);
     const current = findExactRows_(queue, 3, receipt).map(number => editRow_(queue, number))
-      .find(item => item.tab === tab && item.user === operator.userId && ['Pending', 'Approved'].includes(item.status));
+      .find(item => item.tab === tab && item.user === operator.userId && ['Pending', 'Approved'].includes(item.status) && item.requestedFields.length);
     if (current) return { status: current.status };
-    queue.appendRow([Utilities.getUuid(), sheetText_(tab), record.row[0], operator.userId, sheetText_(reason.trim()), new Date(), 'Pending']);
+    queue.appendRow([Utilities.getUuid(), sheetText_(tab), record.row[0], operator.userId, sheetText_(reason.trim()), new Date(), 'Pending', '', '', '', '',
+      sheetText_(person.name), sheetText_(person.email), sheetText_(phone), details.fields.join(',')]);
     SpreadsheetApp.flush();
     return { status: 'Pending' };
   } finally {
@@ -262,7 +295,7 @@ function listEditRequests(token, review, before) {
   return { requests, next: start > 2 ? start - 1 : null };
 }
 
-function reviewRecordEdit(token, id, decision) {
+function reviewRecordEdit(token, id, decision, details) {
   const operator = operator_(token, null, 'edit-review');
   if (!isReceipt_(id) || !['Approved', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
   const workspace = SpreadsheetApp.openById(operator.spreadsheetId);
@@ -276,8 +309,24 @@ function reviewRecordEdit(token, id, decision) {
     if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
     if (request.status === decision) return { status: decision };
     if (request.status !== 'Pending') throw new Error('Request already reviewed.');
-    if (decision === 'Approved') submittedRow_(workspace, request.tab, request.receipt, request.user);
-    queue.getRange(number, 7, 1, 3).setValues([[decision, operator.userId, new Date()]]);
+    const person = editPerson_(details);
+    if (!person) return { error: 'Enter the reviewer name and email.' };
+    let approved = [];
+    if (decision === 'Approved') {
+      const { register } = submittedRow_(workspace, request.tab, request.receipt, request.user);
+      approved = details.fields;
+      if (!validEditFields_(register, approved) || !approved.every(field => request.requestedFields.includes(field))) {
+        return { error: 'Approve at least one requested field. Older requests without fields need to be resubmitted.' };
+      }
+    }
+    editQueue_(workspace, true);
+    const audit = queue.getRange(number, 7, 1, editHeaders.length - 6);
+    const values = audit.getValues()[0];
+    values.splice(0, 3, decision, operator.userId, new Date());
+    values.splice(9, 3, approved.join(','), sheetText_(person.name), sheetText_(person.email));
+    // Preserve existing editor details as literal text when writing the decision.
+    for (const index of [5, 6, 7, 8]) values[index] = sheetText_(values[index]);
+    audit.setValues([values]);
     SpreadsheetApp.flush();
     return { status: decision };
   } finally {
@@ -296,6 +345,7 @@ function approvedEdit_(token, id) {
   if (request.user !== operator.userId || !operator.permissions[request.tab]?.write ||
       !['Approved', 'Applied'].includes(request.status)) throw new Error('Edit approval required.');
   const direct = request.kind === 'Admin';
+  if (!direct && !request.approvedFields.length) throw new Error('Submit a new request with specific fields.');
   if (direct && !operator.admin) throw new Error('Administrator access required.');
   const record = submittedRow_(workbook, request.tab, request.receipt, direct ? null : operator.userId);
   return { queue, request, record, workbook };
@@ -310,7 +360,7 @@ function openApprovedEdit(token, id) {
 function editPayload_(request, record) {
   const values = recordFromRow_(record.register, record.row).values;
   return { id: request.id, tab: request.tab, receipt: request.receipt,
-    revision: values.lastEditRequest, direct: request.kind === 'Admin', values };
+    revision: values.lastEditRequest, direct: request.kind === 'Admin', approvedFields: request.approvedFields, values };
 }
 
 function openAdminEdit(token, tab, receipt) {
@@ -335,6 +385,42 @@ function openAdminEdit(token, tab, receipt) {
   }
 }
 
+function scopedEditResult_(register, original, input, approved, today) {
+  if (!validEditFields_(register, approved)) return { error: 'The approved field list is invalid.' };
+  const scope = new Set(approved);
+  const ageId = register.ageField;
+  const ageUnit = ageId + 'unit';
+  const allowedInputs = new Set(approved);
+  if (scope.has(ageId)) allowedInputs.add(ageUnit);
+  if (scope.has('dob')) allowedInputs.add('dobMode');
+  if (Object.keys(input).some(key => !allowedInputs.has(key))) {
+    return { error: 'Only approved fields may be changed.' };
+  }
+  const age = /^(\d+) (years|months)$/.exec(original[ageId]);
+  const existing = { ...original, [ageId]: age?.[1] ?? original[ageId], [ageUnit]: age?.[2] ?? 'years',
+    dobMode: original.dobSource === 'Estimated from age' ? 'age' : 'reported' };
+  const baseline = checkRecord(register, existing, today);
+  const result = checkRecord(register, { ...existing, ...input }, today);
+  const errors = Object.fromEntries(Object.entries(result.errors).filter(([field, message]) =>
+    scope.has(field) || baseline.errors[field] !== message));
+  if (Object.keys(errors).length) return { errors };
+  const comparable = value => String(value ?? '');
+  const changedDependency = editableRecordFields(register).find(field => !scope.has(field.id) &&
+    comparable(baseline.values[field.id]) !== comparable(result.values[field.id]));
+  if (changedDependency) return { error: 'This edit also affects ' + (changedDependency.displayLabel || changedDependency.label) +
+    '. Ask the administrator to approve that field as well.' };
+  const values = { ...original };
+  for (const field of scope) {
+    if (Object.prototype.hasOwnProperty.call(input, field) ||
+        comparable(baseline.values[field]) !== comparable(result.values[field])) values[field] = result.values[field] ?? '';
+  }
+  if (scope.has('dob') || scope.has(ageId)) {
+    values.dobSource = (values.dob && result.values.dobSource) || original.dobSource;
+  }
+  if (register.tab === 'NCD' && (scope.has('c43') || scope.has('c44'))) values.c45 = result.values.c45 ?? '';
+  return { values, warnings: result.warnings };
+}
+
 function saveApprovedEdit(token, id, input, revision) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -356,21 +442,27 @@ function saveApprovedEdit(token, id, input, revision) {
     }
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid record.');
     const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
-    const result = checkRecord(register, { ...input, patientId: original.patientId }, today);
+    const direct = request.kind === 'Admin';
+    const result = direct ? checkRecord(register, { ...input, patientId: original.patientId }, today) :
+      scopedEditResult_(register, original, input, request.approvedFields, today);
+    if (result.error) return { error: result.error };
+    if (!direct && result.errors) return { errors: result.errors };
+    result.errors ??= {};
     if (request.kind === 'Admin' && !original.patientId) delete result.errors.patientId;
     if (Object.keys(result.errors).length) return { errors: result.errors };
-    const conflict = patientIdentifierConflict_(workbook, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
+    const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation.community];
+    const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(workbook, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
     if (conflict) return { errors: conflict };
     ensureRegisterHeaders_(sheet, register);
     const serial = sheet.getRange(number, 6).getValue();
     const serialKey = sheet.getRange(number, 5).getValue();
     const identity = register.clinicalIdentity;
     const community = register.clinicalLocation.community;
-    if ((input[community] || '') === original[community] &&
+    if (direct && (input[community] || '') === original[community] &&
         !Object.prototype.hasOwnProperty.call(input, identity.holding) && original[identity.holding]) {
       result.values[identity.holding] = original[identity.holding];
     }
-    if ((input[community] || '') === original[community] && input[community] !== 'RC') {
+    if (direct && (input[community] || '') === original[community] && input[community] !== 'RC') {
       const legacyFields = [identity.progress, identity.fcn];
       if (!Object.prototype.hasOwnProperty.call(input, identity.hostType)) {
         legacyFields.push(identity.hostType, identity.nid, identity.birthRegistration);
@@ -380,8 +472,12 @@ function saveApprovedEdit(token, id, input, revision) {
       }
     }
     Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id });
+    const preserved = direct ? [] : sheet.getRange(number, 6, 1, fields.length).getValues()[0];
+    const updated = new Set([...request.approvedFields, 'lastEditRequest']);
+    if (updated.has('dob') || updated.has(register.ageField)) updated.add('dobSource');
+    if (register.tab === 'NCD' && (updated.has('c43') || updated.has('c44'))) updated.add('c45');
     const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
-      ...fields.map(field => sheetText_(result.values[field.id]))];
+      ...fields.map((field, index) => sheetText_(direct || updated.has(field.id) ? result.values[field.id] : preserved[index]))];
     sheet.getRange(number, 4, 1, update.length).setValues([update]);
     SpreadsheetApp.flush();
     queue.getRange(request.number, 7).setValue('Applied');

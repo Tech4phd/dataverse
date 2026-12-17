@@ -78,11 +78,84 @@ let reviewMode = false;
 let editsCursor = null;
 let editListGeneration = 0;
 
+function addFieldChoices(container, tab, ids = null) {
+  const register = schema.registers.find(item => item.tab === tab);
+  if (!register) return;
+  const eligible = new Set(editableRecordFields(register).map(field => field.id));
+  fieldsFor(register).forEach((field, index) => {
+    if (!eligible.has(field.id) || (ids && !ids.includes(field.id))) return;
+    const label = node('label');
+    const check = node('input');
+    check.type = 'checkbox';
+    check.value = field.id;
+    check.checked = Boolean(ids);
+    check.setAttribute('aria-label', field.displayLabel || field.label);
+    label.append(check, (index + 1) + '. ' + (field.displayLabel || field.label));
+    container.append(label);
+  });
+}
+
+function refreshRequestFields() {
+  const options = byId('edit-field-options');
+  options.replaceChildren();
+  addFieldChoices(options, byId('edit-register').value);
+}
+
+function checkedEditFields(container) {
+  return [...container.querySelectorAll('input[type=checkbox]:checked')].map(control => control.value);
+}
+
+function editInfo(card, title, pairs) {
+  const section = node('section');
+  section.append(node('h3', title));
+  for (const [label, value] of pairs) if (value) section.append(node('p', label + ' · ' + value));
+  card.append(section);
+}
+
+function editFieldNames(request, ids) {
+  const register = schema.registers.find(item => item.tab === request.tab);
+  return ids?.map(id => {
+    const field = register && fieldsFor(register).find(field => field.id === id);
+    return field?.displayLabel || field?.label || id;
+  }).join(', ');
+}
+
+function addReviewControls(card, request) {
+  if (!scopedEditsReady) return;
+  const controls = node('div', '', 'edit-request-form');
+  const name = node('input');
+  name.maxLength = 120;
+  const email = node('input');
+  email.type = 'email';
+  email.maxLength = 254;
+  for (const [label, input] of [['Reviewer name', name], ['Reviewer email', email]]) {
+    const field = node('label', label, 'field');
+    field.append(input);
+    controls.append(field);
+  }
+  const choices = node('fieldset', '', 'panel');
+  const options = node('div', '', 'edit-field-options');
+  choices.append(node('legend', 'Fields to approve'), options);
+  addFieldChoices(options, request.tab, request.requestedFields || []);
+  if (options.childElementCount) controls.append(choices);
+  const actions = node('div', '', 'actions');
+  for (const decision of ['Approved', 'Rejected']) {
+    if (decision === 'Approved' && !options.childElementCount) continue;
+    const button = node('button', decision === 'Approved' ? 'Approve selected fields' : 'Reject', 'button');
+    button.type = 'button';
+    button.addEventListener('click', () => changeEditRequest(button, request, decision,
+      { name: name.value, email: email.value, fields: checkedEditFields(options) }));
+    actions.append(button);
+  }
+  controls.append(actions);
+  card.append(controls);
+}
+
 function showEditRequests(review) {
   if (!operator || saving) return;
   reviewMode = review;
   const requestForm = byId('edit-request-form');
-  requestForm.hidden = review;
+  requestForm.hidden = review || !scopedEditsReady;
   requestForm.reset();
   const select = byId('edit-register');
   select.replaceChildren();
@@ -94,7 +167,8 @@ function showEditRequests(review) {
     byId('edit-receipt').value = lastSubmission.receipt;
   }
   byId('edit-title').textContent = review ? 'Review edit requests' : 'My edit requests';
-  byId('edit-action-status').textContent = '';
+  refreshRequestFields();
+  byId('edit-action-status').textContent = scopedEditsReady ? '' : 'Field-specific approvals require the updated Dataverse server.';
   editsDialog.showModal();
   refreshEditRequests();
 }
@@ -121,17 +195,17 @@ async function loadEditRequests() {
       card.append(node('strong', request.tab + ' · ' + request.status),
         node('p', 'Receipt ' + request.receipt),
         node('p', (reviewMode ? request.user + ' · ' : '') + request.reason));
-      if (reviewMode && request.status === 'Pending' && request.user !== operator.userId) {
-        const controls = node('div', '', 'actions');
-        for (const decision of ['Approved', 'Rejected']) {
-          const button = node('button', decision === 'Approved' ? 'Approve' : 'Reject', 'button');
-          button.type = 'button';
-          button.addEventListener('click', () => changeEditRequest(button, request, decision));
-          controls.append(button);
-        }
-        card.append(controls);
+      editInfo(card, 'Editor', [['Name', request.editorName], ['Email', request.editorEmail],
+        ['Contact number', request.editorPhone], ['Requested at', request.requestedAt], ['Edited at', request.appliedAt],
+        ['Requested fields', editFieldNames(request, request.requestedFields)]]);
+      editInfo(card, 'Admin review', [['Name', request.reviewerName || request.reviewedBy], ['Email', request.reviewerEmail],
+        ['Approval status', request.status === 'Applied' ? 'Approved' : request.status], ['Reviewed at', request.reviewedAt],
+        ['Approved fields', editFieldNames(request, request.approvedFields)]]);
+      if (reviewMode && request.status === 'Pending' && request.user !== operator.userId) addReviewControls(card, request);
+      if (!reviewMode && request.status === 'Approved' && request.kind !== 'Admin' && !request.approvedFields?.length) {
+        card.append(node('p', 'This legacy approval has no field list. Submit a new request to edit specific fields.'));
       }
-      if (!reviewMode && request.status === 'Approved') {
+      if (!reviewMode && request.status === 'Approved' && (request.kind === 'Admin' || request.approvedFields?.length)) {
         const button = node('button', request.kind === 'Admin' ? 'Resume admin edit' : 'Edit approved record', 'button primary');
         button.type = 'button';
         button.addEventListener('click', () => changeEditRequest(button, request));
@@ -149,13 +223,17 @@ async function loadEditRequests() {
   }
 }
 
-async function changeEditRequest(button, request, decision) {
+async function changeEditRequest(button, request, decision, details) {
   const session = operator;
   button.disabled = true;
   try {
     if (decision) {
-      const result = await callBackend('reviewRecordEdit', session.token, request.id, decision);
+      const result = await callBackend('reviewRecordEdit', session.token, request.id, decision, details);
       if (session !== operator || !editsDialog.open) return;
+      if (result.error) {
+        byId('edit-action-status').textContent = result.error;
+        return;
+      }
       byId('edit-action-status').textContent = 'Request ' + result.status.toLowerCase() + '.';
       refreshEditRequests();
       return;
@@ -182,20 +260,27 @@ editsDialog.addEventListener('close', () => {
   byId('edit-requests-list').replaceChildren();
   byId('edit-request-form').reset();
 });
+byId('edit-register').addEventListener('change', refreshRequestFields);
 byId('edit-request-form').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!operator) return;
+  if (!operator || !scopedEditsReady) return;
   const session = operator;
   const button = byId('edit-request-submit');
   const status = byId('edit-action-status');
   button.disabled = true;
   try {
     const result = await callBackend('requestRecordEdit', session.token, byId('edit-register').value,
-      byId('edit-receipt').value.trim(), byId('edit-reason').value.trim());
+      byId('edit-receipt').value.trim(), byId('edit-reason').value.trim(), {
+        name: byId('edit-editor-name').value,
+        email: byId('edit-editor-email').value,
+        phone: byId('edit-editor-phone').value,
+        fields: checkedEditFields(byId('edit-field-options'))
+      });
     if (session !== operator || !editsDialog.open) return;
     status.textContent = result.error || 'Request is ' + result.status.toLowerCase() + '.';
     if (!result.error) {
       byId('edit-reason').value = '';
+      refreshRequestFields();
       refreshEditRequests();
     }
   } catch (error) {

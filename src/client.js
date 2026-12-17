@@ -62,6 +62,7 @@ let searchTimer;
 let patientPrefixEnabled = appsScriptFrame;
 let patientWorkflowReady = appsScriptFrame;
 let adminWorkflowReady = appsScriptFrame;
+let scopedEditsReady = appsScriptFrame;
 let activeEdit = null;
 let lastSubmission = null;
 let linkedPatient = false;
@@ -544,6 +545,19 @@ async function renderRegister(register, restore = true, edit = null) {
     byId('patientId').readOnly = true;
     if (edit.values.dobSource === 'Reported' && edit.values.dob) dobMode = 'reported';
   }
+  if (edit && !edit.direct) {
+    const approved = new Set(edit.approvedFields || []);
+    for (const field of fieldsFor(register)) {
+      const control = byId(field.id);
+      const wrapper = control.closest('.field');
+      wrapper.inert = !approved.has(field.id);
+      wrapper.classList.toggle('edit-locked', wrapper.inert);
+      if (wrapper.inert) {
+        control.required = false;
+        wrapper.querySelector('label')?.append(' (Locked)');
+      }
+    }
+  }
   if (restore || edit) await restoreDraft();
   if (session !== operator) return;
   refresh();
@@ -759,6 +773,12 @@ function refresh(all = false) {
     }
   }
   sex.disabled = !options.length;
+  if (activeEdit && !activeEdit.direct) {
+    const approved = new Set(activeEdit.approvedFields);
+    for (const field of Object.keys(result.errors)) {
+      if (!approved.has(field)) delete result.errors[field];
+    }
+  }
   if (activeEdit?.direct && !activeEdit.values.patientId) delete result.errors.patientId;
   const required = fieldsFor(active).filter(field => field.required);
   const completed = required.filter(field => result.values[field.id] && !result.errors[field.id]).length;
@@ -847,7 +867,14 @@ form.addEventListener('submit', event => {
     form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);
   };
   const editing = activeEdit;
-  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, data, editing.revision ?? '') :
+  const scope = new Set(editing?.approvedFields || []);
+  if (scope.has(active.ageField)) scope.add(active.ageField + 'unit');
+  if (scope.has('dob')) {
+    scope.add('dobMode');
+    if (!Object.hasOwn(data, 'dob')) data.dob = '';
+  }
+  const patch = editing && !editing.direct ? Object.fromEntries(Object.entries(data).filter(([key]) => scope.has(key))) : data;
+  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, patch, editing.revision ?? '') :
     callBackend('saveRecord', session.token, active.tab, data, requestId);
   save.then(response => {
     if (operator !== session) return;
@@ -855,7 +882,7 @@ form.addEventListener('submit', event => {
     if (response.errors) {
       displayErrors(response.errors, true);
       byId(Object.keys(response.errors)[0])?.focus();
-      byId('save-status').textContent = 'Review the highlighted fields.';
+      byId('save-status').textContent = Object.values(response.errors).join(' ');
       return;
     }
     if (response.error) {
@@ -969,6 +996,7 @@ if (!signInReady) {
     patientPrefixEnabled = status.patientPrefixSearch === true;
     patientWorkflowReady = status.patientWorkflow === true;
     adminWorkflowReady = status.adminWorkflow === true;
+    scopedEditsReady = status.scopedRecordEdits === true;
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';

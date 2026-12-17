@@ -12,7 +12,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
@@ -20,9 +20,9 @@ function doPost(event) {
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
       case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2]); break;
       case 'lookupPatient': data = lookupPatient(args[0], args[1], args[2], args[3]); break;
-      case 'requestRecordEdit': data = requestRecordEdit(args[0], args[1], args[2], args[3]); break;
+      case 'requestRecordEdit': data = requestRecordEdit(args[0], args[1], args[2], args[3], args[4]); break;
       case 'listEditRequests': data = listEditRequests(args[0], args[1], args[2]); break;
-      case 'reviewRecordEdit': data = reviewRecordEdit(args[0], args[1], args[2]); break;
+      case 'reviewRecordEdit': data = reviewRecordEdit(args[0], args[1], args[2], args[3]); break;
       case 'openApprovedEdit': data = openApprovedEdit(args[0], args[1]); break;
       case 'openAdminEdit': data = openAdminEdit(args[0], args[1], args[2]); break;
       case 'saveApprovedEdit': data = saveApprovedEdit(args[0], args[1], args[2], args[3]); break;

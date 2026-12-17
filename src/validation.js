@@ -1,3 +1,8 @@
+function editableRecordFields(register) {
+  return fieldsFor(register).filter(field => !field.fixed &&
+    !['calculated', 'serial', 'patientId'].includes(field.type));
+}
+
 function fieldsFor(register) {
   return register.groups.flatMap(group => group.fields);
 }
