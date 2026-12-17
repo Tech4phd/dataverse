@@ -446,10 +446,9 @@ function saveApprovedEdit(token, id, input, revision) {
     const result = direct ? checkRecord(register, { ...input, patientId: original.patientId }, today) :
       scopedEditResult_(register, original, input, request.approvedFields, today);
     if (result.error) return { error: result.error };
-    if (!direct && result.errors) return { errors: result.errors };
-    result.errors ??= {};
-    if (request.kind === 'Admin' && !original.patientId) delete result.errors.patientId;
-    if (Object.keys(result.errors).length) return { errors: result.errors };
+    const errors = result.errors || {};
+    if (direct && !original.patientId) delete errors.patientId;
+    if (Object.keys(errors).length) return { errors };
     const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation.community];
     const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(workbook, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
     if (conflict) return { errors: conflict };
