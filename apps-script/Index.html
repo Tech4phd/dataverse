@@ -167,14 +167,18 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 }
 .writing-spelling-row small { flex-basis: auto; }
 
-.register-sections,.register-subsections{display:grid;gap:10px}
-.register-section{min-width:0;border:1px solid var(--line);border-radius:14px;background:#102c3bd9}
-.register-section>summary{cursor:pointer;padding:14px 16px;font-weight:750;overflow-wrap:anywhere}
-.register-section>summary::marker{color:var(--mint)}
-.register-section>summary:focus-visible{outline-offset:-4px;border-radius:14px}
-.register-subsections,.register-section>.cards{margin:0 12px 12px}
+.register-sections,.register-subsections{display:grid;gap:8px}
+.register-sections{width:100%;max-width:58rem;margin-inline:auto}
+.register-section{min-width:0;border:1px solid var(--line);border-radius:12px;background:#102c3bd9}
+.register-section>summary{position:relative;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:3px 10px;min-height:44px;padding:6px 32px;text-align:center;line-height:1.3;cursor:pointer;list-style:none;overflow-wrap:anywhere}
+.register-section>summary::-webkit-details-marker{display:none}
+.register-section>summary::before{content:"";position:absolute;inset-inline-start:14px;top:50%;width:7px;height:7px;border:solid var(--mint);border-width:0 2px 2px 0;transform:translateY(-50%) rotate(-45deg)}
+.register-section[open]>summary::before{transform:translateY(-65%) rotate(45deg)}
+.register-section>summary:focus-visible{outline-offset:-4px;border-radius:12px}
+.register-subsections,.register-section>.cards{margin:0 10px 10px}
 .register-subsections>.register-section{background:#0d2638}
-.register-section-description{display:block;margin:4px 0 0 16px;font-size:.87em;font-weight:400;color:var(--muted)}
+.register-section-description{min-width:0;font-size:.85em;font-weight:400;color:var(--muted)}
+@media(max-width:600px){.register-section>summary{flex-direction:column}}
 .register-section-empty{margin:0;padding:0 16px 14px}
 </style>
 </head>
@@ -1339,28 +1343,30 @@ function show(section) {
 }
 
 const registerSections = [
-  { title: 'OPD', sections: [
-    { title: 'General OPD', registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
-    { title: 'SRH-OPD', description: 'Sexual and Reproductive Health' },
-    { title: 'EPI' },
-    { title: 'IYCF-E', description: 'Infant and Young Child Feeding in Emergencies' },
-    { title: 'Rehabilitation' }
+  { title: 'OPD', description: 'Outpatient consultations, screening and follow-up care.', sections: [
+    { title: 'General OPD', description: 'General consultations, referrals and existing specialty registers.',
+      registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
+    { title: 'SRH-OPD', description: 'Sexual and reproductive health consultations and referrals.' },
+    { title: 'EPI', description: 'Routine immunization and vaccination follow-up.' },
+    { title: 'IYCF-E', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
+    { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
   ] },
-  { title: 'IPD' },
-  { title: 'Emergency Unit' },
-  { title: 'SCANU' },
-  { title: 'OT' },
-  { title: 'Maternity Department' },
-  { title: 'MHPSS' },
-  { title: 'CHW' },
-  { title: 'Lab' }
+  { title: 'IPD', description: 'Inpatient admissions, ward care and discharge.' },
+  { title: 'Emergency Unit', description: 'Triage, urgent treatment and emergency referrals.' },
+  { title: 'SCANU', description: 'Special Care Newborn Unit for newborn monitoring and care.' },
+  { title: 'OT', description: 'Operation theatre procedures and perioperative care.' },
+  { title: 'Maternity Department', description: 'Antenatal care, labour, delivery and postnatal care.' },
+  { title: 'MHPSS', description: 'Mental health and psychosocial support, including counselling and referrals.' },
+  { title: 'CHW', description: 'Community health worker outreach, household visits and referrals.' },
+  { title: 'Lab', description: 'Laboratory test requests, specimen collection and results.' }
 ];
 
 function renderRegisterSections(session) {
   const registers = new Map(schema.registers.map(register => [register.tab, register]));
   function renderSection(section) {
     const details = node('details', '', 'register-section');
-    const summary = node('summary', section.title);
+    const summary = node('summary');
+    summary.append(node('strong', section.title));
     if (section.description) summary.append(node('span', section.description, 'register-section-description'));
     details.append(summary);
     if (section.sections) {

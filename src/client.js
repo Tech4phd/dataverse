@@ -146,28 +146,30 @@ function show(section) {
 }
 
 const registerSections = [
-  { title: 'OPD', sections: [
-    { title: 'General OPD', registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
-    { title: 'SRH-OPD', description: 'Sexual and Reproductive Health' },
-    { title: 'EPI' },
-    { title: 'IYCF-E', description: 'Infant and Young Child Feeding in Emergencies' },
-    { title: 'Rehabilitation' }
+  { title: 'OPD', description: 'Outpatient consultations, screening and follow-up care.', sections: [
+    { title: 'General OPD', description: 'General consultations, referrals and existing specialty registers.',
+      registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
+    { title: 'SRH-OPD', description: 'Sexual and reproductive health consultations and referrals.' },
+    { title: 'EPI', description: 'Routine immunization and vaccination follow-up.' },
+    { title: 'IYCF-E', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
+    { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
   ] },
-  { title: 'IPD' },
-  { title: 'Emergency Unit' },
-  { title: 'SCANU' },
-  { title: 'OT' },
-  { title: 'Maternity Department' },
-  { title: 'MHPSS' },
-  { title: 'CHW' },
-  { title: 'Lab' }
+  { title: 'IPD', description: 'Inpatient admissions, ward care and discharge.' },
+  { title: 'Emergency Unit', description: 'Triage, urgent treatment and emergency referrals.' },
+  { title: 'SCANU', description: 'Special Care Newborn Unit for newborn monitoring and care.' },
+  { title: 'OT', description: 'Operation theatre procedures and perioperative care.' },
+  { title: 'Maternity Department', description: 'Antenatal care, labour, delivery and postnatal care.' },
+  { title: 'MHPSS', description: 'Mental health and psychosocial support, including counselling and referrals.' },
+  { title: 'CHW', description: 'Community health worker outreach, household visits and referrals.' },
+  { title: 'Lab', description: 'Laboratory test requests, specimen collection and results.' }
 ];
 
 function renderRegisterSections(session) {
   const registers = new Map(schema.registers.map(register => [register.tab, register]));
   function renderSection(section) {
     const details = node('details', '', 'register-section');
-    const summary = node('summary', section.title);
+    const summary = node('summary');
+    summary.append(node('strong', section.title));
     if (section.description) summary.append(node('span', section.description, 'register-section-description'));
     details.append(summary);
     if (section.sections) {
