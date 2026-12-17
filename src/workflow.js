@@ -12,7 +12,7 @@ byId('patient-lookup-form').addEventListener('submit', async event => {
   button.disabled = true;
   status.textContent = 'Searching…';
   try {
-    const result = await callBackend('lookupPatient', session.token, register.tab, method, query);
+    const result = await callRegisterBackend(register.tab, 'lookupPatient', session, register.tab, method, query);
     if (session !== operator || register !== active || saving || submitted || activeEdit ||
         query !== byId('lookup-value').value.trim() || method !== byId('lookup-method').value) return;
     if (result.error) {
@@ -75,6 +75,7 @@ byId('patient-lookup-form').addEventListener('input', () => {
 
 const editsDialog = byId('edits-dialog');
 let reviewMode = false;
+let iycfEdits = false;
 let editsCursor = null;
 let editListGeneration = 0;
 
@@ -151,22 +152,23 @@ function addReviewControls(card, request) {
   card.append(controls);
 }
 
-function showEditRequests(review) {
+function showEditRequests(review, iycf = false) {
   if (!operator || saving) return;
   reviewMode = review;
+  iycfEdits = iycf;
   const requestForm = byId('edit-request-form');
   requestForm.hidden = review || !scopedEditsReady;
   requestForm.reset();
   const select = byId('edit-register');
   select.replaceChildren();
-  optionList(select, schema.registers.filter(register => operator.permissions[register.tab]?.write)
+  optionList(select, schema.registers.filter(register => iycfTabs.has(register.tab) === iycfEdits && operator.permissions[register.tab]?.write)
     .map(register => ({ value: register.tab, label: register.title })), false);
-  if (active && operator.permissions[active.tab]?.write) select.value = active.tab;
-  if (!review && lastSubmission) {
+  if (active && iycfTabs.has(active.tab) === iycfEdits && operator.permissions[active.tab]?.write) select.value = active.tab;
+  if (!review && lastSubmission && iycfTabs.has(lastSubmission.tab) === iycfEdits) {
     select.value = lastSubmission.tab;
     byId('edit-receipt').value = lastSubmission.receipt;
   }
-  byId('edit-title').textContent = review ? 'Review edit requests' : 'My edit requests';
+  byId('edit-title').textContent = (iycfEdits ? 'IYCF-E · ' : '') + (review ? 'Review edit requests' : 'My edit requests');
   refreshRequestFields();
   byId('edit-action-status').textContent = scopedEditsReady ? '' : 'Field-specific approvals require the updated Dataverse server.';
   editsDialog.showModal();
@@ -188,10 +190,11 @@ async function loadEditRequests() {
   more.disabled = true;
   status.textContent = 'Loading…';
   try {
-    const page = await callBackend('listEditRequests', session.token, reviewMode, editsCursor);
+    const tab = iycfEdits ? iycfTabs.values().next().value : null;
+    const page = await callRegisterBackend(tab, 'listEditRequests', session, reviewMode, editsCursor);
     if (session !== operator || !editsDialog.open || generation !== editListGeneration) return;
     for (const request of page.requests) {
-      if (!registerInWorkspace(schema.registers.find(register => register.tab === request.tab))) continue;
+      if (iycfTabs.has(request.tab) !== iycfEdits) continue;
       const card = node('article', '', 'panel edit-request');
       card.append(node('strong', request.tab + ' · ' + request.status),
         node('p', 'Receipt ' + request.receipt),
@@ -229,7 +232,7 @@ async function changeEditRequest(button, request, decision, details) {
   button.disabled = true;
   try {
     if (decision) {
-      const result = await callBackend('reviewRecordEdit', session.token, request.id, decision, details);
+      const result = await callRegisterBackend(request.tab, 'reviewRecordEdit', session, request.id, decision, details);
       if (session !== operator || !editsDialog.open) return;
       if (result.error) {
         byId('edit-action-status').textContent = result.error;
@@ -240,7 +243,7 @@ async function changeEditRequest(button, request, decision, details) {
       return;
     }
 
-    const record = await callBackend('openApprovedEdit', session.token, request.id);
+    const record = await callRegisterBackend(request.tab, 'openApprovedEdit', session, request.id);
     const register = schema.registers.find(item => item.tab === record.tab);
     if (session !== operator || !editsDialog.open || !register || saving || restoringDraft) return;
     editsDialog.close();
@@ -270,7 +273,8 @@ byId('edit-request-form').addEventListener('submit', async event => {
   const status = byId('edit-action-status');
   button.disabled = true;
   try {
-    const result = await callBackend('requestRecordEdit', session.token, byId('edit-register').value,
+    const tab = byId('edit-register').value;
+    const result = await callRegisterBackend(tab, 'requestRecordEdit', session, tab,
       byId('edit-receipt').value.trim(), byId('edit-reason').value.trim(), {
         name: byId('edit-editor-name').value,
         email: byId('edit-editor-email').value,
@@ -296,7 +300,7 @@ async function startAdminEdit(button, record) {
   if (!session?.canManageRecords || saving || restoringDraft) return;
   button.disabled = true;
   try {
-    const response = await callBackend('openAdminEdit', session.token, record.tab, record.receipt);
+    const response = await callRegisterBackend(record.tab, 'openAdminEdit', session, record.tab, record.receipt);
     const register = schema.registers.find(item => item.tab === response.tab);
     if (session !== operator || !register || !byId('record-dialog').open || saving || restoringDraft) return;
     byId('record-dialog').close();
@@ -323,7 +327,7 @@ function recordEditHistoryPanel(record) {
     loading = true;
     status.textContent = 'Loading edit history…';
     try {
-      const history = await callBackend('editRecordHistory', session.token, record.tab, record.receipt);
+      const history = await callRegisterBackend(record.tab, 'editRecordHistory', session, record.tab, record.receipt);
       if (session !== operator || !panel.isConnected) return;
       loaded = true;
       status.textContent = history.fields.length ? '' : 'No field changes have been recorded for this record.';

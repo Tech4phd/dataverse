@@ -283,7 +283,9 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 }
 
 function editWorkbooks_(books) {
-  return [...new Set([books.general, books.iycf].filter(Boolean))];
+  const workbooks = books.editScope === 'iycf' ? [books.iycf] :
+    books.editScope === 'general' ? [books.general] : [books.general, books.iycf];
+  return [...new Set(workbooks.filter(Boolean))];
 }
 
 function findEditRequest_(books, id) {

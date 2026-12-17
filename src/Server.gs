@@ -14,6 +14,8 @@ function doPost(event) {
     switch (action) {
       case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'login': data = login(args[0], args[1]); break;
+      case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
+      case 'exchangeIycfTicket': data = exchangeIycfTicket(args[0]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -31,7 +33,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = ['Sign in again.', 'The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.'];
+    const readable = ['Sign in again.', 'IYCF-E access is not configured.', 'The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.'];
     result = { ok: false, error: readable.includes(error.message) ? error.message : 'Dataverse could not complete the request.' };
   }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
@@ -51,17 +53,86 @@ function photoAdminTicket(token) {
   return payload + '.' + signature;
 }
 
+function iycfAccessTicket(token) {
+  const settings = PropertiesService.getScriptProperties();
+  const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
+  if (settings.getProperty('IYCF_BRIDGE_ROLE') !== 'issuer' || !/^[a-f0-9]{64}$/.test(secret || '')) {
+    throw new Error('IYCF-E access is not configured.');
+  }
+  const operator = operator_(token, null, 'iycf-ticket');
+  const permissions = Object.fromEntries(schema.registers.filter(register => register.department === 'iycf' &&
+      (operator.permissions[register.tab]?.write || ['own', 'all'].includes(operator.permissions[register.tab]?.read)))
+    .map(register => [register.tab, operator.permissions[register.tab]]));
+  if (!Object.keys(permissions).length) throw new Error('Access denied for this register.');
+  const ticket = { audience:'phd-dataverse-iycf', user:operator.userId, nonce:Utilities.getUuid(),
+    expires:Math.min(operator.expires, Date.now() + 45000), parentExpires:operator.expires,
+    permissions, admin:operator.admin, reviewer:operator.reviewer };
+  const payload = Utilities.base64EncodeWebSafe(JSON.stringify(ticket)).replace(/=+$/, '');
+  const signature = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
+  return payload + '.' + signature;
+}
+
+function exchangeIycfTicket(ticket) {
+  const settings = PropertiesService.getScriptProperties();
+  const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
+  if (settings.getProperty('IYCF_BRIDGE_ROLE') !== 'receiver' || !/^[a-f0-9]{64}$/.test(secret || '')) {
+    throw new Error('IYCF-E access is not configured.');
+  }
+  if (typeof ticket !== 'string' || !/^[\w-]{40,3500}\.[\w-]{43}$/.test(ticket)) throw new Error('Invalid IYCF access.');
+  const [payload, signature] = ticket.split('.');
+  const expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  if (difference) throw new Error('Invalid IYCF access.');
+  const padding = '='.repeat((4 - payload.length % 4) % 4);
+  const claim = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(payload + padding)).getDataAsString());
+  const now = Date.now();
+  if (claim.audience !== 'phd-dataverse-iycf' || !/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(claim.user) ||
+      !isReceipt_(claim.nonce) || !Number.isFinite(claim.expires) ||
+      claim.expires <= now || claim.expires > now + 45000 || !Number.isFinite(claim.parentExpires) ||
+      claim.parentExpires < claim.expires) throw new Error('Invalid IYCF access.');
+  const permissions = Object.fromEntries(schema.registers.filter(register => register.department === 'iycf')
+    .map(register => [register.tab, claim.permissions?.[register.tab]])
+    .filter(([, rule]) => rule && typeof rule.write === 'boolean' && ['none','own','all'].includes(rule.read)));
+  if (!Object.keys(permissions).length) throw new Error('Invalid IYCF permissions.');
+  const expires = Math.min(claim.parentExpires, now + 300000);
+  const seconds = Math.floor((expires - now) / 1000);
+  if (seconds < 1) throw new Error('Sign in again.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const cache = CacheService.getScriptCache();
+    const nonce = 'iycf-ticket:' + claim.nonce;
+    if (cache.get(nonce)) throw new Error('Invalid IYCF access.');
+    cache.put(nonce, 'used', 60);
+    const entropy = Utilities.getUuid() + Utilities.getUuid() + now;
+    const token = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(entropy, secret)).replace(/=+$/, '');
+    cache.put('session:' + digest_(token), JSON.stringify({ userId:claim.user, expires, permissions,
+      admin:claim.admin === true, reviewer:claim.reviewer === true, iycfBridge:digest_(secret) }), seconds);
+    return { token, expires };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 const iycfWorkbookId = '1Clfw_q2xCfT05IhCZxZWgGzU76okS8MuYzx0lUZTZWI';
 
 function clinicalBooks_(operator) {
-  const general = SpreadsheetApp.openById(operator.spreadsheetId);
+  let general = null;
+  try {
+    if (operator.spreadsheetId && !(operator.iycfBridge && operator.spreadsheetId === iycfWorkbookId)) {
+      general = SpreadsheetApp.openById(operator.spreadsheetId);
+    }
+  } catch (error) {
+    if (!operator.iycfBridge) throw error;
+  }
   let iycf = null;
   try {
-    iycf = operator.spreadsheetId === iycfWorkbookId ? general : SpreadsheetApp.openById(iycfWorkbookId);
+    iycf = operator.spreadsheetId === iycfWorkbookId && general ? general : SpreadsheetApp.openById(iycfWorkbookId);
   } catch (error) {
     // The general registers remain available if the IYCF workbook has not been shared.
   }
-  return { general, iycf };
+  return { general, iycf, editScope:operator.editScope };
 }
 
 function registerBook_(books, register) {

@@ -60,6 +60,7 @@ function throttleLogin_(userId) {
 }
 
 function login(userId, password) {
+  if (PropertiesService.getScriptProperties().getProperty('IYCF_BRIDGE_ROLE') === 'receiver') return null;
   if (typeof userId !== 'string' || typeof password !== 'string' || password.length > 72) return null;
   userId = userId.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(userId) || !password || globalThis.bcrypt.truncates(password)) return null;
@@ -88,16 +89,33 @@ function operator_(token, tab, action) {
   const cached = CacheService.getScriptCache().get('session:' + digest_(token));
   if (!cached) throw new Error('Sign in again.');
   const session = JSON.parse(cached);
-  const account = account_(session.userId);
   const settings = PropertiesService.getScriptProperties();
-  const secret = settings.getProperty('SESSION_SECRET');
-  if (!account || !secret || session.expires <= Date.now() || session.role !== account.role ||
-      session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
-  const permissions = rolePermissions_(account.role);
+  if (session.expires <= Date.now()) throw new Error('Sign in again.');
+  const mode = settings.getProperty('IYCF_BRIDGE_ROLE');
+  if (mode === 'receiver' && !session.iycfBridge) throw new Error('Sign in again.');
+  let permissions, admin, reviewer;
+  if (session.iycfBridge) {
+    const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
+    if (mode !== 'receiver' || !secret || session.iycfBridge !== digest_(secret)) throw new Error('Sign in again.');
+    permissions = session.permissions;
+    admin = session.admin;
+    reviewer = session.reviewer;
+  } else {
+    const account = account_(session.userId);
+    const secret = settings.getProperty('SESSION_SECRET');
+    if (!account || !secret || session.role !== account.role ||
+        session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
+    permissions = rolePermissions_(account.role);
+    admin = account.role === 'admin';
+    reviewer = admin || canReviewEdits_(session.userId);
+  }
+  const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
+  if ((mode === 'issuer' && isIycfRegister && action !== 'iycf-ticket') ||
+      (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
-  const admin = account.role === 'admin';
-  const allowed = action === 'admin-edit' ? admin :
-    action === 'edit-review' ? admin || canReviewEdits_(session.userId) :
+  const allowed = action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
+    action === 'admin-edit' ? admin :
+    action === 'edit-review' ? reviewer :
     action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
     action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
     permission && (action === 'write' ? permission.write : permission.read !== 'none');
@@ -105,8 +123,8 @@ function operator_(token, tab, action) {
     throw new Error('Access denied for this register.');
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
-  if (!spreadsheetId) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, spreadsheetId, readScope: permission?.read, permissions, admin };
+  if (!spreadsheetId && !session.iycfBridge) throw new Error('The PHD data store has not been configured.');
+  return { userId: session.userId, spreadsheetId, readScope: permission?.read, permissions, admin, reviewer, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
 }
 
 function logout(token) {

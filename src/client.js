@@ -1,11 +1,11 @@
 const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
-const iycfWorkspace = !appsScriptFrame && new URLSearchParams(window.location.search).get('workspace') === 'iycf';
-
-function registerInWorkspace(register) {
-  return Boolean(register) && (appsScriptFrame || (register.department === 'iycf') === iycfWorkspace);
+const iycfTabs = new Set(schema.registers.filter(register => register.department === 'iycf').map(register => register.tab));
+if (!appsScriptFrame && new URLSearchParams(window.location.search).get('workspace') === 'iycf') {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('workspace');
+  history.replaceState(null, '', url);
 }
-
 let signInReady = appsScriptFrame;
 let campHierarchyReady = appsScriptFrame;
 let separatedLocationsReady = appsScriptFrame;
@@ -15,14 +15,21 @@ let holdingNumberReady = appsScriptFrame;
 let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
 let backendVersion = appsScriptFrame ? 3 : 0;
-let backendUrl = iycfWorkspace ? iycfDeploymentUrl : deploymentUrl;
+let backendUrl = deploymentUrl;
+let iycfUrl = iycfDeploymentUrl;
+let iycfSession = null;
+let pendingIycfSession = null;
 
 async function loadBackendUrl() {
   try {
     const response = await fetch('deployment.json', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (!response.ok) return;
     const config = await response.json();
-    const appsScriptUrl = iycfWorkspace ? config.iycfAppsScriptUrl : config.appsScriptUrl;
+    const { appsScriptUrl, iycfAppsScriptUrl } = config;
+    if (typeof iycfAppsScriptUrl === 'string' &&
+        /^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(iycfAppsScriptUrl)) {
+      iycfUrl = iycfAppsScriptUrl;
+    }
     if (typeof appsScriptUrl === 'string' &&
         /^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(appsScriptUrl)) {
       backendUrl = appsScriptUrl;
@@ -39,8 +46,12 @@ async function callBackend(action, ...args) {
       run[action](...args);
     });
   }
+  return callDeployment(backendUrl, action, ...args);
+}
+
+async function callDeployment(url, action, ...args) {
   // A simple cross-origin request lets Apps Script redirect the response to ContentService.
-  const response = await fetch(backendUrl, {
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     credentials: 'omit',
@@ -54,6 +65,45 @@ async function callBackend(action, ...args) {
   if (result.ok !== true) throw new Error(result.error || 'Dataverse is unavailable.');
   return result.data;
 }
+async function getIycfSession(session) {
+  if (session !== operator) throw new Error('Sign in again.');
+  if (iycfSession?.expires > Date.now() + 5000) return iycfSession;
+  if (pendingIycfSession) return pendingIycfSession;
+  const opening = (async () => {
+    const ticket = await callBackend('iycfAccessTicket', session.token);
+    if (operator !== session) throw new Error('Sign in again.');
+    const access = await callDeployment(iycfUrl, 'exchangeIycfTicket', ticket);
+    if (!access?.token || access.expires <= Date.now()) throw new Error('IYCF-E access is unavailable.');
+    if (operator !== session) {
+      callDeployment(iycfUrl, 'logout', access.token).catch(() => {});
+      throw new Error('Sign in again.');
+    }
+    iycfSession = access;
+    return access;
+  })();
+  pendingIycfSession = opening;
+  try {
+    return await opening;
+  } finally {
+    if (pendingIycfSession === opening) pendingIycfSession = null;
+  }
+}
+
+async function callRegisterBackend(tab, action, session, ...args) {
+  if (!iycfTabs.has(tab)) return callBackend(action, session.token, ...args);
+  const access = await getIycfSession(session);
+  if (session !== operator) throw new Error('Sign in again.');
+  try {
+    return await callDeployment(iycfUrl, action, access.token, ...args);
+  } catch (error) {
+    if (error.message !== 'Sign in again.' || operator !== session) throw error;
+    if (iycfSession === access) iycfSession = null;
+    const renewed = await getIycfSession(session);
+    if (session !== operator) throw new Error('Sign in again.');
+    return callDeployment(iycfUrl, action, renewed.token, ...args);
+  }
+}
+
 const form = byId('record-form');
 let operator = null;
 let active;
@@ -186,17 +236,10 @@ function renderRegisterSections(session) {
       return details;
     }
 
-    if (section.department === 'iycf' && !iycfWorkspace) {
-      const entry = node('p', '', 'register-section-empty');
-      const link = node('a', 'Open IYCF-E register ↗', 'button');
-      link.href = './?workspace=iycf';
-      link.target = '_blank';
-      link.rel = 'noopener';
-      entry.append(link);
-      details.append(entry);
-      return details;
-    }
     const cards = node('div', '', 'cards');
+    const accessStatus = node('p', '', 'register-section-empty');
+    accessStatus.setAttribute('role', 'status');
+    accessStatus.hidden = true;
     const tabs = section.department ? schema.registers.filter(register => register.department === section.department)
       .map(register => register.tab) : section.registers || [];
     for (const tab of tabs) {
@@ -208,7 +251,24 @@ function renderRegisterSections(session) {
       const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
       card.append(node('span', tab + ' · ' + access, 'code'), node('strong', register.title),
         node('span', register.description, 'muted'));
-      card.addEventListener('click', () => {
+      card.addEventListener('click', async () => {
+        if (session !== operator) return;
+        if (iycfTabs.has(tab)) {
+          card.disabled = true;
+          accessStatus.hidden = false;
+          accessStatus.textContent = 'Opening IYCF-E…';
+          try {
+            await getIycfSession(session);
+            accessStatus.hidden = true;
+          } catch (error) {
+            if (session === operator && !handleExpired(error)) accessStatus.textContent =
+              error.message === 'IYCF-E access is not configured.' ? error.message : 'IYCF-E could not connect. Try again.';
+            return;
+          } finally {
+            card.disabled = false;
+          }
+          if (session !== operator) return;
+        }
         if (active !== register || activeEdit) renderRegister(register);
         else {
           show('workspace');
@@ -217,14 +277,27 @@ function renderRegisterSections(session) {
       });
       cards.append(card);
     }
+    if (section.department === 'iycf' && cards.childElementCount) {
+      const actions = node('div', '', 'actions register-section-empty');
+      for (const [visible, review, label] of [
+        [session.canReviewEdits === true, true, 'Review IYCF-E edit requests'],
+        [session.canManageRecords !== true && tabs.some(tab => session.permissions[tab]?.write), false, 'My IYCF-E edit requests']
+      ]) {
+        if (!visible) continue;
+        const button = node('button', label, 'button');
+        button.type = 'button';
+        button.addEventListener('click', () => showEditRequests(review, true));
+        actions.append(button);
+      }
+      if (actions.childElementCount) details.append(actions);
+    }
+    if (section.department === 'iycf') details.append(accessStatus);
     details.append(cards.childElementCount ? cards : node('p',
       tabs.length ? 'No forms available to your account.' : 'No forms are configured for this section.',
       'register-section-empty muted'));
     return details;
   }
-  const sections = iycfWorkspace ? registerSections[0].sections.filter(section => section.department === 'iycf') : registerSections;
-  byId('cards').replaceChildren(...sections.map(renderSection));
-  if (iycfWorkspace) byId('cards').firstElementChild.open = true;
+  byId('cards').replaceChildren(...registerSections.map(renderSection));
 }
 
 function optionList(select, options, blank = true) {
@@ -510,7 +583,6 @@ async function restoreDraft() {
 }
 
 async function renderRegister(register, restore = true, edit = null) {
-  if (!registerInWorkspace(register)) return;
   const permission = operator?.permissions[register.tab];
   if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;
   active = register;
@@ -964,8 +1036,8 @@ form.addEventListener('submit', event => {
     if (!Object.hasOwn(data, 'dob')) data.dob = '';
   }
   const patch = editing && !editing.direct ? Object.fromEntries(Object.entries(data).filter(([key]) => scope.has(key))) : data;
-  const save = editing ? callBackend('saveApprovedEdit', session.token, editing.id, patch, editing.revision ?? '') :
-    callBackend('saveRecord', session.token, active.tab, data, requestId);
+  const save = editing ? callRegisterBackend(active.tab, 'saveApprovedEdit', session, editing.id, patch, editing.revision ?? '') :
+    callRegisterBackend(active.tab, 'saveRecord', session, active.tab, data, requestId);
   save.then(response => {
     if (operator !== session) return;
     complete();
@@ -1036,7 +1108,11 @@ function handleExpired(error) {
 
 function endSession(message) {
   const token = operator?.token;
+  const iycfToken = iycfSession?.token;
   operator = null;
+  iycfSession = null;
+  pendingIycfSession = null;
+  if (iycfToken) callDeployment(iycfUrl, 'logout', iycfToken).catch(() => {});
   draftKey = null;
   active = null;
   activeEdit = null;
@@ -1070,12 +1146,6 @@ function endSession(message) {
 }
 
 byId('logout').addEventListener('click', () => endSession('You are signed out.'));
-if (iycfWorkspace) {
-  byId('login-title').textContent = 'IYCF-E sign-in';
-  byId('login-description').textContent = 'Use your IYCF-E account to open the five nutrition registers.';
-  byId('workspace-switch').textContent = 'Main Dataverse';
-  byId('workspace-switch').href = './';
-}
 if (!signInReady) {
   byId('login-status').textContent = 'Connecting to staff sign-in…';
   loadBackendUrl().then(() => {
@@ -1101,7 +1171,7 @@ if (!signInReady) {
     byId('login-status').textContent = backendUrl
       ? 'Clinical sign-in is unavailable. You can open the clinical staff portal.'
       : 'Clinical sign-in will open after the PHD administrator connects Apps Script.';
-    byId('login-redirect').hidden = !backendUrl || iycfWorkspace;
+    byId('login-redirect').hidden = !backendUrl;
   });
 }
 byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));
@@ -1194,7 +1264,7 @@ staffLoginForm.addEventListener('submit', event => {
   const userId = byId('user-id').value.trim();
   const password = byId('password').value;
   // Photo credentials are verified only by the photo deployment.
-  if (!iycfWorkspace && /^(?:chw-|photo-admin-)/i.test(userId)) {
+  if (/^(?:chw-|photo-admin-)/i.test(userId)) {
     openPhotoWorkspace(userId, password);
     return;
   }
@@ -1212,10 +1282,6 @@ staffLoginForm.addEventListener('submit', event => {
     try { draftKey = await unlockDrafts(session.userId, password); }
     catch { draftKey = null; }
     byId('login').disabled = false;
-    if (!appsScriptFrame) {
-      const accessibleTabs = new Set(schema.registers.filter(registerInWorkspace).map(register => register.tab));
-      session.permissions = Object.fromEntries(Object.entries(session.permissions).filter(([tab]) => accessibleTabs.has(tab)));
-    }
     operator = session;
     expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
     byId('login-form').hidden = true;
@@ -1224,8 +1290,8 @@ staffLoginForm.addEventListener('submit', event => {
     byId('registers').hidden = false;
     byId('register-link').hidden = false;
     const admin = adminWorkflowReady && session.canManageRecords === true;
-    byId('photo-admin').hidden = !admin || iycfWorkspace;
-    byId('register-heading').textContent = iycfWorkspace ? 'IYCF-E registers' : admin ? 'Administration' : 'Clinical registers';
+    byId('photo-admin').hidden = !admin;
+    byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
     byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
       'Select a register to open its form.';
     byId('my-edits').hidden = admin || !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
@@ -1308,13 +1374,13 @@ byId('load-records').addEventListener('click', () => {
   button.disabled = true;
   byId('records-status').textContent = 'Loading…';
   const query = patientSearch
-    ? callBackend('findPatientRecords', session.token, patientSearch, recordsCursor)
-    : callBackend('listRecords', session.token, register.tab, recordsCursor);
+    ? callRegisterBackend(register.tab, 'findPatientRecords', session, patientSearch, recordsCursor)
+    : callRegisterBackend(register.tab, 'listRecords', session, register.tab, recordsCursor);
   query.then(page => {
     if (operator !== session || request !== recordsRequest) return;
     for (const record of page.records) {
       const source = schema.registers.find(item => item.tab === record.tab) || register;
-      if (!registerInWorkspace(source)) continue;
+      if (iycfTabs.has(source.tab) !== iycfTabs.has(register.tab)) continue;
       const fields = fieldsFor(source);
       const details = node('details');
       const patient = patientSearch && record.values.patientId ? record.values.patientId + ' · ' : '';
