@@ -170,7 +170,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .register-sections,.register-subsections{display:grid;gap:8px}
 .register-sections{width:100%;max-width:58rem;margin-inline:auto}
 .register-section{min-width:0;border:1px solid var(--line);border-radius:12px;background:#102c3bd9}
-.register-section>summary{position:relative;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:3px 10px;min-height:44px;padding:6px 32px;text-align:center;line-height:1.3;cursor:pointer;list-style:none;overflow-wrap:anywhere}
+.register-section>summary{position:relative;display:flex;justify-content:flex-start;align-items:baseline;align-content:center;flex-wrap:wrap;gap:3px 10px;min-height:44px;padding:6px 32px;text-align:left;line-height:1.3;cursor:pointer;list-style:none;overflow-wrap:anywhere}
 .register-section>summary::-webkit-details-marker{display:none}
 .register-section>summary::before{content:"";position:absolute;inset-inline-start:14px;top:50%;width:7px;height:7px;border:solid var(--mint);border-width:0 2px 2px 0;transform:translateY(-50%) rotate(-45deg)}
 .register-section[open]>summary::before{transform:translateY(-65%) rotate(45deg)}
@@ -178,7 +178,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .register-subsections,.register-section>.cards{margin:0 10px 10px}
 .register-subsections>.register-section{background:#0d2638}
 .register-section-description{min-width:0;font-size:.85em;font-weight:400;color:var(--muted)}
-@media(max-width:600px){.register-section>summary{flex-direction:column}}
+@media(max-width:600px){.register-section>summary{flex-direction:column;justify-content:center;align-items:flex-start;align-content:flex-start}}
 .register-section-empty{margin:0;padding:0 16px 14px}
 </style>
 </head>
