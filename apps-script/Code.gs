@@ -4995,12 +4995,15 @@ function saveApprovedEdit(token, id, input, revision) {
       }
     }
     Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id });
-    const preserved = direct ? [] : sheet.getRange(number, 6, 1, fields.length).getValues()[0];
+    const currentFields = direct ? null : sheet.getRange(number, 6, 1, fields.length);
+    const preserved = currentFields?.getValues()[0];
+    const formulas = currentFields?.getFormulas()[0];
     const updated = new Set([...request.approvedFields, 'lastEditRequest']);
     if (updated.has('dob') || updated.has(register.ageField)) updated.add('dobSource');
     if (register.tab === 'NCD' && (updated.has('c43') || updated.has('c44'))) updated.add('c45');
     const update = [sheetText_(result.warnings.join(' | ')), sheetText_(serialKey),
-      ...fields.map((field, index) => sheetText_(direct || updated.has(field.id) ? result.values[field.id] : preserved[index]))];
+      ...fields.map((field, index) => direct || updated.has(field.id)
+        ? sheetText_(result.values[field.id]) : formulas[index] || sheetText_(preserved[index]))];
     sheet.getRange(number, 4, 1, update.length).setValues([update]);
     SpreadsheetApp.flush();
     queue.getRange(request.number, 7).setValue('Applied');
