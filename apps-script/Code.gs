@@ -1701,7 +1701,7 @@ const dataverseHtml = [
   ".register-section>summary:focus-visible{outline-offset:-4px;border-radius:12px}",
   "@media(hover:hover){",
   "  .register-section>summary{border-radius:12px}",
-  "  .register-section>summary:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.36),0 0 14px rgba(255,255,255,.22)}",
+  "  .register-section>summary:hover{background:rgba(85,166,255,.1);box-shadow:inset 0 0 0 1px rgba(85,166,255,.65),0 0 14px rgba(85,166,255,.42)}",
   "}",
   "@media(hover:hover) and (prefers-reduced-motion:no-preference){",
   "  .register-section>summary{transition:background-color 160ms ease,box-shadow 160ms ease}",
