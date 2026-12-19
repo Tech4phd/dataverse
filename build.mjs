@@ -10,12 +10,16 @@ const validation = read('src/validation.js');
 const deployment = JSON.parse(read('deployment.json'));
 const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || deployment.appsScriptUrl;
 const iycfDeploymentUrl = deployment.iycfAppsScriptUrl;
+const trainingDeploymentUrl = deployment.trainingAppsScriptUrl;
 const deploymentPattern = /^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/;
 if (deploymentUrl && !deploymentPattern.test(deploymentUrl)) {
   throw new Error('PHD_DEPLOYMENT_URL must be a Google Apps Script web app URL.');
 }
 if (!deploymentPattern.test(iycfDeploymentUrl || '')) {
   throw new Error('iycfAppsScriptUrl must be a Google Apps Script web app URL.');
+}
+if (trainingDeploymentUrl && !deploymentPattern.test(trainingDeploymentUrl)) {
+  throw new Error('trainingAppsScriptUrl must be a Google Apps Script web app URL.');
 }
 const photoApi = read('src/photo-api.js');
 const medications = 'const medicationNames = ' + JSON.stringify(JSON.parse(read('src/medications.json'))).replaceAll('<', '\\u003c') + ';';
@@ -29,6 +33,8 @@ const client = [photoApi, medications, camps, read('src/client.js'), read('src/w
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo)
+  .replace('/* TRAINING TRACKER URL */', trainingDeploymentUrl || 'https://tech4phd.github.io/dataverse/training-tracker/')
+  .replace('/* TRAINING PREVIEW VISIBILITY */', trainingDeploymentUrl ? 'hidden' : '')
   .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo).replace('/* WRITING STYLES */', writingStyles);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
   .replace('/* APPLICATION */', () => [schema, validation,
@@ -69,3 +75,8 @@ if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {
   throw new Error('The Pages photo workspace must not depend on Apps Script HTML templating.');
 }
 write('photo-archive/index.html', photoPage);
+
+const trainingPage = read('training-tracker/index.html');
+write('training-apps-script/Index.html', trainingPage);
+write('training-apps-script/Code.gs', 'const trainingTrackerHtml = ' + JSON.stringify(trainingPage) + ';\n\n' +
+  read('training-apps-script/Server.gs'));
