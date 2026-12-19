@@ -15,6 +15,25 @@
 .invite-tools a{border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--navy);font-weight:650}
 #inviteQr{display:block;width:min(220px,100%);height:auto;image-rendering:pixelated;border:1px solid var(--line)}
 #inviteLink{width:100%;margin-bottom:8px}
+
+body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme:dark}
+.opd-entry{max-width:980px;margin-inline:auto;--opd-muted:#adc5cd;--opd-mint:#80efd4}
+.opd-entry-head{margin-bottom:24px}.opd-entry-head h1{margin:14px 0 6px}
+.opd-entry p{color:var(--opd-muted)}
+.opd-entry fieldset{min-width:0;margin:0 0 4px;padding:18px 20px 20px;border:1px solid #254556;border-radius:16px;background:#102c3b}
+.opd-entry fieldset legend{padding:0 8px;color:var(--opd-mint);font-weight:700}
+.opd-entry label{font-size:.9rem;font-weight:600;min-width:0}
+.opd-entry input,.opd-entry select{background:#081e2d;border-color:#456576;color:#f3fafc}
+.opd-entry input[readonly]{color:#d7e8ef}
+.opd-entry button{background:#153746;color:#f3fafc;border-color:#456576}
+.opd-entry button.primary{background:var(--opd-mint);border-color:var(--opd-mint);color:#092931}
+.opd-entry button:disabled{cursor:default}
+.opd-entry :is(input,select,button):focus-visible{outline-color:var(--opd-mint)}
+.opd-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.opd-wide{grid-column:1/-1}.field-number{color:var(--opd-mint);margin-right:3px}
+#findTraining button,#identify,.opd-actions{margin-top:12px}
+#event{margin-bottom:16px}
+@media(max-width:600px){.opd-fields{grid-template-columns:1fr}.opd-entry fieldset{padding:14px}.opd-actions .primary{width:100%}}
 </style></head>
 <body><header><div><strong>PHD Training Tracker</strong><p id="environment"></p></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 <main><p id="message" class="status" role="status" hidden></p>
@@ -27,12 +46,18 @@
 <div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training<select id="batchFilter"></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Form number<input id="search" type="search" placeholder="Search receipt"></label></div>
 <div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
 <div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
-<section id="participant" class="panel narrow" hidden><h1>Training Form</h1><form id="findTraining"><label>Training invitation link<input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></form><div id="event" class="formhead" hidden></div>
-<form id="entry" hidden><label>Participant type <select id="kind" required><option value="">Select participant type</option><option>Staff</option><option>Volunteer</option></select></label>
-<div id="identity" hidden><h3 id="identityTitle"></h3><label>Staff or Volunteer ID<input id="code" autocomplete="off"></label><button type="button" id="identify">Confirm identity</button></div>
-<div id="person" class="formhead" hidden></div>
-<label class="check"><input type="checkbox" id="confirm" required> I confirm my identity and training details.</label>
-<button class="primary" id="submit" disabled>Submit registration</button></form></section>
+<section id="participant" class="opd-entry" hidden aria-labelledby="trainingTitle">
+<div class="opd-entry-head"><button type="button" id="trainingBack">← Training Tracker</button><h1 id="trainingTitle">Training Form</h1><p>Confirm your training and participant details.</p></div>
+<form id="findTraining"><fieldset><legend>Training invitation</legend><label><span><b class="field-number">1.</b> Training invitation link</span><input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></fieldset></form>
+<fieldset id="event" hidden><legend>Training details</legend><div id="trainingFields" class="opd-fields"></div></fieldset>
+<form id="entry" hidden>
+<fieldset><legend>Participant details</legend><div class="opd-fields">
+<label><span><b class="field-number">1.</b> Participant type</span><select id="kind" required><option value="">Select participant type</option><option>Staff</option><option>Volunteer</option></select></label>
+<div id="identity" hidden><label><span><b class="field-number">2.</b> <span id="identityTitle">Participant ID</span></span><input id="code" autocomplete="off" maxlength="100"></label><button type="button" id="identify">Confirm identity</button></div>
+<div id="person" class="opd-fields opd-wide" hidden></div>
+</div></fieldset>
+<fieldset><legend>Confirmation</legend><label class="check"><input type="checkbox" id="confirm" required> I confirm my identity and training details.</label><div class="opd-actions"><button class="primary" id="submit" disabled>Submit registration</button></div></fieldset>
+</form></section>
 <section id="setup" class="panel narrow" hidden><h1>Training setup</h1><form id="create">
 <div class="grid"><label>Training topic<input name="topic" required maxlength="160"></label><label>Training type<select name="type" required><option value="">Select</option><option>Orientation</option><option>Initial Training</option><option>Refresher</option><option>ToT</option><option>Workshop</option><option>Other</option></select></label>
 <label>Project / Programme<input name="project" required maxlength="160"></label><label>Participant target <input name="target" type="number" min="1" max="99999"></label>
@@ -180,13 +205,13 @@ async function refresh(){
  el('updated').textContent='Last updated '+new Date().toLocaleString();dashboard();
 }
 function resetIdentity(){el('person').hidden=true;el('person').replaceChildren();el('confirm').checked=false;el('submit').disabled=true;}
-el('kind').onchange=()=>{resetIdentity();el('code').value='';el('identity').hidden=!el('kind').value;el('identityTitle').textContent=el('kind').value+' details';};
+el('kind').onchange=()=>{resetIdentity();el('code').value='';el('identity').hidden=!el('kind').value;el('identityTitle').textContent=el('kind').value+' ID';};
 el('code').oninput=resetIdentity;
 el('identify').onclick=()=>run(el('identify'),async()=>{
  const code=el('code').value.trim(),type=el('kind').value;
  const person=await api('identify',invitationToken,type,code);
  if(code!==el('code').value.trim()||type!==el('kind').value)return;
- el('person').replaceChildren(component('strong',person.name),component('p',person.role+' · '+person.posting));el('person').hidden=false;el('submit').disabled=false;
+ el('person').replaceChildren(displayField('3. Full name',person.name),displayField('4. Designation / role',person.role),displayField('5. Posting location',person.posting));el('person').hidden=false;el('submit').disabled=false;
 });
 el('entry').onsubmit=e=>{e.preventDefault();run(el('submit'),async()=>{
  const r=await api('submit',invitationToken,el('kind').value,el('code').value.trim(),el('confirm').checked);
@@ -254,11 +279,21 @@ setInterval(()=>{
  }
 },1000);
 for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
+function displayField(name,value){
+ const field=component('label',name);
+ const input=component('input');
+ input.readOnly=true;input.value=value||'';
+ field.append(input);
+ return field;
+}
 function drawTraining(){
  el('event').hidden=false;
  el('findTraining').hidden=true;
- el('event').replaceChildren(component('h2',eventData.topic),component('p',[eventData.id,eventData.start,eventData.end,eventData.mode,eventData.venue].join(' · ')));el('entry').hidden=false;
- if(!live)el('event').append(component('p','Try Staff ID S-1 or Volunteer ID V-1.'));
+ const dates=[eventData.start,eventData.end].filter(Boolean);
+ el('trainingFields').replaceChildren(displayField('Training name',eventData.topic),displayField('Training date',Array.from(new Set(dates)).join(' – ')),
+  displayField('Mode',eventData.mode),displayField('Venue / Platform',eventData.venue));
+ el('entry').hidden=false;
+ if(!live)el('trainingFields').append(component('p','Try Staff ID S-1 or Volunteer ID V-1.','opd-wide'));
 }
 async function openTraining(token){
  eventData=null;invitationToken=null;
@@ -310,6 +345,7 @@ function visit(key){
  if(state.role!=='participant'){const button=component('button','Refresh data');button.onclick=()=>run(button,refresh);el('nav').append(button);}
  el('openDashboard').onclick=()=>visit('dashboard');
  el('openTraining').onclick=()=>visit('participant');
+ el('trainingBack').onclick=()=>visit('home');
  window.addEventListener('hashchange',()=>{
   const next=new URLSearchParams(location.hash.slice(1)).get('invite');
   if(next){
