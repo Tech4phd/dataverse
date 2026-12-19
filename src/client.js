@@ -223,23 +223,6 @@ const registerSections = [
 
 const desktopRegisterTree = matchMedia('(min-width: 900px)');
 
-function syncRegisterTreeLayout() {
-  const collection = byId('register-collection');
-  const desktop = desktopRegisterTree.matches;
-  for (const section of [collection, ...collection.querySelectorAll('details')]) {
-    section.open = desktop;
-    const summary = section.querySelector(':scope > summary');
-    if (desktop) {
-      summary.tabIndex = -1;
-      summary.setAttribute('role', 'heading');
-      summary.setAttribute('aria-level', section === collection ? '3' : section.parentElement.id === 'cards' ? '4' : '5');
-      summary.setAttribute('title', summary.textContent.trim());
-    } else {
-      for (const name of ['tabindex', 'role', 'aria-level', 'title']) summary.removeAttribute(name);
-    }
-  }
-}
-
 function connectRegisterTree(collection) {
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const edges = document.createElementNS(svgNamespace, 'svg');
@@ -292,13 +275,7 @@ function connectRegisterTree(collection) {
   }
   new ResizeObserver(scheduleDraw).observe(collection);
   collection.addEventListener('toggle', scheduleDraw, true);
-  collection.addEventListener('click', event => {
-    if (desktopRegisterTree.matches && event.target.closest('summary')) event.preventDefault();
-  });
-  desktopRegisterTree.addEventListener('change', () => {
-    syncRegisterTreeLayout();
-    scheduleDraw();
-  });
+  desktopRegisterTree.addEventListener('change', scheduleDraw);
 }
 
 connectRegisterTree(byId('register-collection'));
@@ -398,7 +375,7 @@ function renderRegisterSections(session) {
     return details;
   }
   byId('cards').replaceChildren(...registerSections.map(renderSection));
-  syncRegisterTreeLayout();
+  byId('register-collection').open = false;
 }
 
 function optionList(select, options, blank = true) {
@@ -1398,8 +1375,7 @@ staffLoginForm.addEventListener('submit', event => {
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     renderRegisterSections(session);
     byId('registers').scrollIntoView();
-    const registerFocus = desktopRegisterTree.matches ? 'button.card' : 'summary';
-    byId('register-collection').querySelector(registerFocus)?.focus({ preventScroll: true });
+    byId('register-collection').querySelector('summary').focus({ preventScroll: true });
   }).catch(() => {
     byId('login').disabled = false;
     byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';
