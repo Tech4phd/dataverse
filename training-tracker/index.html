@@ -37,11 +37,11 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 </style></head>
 <body><header><div><strong>PHD Training Tracker</strong><p id="environment"></p></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 <main><p id="message" class="status" role="status" hidden></p>
-<section id="home"><h1>Staff Training Participants Database</h1><div class="launch-grid">
-<button type="button" class="launch" id="openDashboard"><span><strong>Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
-<button type="button" class="launch" id="openTraining"><span><strong>Training Form</strong><small>Register for a training as staff or volunteer.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
+<section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
+<button type="button" class="launch" id="openDashboard"><span><strong>Explore the Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
+<button type="button" class="launch" id="openInvitations"><span><strong>Generate a Training Attendance Link</strong><small>Copy a shareable URL or download its QR code.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
 </div></section>
-<section id="dashboardAccess" class="panel narrow" hidden><h1>Training dashboard</h1><p>Sign in with an authorized organizer or program Google account to see training records and charts.</p><button type="button" id="dashboardSignIn" class="primary">Staff sign-in</button></section>
+<section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><button type="button" id="dashboardSignIn" class="primary">Staff sign-in</button></section>
 <section id="dashboard" hidden><h1>Training dashboard</h1><p id="updated"></p>
 <div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training<select id="batchFilter"></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Form number<input id="search" type="search" placeholder="Search receipt"></label></div>
 <div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
@@ -64,13 +64,13 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <label>Start date<input name="start" type="date" required></label><label>End date<input name="end" type="date" required></label>
 <label>Training mode<select name="mode" required><option>In-person</option><option>Online</option><option>Hybrid</option></select></label><label><span id="venueLabel">Venue</span><input name="venue" required maxlength="160"></label></div>
 <button class="primary">Create training</button></form><p id="trainingLink" class="status" hidden></p></section>
-<section id="invitations" class="panel narrow" hidden><h1>Training invitations</h1>
+<section id="invitations" class="panel narrow" hidden><h1>Generate a Training Attendance Link</h1><div class="invite-tools"><button type="button" id="newTraining">Create a training batch</button></div>
 <form id="generateInvitation"><label>Training batch<select id="invitationBatch" required></select></label>
 <button class="primary">Generate invitation link and QR</button></form>
 <p>Each invitation lasts two hours. Generating a new one replaces the current invitation for that batch.</p>
 <div id="inviteResult" hidden><p id="inviteExpiry" class="status" role="status"></p>
 <label>Invitation URL<input id="inviteLink" readonly></label>
-<div class="invite-tools"><button type="button" id="copyInvite">Copy URL</button><a id="downloadQr" download="training-invitation.png">Download QR PNG</a></div>
+<div class="invite-tools"><a id="openInviteLink" target="_blank" rel="noopener noreferrer">Open URL</a><button type="button" id="copyInvite">Copy URL</button><a id="downloadQr" download="training-invitation.png">Download QR PNG</a></div>
 <canvas id="inviteQr" aria-label="Training invitation QR code"></canvas></div></section>
 </main><dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
 <script src="vendor/qrcode.js"></script>
@@ -245,6 +245,7 @@ function renderInvite(invite){
  if(!live)url.searchParams.set('demo','1');
  url.hash=new URLSearchParams({invite:invite.token}).toString();
  el('inviteLink').value=url.href;
+ el('openInviteLink').href=url.href;
  el('inviteResult').hidden=false;
  activeInvitation=invite;
  const label=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(invite.expiresAt));
@@ -274,7 +275,7 @@ setInterval(()=>{
  }
  if(activeInvitation&&Date.parse(activeInvitation.expiresAt)<=Date.now()){
   activeInvitation=null;el('inviteResult').hidden=true;
-  el('inviteLink').value='';el('downloadQr').removeAttribute('href');
+  el('inviteLink').value='';el('openInviteLink').removeAttribute('href');el('downloadQr').removeAttribute('href');
   if(!el('invitations').hidden)notify('Invitation expired. Generate a new link and QR code.');
  }
 },1000);
@@ -315,10 +316,24 @@ el('findTraining').onsubmit=e=>{
   await openTraining(token);
  });
 };
+function signIn(destination){
+ sessionStorage.setItem('training-next-screen',destination);
+ location.assign(endpoint+'?access=staff');
+}
 function visit(key){
  notify('');
- show(key==='dashboard'&&state.role==='participant'?'dashboardAccess':key);
- if(key==='dashboard'&&state.role!=='participant')refresh().catch(e=>notify(e.message,true));
+ const needsAccess=(key==='dashboard'&&state.role==='participant')||(key==='invitations'&&state.role!=='organizer');
+ if(needsAccess){
+  const generator=key==='invitations';
+  el('accessTitle').textContent=generator?'Generate a Training Attendance Link':'Explore the Dashboard';
+  el('accessMessage').textContent=generator?'Sign in with an authorized organizer account to create attendance invitations.':'Sign in with an authorized organizer or program account to view the dashboard.';
+  el('dashboardSignIn').hidden=state.role!=='participant';
+  el('dashboardSignIn').onclick=()=>signIn(key);
+  show('dashboardAccess');
+  return;
+ }
+ show(key);
+ if(key==='dashboard')refresh().catch(error=>notify(error.message,true));
 }
 (async()=>{
  el('environment').textContent=live?'Training registration and monitoring':'Interactive design preview · sample data';
@@ -329,22 +344,21 @@ function visit(key){
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||'')) throw Error('Training Tracker API is not configured.');
   const staffButton=component('button',staffSession?'Sign out':'Staff sign-in');
   staffButton.onclick=async()=>{
-   if(!staffSession){location.assign(endpoint+'?access=staff');return;}
+   if(!staffSession){signIn('home');return;}
    try{await api('logout');}finally{sessionStorage.removeItem('training-staff-session');location.reload();}
   };
   el('nav').append(staffButton);
  }
- el('dashboardSignIn').onclick=()=>location.assign(endpoint+'?access=staff');
  if(!live||staffSession)await refresh();
  else state={role:'participant',trainings:[],records:[]};
  const allowed=['home'];
- if(state.role==='organizer')allowed.push('setup','invitations');
  for(const key of allowed){
   const button=component('button',screens[key]);button.dataset.screen=key;button.onclick=()=>visit(key);el('nav').append(button);
  }
  if(state.role!=='participant'){const button=component('button','Refresh data');button.onclick=()=>run(button,refresh);el('nav').append(button);}
  el('openDashboard').onclick=()=>visit('dashboard');
- el('openTraining').onclick=()=>visit('participant');
+ el('openInvitations').onclick=()=>visit('invitations');
+ el('newTraining').onclick=()=>visit('setup');
  el('trainingBack').onclick=()=>visit('home');
  window.addEventListener('hashchange',()=>{
   const next=new URLSearchParams(location.hash.slice(1)).get('invite');
@@ -359,7 +373,11 @@ function visit(key){
   show('participant');
   el('trainingReference').value=location.href;
   await openTraining(token);
- }else if(arrivingFromSignIn&&state.role!=='participant')show('dashboard');
+ }else if(arrivingFromSignIn&&state.role!=='participant'){
+  const next=sessionStorage.getItem('training-next-screen');
+  sessionStorage.removeItem('training-next-screen');
+  visit(['dashboard','invitations'].includes(next)?next:'home');
+ }
  else show('home');
  if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh().catch(()=>{});},30000);
 })().catch(error=>notify(error.message,true));
