@@ -76,6 +76,7 @@ byId('patient-lookup-form').addEventListener('input', () => {
 const editsDialog = byId('edits-dialog');
 let reviewMode = false;
 let iycfEdits = false;
+let editRequestTabs = null;
 let editsCursor = null;
 let editListGeneration = 0;
 
@@ -152,19 +153,24 @@ function addReviewControls(card, request) {
   card.append(controls);
 }
 
-function showEditRequests(review, iycf = false) {
+function inEditRequestScope(tab) {
+  return iycfTabs.has(tab) === iycfEdits && (!editRequestTabs || editRequestTabs.includes(tab));
+}
+
+function showEditRequests(review, iycf = false, tabs = null) {
   if (!operator || saving) return;
   reviewMode = review;
   iycfEdits = iycf;
+  editRequestTabs = tabs;
   const requestForm = byId('edit-request-form');
   requestForm.hidden = review || !scopedEditsReady;
   requestForm.reset();
   const select = byId('edit-register');
   select.replaceChildren();
-  optionList(select, schema.registers.filter(register => iycfTabs.has(register.tab) === iycfEdits && operator.permissions[register.tab]?.write)
+  optionList(select, schema.registers.filter(register => inEditRequestScope(register.tab) && operator.permissions[register.tab]?.write)
     .map(register => ({ value: register.tab, label: register.title })), false);
-  if (active && iycfTabs.has(active.tab) === iycfEdits && operator.permissions[active.tab]?.write) select.value = active.tab;
-  if (!review && lastSubmission && iycfTabs.has(lastSubmission.tab) === iycfEdits) {
+  if (active && inEditRequestScope(active.tab) && operator.permissions[active.tab]?.write) select.value = active.tab;
+  if (!review && lastSubmission && inEditRequestScope(lastSubmission.tab) && operator.permissions[lastSubmission.tab]?.write) {
     select.value = lastSubmission.tab;
     byId('edit-receipt').value = lastSubmission.receipt;
   }
@@ -193,8 +199,8 @@ async function loadEditRequests() {
     const tab = iycfEdits ? iycfTabs.values().next().value : null;
     const page = await callRegisterBackend(tab, 'listEditRequests', session, reviewMode, editsCursor);
     if (session !== operator || !editsDialog.open || generation !== editListGeneration) return;
-    for (const request of page.requests) {
-      if (iycfTabs.has(request.tab) !== iycfEdits) continue;
+    const requests = page.requests.filter(request => inEditRequestScope(request.tab));
+    for (const request of requests) {
       const card = node('article', '', 'panel edit-request');
       card.append(node('strong', request.tab + ' · ' + request.status),
         node('p', 'Receipt ' + request.receipt),
@@ -218,7 +224,7 @@ async function loadEditRequests() {
       byId('edit-requests-list').append(card);
     }
     editsCursor = page.next;
-    status.textContent = page.requests.length ? '' : 'No requests on this page.';
+    status.textContent = requests.length ? '' : 'No requests on this page.';
     more.hidden = page.next === null;
   } catch (error) {
     if (session === operator && generation === editListGeneration && !handleExpired(error)) status.textContent = 'Edit requests could not be loaded.';

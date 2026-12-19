@@ -203,8 +203,8 @@ function show(section) {
 }
 
 const registerSections = [
-  { title: 'OPD', myEditRequests: true, description: 'Outpatient consultations, screening and follow-up care.', sections: [
-    { title: 'General OPD', description: 'General consultations, referrals and existing specialty registers.',
+  { title: 'OPD', description: 'Outpatient consultations, screening and follow-up care.', sections: [
+    { title: 'General OPD', myEditRequests: true, description: 'General consultations, referrals and existing specialty registers.',
       registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
     { title: 'SRH-OPD', description: 'Sexual and reproductive health consultations and referrals.' },
     { title: 'EPI', description: 'Routine immunization and vaccination follow-up.' },
@@ -305,17 +305,6 @@ function renderRegisterSections(session) {
     if (section.description) summary.append(node('span', section.description, 'register-section-description'));
     details.append(summary);
     if (section.sections) {
-      if (section.myEditRequests && patientWorkflowReady && !(adminWorkflowReady && session.canManageRecords === true) &&
-          section.sections.some(child => child.registers?.some(tab => session.permissions[tab]?.write))) {
-        const actions = node('div', '', 'actions register-section-empty');
-        const button = node('button', 'My edit requests', 'button');
-        button.type = 'button';
-        button.addEventListener('click', () => {
-          if (session === operator) showEditRequests(false);
-        });
-        actions.append(button);
-        details.append(actions);
-      }
       const children = node('div', '', 'register-subsections');
       children.append(...section.sections.map(renderSection));
       details.append(children);
@@ -368,6 +357,17 @@ function renderRegisterSections(session) {
       });
       card.style.setProperty('--branch-order', cards.childElementCount);
       cards.append(card);
+    }
+    if (section.myEditRequests && patientWorkflowReady && !(adminWorkflowReady && session.canManageRecords === true) &&
+        tabs.some(tab => session.permissions[tab]?.write)) {
+      const actions = node('div', '', 'actions register-section-empty');
+      const button = node('button', 'My edit requests', 'button');
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        if (session === operator) showEditRequests(false, false, tabs);
+      });
+      actions.append(button);
+      details.append(actions);
     }
     if (section.department === 'iycf' && cards.childElementCount) {
       const actions = node('div', '', 'actions register-section-empty');
