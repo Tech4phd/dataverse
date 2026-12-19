@@ -28,7 +28,6 @@ async function loadBackendUrl() {
     const { appsScriptUrl, iycfAppsScriptUrl, trainingAppsScriptUrl } = config;
     if (typeof trainingAppsScriptUrl === 'string' &&
         /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(trainingAppsScriptUrl)) {
-      byId('training-database-link').href = trainingAppsScriptUrl;
       byId('training-preview-label').hidden = true;
     }
     if (typeof iycfAppsScriptUrl === 'string' &&

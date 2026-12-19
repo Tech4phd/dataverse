@@ -33,7 +33,6 @@ const client = [photoApi, medications, camps, read('src/client.js'), read('src/w
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo)
-  .replace('/* TRAINING TRACKER URL */', trainingDeploymentUrl || 'https://tech4phd.github.io/dataverse/training-tracker/')
   .replace('/* TRAINING PREVIEW VISIBILITY */', trainingDeploymentUrl ? 'hidden' : '')
   .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo).replace('/* WRITING STYLES */', writingStyles);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
@@ -76,7 +75,4 @@ if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {
 }
 write('photo-archive/index.html', photoPage);
 
-const trainingPage = read('training-tracker/index.html');
-write('training-apps-script/Index.html', trainingPage);
-write('training-apps-script/Code.gs', 'const trainingTrackerHtml = ' + JSON.stringify(trainingPage) + ';\n\n' +
-  read('training-apps-script/Server.gs'));
+write('training-apps-script/Code.gs', read('training-apps-script/Server.gs'));

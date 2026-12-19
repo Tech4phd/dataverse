@@ -24,8 +24,18 @@
 </main><dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
 <script>
 const el = id => document.getElementById(id);
-const live = Boolean(window.google?.script?.run);
 const params = new URLSearchParams(location.search);
+const live = params.get('demo') !== '1';
+let endpoint;
+let staffSession = '';
+if (live) {
+ const session = new URLSearchParams(location.hash.slice(1)).get('session');
+ if (session) {
+  history.replaceState(null, '', location.pathname + location.search);
+  sessionStorage.setItem('training-staff-session', session);
+ }
+ staffSession = sessionStorage.getItem('training-staff-session') || '';
+}
 const demoPeople = {'STAFF-DEMO':{id:'S-1',type:'Staff',name:'Demo Staff',role:'Health Officer',posting:'Camp 21'},'VOL-DEMO':{id:'V-1',type:'Volunteer',name:'Demo Volunteer',role:'CHW',posting:'Camp 04'}};
 const demoStore = (!live && JSON.parse(localStorage.getItem('phd-training-design') || 'null')) || {
  trainings:[{id:'batch-01',topic:'Infection Prevention',type:'Refresher',project:'MCH',start:'2026-01-12',end:'2026-01-12',mode:'In-person',venue:'Camp 21',target:'4'},{id:'batch-02',topic:'Community Outreach',type:'Workshop',project:'Outreach',start:'2026-02-11',end:'2026-02-12',mode:'Hybrid',venue:'Camp 04',target:'3'}],
@@ -60,7 +70,22 @@ function demo(action,args){
 function saveDemo(){ localStorage.setItem('phd-training-design',JSON.stringify(demoStore)); }
 async function api(action,...args){
  if(!live)return demo(action,args);
- return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[action](...args));
+ const response = await fetch(endpoint, {
+  method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},credentials:'omit',
+  referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(25000),
+  body:JSON.stringify({action,args,session:staffSession})
+ });
+ if(!response.ok)throw Error('The Training Tracker server is unavailable.');
+ let result;
+ try{result=await response.json();}catch{throw Error('The Training Tracker server has not been updated to the GitHub Pages API.');}
+ if(!result.ok){
+  if(result.error==='Sign in again to view staff records.'){
+   sessionStorage.removeItem('training-staff-session');
+   location.reload();
+  }
+  throw Error(result.error||'The Training Tracker server is unavailable.');
+ }
+ return result.data;
 }
 function component(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
 function notify(text,error=false){const m=el('message');m.hidden=!text;m.textContent=text;m.classList.toggle('error',error);}
@@ -147,21 +172,40 @@ el('create').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;run(f.query
  const id=await api('createTraining',Object.fromEntries(new FormData(f)));await refresh();
  if(!live){eventData=await api('training',id);drawTraining();}
  const link=el('trainingLink');link.hidden=false;link.textContent='Training ID '+id;
- if(live){link.append(component('p','Append ?training='+encodeURIComponent(id)+' to the deployed web app URL.'));}
+ if(live){
+  const invitation=component('a','Open participant invitation');
+  invitation.href=location.origin+location.pathname+'?training='+encodeURIComponent(id);
+  link.append(component('br'),invitation);
+ }
 });};
 for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
 function drawTraining(){el('event').replaceChildren(component('h2',eventData.topic),component('p',[eventData.id,eventData.start,eventData.end,eventData.mode,eventData.venue].join(' · ')));el('entry').hidden=false;}
 (async()=>{
  el('environment').textContent=live?'Training registration and monitoring':'Interactive design preview · sample data';
- const locationData=live?await new Promise(resolve=>google.script.url.getLocation(resolve)):{parameter:Object.fromEntries(params)};
- await refresh();
- const id=locationData.parameter.training||(!live?'batch-01':'');
+ if(live){
+  const response=await fetch('../deployment.json',{cache:'no-store'});
+  const config=await response.json();
+  endpoint=config.trainingAppsScriptUrl;
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||'')) throw Error('Training Tracker API is not configured.');
+  const staffButton=component('button',staffSession?'Sign out':'Staff sign-in');
+  staffButton.onclick=async()=>{
+   if(!staffSession){location.assign(endpoint+'?access=staff');return;}
+   try{await api('logout');}finally{sessionStorage.removeItem('training-staff-session');location.reload();}
+  };
+  el('nav').append(staffButton);
+ }
+ show('participant');
+ el('entry').hidden=true;
+ el('event').textContent='Open your training invitation link to register.';
+ if(!live||staffSession)await refresh();
+ else state={role:'participant',trainings:[],records:[]};
+ const id=params.get('training')||(!live?'batch-01':'');
  if(id){eventData=await api('training',id);drawTraining();}else{el('event').textContent='Open your training invitation link to register.';el('entry').hidden=true;}
  if(!live)el('event').append(component('p','Try STAFF-DEMO or VOL-DEMO with the matching participant type.'));
  const allowed=state.role==='organizer'?Object.keys(screens):state.role==='program'?['dashboard','participant']:['participant'];
  for(const key of allowed){const button=component('button',screens[key]);button.dataset.screen=key;button.onclick=()=>{show(key);if(key==='dashboard')refresh().catch(e=>notify(e.message,true));};el('nav').append(button);}
  if(state.role!=='participant'){const button=component('button','Refresh data');button.onclick=()=>run(button,refresh);el('nav').append(button);}
- show(locationData.parameter.training||state.role==='participant'?'participant':'dashboard');
+ show(params.has('training')||state.role==='participant'?'participant':'dashboard');
  if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh().catch(()=>{});},30000);
 })().catch(error=>notify(error.message,true));
 </script></body></html>

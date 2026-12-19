@@ -7,8 +7,74 @@ const HEADERS = {
   'Review History': ['form','time','reviewer','verificationBefore','verificationAfter','attendanceBefore','attendanceAfter']
 };
 
-function doGet() {
-  return HtmlService.createHtmlOutput(trainingTrackerHtml).setTitle('PHD Training Tracker');
+const TRAINING_PAGE = 'https://tech4phd.github.io/dataverse/training-tracker/';
+const SESSION_KEY = 'training-staff:';
+const SESSION_SECONDS = 1800;
+
+function doGet(event) {
+  const params = event?.parameter || {};
+  let destination = TRAINING_PAGE;
+  if (params.training) destination += '?training=' + encodeURIComponent(params.training);
+  let message = 'Open the Training Tracker on GitHub Pages.';
+  if (params.access === 'staff') {
+    const identity = access_(Session.getActiveUser().getEmail());
+    if (identity.read) {
+      const token = Utilities.getUuid() + Utilities.getUuid();
+      CacheService.getScriptCache().put(SESSION_KEY + token, identity.email, SESSION_SECONDS);
+      destination += '#session=' + encodeURIComponent(token);
+      message = 'Your staff access was verified. Continue to the Training Tracker.';
+    } else {
+      message = 'Use an authorized organizer or program Google account. This deployment must be able to read your signed-in email.';
+    }
+  }
+  return HtmlService.createHtmlOutput('<p>' + message + '</p><p><a target="_top" rel="noreferrer" href="' +
+    destination + '">Continue to Training Tracker</a></p>').setTitle('PHD Training Tracker access');
+}
+
+function doPost(event) {
+  let reply;
+  try {
+    const body = event?.postData?.contents;
+    if (typeof body !== 'string' || body.length > 16000) throw new Error('Invalid request.');
+    const {action, args, session} = JSON.parse(body);
+    if (!Array.isArray(args)) throw new Error('Invalid request.');
+    let data;
+    switch (action) {
+      case 'workspace': data = workspace(session); break;
+      case 'training': data = training(args[0]); break;
+      case 'identify': data = identify(args[0], args[1], args[2]); break;
+      case 'submit': data = submit(args[0], args[1], args[2], args[3]); break;
+      case 'createTraining': data = createTraining(args[0], session); break;
+      case 'review': data = review(args[0], args[1], args[2], session); break;
+      case 'logout':
+        if (validToken_(session)) CacheService.getScriptCache().remove(SESSION_KEY + session);
+        data = true;
+        break;
+      default: throw new Error('Invalid request.');
+    }
+    reply = {ok:true, data};
+  } catch (error) {
+    const messages = [
+      'Invalid request.', 'Sign in again to view staff records.', 'Organizer access required.',
+      'Training Tracker has not been initialized.', 'Training link was not found.', 'Enter a valid invitation code.',
+      'Invitation code does not match this training and participant type.', 'Confirm your details before submitting.',
+      'Check the required fields, dates and target.', 'Verify the registration before recording attendance.',
+      'Form number was not found.'
+    ];
+    reply = {ok:false, error:messages.includes(error.message) ? error.message : 'Training Tracker could not complete the request.'};
+  }
+  return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function validToken_(token) {
+  return typeof token === 'string' && /^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}){2}$/i.test(token);
+}
+
+function sessionAccess_(token) {
+  const email = validToken_(token) && CacheService.getScriptCache().get(SESSION_KEY + token);
+  const access = access_(email || '');
+  if (token && !access.read) throw new Error('Sign in again to view staff records.');
+  return access;
 }
 
 function sheet_(name) {
@@ -35,8 +101,8 @@ function setup_() {
   }
 }
 
-function access_() {
-  const email = Session.getActiveUser().getEmail().toLowerCase();
+function access_(address) {
+  const email = address.trim().toLowerCase();
   const p = PropertiesService.getScriptProperties();
   const contains = key => (p.getProperty(key) || '').toLowerCase().split(',').map(item => item.trim()).includes(email);
   const admin = Boolean(email && contains('ORGANIZER_EMAILS'));
@@ -49,8 +115,8 @@ function training(id) {
   return value;
 }
 
-function workspace() {
-  const access = access_();
+function workspace(session) {
+  const access = sessionAccess_(session);
   if (!access.read) return { role: 'participant', trainings: [], records: [] };
   return { role: access.admin ? 'organizer' : 'program', trainings: rows_('Trainings'), records: rows_('Training Register') };
 }
@@ -97,8 +163,8 @@ function submit(id, type, code, confirmed) {
   });
 }
 
-function createTraining(input) {
-  if (!access_().admin) throw new Error('Organizer access required.');
+function createTraining(input, session) {
+  if (!sessionAccess_(session).admin) throw new Error('Organizer access required.');
   const text = key => String(input[key] || '').trim();
   const [topic,type,project,start,end,mode,venue] = ['topic','type','project','start','end','mode','venue'].map(text);
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
@@ -114,8 +180,8 @@ function createTraining(input) {
   });
 }
 
-function review(form, verification, attendance) {
-  const access = access_();
+function review(form, verification, attendance, session) {
+  const access = sessionAccess_(session);
   if (!access.admin) throw new Error('Organizer access required.');
   if (!['Submitted','Verified','Needs correction'].includes(verification) ||
       !['Not recorded','Present','Partial','Absent'].includes(attendance) ||
