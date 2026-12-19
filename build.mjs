@@ -27,7 +27,9 @@ const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-
 const writingStyles = read('src/writing-assist.css');
 const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
-const template = read('src/Index.html').replace('/* PHD LOGO */', logo).replace('/* WRITING STYLES */', writingStyles);
+const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
+const template = read('src/Index.html').replace('/* PHD LOGO */', logo)
+  .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo).replace('/* WRITING STYLES */', writingStyles);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
   .replace('/* APPLICATION */', () => [schema, validation,
     'const deploymentUrl = ' + JSON.stringify(url) + ';',
