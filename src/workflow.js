@@ -255,7 +255,6 @@ async function changeEditRequest(button, request, decision, details) {
   }
 }
 
-byId('my-edits').addEventListener('click', () => showEditRequests(false));
 byId('review-edits').addEventListener('click', () => showEditRequests(true));
 byId('edit-more').addEventListener('click', loadEditRequests);
 byId('edit-refresh').addEventListener('click', refreshEditRequests);

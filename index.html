@@ -169,7 +169,9 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .writing-spelling-row small { flex-basis: auto; }
 
 .register-sections,.register-subsections{display:grid;gap:8px}
-.register-sections{width:100%;max-width:58rem;margin-inline:auto}
+.register-collection{width:100%;max-width:58rem;margin-inline:auto}
+.register-collection>summary{min-height:56px;font-size:1.2rem}
+.register-collection>.register-sections{margin:0 10px 10px}
 .register-section{min-width:0;border:1px solid var(--line);border-radius:12px;background:#102c3bd9}
 .register-section>summary{position:relative;display:flex;justify-content:flex-start;align-items:baseline;align-content:center;flex-wrap:wrap;gap:3px 10px;min-height:44px;padding:6px 32px;text-align:left;line-height:1.3;cursor:pointer;list-style:none;overflow-wrap:anywhere}
 .register-section>summary::-webkit-details-marker{display:none}
@@ -216,7 +218,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </section>
 <button type="button" class="button motion-control" id="background-motion" hidden>Pause background</button>
 </section>
-<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="my-edits" hidden>My edit requests</button><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="register-sections" id="cards"></div></section>
+<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><details class="register-section register-collection" id="register-collection"><summary><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></section>
 </div>
 <section id="workspace" hidden aria-labelledby="form-title">
 <div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
@@ -1466,7 +1468,7 @@ function show(section) {
 }
 
 const registerSections = [
-  { title: 'OPD', description: 'Outpatient consultations, screening and follow-up care.', sections: [
+  { title: 'OPD', myEditRequests: true, description: 'Outpatient consultations, screening and follow-up care.', sections: [
     { title: 'General OPD', description: 'General consultations, referrals and existing specialty registers.',
       registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
     { title: 'SRH-OPD', description: 'Sexual and reproductive health consultations and referrals.' },
@@ -1493,6 +1495,17 @@ function renderRegisterSections(session) {
     if (section.description) summary.append(node('span', section.description, 'register-section-description'));
     details.append(summary);
     if (section.sections) {
+      if (section.myEditRequests && patientWorkflowReady && !(adminWorkflowReady && session.canManageRecords === true) &&
+          section.sections.some(child => child.registers?.some(tab => session.permissions[tab]?.write))) {
+        const actions = node('div', '', 'actions register-section-empty');
+        const button = node('button', 'My edit requests', 'button');
+        button.type = 'button';
+        button.addEventListener('click', () => {
+          if (session === operator) showEditRequests(false);
+        });
+        actions.append(button);
+        details.append(actions);
+      }
       const children = node('div', '', 'register-subsections');
       children.append(...section.sections.map(renderSection));
       details.append(children);
@@ -2391,7 +2404,7 @@ function endSession(message) {
   byId('patient-lookup-form').reset();
   byId('lookup-results').replaceChildren();
   byId('lookup-status').textContent = '';
-  byId('my-edits').hidden = true;
+  byId('register-collection').open = false;
   byId('review-edits').hidden = true;
   byId('photo-admin').hidden = true;
   byId('photo-admin-status').hidden = true;
@@ -2562,11 +2575,10 @@ staffLoginForm.addEventListener('submit', event => {
     byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
     byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
       'Select a register to open its form.';
-    byId('my-edits').hidden = admin || !patientWorkflowReady || !Object.values(session.permissions).some(rule => rule.write);
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     renderRegisterSections(session);
     byId('registers').scrollIntoView();
-    byId('cards').querySelector('summary')?.focus({ preventScroll: true });
+    byId('register-collection').querySelector('summary').focus({ preventScroll: true });
   }).catch(() => {
     byId('login').disabled = false;
     byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';
@@ -2951,7 +2963,6 @@ async function changeEditRequest(button, request, decision, details) {
   }
 }
 
-byId('my-edits').addEventListener('click', () => showEditRequests(false));
 byId('review-edits').addEventListener('click', () => showEditRequests(true));
 byId('edit-more').addEventListener('click', loadEditRequests);
 byId('edit-refresh').addEventListener('click', refreshEditRequests);

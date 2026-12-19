@@ -106,7 +106,9 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .clinical-location-heading{margin:0 0 12px;color:var(--mint);font-size:1rem}
 /* WRITING STYLES */
 .register-sections,.register-subsections{display:grid;gap:8px}
-.register-sections{width:100%;max-width:58rem;margin-inline:auto}
+.register-collection{width:100%;max-width:58rem;margin-inline:auto}
+.register-collection>summary{min-height:56px;font-size:1.2rem}
+.register-collection>.register-sections{margin:0 10px 10px}
 .register-section{min-width:0;border:1px solid var(--line);border-radius:12px;background:#102c3bd9}
 .register-section>summary{position:relative;display:flex;justify-content:flex-start;align-items:baseline;align-content:center;flex-wrap:wrap;gap:3px 10px;min-height:44px;padding:6px 32px;text-align:left;line-height:1.3;cursor:pointer;list-style:none;overflow-wrap:anywhere}
 .register-section>summary::-webkit-details-marker{display:none}
@@ -153,7 +155,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </section>
 <button type="button" class="button motion-control" id="background-motion" hidden>Pause background</button>
 </section>
-<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="my-edits" hidden>My edit requests</button><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="register-sections" id="cards"></div></section>
+<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><details class="register-section register-collection" id="register-collection"><summary><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></section>
 </div>
 <section id="workspace" hidden aria-labelledby="form-title">
 <div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
