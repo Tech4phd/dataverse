@@ -2,7 +2,7 @@ const BOOK = '1SA_lPo7cq0FkZ3sYnlmUGydZ2C1kCBOn3rerGjuPZ5w';
 const HEADERS = {
   Trainings: ['id','topic','type','project','start','end','mode','venue','target'],
   Directory: ['id','type','name','role','posting'],
-  Invitations: ['code','trainingId','participantId'],
+  'Training Invitations': ['trainingId','tokenDigest','expiresAt','createdBy'],
   'Training Register': ['form','trainingId','participantId','topic','project','start','end','type','name','role','posting','submitted','verification','attendance','reviewer','reviewed'],
   'Review History': ['form','time','reviewer','verificationBefore','verificationAfter','attendanceBefore','attendanceAfter']
 };
@@ -10,18 +10,19 @@ const HEADERS = {
 const TRAINING_PAGE = 'https://tech4phd.github.io/dataverse/training-tracker/';
 const SESSION_KEY = 'training-staff:';
 const SESSION_SECONDS = 1800;
+const INVITATION_MS = 2 * 60 * 60 * 1000;
 
 function doGet(event) {
   const params = event?.parameter || {};
   let destination = TRAINING_PAGE;
-  if (params.training) destination += '?training=' + encodeURIComponent(params.training);
+  if (params.invite) destination += '#invite=' + encodeURIComponent(params.invite);
   let message = 'Open the Training Tracker on GitHub Pages.';
   if (params.access === 'staff') {
     const identity = access_(Session.getActiveUser().getEmail());
     if (identity.read) {
       const token = Utilities.getUuid() + Utilities.getUuid();
       CacheService.getScriptCache().put(SESSION_KEY + token, identity.email, SESSION_SECONDS);
-      destination += '#session=' + encodeURIComponent(token);
+      destination = TRAINING_PAGE + '#session=' + encodeURIComponent(token);
       message = 'Your staff access was verified. Continue to the Training Tracker.';
     } else {
       message = 'Use an authorized organizer or program Google account. This deployment must be able to read your signed-in email.';
@@ -41,7 +42,8 @@ function doPost(event) {
     let data;
     switch (action) {
       case 'workspace': data = workspace(session); break;
-      case 'training': data = training(args[0]); break;
+      case 'training': data = invitedTraining_(args[0]); break;
+      case 'createInvitation': data = createInvitation_(args[0], session); break;
       case 'identify': data = identify(args[0], args[1], args[2]); break;
       case 'submit': data = submit(args[0], args[1], args[2], args[3]); break;
       case 'createTraining': data = createTraining(args[0], session); break;
@@ -56,8 +58,9 @@ function doPost(event) {
   } catch (error) {
     const messages = [
       'Invalid request.', 'Sign in again to view staff records.', 'Organizer access required.',
-      'Training Tracker has not been initialized.', 'Training link was not found.', 'Enter a valid invitation code.',
-      'Invitation code does not match this training and participant type.', 'Confirm your details before submitting.',
+      'Training Tracker has not been initialized.', 'Training link was not found.',
+      'This invitation has expired or been replaced. Ask the organizer for a new link.',
+      'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
       'Check the required fields, dates and target.', 'Verify the registration before recording attendance.',
       'Form number was not found.'
     ];
@@ -109,7 +112,7 @@ function access_(address) {
   return { admin, read: admin || Boolean(email && contains('PROGRAM_EMAILS')), email };
 }
 
-function training(id) {
+function training_(id) {
   const value = rows_('Trainings').find(row => row.id === id);
   if (!value) throw new Error('Training link was not found.');
   return value;
@@ -121,17 +124,59 @@ function workspace(session) {
   return { role: access.admin ? 'organizer' : 'program', trainings: rows_('Trainings'), records: rows_('Training Register') };
 }
 
-function identity_(id, type, code) {
-  if (!['Staff','Volunteer'].includes(type) || typeof code !== 'string' || code.length > 100 || !code.trim()) throw new Error('Enter a valid invitation code.');
-  const invite = rows_('Invitations').find(row => row.trainingId === id && row.code === code.trim());
-  const person = invite && rows_('Directory').find(row => row.id === invite.participantId && row.type === type);
-  if (!person) throw new Error('Invitation code does not match this training and participant type.');
+function invitationDigest_(token) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+}
+
+function invitation_(token) {
+  const invalid = 'This invitation has expired or been replaced. Ask the organizer for a new link.';
+  if (!validToken_(token)) throw new Error(invalid);
+  const digest = invitationDigest_(token);
+  const invite = rows_('Training Invitations').find(row => row.tokenDigest === digest);
+  if (!invite || !(Date.parse(invite.expiresAt) > Date.now())) throw new Error(invalid);
+  return invite;
+}
+
+function invitedTraining_(token) {
+  const invite = invitation_(token);
+  return { ...training_(invite.trainingId), expiresAt: invite.expiresAt };
+}
+
+function createInvitation_(id, session) {
+  const access = sessionAccess_(session);
+  if (!access.admin) throw new Error('Organizer access required.');
+  const event = training_(id);
+  return locked_(() => {
+    const name = 'Training Invitations';
+    const book = SpreadsheetApp.openById(BOOK);
+    const sheet = book.getSheetByName(name) || book.insertSheet(name);
+    if (!sheet.getLastRow()) {
+      sheet.appendRow(HEADERS[name]);
+      sheet.setFrozenRows(1);
+    }
+    const data = sheet.getDataRange().getDisplayValues();
+    const existing = data.findIndex((row, i) => i > 0 && row[0] === event.id);
+    const token = Utilities.getUuid() + Utilities.getUuid();
+    const expiresAt = new Date(Date.now() + INVITATION_MS).toISOString();
+    writeRow_(sheet, existing < 0 ? sheet.getLastRow() + 1 : existing + 1,
+      [event.id, invitationDigest_(token), expiresAt, access.email]);
+    return { token, expiresAt };
+  });
+}
+
+function identity_(type, id) {
+  if (!['Staff','Volunteer'].includes(type) || typeof id !== 'string' || !id.trim() || id.length > 100) {
+    throw new Error('Enter a valid Staff or Volunteer ID.');
+  }
+  const participantId = id.trim().toUpperCase();
+  const person = rows_('Directory').find(row => row.id.toUpperCase() === participantId && row.type === type);
+  if (!person) throw new Error('Participant ID does not match the selected category.');
   return person;
 }
 
-function identify(id, type, code) {
-  training(id);
-  const {name, role, posting} = identity_(id, type, code);
+function identify(token, type, id) {
+  invitation_(token);
+  const {name, role, posting} = identity_(type, id);
   return {name, role, posting};
 }
 
@@ -148,11 +193,12 @@ function writeRow_(sheet, row, values) {
   SpreadsheetApp.flush();
 }
 
-function submit(id, type, code, confirmed) {
+function submit(token, type, participantId, confirmed) {
   if (confirmed !== true) throw new Error('Confirm your details before submitting.');
-  const event = training(id);
-  const person = identity_(id, type, code);
   return locked_(() => {
+    const event = invitedTraining_(token);
+    const id = event.id;
+    const person = identity_(type, participantId);
     const existing = rows_('Training Register').find(row => row.trainingId === id && row.participantId === person.id);
     if (existing) return { form: existing.form, duplicate: true };
     const form = 'TR-' + Utilities.getUuid().toUpperCase();

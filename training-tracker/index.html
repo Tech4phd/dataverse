@@ -10,6 +10,11 @@
 #findTraining{margin-bottom:16px}
 @media(max-width:650px){.launch-grid{grid-template-columns:1fr}.launch{min-height:136px}}
 @media(prefers-reduced-motion:reduce){.launch{transition:none}}
+
+.invite-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.invite-tools a{border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--navy);font-weight:650}
+#inviteQr{display:block;width:min(220px,100%);height:auto;image-rendering:pixelated;border:1px solid var(--line)}
+#inviteLink{width:100%;margin-bottom:8px}
 </style></head>
 <body><header><div><strong>PHD Training Tracker</strong><p id="environment"></p></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 <main><p id="message" class="status" role="status" hidden></p>
@@ -22,9 +27,9 @@
 <div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training<select id="batchFilter"></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Form number<input id="search" type="search" placeholder="Search receipt"></label></div>
 <div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
 <div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
-<section id="participant" class="panel narrow" hidden><h1>Training Form</h1><form id="findTraining"><label>Training ID or invitation link<input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></form><div id="event" class="formhead" hidden></div>
+<section id="participant" class="panel narrow" hidden><h1>Training Form</h1><form id="findTraining"><label>Training invitation link<input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></form><div id="event" class="formhead" hidden></div>
 <form id="entry" hidden><label>Participant type <select id="kind" required><option value="">Select participant type</option><option>Staff</option><option>Volunteer</option></select></label>
-<div id="identity" hidden><h3 id="identityTitle"></h3><label>Invitation code<input id="code" autocomplete="off"></label><button type="button" id="identify">Confirm identity</button></div>
+<div id="identity" hidden><h3 id="identityTitle"></h3><label>Staff or Volunteer ID<input id="code" autocomplete="off"></label><button type="button" id="identify">Confirm identity</button></div>
 <div id="person" class="formhead" hidden></div>
 <label class="check"><input type="checkbox" id="confirm" required> I confirm my identity and training details.</label>
 <button class="primary" id="submit" disabled>Submit registration</button></form></section>
@@ -34,16 +39,26 @@
 <label>Start date<input name="start" type="date" required></label><label>End date<input name="end" type="date" required></label>
 <label>Training mode<select name="mode" required><option>In-person</option><option>Online</option><option>Hybrid</option></select></label><label><span id="venueLabel">Venue</span><input name="venue" required maxlength="160"></label></div>
 <button class="primary">Create training</button></form><p id="trainingLink" class="status" hidden></p></section>
+<section id="invitations" class="panel narrow" hidden><h1>Training invitations</h1>
+<form id="generateInvitation"><label>Training batch<select id="invitationBatch" required></select></label>
+<button class="primary">Generate invitation link and QR</button></form>
+<p>Each invitation lasts two hours. Generating a new one replaces the current invitation for that batch.</p>
+<div id="inviteResult" hidden><p id="inviteExpiry" class="status" role="status"></p>
+<label>Invitation URL<input id="inviteLink" readonly></label>
+<div class="invite-tools"><button type="button" id="copyInvite">Copy URL</button><a id="downloadQr" download="training-invitation.png">Download QR PNG</a></div>
+<canvas id="inviteQr" aria-label="Training invitation QR code"></canvas></div></section>
 </main><dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
+<script src="vendor/qrcode.js"></script>
 <script>
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const fragment = new URLSearchParams(location.hash.slice(1));
 const live = params.get('demo') !== '1';
 let endpoint;
 let staffSession = '';
 let arrivingFromSignIn = false;
 if (live) {
- const session = new URLSearchParams(location.hash.slice(1)).get('session');
+ const session = fragment.get('session');
  if (session) {
   arrivingFromSignIn = true;
   history.replaceState(null, '', location.pathname + location.search);
@@ -51,23 +66,31 @@ if (live) {
  }
  staffSession = sessionStorage.getItem('training-staff-session') || '';
 }
-const demoPeople = {'STAFF-DEMO':{id:'S-1',type:'Staff',name:'Demo Staff',role:'Health Officer',posting:'Camp 21'},'VOL-DEMO':{id:'V-1',type:'Volunteer',name:'Demo Volunteer',role:'CHW',posting:'Camp 04'}};
+const demoPeople = {'S-1':{id:'S-1',type:'Staff',name:'Demo Staff',role:'Health Officer',posting:'Camp 21'},'V-1':{id:'V-1',type:'Volunteer',name:'Demo Volunteer',role:'CHW',posting:'Camp 04'}};
 const demoStore = (!live && JSON.parse(localStorage.getItem('phd-training-design') || 'null')) || {
  trainings:[{id:'batch-01',topic:'Infection Prevention',type:'Refresher',project:'MCH',start:'2026-01-12',end:'2026-01-12',mode:'In-person',venue:'Camp 21',target:'4'},{id:'batch-02',topic:'Community Outreach',type:'Workshop',project:'Outreach',start:'2026-02-11',end:'2026-02-12',mode:'Hybrid',venue:'Camp 04',target:'3'}],
  records:[{form:'TR-DEMO-001',trainingId:'batch-02',participantId:'S-1',topic:'Community Outreach',project:'Outreach',start:'2026-02-11',end:'2026-02-12',type:'Staff',name:'Demo Staff',role:'Health Officer',posting:'Camp 21',submitted:'2026-02-10',verification:'Verified',attendance:'Present'},{form:'TR-DEMO-002',trainingId:'batch-02',participantId:'V-1',topic:'Community Outreach',project:'Outreach',start:'2026-02-11',end:'2026-02-12',type:'Volunteer',name:'Demo Volunteer',role:'CHW',posting:'Camp 04',submitted:'2026-02-10',verification:'Submitted',attendance:'Not recorded'}]};
-let state, eventData, currentRecord, metricFilter='';
+let state, eventData, invitationToken, currentRecord, metricFilter='', activeInvitation;
 function demo(action,args){
  const [id,type,code]=args;
  if(action==='workspace')return {role:'organizer',...demoStore};
- if(action==='training')return demoStore.trainings.find(e=>e.id===id);
- if(action==='identify'||action==='submit'){
-  const person=demoPeople[code];
-  if(!person||person.type!==type)throw Error('Use the matching demonstration invitation code.');
+ const invites=demoStore.invites||= {};
+ if(action==='createInvitation'){
+  if(!demoStore.trainings.some(event=>event.id===id))throw Error('Select a training batch.');
+  const invite={token:crypto.randomUUID()+crypto.randomUUID(),expiresAt:new Date(Date.now()+7200000).toISOString()};
+  invites[id]=invite;saveDemo();return invite;
+ }
+ if(['training','identify','submit'].includes(action)){
+  const trainingId=Object.keys(invites).find(key=>invites[key].token===id && Date.parse(invites[key].expiresAt)>Date.now());
+  if(!trainingId)throw Error('This invitation has expired or been replaced. Ask the organizer for a new link.');
+  const event=demoStore.trainings.find(item=>item.id===trainingId);
+  if(action==='training')return {...event,expiresAt:invites[trainingId].expiresAt};
+  const person=demoPeople[code.toUpperCase()];
+  if(!person||person.type!==type)throw Error('Participant ID does not match the selected category.');
   if(action==='identify')return person;
-  const event=demo('training',[id]);
-  const existing=demoStore.records.find(r=>r.trainingId===id&&r.participantId===person.id);
+  const existing=demoStore.records.find(r=>r.trainingId===trainingId&&r.participantId===person.id);
   if(existing)return {form:existing.form,duplicate:true};
-  const record={...person,form:'TR-DEMO-'+String(demoStore.records.length+1).padStart(3,'0'),trainingId:id,participantId:person.id,topic:event.topic,project:event.project,start:event.start,end:event.end,submitted:new Date().toISOString(),verification:'Submitted',attendance:'Not recorded'};
+  const record={...person,form:'TR-DEMO-'+String(demoStore.records.length+1).padStart(3,'0'),trainingId,participantId:person.id,topic:event.topic,project:event.project,start:event.start,end:event.end,submitted:new Date().toISOString(),verification:'Submitted',attendance:'Not recorded'};
   demoStore.records.push(record);
   saveDemo();return {form:record.form,duplicate:false};
  }
@@ -108,7 +131,7 @@ async function run(control,action){
  control.disabled=true;notify('');
  try{await action();}catch(error){notify(error.message||String(error),true);}finally{control.disabled=false;}
 }
-const screens={home:'Home',dashboardAccess:'Dashboard',dashboard:'Dashboard',participant:'Training Form',setup:'Organizer setup'};
+const screens={home:'Home',dashboardAccess:'Dashboard',dashboard:'Dashboard',participant:'Training Form',setup:'Organizer setup',invitations:'Training invitations'};
 function show(id){for(const key of Object.keys(screens))el(key).hidden=key!==id;
  for(const button of el('nav').children)button.setAttribute('aria-current',String(button.dataset.screen===id));}
 function options(id,values){
@@ -151,6 +174,8 @@ async function refresh(){
  if(state.role==='participant')return;
  options('project',distinct(state.trainings.map(e=>e.project)).map(x=>[x]));
  options('batchFilter',state.trainings.map(e=>[e.id,e.topic+' · '+e.start]));
+ options('invitationBatch',state.trainings.map(e=>[e.id,e.topic+' · '+e.start]));
+ el('invitationBatch').options[0].text='Select a training batch';
  options('posting',distinct(state.records.map(r=>r.posting)).map(x=>[x]));
  el('updated').textContent='Last updated '+new Date().toLocaleString();dashboard();
 }
@@ -159,12 +184,12 @@ el('kind').onchange=()=>{resetIdentity();el('code').value='';el('identity').hidd
 el('code').oninput=resetIdentity;
 el('identify').onclick=()=>run(el('identify'),async()=>{
  const code=el('code').value.trim(),type=el('kind').value;
- const person=await api('identify',eventData.id,type,code);
+ const person=await api('identify',invitationToken,type,code);
  if(code!==el('code').value.trim()||type!==el('kind').value)return;
  el('person').replaceChildren(component('strong',person.name),component('p',person.role+' · '+person.posting));el('person').hidden=false;el('submit').disabled=false;
 });
 el('entry').onsubmit=e=>{e.preventDefault();run(el('submit'),async()=>{
- const r=await api('submit',eventData.id,el('kind').value,el('code').value.trim(),el('confirm').checked);
+ const r=await api('submit',invitationToken,el('kind').value,el('code').value.trim(),el('confirm').checked);
  notify((r.duplicate?'Already submitted. Form number ':'Submitted. Form number ')+r.form);
  if(!live)await refresh();
 });};
@@ -185,26 +210,65 @@ el('create').elements.start.onchange=e=>{if(!el('create').elements.end.value||el
 el('create').elements.mode.onchange=e=>{el('venueLabel').textContent={Online:'Platform or meeting link',Hybrid:'Venue and online platform','In-person':'Venue'}[e.target.value];};
 el('create').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;run(f.querySelector('button'),async()=>{
  const id=await api('createTraining',Object.fromEntries(new FormData(f)));await refresh();
- if(!live){eventData=await api('training',id);drawTraining();}
- const link=el('trainingLink');link.hidden=false;link.textContent='Training ID '+id;
- if(live){
-  const invitation=component('a','Open participant invitation');
-  invitation.href=location.origin+location.pathname+'?training='+encodeURIComponent(id);
-  link.append(component('br'),invitation);
- }
+ const status=el('trainingLink');status.hidden=false;status.textContent='Training created.';
+ const button=component('button','Create training invitation');
+ button.type='button';button.onclick=()=>{el('invitationBatch').value=id;visit('invitations');};
+ status.append(component('br'),button);
 });};
+function renderInvite(invite){
+ const url=new URL(location.pathname,location.origin);
+ if(!live)url.searchParams.set('demo','1');
+ url.hash=new URLSearchParams({invite:invite.token}).toString();
+ el('inviteLink').value=url.href;
+ el('inviteResult').hidden=false;
+ activeInvitation=invite;
+ const label=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(invite.expiresAt));
+ el('inviteExpiry').textContent='Expires '+label+' (Bangladesh time)';
+ const qr=qrcode(0,'M');
+ qr.addData(url.href);qr.make();
+ const size=qr.getModuleCount(), scale=10, quiet=4;
+ const canvas=el('inviteQr');canvas.width=canvas.height=(size+2*quiet)*scale;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
+ for(let row=0;row<size;row++)for(let col=0;col<size;col++)if(qr.isDark(row,col))ctx.fillRect((col+quiet)*scale,(row+quiet)*scale,scale,scale);
+ el('downloadQr').href=canvas.toDataURL('image/png');
+}
+el('generateInvitation').onsubmit=e=>{
+ e.preventDefault();
+ const form=e.currentTarget;
+ run(form.querySelector('button'),async()=>renderInvite(await api('createInvitation',el('invitationBatch').value)));
+};
+el('copyInvite').onclick=async()=>{
+ const field=el('inviteLink');
+ try{await navigator.clipboard.writeText(field.value);notify('Invitation URL copied.');}
+ catch{field.select();notify('Invitation URL selected. Copy it to share.');}
+};
+setInterval(()=>{
+ if(eventData&&Date.parse(eventData.expiresAt)<=Date.now()){
+  eventData=null;invitationToken=null;el('entry').hidden=true;el('event').hidden=true;el('findTraining').hidden=false;
+  if(!el('participant').hidden)notify('This invitation has expired. Ask the organizer for a new link.',true);
+ }
+ if(activeInvitation&&Date.parse(activeInvitation.expiresAt)<=Date.now()){
+  activeInvitation=null;el('inviteResult').hidden=true;
+  el('inviteLink').value='';el('downloadQr').removeAttribute('href');
+  if(!el('invitations').hidden)notify('Invitation expired. Generate a new link and QR code.');
+ }
+},1000);
 for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
 function drawTraining(){
  el('event').hidden=false;
  el('findTraining').hidden=true;
  el('event').replaceChildren(component('h2',eventData.topic),component('p',[eventData.id,eventData.start,eventData.end,eventData.mode,eventData.venue].join(' · ')));el('entry').hidden=false;
- if(!live)el('event').append(component('p','Try STAFF-DEMO or VOL-DEMO with the matching participant type.'));
+ if(!live)el('event').append(component('p','Try Staff ID S-1 or Volunteer ID V-1.'));
 }
-async function openTraining(id){
- if(!/^[a-z0-9][a-z0-9_-]{0,99}$/i.test(id))throw Error('Enter a valid Training ID or invitation link.');
- const training=await api('training',id);
- if(!training)throw Error('Training link was not found.');
- eventData=training;
+async function openTraining(token){
+ eventData=null;invitationToken=null;
+ el('entry').hidden=true;el('event').hidden=true;el('findTraining').hidden=false;
+ if(!/^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}){2}$/i.test(token))throw Error('Enter the invitation link shared by your organizer.');
+ eventData=await api('training',token);
+ invitationToken=token;
+ el('entry').reset();
+ el('identity').hidden=true;
+ resetIdentity();
  drawTraining();
 }
 el('findTraining').onsubmit=e=>{
@@ -212,8 +276,8 @@ el('findTraining').onsubmit=e=>{
  const form=e.currentTarget;
  run(form.querySelector('button'),async()=>{
   const value=el('trainingReference').value.trim();
-  const id=/^https?:\/\//i.test(value)?new URL(value).searchParams.get('training')||'':value;
-  await openTraining(id);
+  const token=/^https?:\/\//i.test(value)?new URLSearchParams(new URL(value).hash.slice(1)).get('invite')||'':value;
+  await openTraining(token);
  });
 };
 function visit(key){
@@ -239,23 +303,28 @@ function visit(key){
  if(!live||staffSession)await refresh();
  else state={role:'participant',trainings:[],records:[]};
  const allowed=['home'];
- if(state.role==='organizer')allowed.push('setup');
+ if(state.role==='organizer')allowed.push('setup','invitations');
  for(const key of allowed){
   const button=component('button',screens[key]);button.dataset.screen=key;button.onclick=()=>visit(key);el('nav').append(button);
  }
  if(state.role!=='participant'){const button=component('button','Refresh data');button.onclick=()=>run(button,refresh);el('nav').append(button);}
  el('openDashboard').onclick=()=>visit('dashboard');
  el('openTraining').onclick=()=>visit('participant');
- const id=params.get('training');
- if(id){
+ window.addEventListener('hashchange',()=>{
+  const next=new URLSearchParams(location.hash.slice(1)).get('invite');
+  if(next){
+   visit('participant');
+   el('trainingReference').value=location.href;
+   openTraining(next).catch(error=>notify(error.message,true));
+  }
+ });
+ const token=fragment.get('invite');
+ if(token){
   show('participant');
-  el('trainingReference').value=id;
-  await openTraining(id);
+  el('trainingReference').value=location.href;
+  await openTraining(token);
  }else if(arrivingFromSignIn&&state.role!=='participant')show('dashboard');
- else {
-  show('home');
-  if(!live)await openTraining('batch-01');
- }
+ else show('home');
  if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh().catch(()=>{});},30000);
 })().catch(error=>notify(error.message,true));
 </script></body></html>
