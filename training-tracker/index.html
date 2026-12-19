@@ -2,15 +2,28 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHD Training Tracker</title>
 <style>
 :root{font:16px system-ui,sans-serif;color:#142638;background:#edf3f6;--navy:#102c44;--teal:#08786c;--line:#d5e2e8}*{box-sizing:border-box}body{margin:0}header{background:var(--navy);color:white;padding:22px max(5vw,16px);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header strong{font-size:1.25rem}main{max-width:1200px;margin:auto;padding:28px 16px}h1,h2,h3{margin:0 0 12px}h1{font-size:clamp(1.6rem,4vw,2.3rem)}p{margin:0 0 16px;color:#476273}header p{color:#bfd4df;margin:4px 0 0}nav,.filters{display:flex;gap:8px;flex-wrap:wrap}button,input,select{font:inherit}button,select,input{min-height:42px;border:1px solid var(--line);border-radius:8px;padding:9px 12px}button{cursor:pointer;background:white;color:var(--navy);font-weight:650}button[aria-current=true],.primary{background:var(--teal);color:white;border-color:var(--teal)}button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #17a494;outline-offset:2px}.panel,.metric{background:white;border:1px solid var(--line);border-radius:14px;padding:18px}.narrow{max-width:720px}.grid,.metrics,.charts{display:grid;gap:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(auto-fit,minmax(142px,1fr));margin:18px 0}.metric{text-align:left}.metric strong{display:block;font-size:1.8rem;color:var(--teal)}.charts{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}.barrow{display:grid;grid-template-columns:minmax(86px,42%) minmax(0,1fr) auto;align-items:center;gap:8px;margin:9px 0;font-size:.85rem}.track{height:11px;background:#e8f0f3;border-radius:6px;overflow:hidden}.fill{display:block;height:100%;background:linear-gradient(90deg,#116984,#10a48b);border-radius:6px;transform-origin:left;animation:reveal .45s ease both}@keyframes reveal{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media(prefers-reduced-motion:reduce){.fill{animation:none}}label{display:grid;gap:6px;font-weight:650}label input,label select{width:100%}.check{display:flex;align-items:center;gap:8px}.check input{width:18px;min-height:18px}form{display:grid;gap:14px}.formhead{background:#e5f4f1;padding:16px;border-radius:10px;margin-bottom:16px}.formhead p{margin:0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{white-space:nowrap}.filters label{font-size:.85rem}.status{padding:10px 12px;border-radius:8px;background:#e5f4f1;overflow-wrap:anywhere}.error{background:#fff1ec;color:#8b2519}[hidden]{display:none!important}dialog{max-width:min(94vw,520px);border:1px solid var(--line);border-radius:14px;padding:22px}dialog::backdrop{background:#0a233680}@media(max-width:650px){.grid,.charts{grid-template-columns:1fr}.filters>*{flex:1 1 130px}}
+
+.launch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.launch{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;min-height:172px;padding:22px;text-align:left;border-radius:16px;background:#fff;border:1px solid var(--line);box-shadow:0 6px 20px #102c440c;transition:border-color .18s,box-shadow .18s}
+.launch:hover{border-color:var(--teal);box-shadow:0 10px 26px #102c4420}
+.launch strong,.launch small{display:block}.launch strong{font-size:1.35rem}.launch small{font-size:.94rem;font-weight:400;color:#476273;margin-top:7px}.launch-arrow{color:var(--teal);font-size:1.45rem}
+#findTraining{margin-bottom:16px}
+@media(max-width:650px){.launch-grid{grid-template-columns:1fr}.launch{min-height:136px}}
+@media(prefers-reduced-motion:reduce){.launch{transition:none}}
 </style></head>
 <body><header><div><strong>PHD Training Tracker</strong><p id="environment"></p></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 <main><p id="message" class="status" role="status" hidden></p>
+<section id="home"><h1>Staff Training Participants Database</h1><div class="launch-grid">
+<button type="button" class="launch" id="openDashboard"><span><strong>Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
+<button type="button" class="launch" id="openTraining"><span><strong>Training Form</strong><small>Register for a training as staff or volunteer.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
+</div></section>
+<section id="dashboardAccess" class="panel narrow" hidden><h1>Training dashboard</h1><p>Sign in with an authorized organizer or program Google account to see training records and charts.</p><button type="button" id="dashboardSignIn" class="primary">Staff sign-in</button></section>
 <section id="dashboard" hidden><h1>Training dashboard</h1><p id="updated"></p>
 <div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training<select id="batchFilter"></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Form number<input id="search" type="search" placeholder="Search receipt"></label></div>
 <div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
 <div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
-<section id="participant" class="panel narrow" hidden><h1>Participant registration</h1><div id="event" class="formhead"></div>
-<form id="entry"><label>Participant type <select id="kind" required><option value="">Select participant type</option><option>Staff</option><option>Volunteer</option></select></label>
+<section id="participant" class="panel narrow" hidden><h1>Training Form</h1><form id="findTraining"><label>Training ID or invitation link<input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></form><div id="event" class="formhead" hidden></div>
+<form id="entry" hidden><label>Participant type <select id="kind" required><option value="">Select participant type</option><option>Staff</option><option>Volunteer</option></select></label>
 <div id="identity" hidden><h3 id="identityTitle"></h3><label>Invitation code<input id="code" autocomplete="off"></label><button type="button" id="identify">Confirm identity</button></div>
 <div id="person" class="formhead" hidden></div>
 <label class="check"><input type="checkbox" id="confirm" required> I confirm my identity and training details.</label>
@@ -28,9 +41,11 @@ const params = new URLSearchParams(location.search);
 const live = params.get('demo') !== '1';
 let endpoint;
 let staffSession = '';
+let arrivingFromSignIn = false;
 if (live) {
  const session = new URLSearchParams(location.hash.slice(1)).get('session');
  if (session) {
+  arrivingFromSignIn = true;
   history.replaceState(null, '', location.pathname + location.search);
   sessionStorage.setItem('training-staff-session', session);
  }
@@ -93,7 +108,7 @@ async function run(control,action){
  control.disabled=true;notify('');
  try{await action();}catch(error){notify(error.message||String(error),true);}finally{control.disabled=false;}
 }
-const screens={dashboard:'Dashboard',participant:'Participant form',setup:'Organizer setup'};
+const screens={home:'Home',dashboardAccess:'Dashboard',dashboard:'Dashboard',participant:'Training Form',setup:'Organizer setup'};
 function show(id){for(const key of Object.keys(screens))el(key).hidden=key!==id;
  for(const button of el('nav').children)button.setAttribute('aria-current',String(button.dataset.screen===id));}
 function options(id,values){
@@ -179,7 +194,33 @@ el('create').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;run(f.query
  }
 });};
 for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
-function drawTraining(){el('event').replaceChildren(component('h2',eventData.topic),component('p',[eventData.id,eventData.start,eventData.end,eventData.mode,eventData.venue].join(' · ')));el('entry').hidden=false;}
+function drawTraining(){
+ el('event').hidden=false;
+ el('findTraining').hidden=true;
+ el('event').replaceChildren(component('h2',eventData.topic),component('p',[eventData.id,eventData.start,eventData.end,eventData.mode,eventData.venue].join(' · ')));el('entry').hidden=false;
+ if(!live)el('event').append(component('p','Try STAFF-DEMO or VOL-DEMO with the matching participant type.'));
+}
+async function openTraining(id){
+ if(!/^[a-z0-9][a-z0-9_-]{0,99}$/i.test(id))throw Error('Enter a valid Training ID or invitation link.');
+ const training=await api('training',id);
+ if(!training)throw Error('Training link was not found.');
+ eventData=training;
+ drawTraining();
+}
+el('findTraining').onsubmit=e=>{
+ e.preventDefault();
+ const form=e.currentTarget;
+ run(form.querySelector('button'),async()=>{
+  const value=el('trainingReference').value.trim();
+  const id=/^https?:\/\//i.test(value)?new URL(value).searchParams.get('training')||'':value;
+  await openTraining(id);
+ });
+};
+function visit(key){
+ notify('');
+ show(key==='dashboard'&&state.role==='participant'?'dashboardAccess':key);
+ if(key==='dashboard'&&state.role!=='participant')refresh().catch(e=>notify(e.message,true));
+}
 (async()=>{
  el('environment').textContent=live?'Training registration and monitoring':'Interactive design preview · sample data';
  if(live){
@@ -194,18 +235,27 @@ function drawTraining(){el('event').replaceChildren(component('h2',eventData.top
   };
   el('nav').append(staffButton);
  }
- show('participant');
- el('entry').hidden=true;
- el('event').textContent='Open your training invitation link to register.';
+ el('dashboardSignIn').onclick=()=>location.assign(endpoint+'?access=staff');
  if(!live||staffSession)await refresh();
  else state={role:'participant',trainings:[],records:[]};
- const id=params.get('training')||(!live?'batch-01':'');
- if(id){eventData=await api('training',id);drawTraining();}else{el('event').textContent='Open your training invitation link to register.';el('entry').hidden=true;}
- if(!live)el('event').append(component('p','Try STAFF-DEMO or VOL-DEMO with the matching participant type.'));
- const allowed=state.role==='organizer'?Object.keys(screens):state.role==='program'?['dashboard','participant']:['participant'];
- for(const key of allowed){const button=component('button',screens[key]);button.dataset.screen=key;button.onclick=()=>{show(key);if(key==='dashboard')refresh().catch(e=>notify(e.message,true));};el('nav').append(button);}
+ const allowed=['home'];
+ if(state.role==='organizer')allowed.push('setup');
+ for(const key of allowed){
+  const button=component('button',screens[key]);button.dataset.screen=key;button.onclick=()=>visit(key);el('nav').append(button);
+ }
  if(state.role!=='participant'){const button=component('button','Refresh data');button.onclick=()=>run(button,refresh);el('nav').append(button);}
- show(params.has('training')||state.role==='participant'?'participant':'dashboard');
+ el('openDashboard').onclick=()=>visit('dashboard');
+ el('openTraining').onclick=()=>visit('participant');
+ const id=params.get('training');
+ if(id){
+  show('participant');
+  el('trainingReference').value=id;
+  await openTraining(id);
+ }else if(arrivingFromSignIn&&state.role!=='participant')show('dashboard');
+ else {
+  show('home');
+  if(!live)await openTraining('batch-01');
+ }
  if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh().catch(()=>{});},30000);
 })().catch(error=>notify(error.message,true));
 </script></body></html>
