@@ -213,7 +213,49 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .register-section-empty{grid-column:1;max-width:var(--tree-node-width);margin:10px 0 0}
 .register-section>.cards>.card .code{font-size:.72rem;margin:0}
 .register-section>.cards>.card .muted{font-size:.84rem;margin:0}
-@media(max-width:400px){.register-collection{--tree-node-width:10.5rem}}
+/* The open desktop tree is compact enough to keep register buttons in view. */
+.register-collection{isolation:isolate}
+.register-tree-edges{z-index:-1}
+@media(min-width:900px){
+  #registers>.section-head{margin-bottom:8px}
+  .register-tree{overflow:visible}
+  .register-collection{
+    --tree-gap:clamp(17px,2.3vw,36px);--tree-node-width:clamp(108px,13vw,160px);
+    --department-width:clamp(100px,11vw,135px);--subsection-width:clamp(104px,11vw,138px);
+    --form-width:clamp(97px,10vw,122px);--tree-row-gap:clamp(3px,0.65dvh,6px)
+  }
+  .register-sections{grid-template-columns:repeat(4,var(--department-width))}
+  .register-sections>.register-section{--tree-node-width:var(--department-width)}
+  .register-sections>.register-section:first-child{grid-column:1/-1}
+  .register-section[open]{grid-template-rows:1fr auto auto}
+  .register-section>.actions.register-section-empty{grid-row:2}
+  .register-section>p.register-section-empty[role]{grid-row:3}
+  .register-subsections>.register-section{--tree-node-width:var(--subsection-width)}
+  .register-sections,.register-subsections,.register-section>.cards{gap:var(--tree-row-gap)}
+  .register-section>.cards{grid-template-columns:repeat(4,var(--form-width))}
+  .register-section:not(.register-collection)>summary,.register-section>.cards>.card{
+    aspect-ratio:auto;min-height:32px;padding:4px 7px;gap:0;line-height:1.15;font-size:.79rem
+  }
+  .register-section>summary{cursor:default}
+  .register-section>summary::after,.register-section-description,.register-section>.cards>.card :is(.code,.muted),
+  .register-section>p.register-section-empty:not([role]){display:none}
+  .register-collection>summary>strong{padding-inline-end:12px}
+  .register-section>.cards>.card{width:var(--form-width);min-height:38px}
+  .register-section>.cards>.card strong{font-size:inherit}
+  .register-section-empty{margin-top:4px}
+  .register-section-empty>.button{padding:4px 7px;font-size:.72rem;line-height:1.15;min-height:32px}
+}
+@media(max-width:899px){
+  .register-tree{overflow:visible}
+  .register-collection,.register-section{width:100%;max-width:100%}
+  .register-section[open]{display:block}
+  .register-section>summary,.register-section>.cards>.card{width:100%;aspect-ratio:auto;min-height:44px;padding:10px 12px}
+  .register-collection>summary{width:min(100%,10.5rem);aspect-ratio:1;padding:0}
+  .register-section>.register-sections,.register-section>.register-subsections,.register-section>.cards{
+    margin:8px 0 0 16px;grid-template-columns:minmax(0,1fr);gap:8px
+  }
+  .register-section-empty{max-width:none;margin-inline-start:16px}
+}
 @media(prefers-reduced-motion:no-preference){
   .register-section>summary,.register-section>.cards>.card{transition:background-color 180ms,border-color 180ms,box-shadow 180ms}
   .register-section>summary::after{transition:transform 220ms}
@@ -1523,6 +1565,25 @@ const registerSections = [
   { title: 'Lab', description: 'Laboratory test requests, specimen collection and results.' }
 ];
 
+const desktopRegisterTree = matchMedia('(min-width: 900px)');
+
+function syncRegisterTreeLayout() {
+  const collection = byId('register-collection');
+  const desktop = desktopRegisterTree.matches;
+  for (const section of [collection, ...collection.querySelectorAll('details')]) {
+    section.open = desktop;
+    const summary = section.querySelector(':scope > summary');
+    if (desktop) {
+      summary.tabIndex = -1;
+      summary.setAttribute('role', 'heading');
+      summary.setAttribute('aria-level', section === collection ? '3' : section.parentElement.id === 'cards' ? '4' : '5');
+      summary.setAttribute('title', summary.textContent.trim());
+    } else {
+      for (const name of ['tabindex', 'role', 'aria-level', 'title']) summary.removeAttribute(name);
+    }
+  }
+}
+
 function connectRegisterTree(collection) {
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const edges = document.createElementNS(svgNamespace, 'svg');
@@ -1534,14 +1595,15 @@ function connectRegisterTree(collection) {
   let frame;
   function draw() {
     const origin = collection.getBoundingClientRect();
+    const desktop = desktopRegisterTree.matches;
     const visible = new Set();
     for (const section of [collection, ...collection.querySelectorAll('details[open]')]) {
       const summary = section.querySelector(':scope > summary');
       const children = section.querySelector(':scope > :is(.register-sections, .register-subsections, .cards)');
       if (!section.open || section.parentElement.closest('details:not([open])') || !children?.getClientRects().length) continue;
       const from = summary.getBoundingClientRect();
-      const x1 = from.right - origin.left;
-      const y1 = from.top + from.height / 2 - origin.top;
+      const x1 = (desktop ? from.right : from.left + 8) - origin.left;
+      const y1 = (desktop ? from.top + from.height / 2 : from.bottom) - origin.top;
       for (const [order, child] of Array.from(children.children).entries()) {
         const target = child.matches('details') ? child.querySelector(':scope > summary') : child;
         const to = target.getBoundingClientRect();
@@ -1556,7 +1618,8 @@ function connectRegisterTree(collection) {
           edges.append(path);
           paths.set(child, path);
         }
-        path.setAttribute('d', `M ${x1} ${y1} C ${middle} ${y1} ${middle} ${y2} ${x2} ${y2}`);
+        const curve = desktop ? `${middle} ${y1} ${middle} ${y2}` : `${x1} ${y2 - 10} ${x1} ${y2}`;
+        path.setAttribute('d', `M ${x1} ${y1} C ${curve} ${x2} ${y2}`);
         visible.add(child);
       }
     }
@@ -1573,6 +1636,13 @@ function connectRegisterTree(collection) {
   }
   new ResizeObserver(scheduleDraw).observe(collection);
   collection.addEventListener('toggle', scheduleDraw, true);
+  collection.addEventListener('click', event => {
+    if (desktopRegisterTree.matches && event.target.closest('summary')) event.preventDefault();
+  });
+  desktopRegisterTree.addEventListener('change', () => {
+    syncRegisterTreeLayout();
+    scheduleDraw();
+  });
 }
 
 connectRegisterTree(byId('register-collection'));
@@ -1672,6 +1742,7 @@ function renderRegisterSections(session) {
     return details;
   }
   byId('cards').replaceChildren(...registerSections.map(renderSection));
+  syncRegisterTreeLayout();
 }
 
 function optionList(select, options, blank = true) {
@@ -2671,7 +2742,8 @@ staffLoginForm.addEventListener('submit', event => {
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     renderRegisterSections(session);
     byId('registers').scrollIntoView();
-    byId('register-collection').querySelector('summary').focus({ preventScroll: true });
+    const registerFocus = desktopRegisterTree.matches ? 'button.card' : 'summary';
+    byId('register-collection').querySelector(registerFocus)?.focus({ preventScroll: true });
   }).catch(() => {
     byId('login').disabled = false;
     byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';

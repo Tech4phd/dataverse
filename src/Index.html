@@ -150,7 +150,49 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .register-section-empty{grid-column:1;max-width:var(--tree-node-width);margin:10px 0 0}
 .register-section>.cards>.card .code{font-size:.72rem;margin:0}
 .register-section>.cards>.card .muted{font-size:.84rem;margin:0}
-@media(max-width:400px){.register-collection{--tree-node-width:10.5rem}}
+/* The open desktop tree is compact enough to keep register buttons in view. */
+.register-collection{isolation:isolate}
+.register-tree-edges{z-index:-1}
+@media(min-width:900px){
+  #registers>.section-head{margin-bottom:8px}
+  .register-tree{overflow:visible}
+  .register-collection{
+    --tree-gap:clamp(17px,2.3vw,36px);--tree-node-width:clamp(108px,13vw,160px);
+    --department-width:clamp(100px,11vw,135px);--subsection-width:clamp(104px,11vw,138px);
+    --form-width:clamp(97px,10vw,122px);--tree-row-gap:clamp(3px,0.65dvh,6px)
+  }
+  .register-sections{grid-template-columns:repeat(4,var(--department-width))}
+  .register-sections>.register-section{--tree-node-width:var(--department-width)}
+  .register-sections>.register-section:first-child{grid-column:1/-1}
+  .register-section[open]{grid-template-rows:1fr auto auto}
+  .register-section>.actions.register-section-empty{grid-row:2}
+  .register-section>p.register-section-empty[role]{grid-row:3}
+  .register-subsections>.register-section{--tree-node-width:var(--subsection-width)}
+  .register-sections,.register-subsections,.register-section>.cards{gap:var(--tree-row-gap)}
+  .register-section>.cards{grid-template-columns:repeat(4,var(--form-width))}
+  .register-section:not(.register-collection)>summary,.register-section>.cards>.card{
+    aspect-ratio:auto;min-height:32px;padding:4px 7px;gap:0;line-height:1.15;font-size:.79rem
+  }
+  .register-section>summary{cursor:default}
+  .register-section>summary::after,.register-section-description,.register-section>.cards>.card :is(.code,.muted),
+  .register-section>p.register-section-empty:not([role]){display:none}
+  .register-collection>summary>strong{padding-inline-end:12px}
+  .register-section>.cards>.card{width:var(--form-width);min-height:38px}
+  .register-section>.cards>.card strong{font-size:inherit}
+  .register-section-empty{margin-top:4px}
+  .register-section-empty>.button{padding:4px 7px;font-size:.72rem;line-height:1.15;min-height:32px}
+}
+@media(max-width:899px){
+  .register-tree{overflow:visible}
+  .register-collection,.register-section{width:100%;max-width:100%}
+  .register-section[open]{display:block}
+  .register-section>summary,.register-section>.cards>.card{width:100%;aspect-ratio:auto;min-height:44px;padding:10px 12px}
+  .register-collection>summary{width:min(100%,10.5rem);aspect-ratio:1;padding:0}
+  .register-section>.register-sections,.register-section>.register-subsections,.register-section>.cards{
+    margin:8px 0 0 16px;grid-template-columns:minmax(0,1fr);gap:8px
+  }
+  .register-section-empty{max-width:none;margin-inline-start:16px}
+}
 @media(prefers-reduced-motion:no-preference){
   .register-section>summary,.register-section>.cards>.card{transition:background-color 180ms,border-color 180ms,box-shadow 180ms}
   .register-section>summary::after{transition:transform 220ms}

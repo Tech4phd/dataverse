@@ -221,6 +221,25 @@ const registerSections = [
   { title: 'Lab', description: 'Laboratory test requests, specimen collection and results.' }
 ];
 
+const desktopRegisterTree = matchMedia('(min-width: 900px)');
+
+function syncRegisterTreeLayout() {
+  const collection = byId('register-collection');
+  const desktop = desktopRegisterTree.matches;
+  for (const section of [collection, ...collection.querySelectorAll('details')]) {
+    section.open = desktop;
+    const summary = section.querySelector(':scope > summary');
+    if (desktop) {
+      summary.tabIndex = -1;
+      summary.setAttribute('role', 'heading');
+      summary.setAttribute('aria-level', section === collection ? '3' : section.parentElement.id === 'cards' ? '4' : '5');
+      summary.setAttribute('title', summary.textContent.trim());
+    } else {
+      for (const name of ['tabindex', 'role', 'aria-level', 'title']) summary.removeAttribute(name);
+    }
+  }
+}
+
 function connectRegisterTree(collection) {
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const edges = document.createElementNS(svgNamespace, 'svg');
@@ -232,14 +251,15 @@ function connectRegisterTree(collection) {
   let frame;
   function draw() {
     const origin = collection.getBoundingClientRect();
+    const desktop = desktopRegisterTree.matches;
     const visible = new Set();
     for (const section of [collection, ...collection.querySelectorAll('details[open]')]) {
       const summary = section.querySelector(':scope > summary');
       const children = section.querySelector(':scope > :is(.register-sections, .register-subsections, .cards)');
       if (!section.open || section.parentElement.closest('details:not([open])') || !children?.getClientRects().length) continue;
       const from = summary.getBoundingClientRect();
-      const x1 = from.right - origin.left;
-      const y1 = from.top + from.height / 2 - origin.top;
+      const x1 = (desktop ? from.right : from.left + 8) - origin.left;
+      const y1 = (desktop ? from.top + from.height / 2 : from.bottom) - origin.top;
       for (const [order, child] of Array.from(children.children).entries()) {
         const target = child.matches('details') ? child.querySelector(':scope > summary') : child;
         const to = target.getBoundingClientRect();
@@ -254,7 +274,8 @@ function connectRegisterTree(collection) {
           edges.append(path);
           paths.set(child, path);
         }
-        path.setAttribute('d', `M ${x1} ${y1} C ${middle} ${y1} ${middle} ${y2} ${x2} ${y2}`);
+        const curve = desktop ? `${middle} ${y1} ${middle} ${y2}` : `${x1} ${y2 - 10} ${x1} ${y2}`;
+        path.setAttribute('d', `M ${x1} ${y1} C ${curve} ${x2} ${y2}`);
         visible.add(child);
       }
     }
@@ -271,6 +292,13 @@ function connectRegisterTree(collection) {
   }
   new ResizeObserver(scheduleDraw).observe(collection);
   collection.addEventListener('toggle', scheduleDraw, true);
+  collection.addEventListener('click', event => {
+    if (desktopRegisterTree.matches && event.target.closest('summary')) event.preventDefault();
+  });
+  desktopRegisterTree.addEventListener('change', () => {
+    syncRegisterTreeLayout();
+    scheduleDraw();
+  });
 }
 
 connectRegisterTree(byId('register-collection'));
@@ -370,6 +398,7 @@ function renderRegisterSections(session) {
     return details;
   }
   byId('cards').replaceChildren(...registerSections.map(renderSection));
+  syncRegisterTreeLayout();
 }
 
 function optionList(select, options, blank = true) {
@@ -1369,7 +1398,8 @@ staffLoginForm.addEventListener('submit', event => {
     byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
     renderRegisterSections(session);
     byId('registers').scrollIntoView();
-    byId('register-collection').querySelector('summary').focus({ preventScroll: true });
+    const registerFocus = desktopRegisterTree.matches ? 'button.card' : 'summary';
+    byId('register-collection').querySelector(registerFocus)?.focus({ preventScroll: true });
   }).catch(() => {
     byId('login').disabled = false;
     byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';
