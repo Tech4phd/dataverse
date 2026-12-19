@@ -262,7 +262,12 @@ function renderRegisterSections(session) {
             accessStatus.hidden = true;
           } catch (error) {
             if (session === operator && !handleExpired(error)) accessStatus.textContent =
-              error.message === 'IYCF-E access is not configured.' ? error.message : 'IYCF-E could not connect. Try again.';
+              [
+                'IYCF-E access is not configured.',
+                'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
+                'The IYCF-E access ticket expired. Open the register again.',
+                'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.'
+              ].includes(error.message) ? error.message : 'IYCF-E could not connect. Try again.';
             return;
           } finally {
             card.disabled = false;

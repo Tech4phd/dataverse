@@ -15,7 +15,15 @@ function doPost(event) {
       case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'login': data = login(args[0], args[1]); break;
       case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
-      case 'exchangeIycfTicket': data = exchangeIycfTicket(args[0]); break;
+      case 'exchangeIycfTicket':
+        try {
+          data = exchangeIycfTicket(args[0]);
+        } catch (error) {
+          if (iycfTicketErrors.includes(error.message)) throw error;
+          console.error('IYCF-E ticket exchange failed unexpectedly.');
+          throw new Error('IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.');
+        }
+        break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -33,7 +41,11 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = ['Sign in again.', 'IYCF-E access is not configured.', 'The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.'];
+    const readable = ['Sign in again.', 'IYCF-E access is not configured.',
+      'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
+      'The IYCF-E access ticket expired. Open the register again.',
+      'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
+      'The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.'];
     result = { ok: false, error: readable.includes(error.message) ? error.message : 'Dataverse could not complete the request.' };
   }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
@@ -72,6 +84,15 @@ function iycfAccessTicket(token) {
   return payload + '.' + signature;
 }
 
+const iycfTicketErrors = [
+  'IYCF-E access is not configured.',
+  'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
+  'The IYCF-E access ticket expired. Open the register again.',
+  'Invalid IYCF access.',
+  'Invalid IYCF permissions.',
+  'Sign in again.'
+];
+
 function exchangeIycfTicket(ticket) {
   const settings = PropertiesService.getScriptProperties();
   const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
@@ -83,14 +104,15 @@ function exchangeIycfTicket(ticket) {
   const expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
   let difference = 0;
   for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
-  if (difference) throw new Error('Invalid IYCF access.');
+  if (difference) throw new Error('IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.');
   const padding = '='.repeat((4 - payload.length % 4) % 4);
   const claim = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(payload + padding)).getDataAsString());
   const now = Date.now();
   if (claim.audience !== 'phd-dataverse-iycf' || !/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(claim.user) ||
       !isReceipt_(claim.nonce) || !Number.isFinite(claim.expires) ||
-      claim.expires <= now || claim.expires > now + 45000 || !Number.isFinite(claim.parentExpires) ||
+      claim.expires > now + 45000 || !Number.isFinite(claim.parentExpires) ||
       claim.parentExpires < claim.expires) throw new Error('Invalid IYCF access.');
+  if (claim.expires <= now) throw new Error('The IYCF-E access ticket expired. Open the register again.');
   const permissions = Object.fromEntries(schema.registers.filter(register => register.department === 'iycf')
     .map(register => [register.tab, claim.permissions?.[register.tab]])
     .filter(([, rule]) => rule && typeof rule.write === 'boolean' && ['none','own','all'].includes(rule.read)));
