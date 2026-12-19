@@ -221,6 +221,60 @@ const registerSections = [
   { title: 'Lab', description: 'Laboratory test requests, specimen collection and results.' }
 ];
 
+function connectRegisterTree(collection) {
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const edges = document.createElementNS(svgNamespace, 'svg');
+  edges.classList.add('register-tree-edges');
+  edges.setAttribute('aria-hidden', 'true');
+  collection.append(edges);
+
+  const paths = new Map();
+  let frame;
+  function draw() {
+    const origin = collection.getBoundingClientRect();
+    const visible = new Set();
+    for (const section of [collection, ...collection.querySelectorAll('details[open]')]) {
+      const summary = section.querySelector(':scope > summary');
+      const children = section.querySelector(':scope > :is(.register-sections, .register-subsections, .cards)');
+      if (!section.open || section.parentElement.closest('details:not([open])') || !children?.getClientRects().length) continue;
+      const from = summary.getBoundingClientRect();
+      const x1 = from.right - origin.left;
+      const y1 = from.top + from.height / 2 - origin.top;
+      for (const [order, child] of Array.from(children.children).entries()) {
+        const target = child.matches('details') ? child.querySelector(':scope > summary') : child;
+        const to = target.getBoundingClientRect();
+        const x2 = to.left - origin.left;
+        const y2 = to.top + to.height / 2 - origin.top;
+        const middle = (x1 + x2) / 2;
+        let path = paths.get(child);
+        if (!path) {
+          path = document.createElementNS(svgNamespace, 'path');
+          path.setAttribute('pathLength', '1');
+          path.style.setProperty('--branch-order', order);
+          edges.append(path);
+          paths.set(child, path);
+        }
+        path.setAttribute('d', `M ${x1} ${y1} C ${middle} ${y1} ${middle} ${y2} ${x2} ${y2}`);
+        visible.add(child);
+      }
+    }
+    for (const [child, path] of paths) {
+      if (visible.has(child)) continue;
+      path.remove();
+      paths.delete(child);
+    }
+  }
+
+  function scheduleDraw() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+  }
+  new ResizeObserver(scheduleDraw).observe(collection);
+  collection.addEventListener('toggle', scheduleDraw, true);
+}
+
+connectRegisterTree(byId('register-collection'));
+
 function renderRegisterSections(session) {
   const registers = new Map(schema.registers.map(register => [register.tab, register]));
   function renderSection(section, order) {
