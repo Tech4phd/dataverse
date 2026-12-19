@@ -236,31 +236,46 @@ function connectRegisterTree(collection) {
     const origin = collection.getBoundingClientRect();
     const desktop = desktopRegisterTree.matches;
     const visible = new Set();
+    function setPath(key, commands, order) {
+      let path = paths.get(key);
+      if (!path) {
+        path = document.createElementNS(svgNamespace, 'path');
+        path.setAttribute('pathLength', '1');
+        path.style.setProperty('--branch-order', order);
+        edges.append(path);
+        paths.set(key, path);
+      }
+      path.setAttribute('d', commands);
+      visible.add(key);
+    }
+
     for (const section of [collection, ...collection.querySelectorAll('details[open]')]) {
       const summary = section.querySelector(':scope > summary');
       const children = section.querySelector(':scope > :is(.register-sections, .register-subsections, .cards)');
       if (!section.open || section.parentElement.closest('details:not([open])') || !children?.getClientRects().length) continue;
-      const from = summary.getBoundingClientRect();
-      const x1 = (desktop ? from.right : from.left + 8) - origin.left;
-      const y1 = (desktop ? from.top + from.height / 2 : from.bottom) - origin.top;
-      for (const [order, child] of Array.from(children.children).entries()) {
+      const source = summary.getBoundingClientRect();
+      const x1 = (desktop ? source.right : source.left + 8) - origin.left;
+      const y1 = (desktop ? source.top + source.height / 2 : source.bottom) - origin.top;
+      const targets = Array.from(children.children, child => {
         const target = child.matches('details') ? child.querySelector(':scope > summary') : child;
-        const to = target.getBoundingClientRect();
-        const x2 = to.left - origin.left;
-        const y2 = to.top + to.height / 2 - origin.top;
-        const middle = (x1 + x2) / 2;
-        let path = paths.get(child);
-        if (!path) {
-          path = document.createElementNS(svgNamespace, 'path');
-          path.setAttribute('pathLength', '1');
-          path.style.setProperty('--branch-order', order);
-          edges.append(path);
-          paths.set(child, path);
-        }
-        const curve = desktop ? `${middle} ${y1} ${middle} ${y2}` : `${x1} ${y2 - 10} ${x1} ${y2}`;
-        path.setAttribute('d', `M ${x1} ${y1} C ${curve} ${x2} ${y2}`);
-        visible.add(child);
+        const rect = target.getBoundingClientRect();
+        return { child, x: rect.left - origin.left, y: rect.top + rect.height / 2 - origin.top };
+      });
+      if (!targets.length) continue;
+
+      // Each level has an empty connector lane. Draw its shared line once.
+      const lane = desktop ? (x1 + Math.min(...targets.map(target => target.x))) / 2 : x1;
+      for (const target of targets) {
+        const radius = Math.min(9, target.x - lane, Math.abs(target.y - y1));
+        target.start = target.y - Math.sign(target.y - y1) * radius;
+        target.radius = radius;
       }
+      const top = Math.min(y1, ...targets.map(target => target.start));
+      const bottom = Math.max(y1, ...targets.map(target => target.start));
+      setPath(summary, `M ${x1} ${y1} H ${lane} V ${top} M ${lane} ${y1} V ${bottom}`, 0);
+      targets.forEach(({ child, x, y, start, radius }, order) => {
+        setPath(child, `M ${lane} ${start} Q ${lane} ${y} ${lane + radius} ${y} H ${x}`, order + 1);
+      });
     }
     for (const [child, path] of paths) {
       if (visible.has(child)) continue;
@@ -369,9 +384,8 @@ function renderRegisterSections(session) {
       if (actions.childElementCount) details.append(actions);
     }
     if (section.department === 'iycf') details.append(accessStatus);
-    details.append(cards.childElementCount ? cards : node('p',
-      tabs.length ? 'No forms available to your account.' : 'No forms are configured for this section.',
-      'register-section-empty muted'));
+    if (cards.childElementCount) details.append(cards);
+    else summary.append(node('span', tabs.length ? 'No forms available to your account' : 'No forms yet', 'register-empty-label'));
     return details;
   }
   byId('cards').replaceChildren(...registerSections.map(renderSection));
