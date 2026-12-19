@@ -25,7 +25,12 @@ async function loadBackendUrl() {
     const response = await fetch('deployment.json', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (!response.ok) return;
     const config = await response.json();
-    const { appsScriptUrl, iycfAppsScriptUrl } = config;
+    const { appsScriptUrl, iycfAppsScriptUrl, trainingAppsScriptUrl } = config;
+    if (typeof trainingAppsScriptUrl === 'string' &&
+        /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(trainingAppsScriptUrl)) {
+      byId('training-database-link').href = trainingAppsScriptUrl;
+      byId('training-preview-label').hidden = true;
+    }
     if (typeof iycfAppsScriptUrl === 'string' &&
         /^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?(?:macros\/)?s\/[\w-]+\/exec$/.test(iycfAppsScriptUrl)) {
       iycfUrl = iycfAppsScriptUrl;

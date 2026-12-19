@@ -105,6 +105,16 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .clinical-location{padding:14px;border:1px solid var(--line);border-radius:12px;background:#0a25374d}
 .clinical-location-heading{margin:0 0 12px;color:var(--mint);font-size:1rem}
 /* WRITING STYLES */
+/* Staff database launcher */
+.database-launchers{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
+.database-launchers>.register-tree:has(.register-collection[open]){width:100%;order:1}
+.staff-database{margin:8px;max-width:100%}
+.database-launchers>.staff-database[open]{display:block}
+.staff-database>summary{justify-content:space-between;min-height:80px;cursor:pointer}
+.staff-database-links{display:grid;gap:8px;margin-top:10px;width:min(18rem,100%)}
+.staff-database-links a{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;background:#102c3b;color:var(--ink);font-weight:700}
+.staff-database-links a:hover{border-color:#75b8fc}
+@media(max-width:560px){.database-launchers{gap:8px}.staff-database>summary{width:min(100%,10.5rem);min-height:64px}}
 /* Clinical register tree */
 .register-tree{overflow-x:auto;padding:8px}
 .register-collection{--tree-gap:clamp(44px,7vw,104px);--tree-edge:#75b8fc;--tree-node-width:11rem;width:max-content;max-width:none}
@@ -242,7 +252,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </section>
 <button type="button" class="button motion-control" id="background-motion" hidden>Pause background</button>
 </section>
-<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="register-tree"><details class="register-section register-collection" id="register-collection"><summary><img class="register-collection-logo" src="/* CLINICAL REGISTERS LOGO */" width="475" height="421" alt=""><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></div></section>
+<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="database-launchers"><div class="register-tree"><details class="register-section register-collection" id="register-collection"><summary><img class="register-collection-logo" src="/* CLINICAL REGISTERS LOGO */" width="475" height="421" alt=""><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></div><details class="register-section staff-database"><summary><strong>Staff Database</strong></summary><div class="staff-database-links"><a href="https://tech4phd.github.io/dataverse/mch-staff/">Staff Contact Database</a><a id="training-database-link" href="https://tech4phd.github.io/dataverse/training-tracker/">Staff Training Participants Database <small id="training-preview-label">(preview)</small></a></div></details></div></section>
 </div>
 <section id="workspace" hidden aria-labelledby="form-title">
 <div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
