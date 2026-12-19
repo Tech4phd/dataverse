@@ -223,8 +223,9 @@ const registerSections = [
 
 function renderRegisterSections(session) {
   const registers = new Map(schema.registers.map(register => [register.tab, register]));
-  function renderSection(section) {
+  function renderSection(section, order) {
     const details = node('details', '', 'register-section');
+    details.style.setProperty('--branch-order', order);
     const summary = node('summary');
     summary.append(node('strong', section.title));
     if (section.description) summary.append(node('span', section.description, 'register-section-description'));
@@ -291,6 +292,7 @@ function renderRegisterSections(session) {
           if (!permission.write) openRecords();
         }
       });
+      card.style.setProperty('--branch-order', cards.childElementCount);
       cards.append(card);
     }
     if (section.department === 'iycf' && cards.childElementCount) {
