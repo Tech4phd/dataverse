@@ -47,7 +47,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 </div></section>
 <section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
 <section id="dashboard" hidden><h1>Training dashboard</h1><p id="updated"></p>
-<div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Training title<select id="titleFilter"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Designation<select id="designationFilter"></select></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Months<select id="monthsFilter" multiple size="3" aria-describedby="monthHelp"></select><small id="monthHelp">Select one or more months.</small></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Participant or form number<input id="search" type="search"></label><button id="clearFilters" type="button">Clear filters</button></div>
+<div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Training title<select id="titleFilter"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Designation<select id="designationFilter"></select></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Months<select id="monthsFilter" multiple size="3" aria-describedby="monthHelp"></select><small id="monthHelp">Select one or more months.</small></label><label>Gender<select id="genderFilter"><option value="">All</option><option>Male</option><option>Female</option><option>GDP</option><option value="unrecorded">Not recorded</option></select></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Participant or form number<input id="search" type="search"></label><button id="clearFilters" type="button">Clear filters</button></div>
 <div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
 <div class="panel history"><h2>Training history by participant</h2><div class="tablewrap"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
 <div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
@@ -63,6 +63,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <div class="suggest-field"><label><span><b class="field-number">4.</b> Designation</span><input id="roleSearch" type="search" autocomplete="off" placeholder="Search designation" maxlength="160" aria-controls="roleResults"></label><div id="roleResults" class="suggestions" hidden></div><button type="button" id="otherRole" class="other">Other — enter designation</button><label id="roleCustomField" hidden>Designation<input id="roleCustom" maxlength="160"></label></div>
 <label><span><b class="field-number">5.</b> Email</span><input id="participantEmail" type="email" maxlength="254" autocomplete="email"></label>
 <label><span><b class="field-number">6.</b> Phone Number</span><input id="participantPhone" type="tel" maxlength="30" autocomplete="tel"></label>
+<label><span><b class="field-number">7.</b> Gender (optional)</span><select id="participantGender"><option value="">Select gender</option><option>Male</option><option>Female</option><option>GDP</option></select></label>
 <p class="opd-wide contact-note">Enter at least one contact method.</p>
 </div></fieldset>
 <fieldset><legend>Training topics and materials</legend><div class="opd-fields">
@@ -246,9 +247,10 @@ function dashboard(){
   (!value('posting')||value('posting')===r.posting)&&(!value('verification')||value('verification')===r.verification)&&
   (!value('designationFilter')||value('designationFilter')===r.role)&&(!value('campFilter')||value('campFilter')===canonCamp(r.camp||r.posting))&&
   (!value('attendanceFilter')||value('attendanceFilter')===r.attendance)&&
+  (!value('genderFilter')||value('genderFilter')===(r.gender||'unrecorded'))&&
   (!topic||String(r.majorTopics||'').toLowerCase().includes(topic))&&
   (!query||[r.form,r.name].some(text=>String(text||'').toLowerCase().includes(query))));
- const participantFiltered=['typeFilter','posting','verification','designationFilter','campFilter','attendanceFilter'].some(value)||topic||query;
+ const participantFiltered=['typeFilter','posting','verification','designationFilter','campFilter','attendanceFilter','genderFilter'].some(value)||topic||query;
  const matchingIds=new Set(rows.map(r=>r.trainingId));
  const matchingEvents=participantFiltered?events.filter(e=>matchingIds.has(e.id)):events;
  const present=rows.filter(attended),pending=r=>r.verification!=='Verified',missing=r=>r.attendance==='Not recorded';
@@ -388,14 +390,14 @@ el('entry').onsubmit=e=>{e.preventDefault();run(el('submit'),async()=>{
  const email=value('participantEmail'),phone=value('participantPhone');
  if(!name||!role)throw Error('Enter your name and designation.');
  if(!email&&!phone)throw Error('Enter an email address or phone number.');
- const details={directoryId:directorySelection?.id,name,role,email,phone,camp:value('camp'),majorTopics:value('majorTopics'),hostOrganization:value('hostOrganization'),materials:await readMaterials()};
+ const details={directoryId:directorySelection?.id,name,role,email,phone,gender:value('participantGender'),camp:value('camp'),majorTopics:value('majorTopics'),hostOrganization:value('hostOrganization'),materials:await readMaterials()};
  const r=await api('submit',invitationToken,value('kind'),details,el('confirm').checked);
  notify((r.duplicate?'Already submitted. Form number ':'Submitted. Form number ')+r.form);
  if(!live)await refresh();
 });};
 function openRecord(record){
  currentRecord=record;el('reviewMessage').hidden=true;el('dialogTitle').textContent=record.form;
- el('dialogInfo').textContent=[record.name,record.topic,record.camp||record.posting,record.role,record.email,record.phone,record.majorTopics,record.hostOrganization,record.verification,record.attendance,record.reviewer,record.reviewed].filter(Boolean).join(' · ');
+ el('dialogInfo').textContent=[record.name,record.topic,record.camp||record.posting,record.role,record.gender,record.email,record.phone,record.majorTopics,record.hostOrganization,record.verification,record.attendance,record.reviewer,record.reviewed].filter(Boolean).join(' · ');
  const attachments=el('dialogMaterials');attachments.replaceChildren();
  try{
   for(const file of JSON.parse(record.materials||'[]')){

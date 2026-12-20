@@ -3,7 +3,7 @@ const HEADERS = {
   Trainings: ['id','topic','type','project','start','end','mode','venue','target'],
   Directory: ['id','type','name','role','posting'],
   'Training Invitations': ['trainingId','tokenDigest','expiresAt','createdBy'],
-  'Training Register': ['form','trainingId','participantId','topic','project','start','end','type','name','role','posting','submitted','verification','attendance','reviewer','reviewed','camp','email','phone','majorTopics','hostOrganization','materials'],
+  'Training Register': ['form','trainingId','participantId','topic','project','start','end','type','name','role','posting','submitted','verification','attendance','reviewer','reviewed','camp','email','phone','majorTopics','hostOrganization','materials','gender'],
   Attachments: ['form','trainingId','name','fileId','bytes','folderId','Open File'],
   'Review History': ['form','time','reviewer','verificationBefore','verificationAfter','attendanceBefore','attendanceAfter']
 };
@@ -52,7 +52,7 @@ function doPost(event) {
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
       'Check the required fields, dates and target.', 'Verify the registration before recording attendance.',
       'Form number was not found.', 'Enter a name, designation and listed camp.',
-      'Enter a valid email or phone number.', 'Use a valid email address and phone number.',
+      'Enter a valid email or phone number.', 'Use a valid email address and phone number.', 'Select Male, Female or GDP.',
       'Training topics and organizer must be 500 characters or fewer.',
       'Upload up to four PDF, Office or image files, totaling at most 8 MB.',
       'Training Register headers need review.', 'Attachments headers need review.', 'The training materials folder is unavailable. Ask the organizer to check Drive access.'
@@ -243,6 +243,8 @@ function submit(token, type, details, confirmed) {
     if (/^8801\d{9}$/.test(phone)) phone = '0' + phone.slice(3);
     const topics = text('majorTopics');
     const host = text('hostOrganization');
+    const gender = text('gender');
+    if (gender && !['Male','Female','GDP'].includes(gender)) throw new Error('Select Male, Female or GDP.');
     if (!legacy) {
       if (!['Staff','Volunteer'].includes(type) || !name || name.length > 160 || !role || role.length > 160 ||
           !TRAINING_CAMPS.includes(camp)) throw new Error('Enter a name, designation and listed camp.');
@@ -292,7 +294,7 @@ function submit(token, type, details, confirmed) {
       }
       writeRow_(sheet, sheet.getLastRow() + 1, [form,event.id,participantId,event.topic,event.project,event.start,event.end,
         type,name,role,directory?.posting || camp,submitted.toISOString(),'Submitted','Not recorded','','',
-        camp,email,phone,topics,host,JSON.stringify(saved.map(file => ({name:file.getName(),id:file.getId()})))]);
+        camp,email,phone,topics,host,JSON.stringify(saved.map(file => ({name:file.getName(),id:file.getId()}))),gender]);
       return { form, duplicate: false };
     } catch (error) {
       // A Sheet write may have committed before an error was returned.
