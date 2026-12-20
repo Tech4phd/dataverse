@@ -113,13 +113,12 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 /* Staff database launcher */
 .database-launchers{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
 .database-launchers>.register-tree:has(.register-collection[open]){width:100%;order:1}
-.staff-database{margin:8px;max-width:100%}
+.staff-database{--tree-node-width:11rem;--tree-edge:#75b8fc;max-width:100%;padding:8px}
 .database-launchers>.staff-database[open]{display:block}
-.staff-database>summary{justify-content:space-between;min-height:80px;cursor:pointer}
-.staff-database-links{display:grid;gap:8px;margin-top:10px;width:min(18rem,100%)}
+.staff-database-links{display:grid;gap:8px;margin-top:10px;width:var(--tree-node-width);max-width:100%}
 .staff-database-links a{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;background:#102c3b;color:var(--ink);font-weight:700}
 .staff-database-links a:hover{border-color:#75b8fc}
-@media(max-width:560px){.database-launchers{gap:8px}.staff-database>summary{width:min(100%,10.5rem);min-height:64px}}
+@media(max-width:560px){.database-launchers{gap:8px}}
 /* Clinical register tree */
 .register-tree{overflow-x:auto;padding:8px}
 .register-collection{--tree-gap:clamp(44px,7vw,104px);--tree-edge:#75b8fc;--tree-node-width:11rem;width:max-content;max-width:none}
@@ -135,13 +134,13 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   border:1px solid var(--line);border-radius:10px;background:#102c3b;color:var(--ink);
   line-height:1.3;cursor:pointer;list-style:none;overflow-wrap:anywhere
 }
-.register-collection>summary{justify-content:flex-end;padding:0;overflow:hidden;isolation:isolate;font-size:1.125rem}
-.register-collection-logo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
-.register-collection>summary>strong{
+:is(.register-collection,.staff-database)>summary{justify-content:flex-end;padding:0;overflow:hidden;isolation:isolate;font-size:1.125rem}
+.database-card-logo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+:is(.register-collection,.staff-database)>summary>strong{
   box-sizing:border-box;width:100%;padding:16px 34px 12px 12px;
   background:linear-gradient(transparent,#071928 38%)
 }
-.register-collection>summary::after{position:absolute;right:14px;bottom:19px;margin:0}
+:is(.register-collection,.staff-database)>summary::after{position:absolute;right:14px;bottom:19px;margin:0}
 .register-section>summary::-webkit-details-marker{display:none}
 .register-section>summary::after{
   content:"";width:8px;height:8px;border:solid var(--mint);border-width:0 2px 2px 0;
@@ -173,8 +172,10 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 @media(min-width:900px){
   #registers>.section-head{margin-bottom:8px}
   .register-tree{overflow:visible;padding:16px;border:1px solid var(--line);border-radius:16px;background:#071928d9}
+  :is(.register-collection,.staff-database){--tree-node-width:clamp(108px,13vw,160px)}
+  .staff-database{padding:16px;border:1px solid var(--line);border-radius:16px;background:#071928d9}
   .register-collection{
-    --tree-gap:clamp(42px,5vw,72px);--tree-node-width:clamp(108px,13vw,160px);
+    --tree-gap:clamp(42px,5vw,72px);
     --department-width:clamp(138px,14vw,168px);--subsection-width:clamp(122px,13vw,154px);
     --form-width:clamp(170px,20vw,225px);--tree-row-gap:10px
   }
@@ -191,15 +192,15 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .register-sections,.register-subsections,.register-section>.cards{gap:var(--tree-row-gap)}
   .register-sections,.register-subsections{grid-template-columns:max-content}
   .register-section>.cards{grid-template-columns:var(--form-width)}
-  .register-section:not(.register-collection)>summary,.register-section>.cards>.card{
+  .register-section:not(.register-collection,.staff-database)>summary,.register-section>.cards>.card{
     aspect-ratio:auto;min-height:34px;padding:6px 10px;gap:4px;line-height:1.25;font-size:.82rem
   }
   .register-section-description,.register-section>.cards>.card :is(.code,.muted){display:none}
-  .register-section:not(.register-collection)>summary{padding-inline-end:26px}
-  .register-section:not(.register-collection)>summary::after{
+  .register-section:not(.register-collection,.staff-database)>summary{padding-inline-end:26px}
+  .register-section:not(.register-collection,.staff-database)>summary::after{
     position:absolute;right:10px;top:50%;margin:0;transform:translateY(-50%) rotate(-45deg)
   }
-  .register-section[open]:not(.register-collection)>summary::after{transform:translateY(-50%) rotate(45deg)}
+  .register-section[open]:not(.register-collection,.staff-database)>summary::after{transform:translateY(-50%) rotate(45deg)}
   .register-section>.cards>.card{width:var(--form-width);min-height:38px}
   .register-section>.cards>.card strong{font-size:inherit}
   .register-section-empty{margin-top:4px}
@@ -210,7 +211,8 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .register-collection,.register-section{width:100%;max-width:100%}
   .register-section[open]{display:block}
   .register-section>summary,.register-section>.cards>.card{width:100%;aspect-ratio:auto;min-height:44px;padding:10px 12px}
-  .register-collection>summary{width:min(100%,10.5rem);aspect-ratio:1;padding:0}
+  .staff-database{--tree-node-width:10.5rem;width:max-content}
+  :is(.register-collection,.staff-database)>summary{width:min(100%,10.5rem);aspect-ratio:1;padding:0}
   .register-section>.register-sections,.register-section>.register-subsections,.register-section>.cards{
     margin:8px 0 0 16px;grid-template-columns:minmax(0,1fr);gap:8px
   }
@@ -257,7 +259,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </section>
 <button type="button" class="button motion-control" id="background-motion" hidden>Pause background</button>
 </section>
-<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="database-launchers"><div class="register-tree"><details class="register-section register-collection" id="register-collection"><summary><img class="register-collection-logo" src="/* CLINICAL REGISTERS LOGO */" width="475" height="421" alt=""><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></div><details class="register-section staff-database" id="staff-database" hidden><summary><strong>Staff Database</strong></summary><div class="staff-database-links"><a href="https://tech4phd.github.io/dataverse/mch-staff/">PHD Staff Database</a><a id="training-database-link" href="https://tech4phd.github.io/dataverse/training-tracker/">PHD Training Database <small id="training-preview-label" /* TRAINING PREVIEW VISIBILITY */>(preview)</small></a></div></details></div></section>
+<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="database-launchers"><div class="register-tree"><details class="register-section register-collection" id="register-collection"><summary><img class="register-collection-logo" src="/* CLINICAL REGISTERS LOGO */" width="475" height="421" alt=""><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></div><details class="register-section staff-database" id="staff-database" hidden><summary><img class="database-card-logo" src="/* STAFF DATABASE LOGO */" width="447" height="447" alt=""><strong>Staff Database</strong></summary><div class="staff-database-links"><a href="https://tech4phd.github.io/dataverse/mch-staff/">PHD Staff Database</a><a id="training-database-link" href="https://tech4phd.github.io/dataverse/training-tracker/">PHD Training Database <small id="training-preview-label" /* TRAINING PREVIEW VISIBILITY */>(preview)</small></a></div></details></div></section>
 </div>
 <dialog id="training-dialog" aria-label="PHD Training Database">
 <div class="training-dialog-head"><strong>PHD Training Database</strong><form method="dialog"><button class="button" autofocus>Close</button></form></div>

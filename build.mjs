@@ -32,9 +32,10 @@ const writingStyles = read('src/writing-assist.css');
 const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
 const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
+const staffLogo = 'data:image/png;base64,' + readFileSync(new URL('src/staff-database-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html').replace('/* PHD LOGO */', logo)
   .replace('/* TRAINING PREVIEW VISIBILITY */', trainingDeploymentUrl ? 'hidden' : '')
-  .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo).replace('/* WRITING STYLES */', writingStyles);
+  .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo).replace('/* STAFF DATABASE LOGO */', staffLogo).replace('/* WRITING STYLES */', writingStyles);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
   .replace('/* APPLICATION */', () => [schema, validation,
     'const deploymentUrl = ' + JSON.stringify(url) + ';',
