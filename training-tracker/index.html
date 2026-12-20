@@ -76,7 +76,7 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <div class="dashboard-head"><div><h1>Training dashboard</h1><p id="updated"></p></div>
 <div class="dashboard-actions"><button id="clearFilters" type="button">Clear filters</button><button id="downloadParticipants" type="button" class="primary">Download Excel</button></div></div>
 <div class="filters"><label>Training title<select id="titleFilter"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Designation<select id="designationFilter"></select></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant or form number<input id="search" type="search"></label></div>
-<details class="filter-details"><summary>More filters</summary><div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Months<select id="monthsFilter" multiple size="3" aria-describedby="monthHelp"></select><small id="monthHelp">Select one or more months.</small></label><label>Project<select id="project"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Gender<select id="genderFilter"><option value="">All</option><option>Male</option><option>Female</option><option>GDP</option><option value="unrecorded">Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label></div></details>
+<details class="filter-details"><summary>More filters</summary><div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Gender<select id="genderFilter"><option value="">All</option><option>Male</option><option>Female</option><option>GDP</option><option value="unrecorded">Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label></div></details>
 <div class="metrics" id="metrics"></div>
 <div class="training-overview">
  <section class="panel"><h2>Participants by training</h2><p>Select a batch to see attendance by designation.</p><div class="training-list" id="trainingList"></div></section>
@@ -256,7 +256,6 @@ function chart(title,rows){
 const distinct=values=>[...new Set(values.filter(Boolean))].sort();
 const attended=r=>['Present','Partial'].includes(r.attendance);
 const percent=(value,total)=>total?Math.round(value*100/total):0;
-const selectedMonths=()=>Array.from(el('monthsFilter').selectedOptions,option=>option.value);
 const canonCamp=value=>{const match=String(value||'').match(/^camp[ -]*0?(21|4|5|12)$/i);return match?'Camp '+match[1]:value;};
 function pieChart(title,groups){
  const panel=component('section',null,'panel');
@@ -346,11 +345,10 @@ function trainingBreakdown(events, rows){
 }
 function dashboard(){
  const value=id=>el(id).value;
- const monthFilter=selectedMonths(),topic=value('topicFilter').trim().toLowerCase(),query=value('search').trim().toLowerCase();
+ const topic=value('topicFilter').trim().toLowerCase(),query=value('search').trim().toLowerCase();
  const events=state.trainings.filter(e=>(!value('project')||e.project===value('project'))&&
   (!value('batchFilter')||e.id===value('batchFilter'))&&(!value('titleFilter')||e.topic===value('titleFilter'))&&
-  (!value('from')||e.end>=value('from'))&&(!value('to')||e.start<=value('to'))&&
-  (!monthFilter.length||monthFilter.includes(e.start.slice(0,7))));
+  (!value('from')||e.end>=value('from'))&&(!value('to')||e.start<=value('to')));
  const ids=new Set(events.map(e=>e.id));
  const rows=state.records.filter(r=>ids.has(r.trainingId)&&(!value('typeFilter')||value('typeFilter')===r.type)&&
   (!value('posting')||value('posting')===r.posting)&&(!value('verification')||value('verification')===r.verification)&&
@@ -412,8 +410,6 @@ async function refresh(){
  options('posting',distinct(state.records.map(r=>r.posting)).map(x=>[x]));
  options('titleFilter',distinct(state.trainings.map(e=>e.topic)).map(x=>[x]));
  options('designationFilter',distinct(state.records.map(r=>r.role)).map(x=>[x]));
- const chosen=selectedMonths();
- el('monthsFilter').replaceChildren(...distinct(state.trainings.map(e=>e.start.slice(0,7))).map(month=>new Option(month,month,false,chosen.includes(month))));
  el('updated').textContent='Last updated '+new Date().toLocaleString();dashboard();
 }
 let designationList;
