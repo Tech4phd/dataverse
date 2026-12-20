@@ -333,7 +333,7 @@ function loadDesignations(){
 async function getParticipantMatches(field,type,query){
  if(field==='role'&&live){
   try{
-   const roles=await loadDesignations();
+   const roles=eventData?.designations||await loadDesignations();
    const terms=lookupText(query).split(' ').filter(Boolean);
    return roles.filter(role=>terms.every(term=>lookupText(role).includes(term))).slice(0,8);
   }catch{
@@ -471,7 +471,8 @@ el('entry').onsubmit=e=>{e.preventDefault();run(el('submit'),async()=>{
  const email=value('participantEmail'),phone=value('participantPhone');
  if(!name||!role)throw Error('Enter your name and designation.');
  if(!email&&!phone)throw Error('Enter an email address or phone number.');
- const details={directoryId:directorySelection?.id,name,role,email,phone,gender:value('participantGender'),camp:value('camp'),majorTopics:value('majorTopics'),hostOrganization:value('hostOrganization'),materials:await readMaterials()};
+ const details={directoryId:directorySelection?.id,rosterSource:directorySelection?.source,
+  rosterDesignation:directorySelection?.role,rosterPosting:directorySelection?.posting,name,role,email,phone,gender:value('participantGender'),camp:value('camp'),majorTopics:value('majorTopics'),hostOrganization:value('hostOrganization'),materials:await readMaterials()};
  const r=await api('submit',invitationToken,value('kind'),details,el('confirm').checked);
  notify((r.duplicate?'Already submitted. Form number ':'Submitted. Form number ')+r.form);
  if(!live)await refresh();
@@ -572,7 +573,7 @@ async function openTraining(token){
  if(!/^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}){2}$/i.test(token))throw Error('Enter the invitation link shared by your organizer.');
  eventData=await api('training',token);
  invitationToken=token;
- if(live)loadDesignations().catch(()=>{});
+ if(live&&!eventData.designations)loadDesignations().catch(()=>{});
  el('entry').reset();
  resetIdentity();
  drawTraining();

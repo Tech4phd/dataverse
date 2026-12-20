@@ -142,12 +142,69 @@ function normalize_(value) {
   return String(value || '').trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
 }
 
+function githubTrainingCatalog_(kind) {
+  const file = {staff:'staff-names.json', designations:'designations.json'}[kind];
+  const token = PropertiesService.getScriptProperties().getProperty('TRAINING_DIRECTORY_GITHUB_TOKEN');
+  if (!file || !token) return null;
+  const cache = CacheService.getScriptCache();
+  const key = 'training-directory-github-v1:' + kind;
+  try {
+    const cached = cache.get(key);
+    if (cached) return JSON.parse(cached);
+    const url = 'https://api.github.com/repos/Tech4phd/training-staff-directory/contents/' + file + '?ref=main';
+    const response = UrlFetchApp.fetch(url, {
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json',
+        'X-GitHub-Api-Version': '2022-11-28' },
+      muteHttpExceptions: true, followRedirects: false
+    });
+    if (response.getResponseCode() !== 200) {
+      console.warn('Training directory GitHub request returned HTTP ' + response.getResponseCode());
+      return null;
+    }
+    const raw = response.getContentText();
+    if (raw.length > 80000) return null;
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return null;
+    const data = kind === 'staff'
+      ? list.filter(row => typeof row?.name === 'string' && row.name.trim() && typeof row.designation === 'string')
+        .map(row => ({name:row.name.trim(),role:row.designation.trim(),posting:typeof row.posting === 'string' ? row.posting.trim() : '',source:'github'}))
+      : Array.from(new Map(list.filter(role => typeof role === 'string' && normalize_(role))
+        .map(role => [normalize_(role),role.trim()])).values());
+    if (!data.length) return null;
+    cache.put(key, JSON.stringify(data), 300);
+    return data;
+  } catch {
+    console.warn('Training directory GitHub catalog could not be read.');
+    return null;
+  }
+}
+
+function checkTrainingGitHubCatalog_() {
+  for (const kind of ['staff','designations']) {
+    CacheService.getScriptCache().remove('training-directory-github-v1:' + kind);
+    const rows = githubTrainingCatalog_(kind);
+    console.log(kind + ': ' + (rows ? rows.length + ' records loaded' : 'unavailable'));
+  }
+}
+
 function suggestParticipants_(token, type, field, query) {
   invitation_(token);
   if (!['Staff','Volunteer'].includes(type) || !['name','role'].includes(field) ||
       typeof query !== 'string' || query.length > 100) return [];
   const terms = normalize_(query).split(' ').filter(Boolean);
   if (normalize_(query).length < 2) return [];
+  const matchesText = value => terms.every(term => normalize_(value).includes(term));
+  if (field === 'name' && type === 'Staff') {
+    const github = githubTrainingCatalog_('staff');
+    if (github) {
+      const matches = github.filter(row => matchesText(row.name)).slice(0,8);
+      if (matches.length) return matches;
+    }
+  }
+  if (field === 'role') {
+    const roles = githubTrainingCatalog_('designations');
+    if (roles) return roles.filter(matchesText).slice(0,8);
+  }
   const matches = rows_('Directory').filter(row => (field === 'role' || row.type === type) &&
     terms.every(term => normalize_(row[field]).includes(term)));
   if (field === 'role') {
@@ -182,7 +239,9 @@ function invitation_(token) {
 
 function invitedTraining_(token) {
   const invite = invitation_(token);
-  return { ...training_(invite.trainingId), expiresAt: invite.expiresAt };
+  const event = training_(invite.trainingId);
+  const designations = githubTrainingCatalog_('designations');
+  return { ...event, expiresAt: invite.expiresAt, ...(designations ? {designations} : {}) };
 }
 
 function createInvitation_(id, userId) {
@@ -237,10 +296,18 @@ function writeRow_(sheet, row, values, flush = true) {
 function submit(token, type, details, confirmed) {
   if (confirmed !== true) throw new Error('Confirm your details before submitting.');
   return locked_(() => {
-    const event = invitedTraining_(token);
+    const event = training_(invitation_(token).trainingId);
     const legacy = typeof details === 'string';
     const input = legacy ? { directoryId: details } : details || {};
-    const directory = input.directoryId ? identity_(type, input.directoryId) : null;
+    let directory = input.directoryId ? identity_(type, input.directoryId) : null;
+    if (!directory && type === 'Staff' && input.rosterSource === 'github' && typeof input.name === 'string' &&
+        typeof input.rosterDesignation === 'string' && typeof input.rosterPosting === 'string') {
+      const matches = rows_('Directory').filter(row => row.type === type &&
+        normalize_(row.name) === normalize_(input.name) &&
+        normalize_(row.role) === normalize_(input.rosterDesignation) &&
+        normalize_(row.posting) === normalize_(input.rosterPosting));
+      if (matches.length === 1) directory = matches[0];
+    }
     const text = field => typeof input[field] === 'string' ? input[field].trim() : '';
     const name = directory?.name || text('name');
     const role = legacy ? directory.role : text('role');
