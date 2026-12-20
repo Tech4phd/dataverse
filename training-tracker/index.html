@@ -322,6 +322,26 @@ let designationList;
 const staffNameMatches = new Map();
 const lookupText = value => String(value).normalize('NFC').toLowerCase()
  .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+// Refine results already returned for this invitation without loading the roster.
+const nameLookupText = value => String(value).toLowerCase()
+ .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+function cachedNameLookup(type,query){
+ const prefix=type+'|',text=nameLookupText(query);
+ if(text.length<2||query.length>100)return null;
+ const exact=staffNameMatches.get(prefix+text);
+ if(exact)return {items:exact,complete:true};
+ const terms=text.split(' ');
+ let preview=null;
+ for(const [key,items] of staffNameMatches){
+  if(!key.startsWith(prefix)||!key.slice(prefix.length).split(' ')
+      .every(previous=>terms.some(term=>term.includes(previous))))continue;
+  const filtered=items.filter(item=>terms.every(term=>nameLookupText(item.name).includes(term)));
+  // An empty narrowed result can still have matches in the fallback directory.
+  if(filtered.length&&items.length<8)return {items:filtered,complete:true};
+  if(filtered.length>(preview?.items.length||0))preview={items:filtered,complete:false};
+ }
+ return preview;
+}
 function loadDesignations(){
  designationList ||= fetch(new URL('designations.json',location.href))
   .then(response=>{
@@ -341,7 +361,8 @@ async function getParticipantMatches(field,type,query){
   }
  }
  if(field!=='name')return api('suggestParticipants',invitationToken,type,field,query);
- const token=invitationToken,key=type+'|'+lookupText(query);
+ const token=invitationToken,key=type+'|'+nameLookupText(query);
+ if(query.length>100)return [];
  if(staffNameMatches.has(key))return staffNameMatches.get(key);
  const matches=await api('suggestParticipants',token,type,field,query);
  if(token===invitationToken){
@@ -416,15 +437,21 @@ function searchableField(field,label){
   clearTimeout(timer);render([]);setCustom(false);message('');
   if(!type||!invitationToken||!query)return;
   if(query.length<2){message('Type at least two characters to search.');return;}
-  message('Searching…');
+  function showMatches(items){
+   render(items,'',true);
+   message(items.length?items.length+' matches. Select a suggestion or use the dropdown.':'No matches. Choose Other to enter the exact '+label+'.',!items.length);
+  }
+  const cached=field==='name'&&live?cachedNameLookup(type,query):null;
+  if(cached?.complete){showMatches(cached.items);return;}
+  if(cached)render(cached.items,'',true);
+  message(cached?'Searching for more matches…':'Searching…');
   timer=setTimeout(async()=>{
    try{
     const items=await getParticipantMatches(field,type,query);
     if(request!==sequence||el('kind').value!==type)return;
-    render(items,choice.value==='other'?'other':'',true);
-    message(items.length?items.length+' matches. Select a suggestion or use the dropdown.':'No matches. Choose Other to enter the exact '+label+'.',!items.length);
+    showMatches(items);
    }catch(error){if(request===sequence){message('Search unavailable. You can choose Other.');notify(error.message,true);}}
-  },field==='role'?0:140);
+  },field==='role'?0:90);
  };
  input.onkeydown=e=>{
   if(e.key==='ArrowDown'){e.preventDefault();(suggestions.querySelector('button')||choice).focus();}
