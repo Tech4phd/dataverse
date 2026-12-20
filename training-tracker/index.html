@@ -318,6 +318,38 @@ async function refresh(){
  el('monthsFilter').replaceChildren(...distinct(state.trainings.map(e=>e.start.slice(0,7))).map(month=>new Option(month,month,false,chosen.includes(month))));
  el('updated').textContent='Last updated '+new Date().toLocaleString();dashboard();
 }
+let designationList;
+const staffNameMatches = new Map();
+const lookupText = value => String(value).normalize('NFC').toLowerCase()
+ .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+function loadDesignations(){
+ designationList ||= fetch(new URL('designations.json',location.href))
+  .then(response=>{
+   if(!response.ok)throw Error('Designation list is unavailable.');
+   return response.json();
+  }).catch(error=>{designationList=null;throw error;});
+ return designationList;
+}
+async function getParticipantMatches(field,type,query){
+ if(field==='role'&&live){
+  try{
+   const roles=await loadDesignations();
+   const terms=lookupText(query).split(' ').filter(Boolean);
+   return roles.filter(role=>terms.every(term=>lookupText(role).includes(term))).slice(0,8);
+  }catch{
+   return api('suggestParticipants',invitationToken,type,field,query);
+  }
+ }
+ if(field!=='name')return api('suggestParticipants',invitationToken,type,field,query);
+ const token=invitationToken,key=type+'|'+lookupText(query);
+ if(staffNameMatches.has(key))return staffNameMatches.get(key);
+ const matches=await api('suggestParticipants',token,type,field,query);
+ if(token===invitationToken){
+  if(staffNameMatches.size>=50)staffNameMatches.delete(staffNameMatches.keys().next().value);
+  staffNameMatches.set(key,matches);
+ }
+ return matches;
+}
 let directorySelection = null;
 const searchFields = {};
 function resetIdentity(){
@@ -387,12 +419,12 @@ function searchableField(field,label){
   message('Searching…');
   timer=setTimeout(async()=>{
    try{
-    const items=await api('suggestParticipants',invitationToken,type,field,query);
+    const items=await getParticipantMatches(field,type,query);
     if(request!==sequence||el('kind').value!==type)return;
     render(items,choice.value==='other'?'other':'',true);
     message(items.length?items.length+' matches. Select a suggestion or use the dropdown.':'No matches. Choose Other to enter the exact '+label+'.',!items.length);
    }catch(error){if(request===sequence){message('Search unavailable. You can choose Other.');notify(error.message,true);}}
-  },140);
+  },field==='role'?0:140);
  };
  input.onkeydown=e=>{
   if(e.key==='ArrowDown'){e.preventDefault();(suggestions.querySelector('button')||choice).focus();}
@@ -503,7 +535,7 @@ el('copyInvite').onclick=async()=>{
 };
 setInterval(()=>{
  if(eventData&&Date.parse(eventData.expiresAt)<=Date.now()){
-  eventData=null;invitationToken=null;el('entry').hidden=true;el('event').hidden=true;el('findTraining').hidden=false;
+  eventData=null;invitationToken=null;staffNameMatches.clear();el('entry').hidden=true;el('event').hidden=true;el('findTraining').hidden=false;
   if(!el('participant').hidden)notify('This invitation has expired. Ask the organizer for a new link.',true);
  }
  if(activeInvitation&&Date.parse(activeInvitation.expiresAt)<=Date.now()){
@@ -534,11 +566,13 @@ function drawTraining(){
 
 }
 async function openTraining(token){
+ staffNameMatches.clear();
  eventData=null;invitationToken=null;
  el('entry').hidden=true;el('event').hidden=true;el('findTraining').hidden=false;
  if(!/^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}){2}$/i.test(token))throw Error('Enter the invitation link shared by your organizer.');
  eventData=await api('training',token);
  invitationToken=token;
+ if(live)loadDesignations().catch(()=>{});
  el('entry').reset();
  resetIdentity();
  drawTraining();
