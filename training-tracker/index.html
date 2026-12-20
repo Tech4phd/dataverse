@@ -38,6 +38,15 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 .suggest-field{display:grid;align-content:start;gap:7px;min-width:0}.suggest-field .search-status{margin:0;font-size:.85rem}.search-matches{display:grid;gap:5px;max-height:15rem;overflow:auto;padding:3px}.opd-entry .search-matches button{text-align:left;white-space:normal;overflow-wrap:anywhere}.opd-entry .search-matches button:hover{border-color:var(--opd-mint)}.suggest-field .search-other{text-align:left;width:100%}.opd-entry textarea{width:100%;padding:9px;border:1px solid #456576;border-radius:8px;color:#f3fafc;background:#081e2d;font:inherit;resize:vertical}.contact-note{margin:0;font-size:.8rem}
 .history{margin-bottom:18px}.history td:last-child{min-width:180px}.filters button{align-self:end}.metric{box-shadow:0 4px 0 #cedfe5,0 8px 14px #102c4412;transition:transform .18s}.metric:hover{transform:translateY(-3px)}.metric strong{animation:metric-in .35s ease both}@keyframes metric-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}.fill{box-shadow:inset 0 -3px #0b394640}.pie-disc{width:min(180px,55vw);aspect-ratio:1;transform:rotateX(24deg);border-radius:50%;box-shadow:0 9px 0 #307378,0 15px 18px #102c4426;margin:5px auto 20px;animation:metric-in .4s ease}.chart-key{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0;margin:8px 0}.chart-key li{font-size:.85rem}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.trend{width:100%;height:auto;display:block;animation:reveal .45s ease both}.trend-values{font-size:.81rem;color:#476273;overflow-wrap:anywhere}.download-item{display:block;margin-bottom:5px}
 @media(prefers-reduced-motion:reduce){.metric,.metric strong,.pie-disc,.trend{animation:none;transition:none}}
+@media (hover:hover){
+ button:enabled:hover,.opd-entry button:enabled:hover,.opd-entry .search-matches button:enabled:hover,
+ input[type=file]:enabled::file-selector-button:hover{
+  background:#1558b3;color:#fff;border-color:#70aeff;
+ }
+ .launch:enabled:hover small,.launch:enabled:hover .launch-arrow,.metric:enabled:hover strong{color:#fff}
+}
+#submissionDialog{width:min(94vw,420px)}
+#submissionDialog form{justify-items:end}
 </style></head>
 <body><header><div><strong>PHD Training Tracker</strong><p id="environment"></p></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 <main><p id="message" class="status" role="status" hidden></p>
@@ -100,7 +109,13 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <label>Invitation URL<input id="inviteLink" readonly></label>
 <div class="invite-tools"><a id="openInviteLink" target="_blank" rel="noopener noreferrer">Open URL</a><button type="button" id="copyInvite">Copy URL</button><a id="downloadQr" download="training-invitation.png">Download QR PNG</a></div>
 <canvas id="inviteQr" aria-label="Training invitation QR code"></canvas></div></section>
-</main><dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><div id="dialogMaterials"></div><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
+</main>
+<dialog id="submissionDialog" aria-labelledby="submissionTitle" aria-describedby="submissionReceipt">
+ <h2 id="submissionTitle">Registration submitted successfully</h2>
+ <p id="submissionReceipt"></p>
+ <form method="dialog"><button class="primary" autofocus>Done</button></form>
+</dialog>
+<dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><div id="dialogMaterials"></div><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
 <script src="vendor/qrcode.js"></script>
 <script>
 const el = id => document.getElementById(id);
@@ -501,9 +516,15 @@ el('entry').onsubmit=e=>{e.preventDefault();run(el('submit'),async()=>{
  const details={directoryId:directorySelection?.id,rosterSource:directorySelection?.source,
   rosterDesignation:directorySelection?.role,rosterPosting:directorySelection?.posting,name,role,email,phone,gender:value('participantGender'),camp:value('camp'),majorTopics:value('majorTopics'),hostOrganization:value('hostOrganization'),materials:await readMaterials()};
  const r=await api('submit',invitationToken,value('kind'),details,el('confirm').checked);
- notify((r.duplicate?'Already submitted. Form number ':'Submitted. Form number ')+r.form);
+ if(r.duplicate){
+  notify('Already submitted. Form number '+r.form);
+ }else{
+  el('submissionReceipt').textContent='Your form number is '+r.form+'.';
+  el('submissionDialog').showModal();
+ }
  if(!live)await refresh();
 });};
+el('submissionDialog').addEventListener('close',()=>el('submit').focus());
 function openRecord(record){
  currentRecord=record;el('reviewMessage').hidden=true;el('dialogTitle').textContent=record.form;
  el('dialogInfo').textContent=[record.name,record.topic,record.camp||record.posting,record.role,record.gender,record.email,record.phone,record.majorTopics,record.hostOrganization,record.verification,record.attendance,record.reviewer,record.reviewed].filter(Boolean).join(' · ');
