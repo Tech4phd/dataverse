@@ -148,9 +148,16 @@ function suggestParticipants_(token, type, field, query) {
       typeof query !== 'string' || query.length > 100) return [];
   const terms = normalize_(query).split(' ').filter(Boolean);
   if (normalize_(query).length < 2) return [];
-  const matches = rows_('Directory').filter(row => row.type === type &&
+  const matches = rows_('Directory').filter(row => (field === 'role' || row.type === type) &&
     terms.every(term => normalize_(row[field]).includes(term)));
-  if (field === 'role') return Array.from(new Set(matches.map(row => row.role).filter(Boolean))).sort().slice(0,8);
+  if (field === 'role') {
+    const unique = new Map();
+    for (const {role} of matches) {
+      const key = normalize_(role);
+      if (key && !unique.has(key)) unique.set(key, role.trim());
+    }
+    return Array.from(unique.values()).sort((a, b) => a.localeCompare(b)).slice(0, 8);
+  }
   return matches.slice(0,8).map(({id,name,role,posting}) => ({id,name,role,posting}));
 }
 

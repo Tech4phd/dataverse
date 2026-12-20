@@ -35,7 +35,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 #event{margin-bottom:16px}
 @media(max-width:600px){.opd-fields{grid-template-columns:1fr}.opd-entry fieldset{padding:14px}.opd-actions .primary{width:100%}}
 
-.suggest-field{position:relative;min-width:0}.suggestions{position:absolute;z-index:2;inset-inline:0;top:44px;margin-top:22px;background:#081e2d;border:1px solid #456576;border-radius:8px;max-height:14rem;overflow:auto;padding:4px}.opd-entry .suggestions button{display:block;width:100%;text-align:left;margin:2px 0;white-space:normal}.opd-entry .other{margin:7px 0;padding:5px 8px;min-height:32px;font-size:.8rem}.opd-entry textarea{width:100%;padding:9px;border:1px solid #456576;border-radius:8px;color:#f3fafc;background:#081e2d;font:inherit;resize:vertical}.contact-note{margin:0;font-size:.8rem}
+.suggest-field{display:grid;align-content:start;gap:7px;min-width:0}.suggest-field .search-status{margin:0;font-size:.85rem}.suggest-field .search-other{text-align:left;width:100%}.opd-entry textarea{width:100%;padding:9px;border:1px solid #456576;border-radius:8px;color:#f3fafc;background:#081e2d;font:inherit;resize:vertical}.contact-note{margin:0;font-size:.8rem}
 .history{margin-bottom:18px}.history td:last-child{min-width:180px}.filters button{align-self:end}.metric{box-shadow:0 4px 0 #cedfe5,0 8px 14px #102c4412;transition:transform .18s}.metric:hover{transform:translateY(-3px)}.metric strong{animation:metric-in .35s ease both}@keyframes metric-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}.fill{box-shadow:inset 0 -3px #0b394640}.pie-disc{width:min(180px,55vw);aspect-ratio:1;transform:rotateX(24deg);border-radius:50%;box-shadow:0 9px 0 #307378,0 15px 18px #102c4426;margin:5px auto 20px;animation:metric-in .4s ease}.chart-key{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0;margin:8px 0}.chart-key li{font-size:.85rem}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.trend{width:100%;height:auto;display:block;animation:reveal .45s ease both}.trend-values{font-size:.81rem;color:#476273;overflow-wrap:anywhere}.download-item{display:block;margin-bottom:5px}
 @media(prefers-reduced-motion:reduce){.metric,.metric strong,.pie-disc,.trend{animation:none;transition:none}}
 </style></head>
@@ -59,8 +59,20 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <fieldset><legend>Participant details</legend><div class="opd-fields">
 <label><span><b class="field-number">1.</b> Participant type</span><select id="kind" required><option value="">Select participant type</option><option>Staff</option><option>Volunteer</option></select></label>
 <label><span><b class="field-number">2.</b> Camp Name</span><select id="camp" required><option value="">Select camp</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label>
-<div class="suggest-field"><label><span><b class="field-number">3.</b> Name</span><input id="nameSearch" type="search" autocomplete="off" placeholder="Search name" maxlength="160" aria-controls="nameResults"></label><div id="nameResults" class="suggestions" hidden></div><button type="button" id="otherName" class="other">Other — enter name</button><label id="nameCustomField" hidden>Full name<input id="nameCustom" maxlength="160"></label></div>
-<div class="suggest-field"><label><span><b class="field-number">4.</b> Designation</span><input id="roleSearch" type="search" autocomplete="off" placeholder="Search designation" maxlength="160" aria-controls="roleResults"></label><div id="roleResults" class="suggestions" hidden></div><button type="button" id="otherRole" class="other">Other — enter designation</button><label id="roleCustomField" hidden>Designation<input id="roleCustom" maxlength="160"></label></div>
+<div class="suggest-field">
+<label><span><b class="field-number">3.</b> Name</span><input id="nameSearch" type="search" autocomplete="off" placeholder="Search name" maxlength="100" aria-controls="nameChoice" aria-describedby="nameSearchStatus"></label>
+<p id="nameSearchStatus" class="search-status" role="status" hidden></p>
+<button type="button" id="nameOther" class="search-other" hidden>Other</button>
+<select id="nameChoice" aria-label="Select name" required><option value="">Select name</option><option value="other">Other</option></select>
+<label id="nameCustomField" hidden>Full name<input id="nameCustom" maxlength="160"></label>
+</div>
+<div class="suggest-field">
+<label><span><b class="field-number">4.</b> Designation</span><input id="roleSearch" type="search" autocomplete="off" placeholder="Search designation" maxlength="100" aria-controls="roleChoice" aria-describedby="roleSearchStatus"></label>
+<p id="roleSearchStatus" class="search-status" role="status" hidden></p>
+<button type="button" id="roleOther" class="search-other" hidden>Other</button>
+<select id="roleChoice" aria-label="Select designation" required><option value="">Select designation</option><option value="other">Other</option></select>
+<label id="roleCustomField" hidden>Designation<input id="roleCustom" maxlength="160"></label>
+</div>
 <label><span><b class="field-number">5.</b> Email</span><input id="participantEmail" type="email" maxlength="254" autocomplete="email"></label>
 <label><span><b class="field-number">6.</b> Phone Number</span><input id="participantPhone" type="tel" maxlength="30" autocomplete="tel"></label>
 <label><span><b class="field-number">7.</b> Gender (optional)</span><select id="participantGender"><option value="">Select gender</option><option>Male</option><option>Female</option><option>GDP</option></select></label>
@@ -136,7 +148,7 @@ function demo(action,args){
   if(action==='training')return {...event,expiresAt:invites[trainingId].expiresAt};
   if(action==='suggestParticipants'){
    const query=String(args[3]||'').toLowerCase();
-   const matches=Object.values(demoPeople).filter(p=>p.type===type&&p[code].toLowerCase().includes(query));
+   const matches=Object.values(demoPeople).filter(p=>(code==='role'||p.type===type)&&p[code].toLowerCase().includes(query));
    return code==='name'?matches:matches.map(p=>p.role);
   }
   const person={...code,type,posting:code.camp,id:code.directoryId||type+'-'+code.name.toLowerCase()+'-'+(code.email||code.phone).toLowerCase()};
@@ -305,72 +317,77 @@ async function refresh(){
  el('updated').textContent='Last updated '+new Date().toLocaleString();dashboard();
 }
 let directorySelection = null;
+const searchFields = {};
 function resetIdentity(){
  directorySelection=null;
- for(const field of ['name','role']){
-  el(field+'Search').value='';el(field+'Custom').value='';
-  el(field+'CustomField').hidden=true;el(field+'Search').disabled=false;
-  el(field==='name'?'otherName':'otherRole').textContent=field==='name'?'Other — enter name':'Other — enter designation';
-  el(field+'Results').hidden=true;el(field+'Results').replaceChildren();
- }
+ for(const field of Object.values(searchFields))field.reset();
  el('confirm').checked=false;
 }
-function searchableField(field){
- const input=el(field+'Search'),results=el(field+'Results');
- let timer,sequence=0;
- const hide=()=>{results.hidden=true;};
+function searchableField(field,label){
+ const input=el(field+'Search'),choice=el(field+'Choice'),status=el(field+'SearchStatus');
+ const customLabel=el(field+'CustomField'),custom=el(field+'Custom'),other=el(field+'Other');
+ let timer,sequence=0,matches=[];
+ function render(items,selected=''){
+  matches=items;
+  choice.replaceChildren(new Option('Select '+label,''),...items.map((item,i)=>
+   new Option(field==='name'?[item.name,item.role,item.posting].filter(Boolean).join(' · '):item,String(i))),
+   new Option('Other','other'));
+  choice.value=selected;
+ }
+ function setCustom(enabled){
+  customLabel.hidden=!enabled;custom.required=enabled;
+  if(!enabled)custom.value='';
+ }
+ function message(text,noMatches=false){
+  status.textContent=text;status.hidden=!text;other.hidden=!noMatches;
+ }
+ const reset=()=>{
+  ++sequence;clearTimeout(timer);input.value='';render([]);setCustom(false);message('');
+ };
+ choice.onchange=()=>{
+  const selected=choice.value;
+  setCustom(selected==='other');
+  if(field==='name'){
+   directorySelection=selected&&selected!=='other'?matches[Number(selected)]:null;
+   if(directorySelection){
+    searchFields.role.selectDesignation(directorySelection.role);
+    const camp=String(directorySelection.posting||'').match(/^camp[ -]*0?(21|4|5|12)$/i);
+    if(camp&&!el('camp').value)el('camp').value='Camp '+camp[1];
+   }
+  }
+  if(selected==='other')custom.focus();
+ };
+ other.onclick=()=>{choice.value='other';choice.onchange();};
  input.oninput=()=>{
   if(field==='name')directorySelection=null;
   const query=input.value.trim(),type=el('kind').value;
   const request=++sequence;
-  clearTimeout(timer);hide();
+  clearTimeout(timer);render([]);setCustom(false);message('');
   if(query.length<2||!type||!invitationToken)return;
   timer=setTimeout(async()=>{
    try{
-    const matches=await api('suggestParticipants',invitationToken,type,field,query);
-    if(request!==sequence||input.value.trim()!==query||el('kind').value!==type||document.activeElement!==input)return;
-    results.replaceChildren();
-    for(const item of matches){
-     const label=field==='name'?[item.name,item.role,item.posting].filter(Boolean).join(' · '):item;
-     const option=component('button',label);option.type='button';
-     option.onclick=()=>{
-      input.value=field==='name'?item.name:item;
-      if(field==='name'){
-       directorySelection=item;
-       if(!el('roleSearch').disabled)el('roleSearch').value=item.role||'';
-       const camp=String(item.posting||'').match(/^camp[ -]*0?(21|4|5|12)$/i);
-       if(camp&&!el('camp').value)el('camp').value='Camp '+camp[1];
-      }
-      hide();input.focus();
-     };
-     results.append(option);
-    }
-    results.hidden=!matches.length;
+    const items=await api('suggestParticipants',invitationToken,type,field,query);
+    if(request!==sequence||el('kind').value!==type)return;
+    render(items,choice.value==='other'?'other':'');
+    message(items.length?items.length+' matches. Choose from the dropdown.':'No matches. Choose Other to enter the exact '+label+'.',!items.length);
    }catch(error){if(request===sequence)notify(error.message,true);}
   },220);
  };
- input.onkeydown=e=>{if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();results.querySelector('button')?.focus();}if(e.key==='Escape')hide();};
- results.onkeydown=e=>{
-  if(e.key==='Escape'){hide();input.focus();}
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-   e.preventDefault();
-   (e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input)?.focus();
-  }
- };
- input.parentElement.parentElement.addEventListener('focusout',e=>{
-  if(!input.parentElement.parentElement.contains(e.relatedTarget))hide();
- });
- const button=el(field==='name'?'otherName':'otherRole');
- button.onclick=()=>{
-  const custom=el(field+'CustomField');
-  custom.hidden=!custom.hidden;input.disabled=!custom.hidden;
-  button.textContent=custom.hidden?(field==='name'?'Other — enter name':'Other — enter designation'):'Use searchable list';
-  if(field==='name')directorySelection=null;
-  input.value='';hide();
-  (custom.hidden?input:el(field+'Custom')).focus();
- };
+ input.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();choice.focus();}};
+ function selectDesignation(role){
+  reset();
+  if(role){input.value=role;render([role],'0');}
+ }
+ function value(){
+  if(choice.value==='other')return custom.value.trim();
+  if(!choice.value)return '';
+  const item=matches[Number(choice.value)];
+  return field==='name'?item?.name||'':item||'';
+ }
+ return {reset,selectDesignation,value};
 }
-searchableField('name');searchableField('role');
+searchFields.name=searchableField('name','name');
+searchFields.role=searchableField('role','designation');
 el('kind').onchange=resetIdentity;
 function readMaterials(){
  const files=Array.from(el('trainingMaterials').files);
@@ -385,8 +402,8 @@ function readMaterials(){
 }
 el('entry').onsubmit=e=>{e.preventDefault();run(el('submit'),async()=>{
  const value=id=>el(id).value.trim();
- const name=value(el('nameCustomField').hidden?'nameSearch':'nameCustom');
- const role=value(el('roleCustomField').hidden?'roleSearch':'roleCustom');
+ const name=searchFields.name.value();
+ const role=searchFields.role.value();
  const email=value('participantEmail'),phone=value('participantPhone');
  if(!name||!role)throw Error('Enter your name and designation.');
  if(!email&&!phone)throw Error('Enter an email address or phone number.');
