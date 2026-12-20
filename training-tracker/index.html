@@ -34,6 +34,10 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 #findTraining button,#identify,.opd-actions{margin-top:12px}
 #event{margin-bottom:16px}
 @media(max-width:600px){.opd-fields{grid-template-columns:1fr}.opd-entry fieldset{padding:14px}.opd-actions .primary{width:100%}}
+
+.suggest-field{position:relative;min-width:0}.suggestions{position:absolute;z-index:2;inset-inline:0;top:44px;margin-top:22px;background:#081e2d;border:1px solid #456576;border-radius:8px;max-height:14rem;overflow:auto;padding:4px}.opd-entry .suggestions button{display:block;width:100%;text-align:left;margin:2px 0;white-space:normal}.opd-entry .other{margin:7px 0;padding:5px 8px;min-height:32px;font-size:.8rem}.opd-entry textarea{width:100%;padding:9px;border:1px solid #456576;border-radius:8px;color:#f3fafc;background:#081e2d;font:inherit;resize:vertical}.contact-note{margin:0;font-size:.8rem}
+.history{margin-bottom:18px}.history td:last-child{min-width:180px}.filters button{align-self:end}.metric{box-shadow:0 4px 0 #cedfe5,0 8px 14px #102c4412;transition:transform .18s}.metric:hover{transform:translateY(-3px)}.metric strong{animation:metric-in .35s ease both}@keyframes metric-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}.fill{box-shadow:inset 0 -3px #0b394640}.pie-disc{width:min(180px,55vw);aspect-ratio:1;transform:rotateX(24deg);border-radius:50%;box-shadow:0 9px 0 #307378,0 15px 18px #102c4426;margin:5px auto 20px;animation:metric-in .4s ease}.chart-key{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0;margin:8px 0}.chart-key li{font-size:.85rem}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.trend{width:100%;height:auto;display:block;animation:reveal .45s ease both}.trend-values{font-size:.81rem;color:#476273;overflow-wrap:anywhere}.download-item{display:block;margin-bottom:5px}
+@media(prefers-reduced-motion:reduce){.metric,.metric strong,.pie-disc,.trend{animation:none;transition:none}}
 </style></head>
 <body><header><div><strong>PHD Training Tracker</strong><p id="environment"></p></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 <main><p id="message" class="status" role="status" hidden></p>
@@ -43,8 +47,9 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 </div></section>
 <section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
 <section id="dashboard" hidden><h1>Training dashboard</h1><p id="updated"></p>
-<div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training<select id="batchFilter"></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Form number<input id="search" type="search" placeholder="Search receipt"></label></div>
+<div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Training title<select id="titleFilter"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Designation<select id="designationFilter"></select></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Months<select id="monthsFilter" multiple size="3" aria-describedby="monthHelp"></select><small id="monthHelp">Select one or more months.</small></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Participant or form number<input id="search" type="search"></label><button id="clearFilters" type="button">Clear filters</button></div>
 <div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
+<div class="panel history"><h2>Training history by participant</h2><div class="tablewrap"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
 <div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
 <section id="participant" class="opd-entry" hidden aria-labelledby="trainingTitle">
 <div class="opd-entry-head"><button type="button" id="trainingBack">← Training Tracker</button><h1 id="trainingTitle">Training Form</h1><p>Confirm your training and participant details.</p></div>
@@ -53,13 +58,21 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <form id="entry" hidden>
 <fieldset><legend>Participant details</legend><div class="opd-fields">
 <label><span><b class="field-number">1.</b> Participant type</span><select id="kind" required><option value="">Select participant type</option><option>Staff</option><option>Volunteer</option></select></label>
-<div id="identity" hidden><label><span><b class="field-number">2.</b> <span id="identityTitle">Participant ID</span></span><input id="code" autocomplete="off" maxlength="100"></label><button type="button" id="identify">Confirm identity</button></div>
-<div id="person" class="opd-fields opd-wide" hidden></div>
+<label><span><b class="field-number">2.</b> Camp Name</span><select id="camp" required><option value="">Select camp</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label>
+<div class="suggest-field"><label><span><b class="field-number">3.</b> Name</span><input id="nameSearch" type="search" autocomplete="off" placeholder="Search name" maxlength="160" aria-controls="nameResults"></label><div id="nameResults" class="suggestions" hidden></div><button type="button" id="otherName" class="other">Other — enter name</button><label id="nameCustomField" hidden>Full name<input id="nameCustom" maxlength="160"></label></div>
+<div class="suggest-field"><label><span><b class="field-number">4.</b> Designation</span><input id="roleSearch" type="search" autocomplete="off" placeholder="Search designation" maxlength="160" aria-controls="roleResults"></label><div id="roleResults" class="suggestions" hidden></div><button type="button" id="otherRole" class="other">Other — enter designation</button><label id="roleCustomField" hidden>Designation<input id="roleCustom" maxlength="160"></label></div>
+<label><span><b class="field-number">5.</b> Email</span><input id="participantEmail" type="email" maxlength="254" autocomplete="email"></label>
+<label><span><b class="field-number">6.</b> Phone Number</span><input id="participantPhone" type="tel" maxlength="30" autocomplete="tel"></label>
+<p class="opd-wide contact-note">Enter at least one contact method.</p>
 </div></fieldset>
-<fieldset><legend>Confirmation</legend><label class="check"><input type="checkbox" id="confirm" required> I confirm my identity and training details.</label><div class="opd-actions"><button class="primary" id="submit" disabled>Submit registration</button></div></fieldset>
+<fieldset><legend>Training topics and materials</legend><div class="opd-fields">
+<label>Major training topics<textarea id="majorTopics" maxlength="500" rows="3"></textarea></label>
+<label>Training Organised by<input id="hostOrganization" maxlength="500" placeholder="Host organization name"></label>
+<label class="opd-wide">Upload Training Materials (optional)<input id="trainingMaterials" type="file" multiple accept=".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg"><small>Up to four PDF, Office or image files, 8 MB total.</small></label>
+</div></fieldset><fieldset><legend>Confirmation</legend><label class="check"><input type="checkbox" id="confirm" required> I confirm my identity and training details.</label><div class="opd-actions"><button class="primary" id="submit">Submit registration</button></div></fieldset>
 </form></section>
 <section id="setup" class="panel narrow" hidden><h1>Training setup</h1><form id="create">
-<div class="grid"><label>Training topic<input name="topic" required maxlength="160"></label><label>Training type<select name="type" required><option value="">Select</option><option>Orientation</option><option>Initial Training</option><option>Refresher</option><option>ToT</option><option>Workshop</option><option>Other</option></select></label>
+<div class="grid"><label>Training title<input name="topic" required maxlength="160"></label><label>Training type<select name="type" required><option value="">Select</option><option>Orientation</option><option>Initial Training</option><option>Refresher</option><option>ToT</option><option>Workshop</option><option>Other</option></select></label>
 <label>Project / Programme<input name="project" required maxlength="160"></label><label>Participant target <input name="target" type="number" min="1" max="99999"></label>
 <label>Start date<input name="start" type="date" required></label><label>End date<input name="end" type="date" required></label>
 <label>Training mode<select name="mode" required><option>In-person</option><option>Online</option><option>Hybrid</option></select></label><label><span id="venueLabel">Venue</span><input name="venue" required maxlength="160"></label></div>
@@ -72,7 +85,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <label>Invitation URL<input id="inviteLink" readonly></label>
 <div class="invite-tools"><a id="openInviteLink" target="_blank" rel="noopener noreferrer">Open URL</a><button type="button" id="copyInvite">Copy URL</button><a id="downloadQr" download="training-invitation.png">Download QR PNG</a></div>
 <canvas id="inviteQr" aria-label="Training invitation QR code"></canvas></div></section>
-</main><dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
+</main><dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><div id="dialogMaterials"></div><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
 <script src="vendor/qrcode.js"></script>
 <script>
 const el = id => document.getElementById(id);
@@ -115,17 +128,20 @@ function demo(action,args){
   const invite={token:crypto.randomUUID()+crypto.randomUUID(),expiresAt:new Date(Date.now()+7200000).toISOString()};
   invites[id]=invite;saveDemo();return invite;
  }
- if(['training','identify','submit'].includes(action)){
+ if(['training','identify','suggestParticipants','submit'].includes(action)){
   const trainingId=Object.keys(invites).find(key=>invites[key].token===id && Date.parse(invites[key].expiresAt)>Date.now());
   if(!trainingId)throw Error('This invitation has expired or been replaced. Ask the organizer for a new link.');
   const event=demoStore.trainings.find(item=>item.id===trainingId);
   if(action==='training')return {...event,expiresAt:invites[trainingId].expiresAt};
-  const person=demoPeople[code.toUpperCase()];
-  if(!person||person.type!==type)throw Error('Participant ID does not match the selected category.');
-  if(action==='identify')return person;
+  if(action==='suggestParticipants'){
+   const query=String(args[3]||'').toLowerCase();
+   const matches=Object.values(demoPeople).filter(p=>p.type===type&&p[code].toLowerCase().includes(query));
+   return code==='name'?matches:matches.map(p=>p.role);
+  }
+  const person={...code,type,posting:code.camp,id:code.directoryId||type+'-'+code.name.toLowerCase()+'-'+(code.email||code.phone).toLowerCase()};
   const existing=demoStore.records.find(r=>r.trainingId===trainingId&&r.participantId===person.id);
   if(existing)return {form:existing.form,duplicate:true};
-  const record={...person,form:'TR-DEMO-'+String(demoStore.records.length+1).padStart(3,'0'),trainingId,participantId:person.id,topic:event.topic,project:event.project,start:event.start,end:event.end,submitted:new Date().toISOString(),verification:'Submitted',attendance:'Not recorded'};
+  const record={...person,materials:'[]',form:'TR-DEMO-'+String(demoStore.records.length+1).padStart(3,'0'),trainingId,participantId:person.id,topic:event.topic,project:event.project,start:event.start,end:event.end,submitted:new Date().toISOString(),verification:'Submitted',attendance:'Not recorded'};
   demoStore.records.push(record);
   saveDemo();return {form:record.form,duplicate:false};
  }
@@ -182,25 +198,95 @@ function chart(title,rows){
 }
 const distinct=values=>[...new Set(values.filter(Boolean))].sort();
 const attended=r=>['Present','Partial'].includes(r.attendance);
-const matchingEvent=e=>(!el('project').value||e.project===el('project').value)&&(!el('batchFilter').value||e.id===el('batchFilter').value)&&(!el('from').value||e.end>=el('from').value)&&(!el('to').value||e.start<=el('to').value);
+const percent=(value,total)=>total?Math.round(value*100/total):0;
+const selectedMonths=()=>Array.from(el('monthsFilter').selectedOptions,option=>option.value);
+const canonCamp=value=>{const match=String(value||'').match(/^camp[ -]*0?(21|4|5|12)$/i);return match?'Camp '+match[1]:value;};
+function pieChart(title,groups){
+ const panel=component('section',null,'panel');
+ panel.append(component('h3',title));
+ const total=groups.reduce((sum,[,count])=>sum+count,0);
+ if(!total){panel.append(component('p','No matching data.'));return panel;}
+ const colors=['#08786c','#377eaa','#d7a64e','#7891a3'];
+ let position=0;
+ const key=component('ul',null,'chart-key'),stops=[];
+ groups.forEach(([label,count],i)=>{
+  const start=position;position+=count*100/total;
+  if(count)stops.push(colors[i]+' '+start+'% '+position+'%');
+  const item=component('li'),dot=component('span',null,'dot');dot.style.background=colors[i];
+  item.append(dot,document.createTextNode(label+' '+count+' ('+percent(count,total)+'%)'));key.append(item);
+ });
+ const pie=component('div',null,'pie-disc');pie.style.background='conic-gradient('+stops.join(',')+')';pie.setAttribute('aria-hidden','true');
+ panel.append(pie,key);return panel;
+}
+function trendChart(months,counts){
+ const panel=component('section',null,'panel');panel.append(component('h3','Attendance trend by training start month'));
+ if(!months.length){panel.append(component('p','No matching data.'));return panel;}
+ const canvas=component('canvas',null,'trend');canvas.width=720;canvas.height=228;canvas.setAttribute('aria-hidden','true');
+ const ctx=canvas.getContext('2d'),max=Math.max(1,...counts);
+ const points=counts.map((count,i)=>[months.length===1?360:45+i*(630/(months.length-1)),190-count/max*152]);
+ ctx.strokeStyle='#d5e2e8';ctx.lineWidth=1;
+ for(const y of [38,76,114,152,190]){ctx.beginPath();ctx.moveTo(40,y);ctx.lineTo(680,y);ctx.stroke();}
+ ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+ ctx.lineTo(points.at(-1)[0],190);ctx.lineTo(points[0][0],190);ctx.closePath();
+ const fill=ctx.createLinearGradient(0,38,0,190);fill.addColorStop(0,'#10a48b66');fill.addColorStop(1,'#10a48b00');ctx.fillStyle=fill;ctx.fill();
+ ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+ ctx.lineWidth=4;ctx.strokeStyle='#08786c';ctx.stroke();
+ ctx.fillStyle='#08786c';for(const [x,y] of points){ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();}
+ panel.append(canvas,component('p',months.map((m,i)=>m+' · '+counts[i]).join('  |  '),'trend-values'));return panel;
+}
 function dashboard(){
- const events=state.trainings.filter(matchingEvent),ids=new Set(events.map(e=>e.id)),query=el('search').value.trim().toLowerCase();
- const rows=state.records.filter(r=>ids.has(r.trainingId)&&(!el('typeFilter').value||el('typeFilter').value===r.type)&&(!el('posting').value||el('posting').value===r.posting)&&(!el('verification').value||el('verification').value===r.verification)&&(!query||r.form.toLowerCase().includes(query)));
- const present=rows.filter(attended), pending=r=>r.verification!=='Verified', missing=r=>r.attendance==='Not recorded';
- const cards=[['Training batches',events.length,''],['Forms submitted',rows.length,''],['Verification pending',rows.filter(pending).length,'pending'],['Attendance records',present.length,'present'],['Unique attendees',new Set(present.map(r=>r.participantId)).size,'unique'],['Attendance pending',rows.filter(missing).length,'missing']];
- el('metrics').replaceChildren(...cards.map(([label,value,key])=>{
- const button=component('button',label,'metric');button.append(component('strong',value));button.setAttribute('aria-pressed',String(Boolean(key)&&key===metricFilter));button.onclick=()=>{metricFilter=metricFilter===key?'':key;dashboard();};return button;}));
- const months=distinct(events.map(e=>e.start.slice(0,7)));
- const groups=distinct(rows.map(r=>r.type));
- el('charts').replaceChildren(chart('Training batches by month',months.map(m=>[m,events.filter(e=>e.start.startsWith(m)).length])),
- chart('Registration to attendance',[['Submitted',rows.length],['Verified',rows.filter(r=>r.verification==='Verified').length],['Attended',present.length]]),
- chart('Attendance by participant type',groups.map(g=>[g,present.filter(r=>r.type===g).length])),
- chart('Batch target and attendance',events.flatMap(e=>[[e.topic+' · '+e.start+' · target',Number(e.target)||0],[e.topic+' · '+e.start+' · attended',present.filter(r=>r.trainingId===e.id).length]])));
- const visible=metricFilter==='pending'?rows.filter(pending):metricFilter==='missing'?rows.filter(missing):metricFilter==='present'?present:metricFilter==='unique'?Array.from(new Map(present.map(r=>[r.participantId,r])).values()):rows;
+ const value=id=>el(id).value;
+ const monthFilter=selectedMonths(),topic=value('topicFilter').trim().toLowerCase(),query=value('search').trim().toLowerCase();
+ const events=state.trainings.filter(e=>(!value('project')||e.project===value('project'))&&
+  (!value('batchFilter')||e.id===value('batchFilter'))&&(!value('titleFilter')||e.topic===value('titleFilter'))&&
+  (!value('from')||e.end>=value('from'))&&(!value('to')||e.start<=value('to'))&&
+  (!monthFilter.length||monthFilter.includes(e.start.slice(0,7))));
+ const ids=new Set(events.map(e=>e.id));
+ const rows=state.records.filter(r=>ids.has(r.trainingId)&&(!value('typeFilter')||value('typeFilter')===r.type)&&
+  (!value('posting')||value('posting')===r.posting)&&(!value('verification')||value('verification')===r.verification)&&
+  (!value('designationFilter')||value('designationFilter')===r.role)&&(!value('campFilter')||value('campFilter')===canonCamp(r.camp||r.posting))&&
+  (!value('attendanceFilter')||value('attendanceFilter')===r.attendance)&&
+  (!topic||String(r.majorTopics||'').toLowerCase().includes(topic))&&
+  (!query||[r.form,r.name].some(text=>String(text||'').toLowerCase().includes(query))));
+ const participantFiltered=['typeFilter','posting','verification','designationFilter','campFilter','attendanceFilter'].some(value)||topic||query;
+ const matchingIds=new Set(rows.map(r=>r.trainingId));
+ const matchingEvents=participantFiltered?events.filter(e=>matchingIds.has(e.id)):events;
+ const present=rows.filter(attended),pending=r=>r.verification!=='Verified',missing=r=>r.attendance==='Not recorded';
+ const history=new Map();
+ for(const row of present){
+  const key=row.participantId||row.form;
+  if(!history.has(key))history.set(key,{person:row,trainings:new Map()});
+  history.get(key).trainings.set(row.trainingId,row.topic+' ('+row.start+')');
+ }
+ const cards=[['Training batches',matchingEvents.length,''],['Forms submitted',rows.length,''],['Verification pending',rows.filter(pending).length,'pending'],
+  ['Attendance records',present.length,'present'],['Unique attendees',history.size,'unique'],['Attendance pending',rows.filter(missing).length,'missing'],
+  ['Attendance share',rows.length?percent(present.length,rows.length)+'%':'—','present']];
+ el('metrics').replaceChildren(...cards.map(([label,count,key])=>{
+  const button=component('button',label,'metric');button.append(component('strong',count));button.setAttribute('aria-pressed',String(Boolean(key)&&key===metricFilter));
+  button.onclick=()=>{metricFilter=metricFilter===key?'':key;dashboard();};return button;
+ }));
+ const months=distinct(matchingEvents.map(e=>e.start.slice(0,7)));
+ const statuses=['Present','Partial','Absent','Not recorded'];
+ el('charts').replaceChildren(
+  pieChart('Attendance status',statuses.map(status=>[status,rows.filter(r=>r.attendance===status).length])),
+  trendChart(months,months.map(m=>present.filter(r=>r.start.startsWith(m)).length)),
+  chart('Training batches by month',months.map(m=>[m,matchingEvents.filter(e=>e.start.startsWith(m)).length])),
+  chart('Attendance by participant type',['Staff','Volunteer'].map(type=>[type,present.filter(r=>r.type===type).length])),
+  chart('Batch target and attendance',matchingEvents.flatMap(e=>[
+   ...(e.target?[[e.topic+' · '+e.start+' · whole-batch target',Number(e.target)]]:[]),
+   [e.topic+' · '+e.start+' · attended',present.filter(r=>r.trainingId===e.id).length]]))
+ );
+ el('historyRows').replaceChildren(...Array.from(history.values()).sort((a,b)=>a.person.name.localeCompare(b.person.name)).map(({person,trainings})=>{
+  const tr=component('tr');
+  for(const item of [person.name,person.role,trainings.size,[...trainings.values()].join(' • ')])tr.append(component('td',item));
+  return tr;
+ }));
+ const visible=metricFilter==='pending'?rows.filter(pending):metricFilter==='missing'?rows.filter(missing):metricFilter==='present'?present:metricFilter==='unique'?Array.from(history.values(),entry=>entry.person):rows;
  el('recordCount').textContent=visible.length+' matching records';
  el('records').replaceChildren(...visible.map(r=>{const tr=component('tr');
- for(const value of [r.form,r.topic,r.name+' · '+r.type,r.verification,r.attendance])tr.append(component('td',value));
- const cell=component('td'),button=component('button','Details');button.onclick=()=>openRecord(r);cell.append(button);tr.append(cell);return tr;}));
+  for(const item of [r.form,r.topic,r.name+' · '+r.type,r.verification,r.attendance])tr.append(component('td',item));
+  const cell=component('td'),button=component('button','Details');button.onclick=()=>openRecord(r);cell.append(button);tr.append(cell);return tr;
+ }));
 }
 async function refresh(){
  state=await api('workspace');
@@ -210,25 +296,113 @@ async function refresh(){
  options('invitationBatch',state.trainings.map(e=>[e.id,e.topic+' · '+e.start]));
  el('invitationBatch').options[0].text='Select a training batch';
  options('posting',distinct(state.records.map(r=>r.posting)).map(x=>[x]));
+ options('titleFilter',distinct(state.trainings.map(e=>e.topic)).map(x=>[x]));
+ options('designationFilter',distinct(state.records.map(r=>r.role)).map(x=>[x]));
+ const chosen=selectedMonths();
+ el('monthsFilter').replaceChildren(...distinct(state.trainings.map(e=>e.start.slice(0,7))).map(month=>new Option(month,month,false,chosen.includes(month))));
  el('updated').textContent='Last updated '+new Date().toLocaleString();dashboard();
 }
-function resetIdentity(){el('person').hidden=true;el('person').replaceChildren();el('confirm').checked=false;el('submit').disabled=true;}
-el('kind').onchange=()=>{resetIdentity();el('code').value='';el('identity').hidden=!el('kind').value;el('identityTitle').textContent=el('kind').value+' ID';};
-el('code').oninput=resetIdentity;
-el('identify').onclick=()=>run(el('identify'),async()=>{
- const code=el('code').value.trim(),type=el('kind').value;
- const person=await api('identify',invitationToken,type,code);
- if(code!==el('code').value.trim()||type!==el('kind').value)return;
- el('person').replaceChildren(displayField('3. Full name',person.name),displayField('4. Designation / role',person.role),displayField('5. Posting location',person.posting));el('person').hidden=false;el('submit').disabled=false;
-});
+let directorySelection = null;
+function resetIdentity(){
+ directorySelection=null;
+ for(const field of ['name','role']){
+  el(field+'Search').value='';el(field+'Custom').value='';
+  el(field+'CustomField').hidden=true;el(field+'Search').disabled=false;
+  el(field==='name'?'otherName':'otherRole').textContent=field==='name'?'Other — enter name':'Other — enter designation';
+  el(field+'Results').hidden=true;el(field+'Results').replaceChildren();
+ }
+ el('confirm').checked=false;
+}
+function searchableField(field){
+ const input=el(field+'Search'),results=el(field+'Results');
+ let timer,sequence=0;
+ const hide=()=>{results.hidden=true;};
+ input.oninput=()=>{
+  if(field==='name')directorySelection=null;
+  const query=input.value.trim(),type=el('kind').value;
+  const request=++sequence;
+  clearTimeout(timer);hide();
+  if(query.length<2||!type||!invitationToken)return;
+  timer=setTimeout(async()=>{
+   try{
+    const matches=await api('suggestParticipants',invitationToken,type,field,query);
+    if(request!==sequence||input.value.trim()!==query||el('kind').value!==type||document.activeElement!==input)return;
+    results.replaceChildren();
+    for(const item of matches){
+     const label=field==='name'?[item.name,item.role,item.posting].filter(Boolean).join(' · '):item;
+     const option=component('button',label);option.type='button';
+     option.onclick=()=>{
+      input.value=field==='name'?item.name:item;
+      if(field==='name'){
+       directorySelection=item;
+       if(!el('roleSearch').disabled)el('roleSearch').value=item.role||'';
+       const camp=String(item.posting||'').match(/^camp[ -]*0?(21|4|5|12)$/i);
+       if(camp&&!el('camp').value)el('camp').value='Camp '+camp[1];
+      }
+      hide();input.focus();
+     };
+     results.append(option);
+    }
+    results.hidden=!matches.length;
+   }catch(error){if(request===sequence)notify(error.message,true);}
+  },220);
+ };
+ input.onkeydown=e=>{if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();results.querySelector('button')?.focus();}if(e.key==='Escape')hide();};
+ results.onkeydown=e=>{
+  if(e.key==='Escape'){hide();input.focus();}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();
+   (e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input)?.focus();
+  }
+ };
+ input.parentElement.parentElement.addEventListener('focusout',e=>{
+  if(!input.parentElement.parentElement.contains(e.relatedTarget))hide();
+ });
+ const button=el(field==='name'?'otherName':'otherRole');
+ button.onclick=()=>{
+  const custom=el(field+'CustomField');
+  custom.hidden=!custom.hidden;input.disabled=!custom.hidden;
+  button.textContent=custom.hidden?(field==='name'?'Other — enter name':'Other — enter designation'):'Use searchable list';
+  if(field==='name')directorySelection=null;
+  input.value='';hide();
+  (custom.hidden?input:el(field+'Custom')).focus();
+ };
+}
+searchableField('name');searchableField('role');
+el('kind').onchange=resetIdentity;
+function readMaterials(){
+ const files=Array.from(el('trainingMaterials').files);
+ if(files.some(file=>!/[.](pdf|docx|pptx|xlsx|png|jpe?g)$/i.test(file.name)))throw Error('Choose PDF, DOCX, PPTX, XLSX, PNG or JPEG files.');
+ if(files.length>4||files.reduce((total,file)=>total+file.size,0)>8*1024*1024)throw Error('Choose up to four files totaling at most 8 MB.');
+ return Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve({name:file.name,data:String(reader.result).split(',')[1]});
+  reader.onerror=()=>reject(Error('Could not read '+file.name));
+  reader.readAsDataURL(file);
+ })));
+}
 el('entry').onsubmit=e=>{e.preventDefault();run(el('submit'),async()=>{
- const r=await api('submit',invitationToken,el('kind').value,el('code').value.trim(),el('confirm').checked);
+ const value=id=>el(id).value.trim();
+ const name=value(el('nameCustomField').hidden?'nameSearch':'nameCustom');
+ const role=value(el('roleCustomField').hidden?'roleSearch':'roleCustom');
+ const email=value('participantEmail'),phone=value('participantPhone');
+ if(!name||!role)throw Error('Enter your name and designation.');
+ if(!email&&!phone)throw Error('Enter an email address or phone number.');
+ const details={directoryId:directorySelection?.id,name,role,email,phone,camp:value('camp'),majorTopics:value('majorTopics'),hostOrganization:value('hostOrganization'),materials:await readMaterials()};
+ const r=await api('submit',invitationToken,value('kind'),details,el('confirm').checked);
  notify((r.duplicate?'Already submitted. Form number ':'Submitted. Form number ')+r.form);
  if(!live)await refresh();
 });};
 function openRecord(record){
  currentRecord=record;el('reviewMessage').hidden=true;el('dialogTitle').textContent=record.form;
- el('dialogInfo').textContent=[record.name,record.topic,record.posting,record.verification,record.attendance,record.reviewer,record.reviewed].filter(Boolean).join(' · ');
+ el('dialogInfo').textContent=[record.name,record.topic,record.camp||record.posting,record.role,record.email,record.phone,record.majorTopics,record.hostOrganization,record.verification,record.attendance,record.reviewer,record.reviewed].filter(Boolean).join(' · ');
+ const attachments=el('dialogMaterials');attachments.replaceChildren();
+ try{
+  for(const file of JSON.parse(record.materials||'[]')){
+   if(!/^[a-zA-Z0-9_-]+$/.test(file.id))continue;
+   const link=component('a',file.name,'download-item');link.href='https://drive.google.com/open?id='+file.id;link.target='_blank';link.rel='noopener';attachments.append(link);
+  }
+ }catch{}
  const f=el('reviewForm');f.hidden=state.role!=='organizer';f.elements.verification.value=record.verification;f.elements.attendance.value=record.attendance;el('recordDialog').showModal();
 }
 el('closeDialog').onclick=()=>el('recordDialog').close();
@@ -288,6 +462,10 @@ setInterval(()=>{
  }
 },1000);
 for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
+el('clearFilters').onclick=()=>{
+ for(const field of document.querySelectorAll('.filters input,.filters select'))field.value='';
+ metricFilter='';dashboard();
+};
 function displayField(name,value){
  const field=component('label',name);
  const input=component('input');
@@ -299,10 +477,10 @@ function drawTraining(){
  el('event').hidden=false;
  el('findTraining').hidden=true;
  const dates=[eventData.start,eventData.end].filter(Boolean);
- el('trainingFields').replaceChildren(displayField('Training name',eventData.topic),displayField('Training date',Array.from(new Set(dates)).join(' – ')),
+ el('trainingFields').replaceChildren(displayField('Training title',eventData.topic),displayField('Training date',Array.from(new Set(dates)).join(' – ')),
   displayField('Mode',eventData.mode),displayField('Venue / Platform',eventData.venue));
  el('entry').hidden=false;
- if(!live)el('trainingFields').append(component('p','Try Staff ID S-1 or Volunteer ID V-1.','opd-wide'));
+
 }
 async function openTraining(token){
  eventData=null;invitationToken=null;
@@ -311,7 +489,6 @@ async function openTraining(token){
  eventData=await api('training',token);
  invitationToken=token;
  el('entry').reset();
- el('identity').hidden=true;
  resetIdentity();
  drawTraining();
 }

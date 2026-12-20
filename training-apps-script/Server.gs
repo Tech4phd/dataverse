@@ -3,11 +3,20 @@ const HEADERS = {
   Trainings: ['id','topic','type','project','start','end','mode','venue','target'],
   Directory: ['id','type','name','role','posting'],
   'Training Invitations': ['trainingId','tokenDigest','expiresAt','createdBy'],
-  'Training Register': ['form','trainingId','participantId','topic','project','start','end','type','name','role','posting','submitted','verification','attendance','reviewer','reviewed'],
+  'Training Register': ['form','trainingId','participantId','topic','project','start','end','type','name','role','posting','submitted','verification','attendance','reviewer','reviewed','camp','email','phone','majorTopics','hostOrganization','materials'],
   'Review History': ['form','time','reviewer','verificationBefore','verificationAfter','attendanceBefore','attendanceAfter']
 };
 
 const TRAINING_PAGE = 'https://tech4phd.github.io/dataverse/training-tracker/';
+const TRAINING_CAMPS = ['Camp 21','Camp 4','Camp 5','Camp 12'];
+const TRAINING_MATERIALS_FOLDER = '1rkC--aMaG9Vrd5-uPakKmjXhIG1ViBdn';
+const MAX_MATERIAL_BYTES = 8 * 1024 * 1024;
+const MATERIAL_TYPES = {
+  pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg'
+};
 const INVITATION_MS = 2 * 60 * 60 * 1000;
 
 function doGet(event) {
@@ -20,13 +29,15 @@ function doPost(event) {
   let reply;
   try {
     const body = event?.postData?.contents;
-    if (typeof body !== 'string' || body.length > 16000) throw new Error('Invalid request.');
+    if (typeof body !== 'string' || body.length > 11200000) throw new Error('Invalid request.');
     const {action, args, gateway} = JSON.parse(body);
     if (!Array.isArray(args)) throw new Error('Invalid request.');
+    if (action !== 'submit' && body.length > 16000) throw new Error('Invalid request.');
     let data;
     switch (action) {
       case 'dataverseGateway': data = dataverseGateway_(gateway, args[0], args[1]); break;
       case 'training': data = invitedTraining_(args[0]); break;
+      case 'suggestParticipants': data = suggestParticipants_(args[0], args[1], args[2], args[3]); break;
       case 'identify': data = identify(args[0], args[1], args[2]); break;
       case 'submit': data = submit(args[0], args[1], args[2], args[3]); break;
       default: throw new Error('Invalid request.');
@@ -39,7 +50,11 @@ function doPost(event) {
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
       'Check the required fields, dates and target.', 'Verify the registration before recording attendance.',
-      'Form number was not found.'
+      'Form number was not found.', 'Enter a name, designation and listed camp.',
+      'Enter a valid email or phone number.', 'Use a valid email address and phone number.',
+      'Training topics and organizer must be 500 characters or fewer.',
+      'Upload up to four PDF, Office or image files, totaling at most 8 MB.',
+      'Training Register headers need review.', 'The training materials folder is unavailable. Ask the organizer to check Drive access.'
     ];
     reply = {ok:false, error:messages.includes(error.message) ? error.message : 'Training Tracker could not complete the request.'};
   }
@@ -79,17 +94,63 @@ function rows_(name) {
     .map(row => Object.fromEntries(HEADERS[name].map((key, i) => [key, row[i]])));
 }
 
+function ensureHeaders_(sheet, headers) {
+  if (sheet.getMaxColumns() < headers.length) sheet.insertColumnsAfter(sheet.getMaxColumns(), headers.length - sheet.getMaxColumns());
+  const previous = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+  const used = previous.reduce((last, value, i) => value ? i + 1 : last, 0);
+  if (previous.slice(0, used).some((value, i) => value !== headers[i])) {
+    throw new Error(sheet.getName() + ' headers need review.');
+  }
+  if (used < headers.length) sheet.getRange(1, used + 1, 1, headers.length - used).setValues([headers.slice(used)]);
+  sheet.setFrozenRows(1);
+}
+
 function setup_() {
   const book = SpreadsheetApp.openById(BOOK);
   for (const [name, headers] of Object.entries(HEADERS)) {
-    const sheet = book.getSheetByName(name) || book.insertSheet(name);
-    if (!sheet.getLastRow()) {
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-      sheet.setFrozenRows(1);
-    } else if (sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0].join('|') !== headers.join('|')) {
-      throw new Error('Unexpected headers in ' + name);
-    }
+    ensureHeaders_(book.getSheetByName(name) || book.insertSheet(name), headers);
   }
+}
+
+// Import a private Staff List tab with the workbook's original headers.
+function importTrainingStaff_() {
+  return locked_(() => {
+    const book = SpreadsheetApp.openById(BOOK);
+    const source = book.getSheetByName('Staff List');
+    if (!source) throw new Error('Add the workbook tab as Staff List in the training spreadsheet.');
+    const [headers, ...data] = source.getDataRange().getDisplayValues();
+    const columns = ['Name','Designation','Posting Location'].map(name => headers.indexOf(name));
+    if (columns.includes(-1)) throw new Error('Staff List headers must include Name, Designation and Posting Location.');
+    const directory = sheet_('Directory');
+    const key = (name, role, posting) => [name,role,posting].map(normalize_).join('|');
+    const existing = new Set(rows_('Directory').filter(row => row.type === 'Staff').map(row => key(row.name,row.role,row.posting)));
+    let count = 0;
+    for (const row of data) {
+      const [name,role,posting] = columns.map(index => row[index].trim());
+      if (!name || !role || existing.has(key(name,role,posting))) continue;
+      writeRow_(directory, directory.getLastRow() + 1, [Utilities.getUuid(),'Staff',name,role,posting], false);
+      existing.add(key(name,role,posting));
+      count++;
+    }
+    SpreadsheetApp.flush();
+    console.log('Staff directory rows added: ' + count);
+  });
+}
+
+function normalize_(value) {
+  return String(value || '').trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+}
+
+function suggestParticipants_(token, type, field, query) {
+  invitation_(token);
+  if (!['Staff','Volunteer'].includes(type) || !['name','role'].includes(field) ||
+      typeof query !== 'string' || query.length > 100) return [];
+  const terms = normalize_(query).split(' ').filter(Boolean);
+  if (normalize_(query).length < 2) return [];
+  const matches = rows_('Directory').filter(row => row.type === type &&
+    terms.every(term => normalize_(row[field]).includes(term)));
+  if (field === 'role') return Array.from(new Set(matches.map(row => row.role).filter(Boolean))).sort().slice(0,8);
+  return matches.slice(0,8).map(({id,name,role,posting}) => ({id,name,role,posting}));
 }
 
 function training_(id) {
@@ -158,26 +219,84 @@ function locked_(action) {
   try { return action(); } finally { lock.releaseLock(); }
 }
 
-function writeRow_(sheet, row, values) {
+function writeRow_(sheet, row, values, flush = true) {
   const range = sheet.getRange(row, 1, 1, values.length);
   range.setNumberFormat('@');
   range.setValues([values.map(value => /^[=+\-@]/.test(String(value)) ? "'" + value : String(value))]);
-  SpreadsheetApp.flush();
+  if (flush) SpreadsheetApp.flush();
 }
 
-function submit(token, type, participantId, confirmed) {
+function submit(token, type, details, confirmed) {
   if (confirmed !== true) throw new Error('Confirm your details before submitting.');
   return locked_(() => {
     const event = invitedTraining_(token);
-    const id = event.id;
-    const person = identity_(type, participantId);
-    const existing = rows_('Training Register').find(row => row.trainingId === id && row.participantId === person.id);
+    const legacy = typeof details === 'string';
+    const input = legacy ? { directoryId: details } : details || {};
+    const directory = input.directoryId ? identity_(type, input.directoryId) : null;
+    const text = field => typeof input[field] === 'string' ? input[field].trim() : '';
+    const name = directory?.name || text('name');
+    const role = legacy ? directory.role : text('role');
+    const camp = text('camp');
+    const email = text('email').toLowerCase();
+    let phone = text('phone').replace(/[+\s().-]/g, '');
+    if (/^8801\d{9}$/.test(phone)) phone = '0' + phone.slice(3);
+    const topics = text('majorTopics');
+    const host = text('hostOrganization');
+    if (!legacy) {
+      if (!['Staff','Volunteer'].includes(type) || !name || name.length > 160 || !role || role.length > 160 ||
+          !TRAINING_CAMPS.includes(camp)) throw new Error('Enter a name, designation and listed camp.');
+      if (!email && !phone) throw new Error('Enter a valid email or phone number.');
+      if ((email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
+          (text('phone') && !/^\d{7,15}$/.test(phone))) throw new Error('Use a valid email address and phone number.');
+      if (topics.length > 500 || host.length > 500) throw new Error('Training topics and organizer must be 500 characters or fewer.');
+    }
+    const records = rows_('Training Register');
+    const match = records.find(row => row.type === type && normalize_(row.name) === normalize_(name) &&
+      ((email && row.email === email) || (phone && row.phone === phone)));
+    const participantId = match?.participantId || directory?.id || Utilities.getUuid();
+    const existing = records.find(row => row.trainingId === event.id &&
+      (row.participantId === participantId || (directory && row.participantId === directory.id)));
     if (existing) return { form: existing.form, duplicate: true };
-    const form = 'TR-' + Utilities.getUuid().toUpperCase();
     const sheet = sheet_('Training Register');
-    writeRow_(sheet, sheet.getLastRow() + 1, [form,id,person.id,event.topic,event.project,event.start,event.end,
-      person.type,person.name,person.role,person.posting,new Date().toISOString(),'Submitted','Not recorded','','']);
-    return { form, duplicate: false };
+    ensureHeaders_(sheet, HEADERS['Training Register']);
+    const form = 'TR-' + Utilities.getUuid().toUpperCase();
+    const files = materialBlobs_(input.materials);
+    const saved = [];
+    try {
+      if (files.length) {
+        let folder;
+        try { folder = DriveApp.getFolderById(TRAINING_MATERIALS_FOLDER); }
+        catch { throw new Error('The training materials folder is unavailable. Ask the organizer to check Drive access.'); }
+        for (const blob of files) saved.push(folder.createFile(blob));
+      }
+      writeRow_(sheet, sheet.getLastRow() + 1, [form,event.id,participantId,event.topic,event.project,event.start,event.end,
+        type,name,role,directory?.posting || camp,new Date().toISOString(),'Submitted','Not recorded','','',
+        camp,email,phone,topics,host,JSON.stringify(saved.map(file => ({name:file.getName(),id:file.getId()})))]);
+      return { form, duplicate: false };
+    } catch (error) {
+      // Preserve files if a write completed before the request failed.
+      let committed = true;
+      try { committed = rows_('Training Register').some(row => row.form === form); } catch {}
+      if (!committed) for (const file of saved) try { file.setTrashed(true); } catch {}
+      throw error;
+    }
+  });
+}
+
+function materialBlobs_(files) {
+  if (files === undefined) return [];
+  const invalid = 'Upload up to four PDF, Office or image files, totaling at most 8 MB.';
+  if (!Array.isArray(files) || files.length > 4) throw new Error(invalid);
+  let total = 0;
+  return files.map(file => {
+    const name = typeof file?.name === 'string' ? file.name.trim() : '';
+    const type = MATERIAL_TYPES[name.split('.').pop().toLowerCase()];
+    if (!type || !name || name.length > 140 || /[\/\\\u0000-\u001f]/.test(name) ||
+        typeof file.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(file.data)) throw new Error(invalid);
+    const bytes = Utilities.base64Decode(file.data);
+    total += bytes.length;
+    if (!bytes.length || total > MAX_MATERIAL_BYTES) throw new Error(invalid);
+    return Utilities.newBlob(bytes, type, name);
   });
 }
 
