@@ -4,6 +4,7 @@ const HEADERS = {
   Directory: ['id','type','name','role','posting'],
   'Training Invitations': ['trainingId','tokenDigest','expiresAt','createdBy'],
   'Training Register': ['form','trainingId','participantId','topic','project','start','end','type','name','role','posting','submitted','verification','attendance','reviewer','reviewed','camp','email','phone','majorTopics','hostOrganization','materials'],
+  Attachments: ['form','trainingId','name','fileId','bytes','folderId','Open File'],
   'Review History': ['form','time','reviewer','verificationBefore','verificationAfter','attendanceBefore','attendanceAfter']
 };
 
@@ -54,7 +55,7 @@ function doPost(event) {
       'Enter a valid email or phone number.', 'Use a valid email address and phone number.',
       'Training topics and organizer must be 500 characters or fewer.',
       'Upload up to four PDF, Office or image files, totaling at most 8 MB.',
-      'Training Register headers need review.', 'The training materials folder is unavailable. Ask the organizer to check Drive access.'
+      'Training Register headers need review.', 'Attachments headers need review.', 'The training materials folder is unavailable. Ask the organizer to check Drive access.'
     ];
     reply = {ok:false, error:messages.includes(error.message) ? error.message : 'Training Tracker could not complete the request.'};
   }
@@ -261,23 +262,46 @@ function submit(token, type, details, confirmed) {
     ensureHeaders_(sheet, HEADERS['Training Register']);
     const form = 'TR-' + Utilities.getUuid().toUpperCase();
     const files = materialBlobs_(input.materials);
+    const submitted = new Date();
+    let folder;
+    let indexRange;
     const saved = [];
     try {
       if (files.length) {
-        let folder;
-        try { folder = DriveApp.getFolderById(TRAINING_MATERIALS_FOLDER); }
-        catch { throw new Error('The training materials folder is unavailable. Ask the organizer to check Drive access.'); }
-        for (const blob of files) saved.push(folder.createFile(blob));
+        const month = Utilities.formatDate(submitted, 'Asia/Dhaka', 'yyyy-MM');
+        try {
+          const archive = DriveApp.getFolderById(TRAINING_MATERIALS_FOLDER);
+          const months = archive.getFoldersByName(month);
+          const monthFolder = months.hasNext() ? months.next() : archive.createFolder(month);
+          folder = monthFolder.createFolder(form);
+          for (const blob of files) saved.push(folder.createFile(blob));
+        } catch {
+          throw new Error('The training materials folder is unavailable. Ask the organizer to check Drive access.');
+        }
+        const book = SpreadsheetApp.openById(BOOK);
+        const index = book.getSheetByName('Attachments') || book.insertSheet('Attachments');
+        ensureHeaders_(index, HEADERS.Attachments);
+        const start = index.getLastRow() + 1;
+        const columns = HEADERS.Attachments.length;
+        indexRange = index.getRange(start, 1, saved.length, columns);
+        const values = saved.map(file => [form,event.id,"'" + file.getName(),file.getId(),file.getSize(),folder.getId(),'']);
+        indexRange.setValues(values);
+        const links = saved.map(file => [SpreadsheetApp.newRichTextValue()
+          .setText(file.getName()).setLinkUrl(file.getUrl()).build()]);
+        index.getRange(start, columns, saved.length, 1).setRichTextValues(links);
       }
       writeRow_(sheet, sheet.getLastRow() + 1, [form,event.id,participantId,event.topic,event.project,event.start,event.end,
-        type,name,role,directory?.posting || camp,new Date().toISOString(),'Submitted','Not recorded','','',
+        type,name,role,directory?.posting || camp,submitted.toISOString(),'Submitted','Not recorded','','',
         camp,email,phone,topics,host,JSON.stringify(saved.map(file => ({name:file.getName(),id:file.getId()})))]);
       return { form, duplicate: false };
     } catch (error) {
-      // Preserve files if a write completed before the request failed.
+      // A Sheet write may have committed before an error was returned.
       let committed = true;
       try { committed = rows_('Training Register').some(row => row.form === form); } catch {}
-      if (!committed) for (const file of saved) try { file.setTrashed(true); } catch {}
+      if (!committed) {
+        if (indexRange) try { indexRange.clearContent(); } catch { console.error('Attachment index cleanup failed.'); }
+        if (folder) try { folder.setTrashed(true); } catch { console.error('Training material folder cleanup failed.'); }
+      }
       throw error;
     }
   });
