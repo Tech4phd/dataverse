@@ -1202,6 +1202,40 @@ function handleExpired(error) {
   return true;
 }
 
+const trainingDialog = byId('training-dialog');
+const trainingFrame = byId('training-frame');
+const trainingLink = byId('training-database-link');
+const trainingOrigin = new URL(trainingLink.href).origin;
+
+trainingLink.addEventListener('click', event => {
+  if (!operator?.canManageRecords) return;
+  event.preventDefault();
+  const url = new URL(trainingLink.href);
+  url.searchParams.set('gateway', '1');
+  trainingFrame.src = url.href;
+  trainingDialog.showModal();
+});
+
+trainingDialog.addEventListener('close', () => trainingFrame.removeAttribute('src'));
+window.addEventListener('message', async event => {
+  const request = event.data;
+  if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||
+      request?.channel !== 'phd-training-request' || typeof request.id !== 'string' ||
+      !['workspace', 'createInvitation', 'createTraining', 'review'].includes(request.action) || !Array.isArray(request.args)) return;
+  const session = operator;
+  if (!session?.canManageRecords) return;
+  let result;
+  try {
+    result = await callBackend('trainingGateway', session.token, request.action, request.args);
+  } catch (error) {
+    if (session === operator && handleExpired(error)) return;
+    result = { ok: false, error: 'Dataverse could not load the Training Tracker. Check the gateway deployment.' };
+  }
+  if (session === operator && trainingDialog.open) {
+    event.source.postMessage({ channel: 'phd-training-response', id: request.id, result }, trainingOrigin);
+  }
+});
+
 function endSession(message) {
   const token = operator?.token;
   const iycfToken = iycfSession?.token;
@@ -1222,6 +1256,7 @@ function endSession(message) {
   byId('register-collection').open = false;
   byId('review-edits').hidden = true;
   byId('photo-admin').hidden = true;
+  trainingDialog.close();
   byId('staff-database').hidden = true;
   byId('staff-database').open = false;
   byId('photo-admin-status').hidden = true;

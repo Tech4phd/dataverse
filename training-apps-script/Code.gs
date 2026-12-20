@@ -8,28 +8,12 @@ const HEADERS = {
 };
 
 const TRAINING_PAGE = 'https://tech4phd.github.io/dataverse/training-tracker/';
-const SESSION_KEY = 'training-staff:';
-const SESSION_SECONDS = 1800;
 const INVITATION_MS = 2 * 60 * 60 * 1000;
 
 function doGet(event) {
-  const params = event?.parameter || {};
-  let destination = TRAINING_PAGE;
-  if (params.invite) destination += '#invite=' + encodeURIComponent(params.invite);
-  let message = 'Open the Training Tracker on GitHub Pages.';
-  if (params.access === 'staff') {
-    const identity = access_(Session.getActiveUser().getEmail());
-    if (identity.read) {
-      const token = Utilities.getUuid() + Utilities.getUuid();
-      CacheService.getScriptCache().put(SESSION_KEY + token, identity.email, SESSION_SECONDS);
-      destination = TRAINING_PAGE + '#session=' + encodeURIComponent(token);
-      message = 'Your staff access was verified. Continue to the Training Tracker.';
-    } else {
-      message = 'Use an authorized organizer or program Google account. This deployment must be able to read your signed-in email.';
-    }
-  }
-  return HtmlService.createHtmlOutput('<p>' + message + '</p><p><a target="_top" rel="noreferrer" href="' +
-    destination + '">Continue to Training Tracker</a></p>').setTitle('PHD Training Tracker access');
+  const destination = TRAINING_PAGE + (event?.parameter?.invite ? '#invite=' + encodeURIComponent(event.parameter.invite) : '');
+  return HtmlService.createHtmlOutput('<p><a target="_top" rel="noreferrer" href="' +
+    destination + '">Open Training Tracker</a></p>').setTitle('PHD Training Tracker');
 }
 
 function doPost(event) {
@@ -37,27 +21,20 @@ function doPost(event) {
   try {
     const body = event?.postData?.contents;
     if (typeof body !== 'string' || body.length > 16000) throw new Error('Invalid request.');
-    const {action, args, session} = JSON.parse(body);
+    const {action, args, gateway} = JSON.parse(body);
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'workspace': data = workspace(session); break;
+      case 'dataverseGateway': data = dataverseGateway_(gateway, args[0], args[1]); break;
       case 'training': data = invitedTraining_(args[0]); break;
-      case 'createInvitation': data = createInvitation_(args[0], session); break;
       case 'identify': data = identify(args[0], args[1], args[2]); break;
       case 'submit': data = submit(args[0], args[1], args[2], args[3]); break;
-      case 'createTraining': data = createTraining(args[0], session); break;
-      case 'review': data = review(args[0], args[1], args[2], session); break;
-      case 'logout':
-        if (validToken_(session)) CacheService.getScriptCache().remove(SESSION_KEY + session);
-        data = true;
-        break;
       default: throw new Error('Invalid request.');
     }
     reply = {ok:true, data};
   } catch (error) {
     const messages = [
-      'Invalid request.', 'Sign in again to view staff records.', 'Organizer access required.',
+      'Invalid request.', 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
@@ -73,11 +50,22 @@ function validToken_(token) {
   return typeof token === 'string' && /^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}){2}$/i.test(token);
 }
 
-function sessionAccess_(token) {
-  const email = validToken_(token) && CacheService.getScriptCache().get(SESSION_KEY + token);
-  const access = access_(email || '');
-  if (token && !access.read) throw new Error('Sign in again to view staff records.');
-  return access;
+function dataverseGateway_(gateway, action, args) {
+  const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');
+  if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Training integration is not configured in Training Tracker.');
+  if (typeof gateway?.secret !== 'string' || !/^[a-f0-9]{64}$/.test(gateway.secret) ||
+      typeof gateway.userId !== 'string' || !/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(gateway.userId) ||
+      !Array.isArray(args)) throw new Error('Organizer access required.');
+  let difference = 0;
+  for (let i = 0; i < secret.length; i++) difference |= secret.charCodeAt(i) ^ gateway.secret.charCodeAt(i);
+  if (difference) throw new Error('Organizer access required.');
+  switch (action) {
+    case 'workspace': return { role: 'organizer', trainings: rows_('Trainings'), records: rows_('Training Register') };
+    case 'createInvitation': return createInvitation_(args[0], gateway.userId);
+    case 'createTraining': return createTraining_(args[0]);
+    case 'review': return review_(args[0], args[1], args[2], gateway.userId);
+    default: throw new Error('Invalid request.');
+  }
 }
 
 function sheet_(name) {
@@ -104,24 +92,10 @@ function setup_() {
   }
 }
 
-function access_(address) {
-  const email = address.trim().toLowerCase();
-  const p = PropertiesService.getScriptProperties();
-  const contains = key => (p.getProperty(key) || '').toLowerCase().split(',').map(item => item.trim()).includes(email);
-  const admin = Boolean(email && contains('ORGANIZER_EMAILS'));
-  return { admin, read: admin || Boolean(email && contains('PROGRAM_EMAILS')), email };
-}
-
 function training_(id) {
   const value = rows_('Trainings').find(row => row.id === id);
   if (!value) throw new Error('Training link was not found.');
   return value;
-}
-
-function workspace(session) {
-  const access = sessionAccess_(session);
-  if (!access.read) return { role: 'participant', trainings: [], records: [] };
-  return { role: access.admin ? 'organizer' : 'program', trainings: rows_('Trainings'), records: rows_('Training Register') };
 }
 
 function invitationDigest_(token) {
@@ -142,9 +116,7 @@ function invitedTraining_(token) {
   return { ...training_(invite.trainingId), expiresAt: invite.expiresAt };
 }
 
-function createInvitation_(id, session) {
-  const access = sessionAccess_(session);
-  if (!access.admin) throw new Error('Organizer access required.');
+function createInvitation_(id, userId) {
   const event = training_(id);
   return locked_(() => {
     const name = 'Training Invitations';
@@ -159,7 +131,7 @@ function createInvitation_(id, session) {
     const token = Utilities.getUuid() + Utilities.getUuid();
     const expiresAt = new Date(Date.now() + INVITATION_MS).toISOString();
     writeRow_(sheet, existing < 0 ? sheet.getLastRow() + 1 : existing + 1,
-      [event.id, invitationDigest_(token), expiresAt, access.email]);
+      [event.id, invitationDigest_(token), expiresAt, userId]);
     return { token, expiresAt };
   });
 }
@@ -209,8 +181,7 @@ function submit(token, type, participantId, confirmed) {
   });
 }
 
-function createTraining(input, session) {
-  if (!sessionAccess_(session).admin) throw new Error('Organizer access required.');
+function createTraining_(input) {
   const text = key => String(input[key] || '').trim();
   const [topic,type,project,start,end,mode,venue] = ['topic','type','project','start','end','mode','venue'].map(text);
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
@@ -226,9 +197,7 @@ function createTraining(input, session) {
   });
 }
 
-function review(form, verification, attendance, session) {
-  const access = sessionAccess_(session);
-  if (!access.admin) throw new Error('Organizer access required.');
+function review_(form, verification, attendance, userId) {
   if (!['Submitted','Verified','Needs correction'].includes(verification) ||
       !['Not recorded','Present','Partial','Absent'].includes(attendance) ||
       (attendance !== 'Not recorded' && verification !== 'Verified')) throw new Error('Verify the registration before recording attendance.');
@@ -241,8 +210,8 @@ function review(form, verification, attendance, session) {
     if (previous[12] === verification && previous[13] === attendance) return true;
     const time = new Date().toISOString();
     const log = sheet_('Review History');
-    writeRow_(log, log.getLastRow() + 1, [form,time,access.email,previous[12],verification,previous[13],attendance]);
-    sheet.getRange(n+1, 13, 1, 4).setValues([[verification,attendance,access.email,time]]);
+    writeRow_(log, log.getLastRow() + 1, [form,time,userId,previous[12],verification,previous[13],attendance]);
+    sheet.getRange(n+1, 13, 1, 4).setValues([[verification,attendance,userId,time]]);
     SpreadsheetApp.flush();
     return true;
   });

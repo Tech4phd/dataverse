@@ -1,12 +1,17 @@
-# Staff Training Participants Database
+# PHD Training Database
 
-GitHub Pages hosts the Training Tracker interface. Apps Script supplies the API and Google account handoff, using the designated workbook in `Code.gs`. To see fictional sample data, open the GitHub Pages route with `?demo=1`.
+GitHub Pages hosts the interface. Dataverse checks the existing admin session on each administrative action, then calls Training Tracker server to server. The Training Tracker stores data in the Google Sheet configured in `Code.gs`. Participants open their two-hour invitation URL or QR code and submit without signing in.
 
-1. In a new Apps Script project, paste the generated `Code.gs` and copy `appsscript.json` into the manifest. The frontend lives in `training-tracker/index.html` on GitHub Pages.
-2. Run `setup_` from the editor and authorize it. It creates Trainings, Directory, Invitations, Training Register and Review History tabs. It validates headers before using a populated tab.
-3. In Script Properties set comma-separated `ORGANIZER_EMAILS` and `PROGRAM_EMAILS`. The deployer needs workbook edit access. Test with the intended users and verify that Apps Script exposes their active email. If Google returns a blank identity under the chosen account or deployment policy, organizer and program privileges remain unavailable. Use a deployment/account configuration that exposes those identities before rolling out staff access.
-4. Seed Directory privately from the approved staff and volunteer lists. Assign a unique stable ID for each person across both categories. Directory columns are id, type (Staff or Volunteer), name, role and posting.
-5. Deploy as a web app. Use **Staff sign-in** with an organizer account, create a training, and open **Training invitations**. Select its batch and generate the URL and PNG QR. The **Training Invitations** tab persists the expiry and a digest of the current invitation per batch. A new invitation invalidates the previous one immediately, and the server checks the two-hour expiry on every lookup and submission. Organizer and program access rules still apply to dashboard data.
-6. Verify with a synthetic participant that the shared invitation opens without login. Enter a Directory Staff or Volunteer ID and submit twice to confirm the same Form Number and one Sheet row. Rotate the link and confirm the old one is rejected. Verify program users have read-only access and unauthenticated calls cannot read the directory or records. Dataverse uses the /exec URL configured as `trainingAppsScriptUrl` in `deployment.json`. Update that setting only if the deployment URL changes.
+## Deploy the gateway
 
-Attendance is recorded by an organizer after verification. Older workbooks are input for a reviewed import, and opening the site does not import old records.
+1. Put the same private, randomly generated 64-character lowercase hexadecimal value in **Project Settings → Script Properties → TRAINING_GATEWAY_SECRET** on both Apps Script projects. Keep the value in Script Properties.
+2. In **Training_Tracker**, replace `Code.gs` with `training-apps-script/Code.gs`. For an initial installation, run `setup_` once from the editor. It creates missing tabs and checks existing headers. Deploy a new version of the existing web app. Its deployer must have edit access to the training workbook.
+3. In **main Dataverse**, replace `Code.gs` with `apps-script/Code.gs`. Update its manifest with the added `https://www.googleapis.com/auth/script.external_request` scope. Preserve any additional scopes your project requires. Authorize the new scope as the deployer and deploy a new version of the existing web app.
+4. Sign in to main Dataverse as an admin. Open **Staff Database → PHD Training Database**. Check that the dashboard loads and generate a test invitation. Both existing /exec addresses can stay the same.
+
+## Training operations
+
+- Maintain the private Directory with columns id, type, name, role and posting. Each staff member or volunteer needs a stable ID.
+- Select a training batch from the attendance-link generator. The URL and PNG QR share the same two-hour invitation. Generating another invitation for the batch replaces the old one.
+- Verify a synthetic participant can submit without signing in and gets the same Form Number if submitting twice. Check that a signed-out visitor cannot open the dashboard or generate invitations. Only a Dataverse admin can review attendance.
+- To explore sample data without writing to Google Sheets, use `?demo=1` on the GitHub Pages training route.

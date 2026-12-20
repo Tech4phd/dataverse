@@ -105,6 +105,11 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .clinical-location{padding:14px;border:1px solid var(--line);border-radius:12px;background:#0a25374d}
 .clinical-location-heading{margin:0 0 12px;color:var(--mint);font-size:1rem}
 /* WRITING STYLES */
+#training-dialog{width:min(96vw,1450px);max-width:none;height:min(92dvh,960px);max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;background:#102c3b;color:var(--ink)}
+#training-dialog::backdrop{background:#071928b8}
+#training-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.training-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
+#training-frame{width:100%;height:100%;border:0;background:#edf3f6}
 /* Staff database launcher */
 .database-launchers{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
 .database-launchers>.register-tree:has(.register-collection[open]){width:100%;order:1}
@@ -254,6 +259,10 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </section>
 <section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="database-launchers"><div class="register-tree"><details class="register-section register-collection" id="register-collection"><summary><img class="register-collection-logo" src="/* CLINICAL REGISTERS LOGO */" width="475" height="421" alt=""><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></div><details class="register-section staff-database" id="staff-database" hidden><summary><strong>Staff Database</strong></summary><div class="staff-database-links"><a href="https://tech4phd.github.io/dataverse/mch-staff/">PHD Staff Database</a><a id="training-database-link" href="https://tech4phd.github.io/dataverse/training-tracker/">PHD Training Database <small id="training-preview-label" /* TRAINING PREVIEW VISIBILITY */>(preview)</small></a></div></details></div></section>
 </div>
+<dialog id="training-dialog" aria-label="PHD Training Database">
+<div class="training-dialog-head"><strong>PHD Training Database</strong><form method="dialog"><button class="button" autofocus>Close</button></form></div>
+<iframe id="training-frame" title="PHD Training Database"></iframe>
+</dialog>
 <section id="workspace" hidden aria-labelledby="form-title">
 <div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
 <section class="panel" id="patient-lookup" hidden aria-labelledby="lookup-title">

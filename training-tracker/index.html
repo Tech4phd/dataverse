@@ -41,7 +41,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <button type="button" class="launch" id="openDashboard"><span><strong>Explore the Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
 <button type="button" class="launch" id="openInvitations"><span><strong>Generate a Training Attendance Link</strong><small>Copy a shareable URL or download its QR code.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
 </div></section>
-<section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><button type="button" id="dashboardSignIn" class="primary">Staff sign-in</button></section>
+<section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
 <section id="dashboard" hidden><h1>Training dashboard</h1><p id="updated"></p>
 <div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training<select id="batchFilter"></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Form number<input id="search" type="search" placeholder="Search receipt"></label></div>
 <div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
@@ -80,16 +80,26 @@ const params = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
 const live = params.get('demo') !== '1';
 let endpoint;
-let staffSession = '';
-let arrivingFromSignIn = false;
-if (live) {
- const session = fragment.get('session');
- if (session) {
-  arrivingFromSignIn = true;
-  history.replaceState(null, '', location.pathname + location.search);
-  sessionStorage.setItem('training-staff-session', session);
- }
- staffSession = sessionStorage.getItem('training-staff-session') || '';
+const gatewayFrame = live && params.get('gateway') === '1' && window.parent !== window;
+const parentOrigin = gatewayFrame && document.referrer ? new URL(document.referrer).origin : location.origin;
+const requests = new Map();
+window.addEventListener('message', event => {
+ if(!gatewayFrame||event.source!==window.parent||event.origin!==parentOrigin||event.data?.channel!=='phd-training-response')return;
+ const pending=requests.get(event.data.id);
+ if(!pending)return;
+ requests.delete(event.data.id);
+ clearTimeout(pending.timer);
+ const result=event.data.result;
+ if(result?.ok===true)pending.resolve(result.data);
+ else pending.reject(Error(result?.error||'Dataverse could not load the Training Tracker.'));
+});
+function gatewayRequest(action,args){
+ return new Promise((resolve,reject)=>{
+  const id=crypto.randomUUID();
+  const timer=setTimeout(()=>{requests.delete(id);reject(Error('Dataverse did not respond. Close the tracker and open it again.'));},32000);
+  requests.set(id,{resolve,reject,timer});
+  window.parent.postMessage({channel:'phd-training-request',id,action,args},parentOrigin);
+ });
 }
 const demoPeople = {'S-1':{id:'S-1',type:'Staff',name:'Demo Staff',role:'Health Officer',posting:'Camp 21'},'V-1':{id:'V-1',type:'Volunteer',name:'Demo Volunteer',role:'CHW',posting:'Camp 04'}};
 const demoStore = (!live && JSON.parse(localStorage.getItem('phd-training-design') || 'null')) || {
@@ -133,21 +143,19 @@ function demo(action,args){
 function saveDemo(){ localStorage.setItem('phd-training-design',JSON.stringify(demoStore)); }
 async function api(action,...args){
  if(!live)return demo(action,args);
+ if(['workspace','createInvitation','createTraining','review'].includes(action)){
+  if(!gatewayFrame)throw Error('Open PHD Training Database from the main Dataverse gateway.');
+  return gatewayRequest(action,args);
+ }
  const response = await fetch(endpoint, {
   method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},credentials:'omit',
   referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(25000),
-  body:JSON.stringify({action,args,session:staffSession})
+  body:JSON.stringify({action,args})
  });
  if(!response.ok)throw Error('The Training Tracker server is unavailable.');
  let result;
  try{result=await response.json();}catch{throw Error('The Training Tracker server has not been updated to the GitHub Pages API.');}
- if(!result.ok){
-  if(result.error==='Sign in again to view staff records.'){
-   sessionStorage.removeItem('training-staff-session');
-   location.reload();
-  }
-  throw Error(result.error||'The Training Tracker server is unavailable.');
- }
+ if(!result.ok)throw Error(result.error||'The Training Tracker server is unavailable.');
  return result.data;
 }
 function component(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -316,19 +324,13 @@ el('findTraining').onsubmit=e=>{
   await openTraining(token);
  });
 };
-function signIn(destination){
- sessionStorage.setItem('training-next-screen',destination);
- location.assign(endpoint+'?access=staff');
-}
 function visit(key){
  notify('');
  const needsAccess=(key==='dashboard'&&state.role==='participant')||(key==='invitations'&&state.role!=='organizer');
  if(needsAccess){
   const generator=key==='invitations';
   el('accessTitle').textContent=generator?'Generate a Training Attendance Link':'Explore the Dashboard';
-  el('accessMessage').textContent=generator?'Sign in with an authorized organizer account to create attendance invitations.':'Sign in with an authorized organizer or program account to view the dashboard.';
-  el('dashboardSignIn').hidden=state.role!=='participant';
-  el('dashboardSignIn').onclick=()=>signIn(key);
+  el('accessMessage').textContent='Open Staff Database → PHD Training Database from your signed-in Dataverse admin account.';
   show('dashboardAccess');
   return;
  }
@@ -342,14 +344,8 @@ function visit(key){
   const config=await response.json();
   endpoint=config.trainingAppsScriptUrl;
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||'')) throw Error('Training Tracker API is not configured.');
-  const staffButton=component('button',staffSession?'Sign out':'Staff sign-in');
-  staffButton.onclick=async()=>{
-   if(!staffSession){signIn('home');return;}
-   try{await api('logout');}finally{sessionStorage.removeItem('training-staff-session');location.reload();}
-  };
-  el('nav').append(staffButton);
  }
- if(!live||staffSession)await refresh();
+ if(!live||gatewayFrame)await refresh();
  else state={role:'participant',trainings:[],records:[]};
  const allowed=['home'];
  for(const key of allowed){
@@ -373,12 +369,7 @@ function visit(key){
   show('participant');
   el('trainingReference').value=location.href;
   await openTraining(token);
- }else if(arrivingFromSignIn&&state.role!=='participant'){
-  const next=sessionStorage.getItem('training-next-screen');
-  sessionStorage.removeItem('training-next-screen');
-  visit(['dashboard','invitations'].includes(next)?next:'home');
- }
- else show('home');
+ }else show('home');
  if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh().catch(()=>{});},30000);
 })().catch(error=>notify(error.message,true));
 </script></body></html>

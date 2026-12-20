@@ -24,6 +24,7 @@ function doPost(event) {
           throw new Error('IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.');
         }
         break;
+      case 'trainingGateway': data = trainingGateway(args[0], args[1], args[2]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
@@ -49,6 +50,28 @@ function doPost(event) {
     result = { ok: false, error: readable.includes(error.message) ? error.message : 'Dataverse could not complete the request.' };
   }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function trainingGateway(token, action, args) {
+  const admin = operator_(token, '', 'admin-edit');
+  if (!['workspace', 'createInvitation', 'createTraining', 'review'].includes(action) || !Array.isArray(args)) {
+    return { ok: false, error: 'Invalid training request.' };
+  }
+  const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');
+  if (!trainingGatewayUrl || !/^[a-f0-9]{64}$/.test(secret || '')) {
+    return { ok: false, error: 'Training integration is not configured in Dataverse.' };
+  }
+  try {
+    const response = UrlFetchApp.fetch(trainingGatewayUrl, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ action: 'dataverseGateway', args: [action, args], gateway: { secret, userId: admin.userId } })
+    });
+    const result = JSON.parse(response.getContentText());
+    if (typeof result?.ok === 'boolean') return result;
+  } catch {
+    // The request contains a server credential.
+  }
+  return { ok: false, error: 'Dataverse could not reach the Training Tracker.' };
 }
 
 function photoAdminTicket(token) {
