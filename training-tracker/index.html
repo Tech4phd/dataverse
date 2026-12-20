@@ -47,6 +47,23 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 }
 #submissionDialog{width:min(94vw,420px)}
 #submissionDialog form{justify-items:end}
+body:has(#dashboard:not([hidden])) main{max-width:none}
+.dashboard-head{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
+.dashboard-actions{display:flex;gap:8px;flex-wrap:wrap}
+.filters{margin-bottom:10px}
+.filter-details{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.filter-details summary,.designation-breakdown summary{cursor:pointer;font-weight:650}
+.filter-details .filters{margin:10px 0 0}
+.training-overview{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;margin-bottom:16px}
+.training-list{display:grid;gap:8px;max-height:32rem;overflow:auto}
+.training-choice{display:grid;grid-template-columns:1fr auto;gap:6px 12px;text-align:left;align-items:center}
+.training-choice[aria-pressed=true]{border-color:#1558b3;box-shadow:inset 3px 0 #1558b3}
+.training-choice .track{grid-column:1/-1}
+.training-choice small{grid-column:1/-1;color:inherit;font-weight:400}
+.designation-breakdown details{border-bottom:1px solid var(--line);padding:10px 0}
+.designation-breakdown summary span{float:right;margin-left:8px}
+.designation-breakdown ul{margin-bottom:0;padding-left:25px}
+@media(max-width:760px){.training-overview{grid-template-columns:1fr}}
 </style></head>
 <body><header><div><strong>PHD Training Tracker</strong><p id="environment"></p></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 <main><p id="message" class="status" role="status" hidden></p>
@@ -55,9 +72,17 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <button type="button" class="launch" id="openInvitations"><span><strong>Generate a Training Attendance Link</strong><small>Copy a shareable URL or download its QR code.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
 </div></section>
 <section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
-<section id="dashboard" hidden><h1>Training dashboard</h1><p id="updated"></p>
-<div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Training title<select id="titleFilter"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Designation<select id="designationFilter"></select></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Months<select id="monthsFilter" multiple size="3" aria-describedby="monthHelp"></select><small id="monthHelp">Select one or more months.</small></label><label>Gender<select id="genderFilter"><option value="">All</option><option>Male</option><option>Female</option><option>GDP</option><option value="unrecorded">Not recorded</option></select></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Participant or form number<input id="search" type="search"></label><button id="clearFilters" type="button">Clear filters</button></div>
-<div class="metrics" id="metrics"></div><div class="charts" id="charts"></div>
+<section id="dashboard" hidden>
+<div class="dashboard-head"><div><h1>Training dashboard</h1><p id="updated"></p></div>
+<div class="dashboard-actions"><button id="clearFilters" type="button">Clear filters</button><button id="downloadParticipants" type="button" class="primary">Download Excel</button></div></div>
+<div class="filters"><label>Training title<select id="titleFilter"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Designation<select id="designationFilter"></select></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant or form number<input id="search" type="search"></label></div>
+<details class="filter-details"><summary>More filters</summary><div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Months<select id="monthsFilter" multiple size="3" aria-describedby="monthHelp"></select><small id="monthHelp">Select one or more months.</small></label><label>Project<select id="project"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Gender<select id="genderFilter"><option value="">All</option><option>Male</option><option>Female</option><option>GDP</option><option value="unrecorded">Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label></div></details>
+<div class="metrics" id="metrics"></div>
+<div class="training-overview">
+ <section class="panel"><h2>Participants by training</h2><p>Select a batch to see attendance by designation.</p><div class="training-list" id="trainingList"></div></section>
+ <section class="panel designation-breakdown"><h2>Attendance by designation</h2><p id="trainingSelection"></p><div id="designationBreakdown"></div></section>
+</div>
+<div class="charts" id="charts"></div>
 <div class="panel history"><h2>Training history by participant</h2><div class="tablewrap"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
 <div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
 <section id="participant" class="opd-entry" hidden aria-labelledby="trainingTitle">
@@ -117,6 +142,8 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 </dialog>
 <dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><div id="dialogMaterials"></div><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
 <script src="vendor/qrcode.js"></script>
+<script src="vendor/fflate.js"></script>
+<script src="participants-export.js"></script>
 <script>
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -264,6 +291,59 @@ function trendChart(months,counts){
  ctx.fillStyle='#08786c';for(const [x,y] of points){ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();}
  panel.append(canvas,component('p',months.map((m,i)=>m+' · '+counts[i]).join('  |  '),'trend-values'));return panel;
 }
+let selectedBatch = '';
+function trainingBreakdown(events, rows){
+ const participants = new Map(events.map(event=>[event.id,[]]));
+ for(const row of rows)participants.get(row.trainingId)?.push(row);
+ if(!participants.has(selectedBatch))selectedBatch=events[0]?.id||'';
+ const max=Math.max(1,...Array.from(participants.values(),list=>list.length));
+ function selectBatch(event){
+  selectedBatch=event?.id||'';
+  for(const button of el('trainingList').querySelectorAll('button')){
+   button.setAttribute('aria-pressed',String(button.dataset.batch===selectedBatch));
+  }
+  const groups=new Map();
+  for(const row of (participants.get(selectedBatch)||[]).filter(attended)){
+   const label=row.role?.trim()||'Designation not recorded';
+   const key=label.toLowerCase();
+   if(!groups.has(key))groups.set(key,{label,names:[]});
+   groups.get(key).names.push(row.name);
+  }
+  const breakdown=el('designationBreakdown');
+  const openGroups=new Set(Array.from(breakdown.querySelectorAll('details[open]'),item=>item.dataset.group));
+  const heading=el('trainingSelection');
+  heading.textContent=event?event.topic+' · '+event.start+' · Present or partial attendance':'Select a training batch.';
+  breakdown.replaceChildren(...Array.from(groups.entries()).sort(([,a],[,b])=>
+   b.names.length-a.names.length||a.label.localeCompare(b.label)).map(([key,{label,names}])=>{
+   const detail=component('details'),summary=component('summary',label);
+   detail.dataset.group=selectedBatch+'|'+key;
+   detail.open=openGroups.has(detail.dataset.group);
+   summary.append(component('span',names.length));
+   const list=component('ul');
+   list.append(...names.sort((a,b)=>a.localeCompare(b)).map(name=>component('li',name)));
+   detail.append(summary,list);
+   return detail;
+  }));
+  if(event&&!groups.size)breakdown.append(component('p','No attendance recorded for this selection.'));
+ }
+ const list=el('trainingList');
+ const focused=list.contains(document.activeElement)?document.activeElement.dataset.batch:null;
+ list.replaceChildren(...events.map(event=>{
+  const records=participants.get(event.id);
+  const button=component('button',event.topic,'training-choice');
+  button.dataset.batch=event.id;
+  button.append(component('strong',records.length+' registered'),component('small',event.start+' · '+records.filter(attended).length+' attended'));
+  const track=component('span',null,'track'),fill=component('span',null,'fill');
+  track.setAttribute('aria-hidden','true');
+  fill.style.width=(100*records.length/max)+'%';
+  track.append(fill);button.append(track);
+  button.onclick=()=>selectBatch(event);
+  return button;
+ }));
+ if(!events.length)list.append(component('p','No training batches match the filters.'));
+ if(focused)Array.from(list.children).find(button=>button.dataset.batch===focused)?.focus();
+ selectBatch(events.find(event=>event.id===selectedBatch));
+}
 function dashboard(){
  const value=id=>el(id).value;
  const monthFilter=selectedMonths(),topic=value('topicFilter').trim().toLowerCase(),query=value('search').trim().toLowerCase();
@@ -282,6 +362,7 @@ function dashboard(){
  const participantFiltered=['typeFilter','posting','verification','designationFilter','campFilter','attendanceFilter','genderFilter'].some(value)||topic||query;
  const matchingIds=new Set(rows.map(r=>r.trainingId));
  const matchingEvents=participantFiltered?events.filter(e=>matchingIds.has(e.id)):events;
+ trainingBreakdown(matchingEvents,rows);
  const present=rows.filter(attended),pending=r=>r.verification!=='Verified',missing=r=>r.attendance==='Not recorded';
  const history=new Map();
  for(const row of present){
@@ -313,6 +394,8 @@ function dashboard(){
   return tr;
  }));
  const visible=metricFilter==='pending'?rows.filter(pending):metricFilter==='missing'?rows.filter(missing):metricFilter==='present'?present:metricFilter==='unique'?Array.from(history.values(),entry=>entry.person):rows;
+ el('downloadParticipants').disabled=!rows.length;
+ el('downloadParticipants').onclick=()=>downloadParticipants(rows,events);
  el('recordCount').textContent=visible.length+' matching records';
  el('records').replaceChildren(...visible.map(r=>{const tr=component('tr');
   for(const item of [r.form,r.topic,r.name+' · '+r.type,r.verification,r.attendance])tr.append(component('td',item));

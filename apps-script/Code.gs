@@ -1767,7 +1767,7 @@ const dataverseHtml = [
   "}",
   ".writing-spelling-row small { flex-basis: auto; }",
   "",
-  "#training-dialog{width:min(96vw,1450px);max-width:none;height:min(92dvh,960px);max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;background:#102c3b;color:var(--ink)}",
+  "#training-dialog{position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-radius:0;background:#102c3b;color:var(--ink)}",
   "#training-dialog::backdrop{background:#071928b8}",
   "#training-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}",
   ".training-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}",
