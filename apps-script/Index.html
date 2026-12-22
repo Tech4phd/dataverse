@@ -10,7 +10,7 @@
 :root{color-scheme:dark;--background:#071928;--surface:#0c2637;--line:#254556;--ink:#f3fafc;--muted:#adc5cd;--mint:#80efd4;--error:#ffb5af;font-family:Inter,system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 79% 7%,#124959 0%,transparent 48%),var(--background);min-height:100vh}
 button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:4px}a{color:var(--mint)}button{cursor:pointer;color:inherit}button:disabled{cursor:wait;opacity:.65}[hidden]{display:none!important}
-.shell{width:min(1180px,calc(100% - 64px));margin:auto;isolation:isolate}header{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:13px;color:var(--ink);text-decoration:none;font-weight:730}.brand-logo{display:block;width:clamp(145px,19vw,224px);height:auto;border-radius:8px}.brand small{display:block;color:var(--muted);font-weight:450;font-size:11px;margin-top:3px}nav{display:flex;align-items:center;gap:20px}nav a{text-decoration:none;color:var(--muted);font-size:14px}nav a:hover{color:var(--ink)}
+.shell{width:min(1180px,calc(100% - 64px));margin:auto;isolation:isolate}header{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:13px;color:var(--ink);text-decoration:none;font-weight:730}.brand-logo{display:block;width:clamp(120px,15vw,168px);height:auto;border-radius:8px}.brand small{display:block;color:var(--muted);font-weight:450;font-size:11px;margin-top:3px}nav{display:flex;align-items:center;gap:20px}nav a{text-decoration:none;color:var(--muted);font-size:14px}nav a:hover{color:var(--ink)}
 .shell:has(#landing:not([hidden]) #registers[hidden]){min-height:100dvh;display:flex;flex-direction:column}
 .shell:has(#landing:not([hidden]) #registers[hidden]) header{min-height:clamp(48px,10svh,84px)}
 .shell:has(#landing:not([hidden]) #registers[hidden]) main,
@@ -305,7 +305,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <video id="hero-video" data-wide="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour" data-portrait="https://tech4phd.github.io/dataverse/media/clinic-at-golden-hour-mobile" muted loop playsinline preload="none" tabindex="-1"></video>
 </div>
 <section class="hero">
-<div class="hero-copy"><div class="eyebrow">Health information system</div><h1>Clinical data.<br><span>Better records.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p></div>
+<div class="hero-copy"><div class="eyebrow">Health information system</div><h1>Every visit <br><span>informs the next.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p></div>
 <section class="login" aria-labelledby="login-title">
 <img class="login-logo" src="https://tech4phd.github.io/dataverse/media/dataverse-icon.png" width="66" height="66" alt="">
 <h2 id="login-title" tabindex="-1">Staff sign-in</h2><p id="login-description">Sign in with your PHD Dataverse account.</p>
