@@ -230,6 +230,9 @@ summary { cursor:pointer; font-weight:750 }
     <a href="https://tech4phd.github.io/dataverse/mch-staff/">Staff Contact Form</a>
   </div>
 </nav>
+<script>
+(()=>{const here=location.pathname.replace(/\\/?$/, '/');document.querySelectorAll('.site-explorer-links a').forEach(link=>{if(new URL(link.href).pathname.replace(/\\/?$/, '/')===here)link.setAttribute('aria-current','page')})})();
+</script>
 <main>
 <section id="login" class="panel" hidden>
   <h1>Photo workspace</h1>
