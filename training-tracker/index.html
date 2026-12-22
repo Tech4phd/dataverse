@@ -68,22 +68,8 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 .training-brand{display:flex;align-items:center;gap:12px}
 .training-brand img{width:48px;height:48px;border-radius:8px;flex:none}
 
-.site-explorer{position:sticky;top:6px;z-index:1000;width:min(calc(100% - 24px),1440px);margin:6px auto 8px;padding:5px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;border:1px solid #bdeaff55;border-radius:9px;background:#071928e8;color:#f3fafc;box-shadow:0 5px 16px #020d1740;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);scrollbar-width:thin}
-.site-explorer-history,.site-explorer-links{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;white-space:nowrap;flex:0 0 auto}
-.site-explorer button,.site-explorer a{display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:4px 9px;border:1px solid #8eb5c477;border-radius:7px;background:#173747;color:#f3fafc;text-decoration:none;font-family:inherit;font-size:12px;font-weight:600;line-height:1.15;white-space:nowrap;cursor:pointer;flex:0 0 auto}
-.site-explorer a:hover,.site-explorer button:hover{border-color:#80efd4;background:#20505e}
-.site-explorer a:first-child{background:#80efd4;color:#062c2a;border-color:transparent}
-.site-explorer a[aria-current=page]{outline:1px solid #80efd4;outline-offset:1px}
-@media(max-width:600px){.site-explorer{width:calc(100% - 16px);top:4px;margin:4px auto 6px;padding:4px 6px;justify-content:flex-start;gap:6px}.site-explorer button,.site-explorer a{font-size:11px;min-height:28px;padding:4px 7px}}
-.site-explorer{display:flex;align-items:center;gap:5px;flex:0 0 auto;margin:0;padding:0;border:0;background:transparent;box-shadow:none;white-space:nowrap}
-.site-explorer button{display:inline-flex;align-items:center;justify-content:center;min-height:27px;padding:4px 8px;border:1px solid #8eb5c477;border-radius:7px;background:#173747;color:#f3fafc;font-family:inherit;font-size:11px;font-weight:600;line-height:1.1;cursor:pointer;white-space:nowrap}
-.site-explorer button:hover{border-color:#80efd4;background:#20505e}
-@media(max-width:600px){.site-explorer{gap:4px}.site-explorer button{min-height:25px;padding:3px 6px;font-size:10px}}
 </style></head>
-<body><header><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt="PHD Dataverse"><div><strong>PHD Training Tracker</strong><p id="environment"></p></div></div><nav class="site-explorer" aria-label="Page history">
-<button type="button" onclick="if(history.length>1){history.back()}else{location.href='https://tech4phd.github.io/dataverse/'}" aria-label="Go back">← Back</button>
-<button type="button" onclick="history.forward()" aria-label="Go forward">Forward →</button>
-</nav><nav id="nav" aria-label="Training Tracker"></nav></header>
+<body><header><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt="PHD Dataverse"><div><strong>PHD Training Tracker</strong><p id="environment"></p></div></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 
 <main><p id="message" class="status" role="status" hidden></p>
 <section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
