@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base target="_top">
 <title>PHD Dataverse</title>
+<link rel="icon" type="image/png" href="/* HERO MEDIA */dataverse-icon.png">
 <style>
 :root{color-scheme:dark;--background:#071928;--surface:#0c2637;--line:#254556;--ink:#f3fafc;--muted:#adc5cd;--mint:#80efd4;--error:#ffb5af;font-family:Inter,system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 79% 7%,#124959 0%,transparent 48%),var(--background);min-height:100vh}
 button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:4px}a{color:var(--mint)}button{cursor:pointer;color:inherit}button:disabled{cursor:wait;opacity:.65}[hidden]{display:none!important}
-.shell{width:min(1180px,calc(100% - 64px));margin:auto;isolation:isolate}header{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:13px;color:var(--ink);text-decoration:none;font-weight:730}.brand-logo{display:block;width:51px;height:51px;flex:none;border-radius:8px}.brand small{display:block;color:var(--muted);font-weight:450;font-size:11px;margin-top:3px}nav{display:flex;align-items:center;gap:20px}nav a{text-decoration:none;color:var(--muted);font-size:14px}nav a:hover{color:var(--ink)}
+.shell{width:min(1180px,calc(100% - 64px));margin:auto;isolation:isolate}header{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:13px;color:var(--ink);text-decoration:none;font-weight:730}.brand-logo{display:block;width:clamp(145px,19vw,224px);height:auto;border-radius:8px}.brand small{display:block;color:var(--muted);font-weight:450;font-size:11px;margin-top:3px}nav{display:flex;align-items:center;gap:20px}nav a{text-decoration:none;color:var(--muted);font-size:14px}nav a:hover{color:var(--ink)}
 .shell:has(#landing:not([hidden]) #registers[hidden]){min-height:100dvh;display:flex;flex-direction:column}
 .shell:has(#landing:not([hidden]) #registers[hidden]) header{min-height:clamp(48px,10svh,84px)}
 .shell:has(#landing:not([hidden]) #registers[hidden]) main,
@@ -50,7 +51,6 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .login{justify-self:center}
   .login-logo,.brand small{display:none}
   .login h2{margin-top:0}
-  .brand-logo{width:38px;height:38px}
   header{gap:10px}
   nav{gap:6px 10px;flex-wrap:wrap;justify-content:flex-end}
   .card{padding:12px}
@@ -86,7 +86,6 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .login-fields{margin:7px 0;gap:5px}
   .login .field{gap:3px}
   .login input,.login .button{min-height:36px}
-  .brand-logo{width:36px;height:36px}
 }
 @media(prefers-reduced-transparency:reduce){.login{background:#102c3b;backdrop-filter:none}.login input{background:#081e2d}}
 @media(prefers-reduced-motion:reduce){.hero-art video,.motion-control{display:none!important}*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -235,7 +234,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </head>
 <body>
 <div class="shell">
-<header><a class="brand" href="#" id="home"><img class="brand-logo" src="/* PHD LOGO */" width="51" height="51" alt=""><span>PHD Dataverse<small>Partners in Health and Development</small></span></a><nav aria-label="Main navigation"><a href="#registers" id="register-link" hidden>Registers</a><a href="#guide" id="guide-link">Guide</a><button class="button" id="logout" type="button" hidden>Sign out</button></nav></header>
+<header><a class="brand" href="#" id="home"><span><img class="brand-logo" src="/* HERO MEDIA */dataverse-wordmark.webp" width="1040" height="245" alt="PHD Dataverse"><small>Partners in Health and Development</small></span></a><nav aria-label="Main navigation"><a href="#registers" id="register-link" hidden>Registers</a><a href="#guide" id="guide-link">Guide</a><button class="button" id="logout" type="button" hidden>Sign out</button></nav></header>
 <main>
 <div id="landing">
 <div class="hero-art" aria-hidden="true">
@@ -245,7 +244,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <section class="hero">
 <div class="hero-copy"><div class="eyebrow">Health information system</div><h1>Clinical data.<br><span>Better records.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p></div>
 <section class="login" aria-labelledby="login-title">
-<img class="login-logo" src="/* PHD LOGO */" width="66" height="66" alt="">
+<img class="login-logo" src="/* HERO MEDIA */dataverse-icon.png" width="66" height="66" alt="">
 <h2 id="login-title" tabindex="-1">Staff sign-in</h2><p id="login-description">Sign in with your PHD Dataverse account.</p>
 <form id="login-form">
 <div class="login-fields">

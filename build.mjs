@@ -30,10 +30,9 @@ const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JS
 const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-assist.js') + '\n' + read('src/writing-spelling.js');
 const writingStyles = read('src/writing-assist.css');
 const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
-const logo = 'data:image/png;base64,' + readFileSync(new URL('src/phd-logo.png', import.meta.url)).toString('base64');
 const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
 const staffLogo = 'data:image/png;base64,' + readFileSync(new URL('src/staff-database-logo.png', import.meta.url)).toString('base64');
-const template = read('src/Index.html').replace('/* PHD LOGO */', logo)
+const template = read('src/Index.html')
   .replace('/* TRAINING PREVIEW VISIBILITY */', trainingDeploymentUrl ? 'hidden' : '')
   .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo).replace('/* STAFF DATABASE LOGO */', staffLogo).replace('/* WRITING STYLES */', writingStyles);
 const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
@@ -69,6 +68,7 @@ const photoPage = read('photo-apps-script/Index.html')
   .replace('/* PHOTO API */', () => photoApi + '\n' + camps)
   .replace(/const api = \(method, \.\.\.args\)[\s\S]*?\[method\]\(\.\.\.args\)\);/, 'const api = callPhotoApi;')
   .replace(/<\?!= JSON\.stringify\(initialSession\).*?\?>/, 'consumePhotoSession()')
+  .replaceAll('https://tech4phd.github.io/dataverse/media/dataverse-', '../media/dataverse-')
   .replace('https://tech4phd.github.io/dataverse/media/photo-export/archive.js', '../media/photo-export/archive.js')
   .replace('<?= signInUrl ?>', 'https://tech4phd.github.io/dataverse/');
 if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {

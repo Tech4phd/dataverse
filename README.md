@@ -68,7 +68,7 @@ Replace the project's `Code.gs` with the current generated file and save. Go to 
 - Required identification fields, allowable codes, date and time format, percentage bounds, disability consistency, and Hepatitis C milestone order are checked on both client and server. NCD BMI is calculated from weight and height when both are positive.
 - The app flags repeated disease codes and missing under-five OPD weight for review. These flags accompany each saved row. Time, authorized submitter and receipt ID are saved with the record. Serial numbers are assigned on the server per register tab. The script lock serializes writes and a stable receipt ID makes retries safe if a response is lost.
 - The Guide prose uses RH in one place and RC in its lookup column. The app uses the lookup value RC. Diagnoses and vital measurements are recorded as submitted. Review data validation with PHD register owners before using the workspace for clinical records.
-- The header uses the [official PHD logo artwork](https://phd-bd.com/assets/phd-logo-BmMIDIuv.jpg), converted from CMYK to sRGB for the website.
+- The main header uses the PHD Dataverse wordmark from the approved artwork. Workspace headers and browser tabs use its square monogram.
 
 
 ## Patient IDs, age, and drafts
