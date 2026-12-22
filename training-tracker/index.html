@@ -67,8 +67,28 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 @media(max-width:760px){.training-overview{grid-template-columns:1fr}}
 .training-brand{display:flex;align-items:center;gap:12px}
 .training-brand img{width:48px;height:48px;border-radius:8px;flex:none}
+
+.site-explorer{width:min(calc(100% - 2 * clamp(12px,3vw,40px)),1440px);margin:10px auto 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #bdeaff55;border-radius:12px;background:#071928b8;color:#f3fafc;box-shadow:0 8px 24px #020d1740;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);position:relative;z-index:5}
+.site-explorer-history,.site-explorer-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.site-explorer button,.site-explorer a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 11px;border:1px solid #8eb5c477;border-radius:8px;background:#173747;color:#f3fafc;text-decoration:none;font:600 13px/1.25 inherit;cursor:pointer}
+.site-explorer a:hover,.site-explorer button:hover{border-color:#80efd4;background:#20505e}
+.site-explorer a:first-child{background:#80efd4;color:#062c2a;border-color:transparent}
+.site-explorer a[aria-current=page]{outline:2px solid #80efd4;outline-offset:1px}
+@media(max-width:600px){.site-explorer{align-items:stretch}.site-explorer-history,.site-explorer-links{width:100%}.site-explorer-links a{flex:1 1 42%;text-align:center}}
 </style></head>
 <body><header><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt="PHD Dataverse"><div><strong>PHD Training Tracker</strong><p id="environment"></p></div></div><nav id="nav" aria-label="Training Tracker"></nav></header>
+<nav class="site-explorer" aria-label="Explore PHD Dataverse pages">
+  <div class="site-explorer-history">
+    <button type="button" class="site-explorer-back" onclick="if(history.length>1){history.back()}else{location.href='https://tech4phd.github.io/dataverse/' }" aria-label="Go to previous page">← Back</button>
+    <button type="button" onclick="history.forward()" aria-label="Go to next page">Forward →</button>
+  </div>
+  <div class="site-explorer-links">
+    <a href="https://tech4phd.github.io/dataverse/" aria-label="Open main Dataverse dashboard">Dataverse</a>
+    <a href="https://tech4phd.github.io/dataverse/photo-archive/">Photo Archive</a>
+    <a href="https://tech4phd.github.io/dataverse/training-tracker/">Training Tracker</a>
+    <a href="https://tech4phd.github.io/dataverse/mch-staff/">Staff Contact Form</a>
+  </div>
+</nav>
 <main><p id="message" class="status" role="status" hidden></p>
 <section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
 <button type="button" class="launch" id="openDashboard"><span><strong>Explore the Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
