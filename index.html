@@ -294,11 +294,31 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   @keyframes register-branch-in{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
 }
 .hero h1 .hero-motto{font-size:.72em}
+
+.site-explorer{width:min(calc(100% - 2 * clamp(12px,3vw,40px)),1440px);margin:10px auto 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #bdeaff55;border-radius:12px;background:#071928b8;color:#f3fafc;box-shadow:0 8px 24px #020d1740;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);position:relative;z-index:5}
+.site-explorer-history,.site-explorer-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.site-explorer button,.site-explorer a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 11px;border:1px solid #8eb5c477;border-radius:8px;background:#173747;color:#f3fafc;text-decoration:none;font:600 13px/1.25 inherit;cursor:pointer}
+.site-explorer a:hover,.site-explorer button:hover{border-color:#80efd4;background:#20505e}
+.site-explorer a:first-child{background:#80efd4;color:#062c2a;border-color:transparent}
+.site-explorer a[aria-current=page]{outline:2px solid #80efd4;outline-offset:1px}
+@media(max-width:600px){.site-explorer{align-items:stretch}.site-explorer-history,.site-explorer-links{width:100%}.site-explorer-links a{flex:1 1 42%;text-align:center}}
 </style>
 </head>
 <body>
 <div class="shell">
 <header><a class="brand" href="#" id="home"><span><img class="brand-logo" src="media/dataverse-wordmark.webp" width="1040" height="245" alt="PHD Dataverse"><small>Partners in Health and Development</small></span></a><nav aria-label="Main navigation"><a href="#registers" id="register-link" hidden>Registers</a><a href="#guide" id="guide-link">Guide</a><button class="button" id="logout" type="button" hidden>Sign out</button></nav></header>
+<nav class="site-explorer" aria-label="Explore PHD Dataverse pages">
+  <div class="site-explorer-history">
+    <button type="button" class="site-explorer-back" onclick="if(history.length>1){history.back()}else{location.href='https://tech4phd.github.io/dataverse/' }" aria-label="Go to previous page">← Back</button>
+    <button type="button" onclick="history.forward()" aria-label="Go to next page">Forward →</button>
+  </div>
+  <div class="site-explorer-links">
+    <a href="https://tech4phd.github.io/dataverse/" aria-label="Open main Dataverse dashboard">Dataverse</a>
+    <a href="https://tech4phd.github.io/dataverse/photo-archive/">Photo Archive</a>
+    <a href="https://tech4phd.github.io/dataverse/training-tracker/">Training Tracker</a>
+    <a href="https://tech4phd.github.io/dataverse/mch-staff/">Staff Contact Form</a>
+  </div>
+</nav>
 <main>
 <div id="landing">
 <div class="hero-art" aria-hidden="true">
