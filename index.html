@@ -303,26 +303,19 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .site-explorer a:first-child{background:#80efd4;color:#062c2a;border-color:transparent}
 .site-explorer a[aria-current=page]{outline:1px solid #80efd4;outline-offset:1px}
 @media(max-width:600px){.site-explorer{width:calc(100% - 16px);top:4px;margin:4px auto 6px;padding:4px 6px;justify-content:flex-start;gap:6px}.site-explorer button,.site-explorer a{font-size:11px;min-height:28px;padding:4px 7px}}
+.site-explorer{display:flex;align-items:center;gap:5px;flex:0 0 auto;margin:0;padding:0;border:0;background:transparent;box-shadow:none;white-space:nowrap}
+.site-explorer button{display:inline-flex;align-items:center;justify-content:center;min-height:27px;padding:4px 8px;border:1px solid #8eb5c477;border-radius:7px;background:#173747;color:#f3fafc;font-family:inherit;font-size:11px;font-weight:600;line-height:1.1;cursor:pointer;white-space:nowrap}
+.site-explorer button:hover{border-color:#80efd4;background:#20505e}
+@media(max-width:600px){.site-explorer{gap:4px}.site-explorer button{min-height:25px;padding:3px 6px;font-size:10px}}
 </style>
 </head>
 <body>
 <div class="shell">
-<header><a class="brand" href="#" id="home"><span><img class="brand-logo" src="media/dataverse-wordmark.webp" width="1040" height="245" alt="PHD Dataverse"><small>Partners in Health and Development</small></span></a><nav aria-label="Main navigation"><a href="#registers" id="register-link" hidden>Registers</a><a href="#guide" id="guide-link">Guide</a><button class="button" id="logout" type="button" hidden>Sign out</button></nav></header>
-<nav class="site-explorer" aria-label="Explore PHD Dataverse pages">
-  <div class="site-explorer-history">
-    <button type="button" class="site-explorer-back" onclick="if(history.length>1){history.back()}else{location.href='https://tech4phd.github.io/dataverse/' }" aria-label="Go to previous page">← Back</button>
-    <button type="button" onclick="history.forward()" aria-label="Go to next page">Forward →</button>
-  </div>
-  <div class="site-explorer-links">
-    <a href="https://tech4phd.github.io/dataverse/" aria-label="Open main Dataverse dashboard">Dataverse</a>
-    <a href="https://tech4phd.github.io/dataverse/photo-archive/">Photo Archive</a>
-    <a href="https://tech4phd.github.io/dataverse/training-tracker/">Training Tracker</a>
-    <a href="https://tech4phd.github.io/dataverse/mch-staff/">Staff Contact Form</a>
-  </div>
-</nav>
-<script>
-(()=>{const here=location.pathname.replace(/\\/?$/, '/');document.querySelectorAll('.site-explorer-links a').forEach(link=>{if(new URL(link.href).pathname.replace(/\\/?$/, '/')===here)link.setAttribute('aria-current','page')})})();
-</script>
+<header><a class="brand" href="#" id="home"><span><img class="brand-logo" src="media/dataverse-wordmark.webp" width="1040" height="245" alt="PHD Dataverse"><small>Partners in Health and Development</small></span></a><nav class="site-explorer" aria-label="Page history">
+<button type="button" onclick="if(history.length>1){history.back()}else{location.href='https://tech4phd.github.io/dataverse/'}" aria-label="Go back">← Back</button>
+<button type="button" onclick="history.forward()" aria-label="Go forward">Forward →</button>
+</nav><nav aria-label="Main navigation"><a href="#registers" id="register-link" hidden>Registers</a><a href="#guide" id="guide-link">Guide</a><button class="button" id="logout" type="button" hidden>Sign out</button></nav></header>
+
 <main>
 <div id="landing">
 <div class="hero-art" aria-hidden="true">
