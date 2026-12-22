@@ -89,6 +89,9 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
     <a href="https://tech4phd.github.io/dataverse/mch-staff/">Staff Contact Form</a>
   </div>
 </nav>
+<script>
+(()=>{const here=location.pathname.replace(/\\/?$/, '/');document.querySelectorAll('.site-explorer-links a').forEach(link=>{if(new URL(link.href).pathname.replace(/\\/?$/, '/')===here)link.setAttribute('aria-current','page')})})();
+</script>
 <main><p id="message" class="status" role="status" hidden></p>
 <section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
 <button type="button" class="launch" id="openDashboard"><span><strong>Explore the Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
