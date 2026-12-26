@@ -24,7 +24,13 @@ jobs:
       - run: node build.mjs
         env:
           PHD_DEPLOYMENT_URL: ${{ vars.PHD_DEPLOYMENT_URL }}
-      - run: mkdir -p dist && cp -r index.html media mch-staff photo-archive dist/
+      - name: Stage Dataverse Pages
+        run: |
+          mkdir -p dist/src
+          cp -r index.html deployment.json media mch-staff photo-archive training-tracker dist/
+          cp src/writing-assist.css src/writing-grammar.js src/writing-assist.js src/writing-spelling.js dist/src/
+          test -s dist/training-tracker/index.html
+          test -s dist/deployment.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
