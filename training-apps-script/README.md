@@ -1,6 +1,6 @@
 # PHD Training Database
 
-GitHub Pages hosts the interface. Dataverse checks the existing admin session on each administrative action, then calls Training Tracker server to server. The Training Tracker stores data in the Google Sheet configured in `Code.gs`. Participants open their two-hour invitation URL or QR code and submit without signing in.
+GitHub Pages hosts the interface. Dataverse checks the existing admin session on each administrative action, then calls Training Tracker server to server. The Training Tracker stores data in the Google Sheet configured in `Code.gs`. Participants open their invitation URL or QR code and submit without signing in.
 
 ## Deploy the gateway
 
@@ -12,7 +12,7 @@ GitHub Pages hosts the interface. Dataverse checks the existing admin session on
 ## Training operations
 
 - Maintain the private Directory with columns id, type, name, role and posting. Each staff member or volunteer needs a stable ID.
-- Select a training batch from the attendance-link generator. The URL and PNG QR share the same two-hour invitation. Generating another invitation for the batch replaces the old one.
+- Select a training batch from the attendance-link generator. Training setup saves the default invitation duration for each batch. Choose Hours, Days or calendar Months. The generator can override the batch default for one invitation. The URL and PNG QR share one expiration, calculated when you generate them. Existing batches default to two hours. Generating another invitation for a batch replaces the old one.
 - Verify a synthetic participant can submit without signing in and gets the same Form Number if submitting twice. Check that a signed-out visitor cannot open the dashboard or generate invitations. Only a Dataverse admin can review attendance.
 - To explore sample data without writing to Google Sheets, use `?demo=1` on the GitHub Pages training route.
 

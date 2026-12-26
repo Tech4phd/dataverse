@@ -1,6 +1,6 @@
 const BOOK = '1SA_lPo7cq0FkZ3sYnlmUGydZ2C1kCBOn3rerGjuPZ5w';
 const HEADERS = {
-  Trainings: ['id','topic','type','project','start','end','mode','venue','target'],
+  Trainings: ['id','topic','type','project','start','end','mode','venue','target','invitationAmount','invitationUnit'],
   Directory: ['id','type','name','role','posting'],
   'Training Invitations': ['trainingId','tokenDigest','expiresAt','createdBy'],
   'Training Register': ['form','trainingId','participantId','topic','project','start','end','type','name','role','posting','submitted','verification','attendance','reviewer','reviewed','camp','email','phone','majorTopics','hostOrganization','materials','gender'],
@@ -18,7 +18,30 @@ const MATERIAL_TYPES = {
   xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg'
 };
-const INVITATION_MS = 2 * 60 * 60 * 1000;
+const INVITATION_DURATION_ERROR = 'Enter a valid positive whole-number invitation duration and select Hours, Days or Months.';
+
+function invitationExpiry_(amount, unit, now = Date.now()) {
+  const duration = Number(amount);
+  if (!/^\d+$/.test(String(amount)) || !Number.isSafeInteger(duration) || duration < 1 ||
+      !['hours','days','months'].includes(unit)) throw new Error(INVITATION_DURATION_ERROR);
+  const hour = 60 * 60 * 1000;
+  let expiry;
+  if (unit === 'months') {
+    // Bangladesh time is UTC+06:00. Keep the local time and clamp short months.
+    const local = new Date(now + 6 * hour);
+    const day = local.getUTCDate();
+    local.setUTCDate(1);
+    local.setUTCMonth(local.getUTCMonth() + duration);
+    const lastDay = new Date(local);
+    lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
+    local.setUTCDate(Math.min(day, lastDay.getUTCDate()));
+    expiry = new Date(local.getTime() - 6 * hour);
+  } else {
+    expiry = new Date(now + duration * hour * (unit === 'days' ? 24 : 1));
+  }
+  if (!Number.isFinite(expiry.getTime()) || expiry.getUTCFullYear() > 9999) throw new Error(INVITATION_DURATION_ERROR);
+  return expiry.toISOString();
+}
 
 function doGet(event) {
   const destination = TRAINING_PAGE + (event?.parameter?.invite ? '#invite=' + encodeURIComponent(event.parameter.invite) : '');
@@ -50,7 +73,7 @@ function doPost(event) {
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
-      'Check the required fields, dates and target.', 'Verify the registration before recording attendance.',
+      'Check the required fields, dates and target.', INVITATION_DURATION_ERROR, 'Verify the registration before recording attendance.',
       'Form number was not found.', 'Enter a name, designation and listed camp.',
       'Enter a valid email or phone number.', 'Use a valid email address and phone number.', 'Select Male, Female or GDP.',
       'Training topics and organizer must be 500 characters or fewer.',
@@ -76,8 +99,8 @@ function dataverseGateway_(gateway, action, args) {
   for (let i = 0; i < secret.length; i++) difference |= secret.charCodeAt(i) ^ gateway.secret.charCodeAt(i);
   if (difference) throw new Error('Organizer access required.');
   switch (action) {
-    case 'workspace': return { role: 'organizer', trainings: rows_('Trainings'), records: rows_('Training Register') };
-    case 'createInvitation': return createInvitation_(args[0], gateway.userId);
+    case 'workspace': return { role: 'organizer', configurableInvitationExpiry: true, trainings: rows_('Trainings'), records: rows_('Training Register') };
+    case 'createInvitation': return createInvitation_(args[0], gateway.userId, args[1]);
     case 'createTraining': return createTraining_(args[0]);
     case 'review': return review_(args[0], args[1], args[2], gateway.userId);
     default: throw new Error('Invalid request.');
@@ -244,9 +267,12 @@ function invitedTraining_(token) {
   return { ...event, expiresAt: invite.expiresAt, ...(designations ? {designations} : {}) };
 }
 
-function createInvitation_(id, userId) {
+function createInvitation_(id, userId, duration) {
   const event = training_(id);
+  const amount = duration === undefined ? event.invitationAmount || '2' : duration?.amount;
+  const unit = duration === undefined ? event.invitationUnit || 'hours' : duration?.unit;
   return locked_(() => {
+    const expiresAt = invitationExpiry_(amount, unit);
     const name = 'Training Invitations';
     const book = SpreadsheetApp.openById(BOOK);
     const sheet = book.getSheetByName(name) || book.insertSheet(name);
@@ -257,7 +283,6 @@ function createInvitation_(id, userId) {
     const data = sheet.getDataRange().getDisplayValues();
     const existing = data.findIndex((row, i) => i > 0 && row[0] === event.id);
     const token = Utilities.getUuid() + Utilities.getUuid();
-    const expiresAt = new Date(Date.now() + INVITATION_MS).toISOString();
     writeRow_(sheet, existing < 0 ? sheet.getLastRow() + 1 : existing + 1,
       [event.id, invitationDigest_(token), expiresAt, userId]);
     return { token, expiresAt };
@@ -408,10 +433,14 @@ function createTraining_(input) {
     !['Orientation','Initial Training','Refresher','ToT','Workshop','Other'].includes(type) ||
     !['In-person','Online','Hybrid'].includes(mode) || !validDate(start) || !validDate(end) || end < start ||
     (text('target') && !/^[1-9]\d{0,4}$/.test(text('target')))) throw new Error('Check the required fields, dates and target.');
+  const amount = input.invitationAmount === undefined ? '2' : text('invitationAmount');
+  const unit = input.invitationUnit === undefined ? 'hours' : text('invitationUnit');
+  invitationExpiry_(amount, unit);
   return locked_(() => {
     const sheet = sheet_('Trainings');
+    ensureHeaders_(sheet, HEADERS.Trainings);
     const id = Utilities.getUuid();
-    writeRow_(sheet, sheet.getLastRow() + 1, [id,topic,type,project,start,end,mode,venue,text('target')]);
+    writeRow_(sheet, sheet.getLastRow() + 1, [id,topic,type,project,start,end,mode,venue,text('target'),amount,unit]);
     return id;
   });
 }

@@ -130,11 +130,19 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <label>Project / Programme<input name="project" required maxlength="160"></label><label>Participant target <input name="target" type="number" min="1" max="99999"></label>
 <label>Start date<input name="start" type="date" required></label><label>End date<input name="end" type="date" required></label>
 <label>Training mode<select name="mode" required><option>In-person</option><option>Online</option><option>Hybrid</option></select></label><label><span id="venueLabel">Venue</span><input name="venue" required maxlength="160"></label></div>
+<fieldset><legend>Invitation link expiry</legend><div class="grid">
+<label>Duration<input name="invitationAmount" type="number" min="1" step="1" value="2" required></label>
+<label>Unit<select name="invitationUnit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
+</div></fieldset>
 <button class="primary">Create training</button></form><p id="trainingLink" class="status" hidden></p></section>
 <section id="invitations" class="panel narrow" hidden><h1>Generate a Training Attendance Link</h1><div class="invite-tools"><button type="button" id="newTraining">Create a training batch</button></div>
 <form id="generateInvitation"><label>Training batch<select id="invitationBatch" required></select></label>
+<fieldset><legend>Invitation link expiry</legend><div class="grid">
+<label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
+<label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
+</div></fieldset>
 <button class="primary">Generate invitation link and QR</button></form>
-<p>Each invitation lasts two hours. Generating a new one replaces the current invitation for that batch.</p>
+<p>The countdown begins when you generate the link and QR code. Generating a new invitation replaces the current one for that batch.</p>
 <div id="inviteResult" hidden><p id="inviteExpiry" class="status" role="status"></p>
 <label>Invitation URL<input id="inviteLink" readonly></label>
 <div class="invite-tools"><a id="openInviteLink" target="_blank" rel="noopener noreferrer">Open URL</a><button type="button" id="copyInvite">Copy URL</button><a id="downloadQr" download="training-invitation.png">Download QR PNG</a></div>
@@ -183,11 +191,24 @@ const demoStore = (!live && JSON.parse(localStorage.getItem('phd-training-design
 let state, eventData, invitationToken, currentRecord, metricFilter='', activeInvitation;
 function demo(action,args){
  const [id,type,code]=args;
- if(action==='workspace')return {role:'organizer',...demoStore};
+ if(action==='workspace')return {role:'organizer',configurableInvitationExpiry:true,...demoStore};
  const invites=demoStore.invites||= {};
  if(action==='createInvitation'){
   if(!demoStore.trainings.some(event=>event.id===id))throw Error('Select a training batch.');
-  const invite={token:crypto.randomUUID()+crypto.randomUUID(),expiresAt:new Date(Date.now()+7200000).toISOString()};
+  const {amount,unit}=type;
+  const hour=3600000;
+  const now=Date.now();
+  let expiry;
+  if(unit==='months'){
+   const local=new Date(now+6*hour),day=local.getUTCDate();
+   local.setUTCDate(1);
+   local.setUTCMonth(local.getUTCMonth()+Number(amount));
+   const lastDay=new Date(local);
+   lastDay.setUTCMonth(lastDay.getUTCMonth()+1,0);
+   local.setUTCDate(Math.min(day,lastDay.getUTCDate()));
+   expiry=new Date(local.getTime()-6*hour);
+  }else expiry=new Date(now+Number(amount)*hour*(unit==='days'?24:1));
+  const invite={token:crypto.randomUUID()+crypto.randomUUID(),expiresAt:expiry.toISOString()};
   invites[id]=invite;saveDemo();return invite;
  }
  if(['training','identify','suggestParticipants','submit'].includes(action)){
@@ -632,10 +653,12 @@ el('reviewForm').onsubmit=async e=>{
 el('create').elements.start.onchange=e=>{if(!el('create').elements.end.value||el('create').elements.end.value<e.target.value)el('create').elements.end.value=e.target.value;};
 el('create').elements.mode.onchange=e=>{el('venueLabel').textContent={Online:'Platform or meeting link',Hybrid:'Venue and online platform','In-person':'Venue'}[e.target.value];};
 el('create').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;run(f.querySelector('button'),async()=>{
- const id=await api('createTraining',Object.fromEntries(new FormData(f)));await refresh();
+ const details=Object.fromEntries(new FormData(f));
+ checkExpirySupport(details.invitationAmount,details.invitationUnit);
+ const id=await api('createTraining',details);await refresh();
  const status=el('trainingLink');status.hidden=false;status.textContent='Training created.';
  const button=component('button','Create training invitation');
- button.type='button';button.onclick=()=>{el('invitationBatch').value=id;visit('invitations');};
+ button.type='button';button.onclick=()=>{el('invitationBatch').value=id;loadInvitationDuration();visit('invitations');};
  status.append(component('br'),button);
 });};
 function renderInvite(invite){
@@ -656,10 +679,26 @@ function renderInvite(invite){
  for(let row=0;row<size;row++)for(let col=0;col<size;col++)if(qr.isDark(row,col))ctx.fillRect((col+quiet)*scale,(row+quiet)*scale,scale,scale);
  el('downloadQr').href=canvas.toDataURL('image/png');
 }
+function loadInvitationDuration(){
+ const event=state.trainings.find(item=>item.id===el('invitationBatch').value);
+ const fields=el('generateInvitation').elements;
+ fields.amount.value=event?.invitationAmount||'2';
+ fields.unit.value=event?.invitationUnit||'hours';
+}
+function checkExpirySupport(amount,unit){
+ if(!state.configurableInvitationExpiry&&(Number(amount)!==2||unit!=='hours')){
+  throw Error('Update the Training Tracker Apps Script deployment to use a custom expiry.');
+ }
+}
+el('invitationBatch').addEventListener('change',loadInvitationDuration);
 el('generateInvitation').onsubmit=e=>{
  e.preventDefault();
  const form=e.currentTarget;
- run(form.querySelector('button'),async()=>renderInvite(await api('createInvitation',el('invitationBatch').value)));
+ run(form.querySelector('button'),async()=>{
+  const {amount,unit}=Object.fromEntries(new FormData(form));
+  checkExpirySupport(amount,unit);
+  renderInvite(await api('createInvitation',el('invitationBatch').value,{amount,unit}));
+ });
 };
 el('copyInvite').onclick=async()=>{
  const field=el('inviteLink');
