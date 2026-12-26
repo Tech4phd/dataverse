@@ -31,7 +31,7 @@ Publish the updated `Server.gs` as a new version of the Photo Register web app. 
 
 ## Edit and remove photos
 
-In Gallery, open **View details** or use **Open by Upload ID**. After a successful upload, **View upload** opens the same record. Administrators can manage all records. Uploaders can manage their own records.
+In Gallery, open **View details** to edit, or choose **Remove Photo** beside it. After a successful upload, **View upload** opens the same record. Administrators can manage all records. Uploaders can manage their own records.
 
 **Edit Details** updates the photo story, capture location and photographer credit. Edits return the photo to review. The existing sharing permission, uploaded image, consent documents, and donor submission history are retained. **Remove Photo** requires confirmation and hides the record from gallery, ID lookup, file downloads and exports. The original Drive files, consent records and removal audit columns are retained in the restricted archive.
 

@@ -193,7 +193,8 @@ summary { cursor:pointer; font-weight:750 }
 .donor-sent-label { color: #9df4b7; font-weight: 700; overflow-wrap: anywhere; }
 .donor-submission-form { display: grid; gap: .65rem; }
 .photo-management{margin:14px 0}
-.photo-removal{border-color:#ed9292;color:#ffe0dc}
+.photo-removal{background:#a92131;border-color:#ef8791;color:#fff}
+.photo-removal:enabled:hover{background:#851b28;border-color:#ffadb4}
 #edit-photo-dialog,#remove-photo-dialog{width:min(96vw,720px)}
 #photo-edit-form textarea{width:100%}
 #photo-edit-form fieldset{margin:0 0 12px}
@@ -224,11 +225,6 @@ summary { cursor:pointer; font-weight:750 }
 <section id="workspace" hidden>
   <h1 id="workspace-title">Photo archive</h1><p id="identity"></p>
   <div class="actions"><button type="button" id="show-gallery" aria-pressed="true">Gallery</button><button type="button" id="show-form" aria-pressed="false">New photo</button></div>
-    <form id="upload-id-lookup" class="actions">
-      <label>Upload ID<input id="lookup-upload-id" type="text" required maxlength="36" placeholder="Submission ID"></label>
-      <button type="submit">Open by Upload ID</button>
-    </form>
-  <p id="lookup-upload-status" class="feedback" role="status"></p>
   <section class="panel" id="gallery">
     <h2>Photo gallery</h2>
     <div class="stats">
@@ -1197,8 +1193,6 @@ function closeSession(note = '') {
   selected.clear();
   cards.replaceChildren();
   filters.reset();
-  byId('upload-id-lookup').reset();
-  message('lookup-upload-status','');
   byId('edit-photo-dialog').close();
   byId('remove-photo-dialog').close();
   resetUpload();
@@ -1485,7 +1479,12 @@ async function loadGallery(start) {
             text('p', photo.donorName + ' · ' + photo.donorSubmittedDate));
         }
       }
-      body.append(text('p', photo.status, 'status'), button('View details', () => openPhoto(photo.id)), label);
+      const actions=text('div','','actions');
+      const remove=button('Remove Photo',()=>removePhotoDialog(photo,active));
+      remove.classList.add('photo-removal','card-remove-photo');
+      remove.hidden=!photoManagementEnabled;
+      actions.append(button('View details',()=>openPhoto(photo.id)),remove);
+      body.append(text('p',photo.status,'status'),actions,label);
       card.append(image, body);
       if (groupByLocation) {
         const location = photo.location || 'Location unspecified';
@@ -1513,16 +1512,6 @@ async function loadGallery(start) {
     }));
   } catch (error) { if (version === galleryVersion && session === active) fail('gallery-message', error); }
 }
-byId('upload-id-lookup').addEventListener('submit',event=>{
-  event.preventDefault();
-  const id=byId('lookup-upload-id').value.trim().toLowerCase();
-  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)){
-    message('lookup-upload-status','Enter a complete Upload ID.',true);
-    return;
-  }
-  message('lookup-upload-status','');
-  if(session)openPhoto(id);
-});
 filters.addEventListener('submit', event => { event.preventDefault(); loadGallery(0); });
 filters.addEventListener('input', () => {
   clearTimeout(filterTimer);
@@ -1730,7 +1719,7 @@ function editPhotoDialog(photo,active,version) {
   dialog.showModal();
 }
 
-function removePhotoDialog(photo,active,version) {
+function removePhotoDialog(photo,active) {
   const dialog=byId('remove-photo-dialog'),form=byId('photo-remove-form');
   const submit=form.querySelector('button[type=submit]');
   byId('remove-photo-name').textContent=photo.title;
@@ -1738,7 +1727,7 @@ function removePhotoDialog(photo,active,version) {
   byId('cancel-photo-remove').onclick=()=>dialog.close();
   form.onsubmit=async event=>{
     event.preventDefault();
-    if(session!==active||detailVersion!==version||submit.disabled)return;
+    if(session!==active||submit.disabled)return;
     submit.disabled=true;
     message('photo-remove-message','Removing…');
     try{
@@ -1746,11 +1735,10 @@ function removePhotoDialog(photo,active,version) {
       if(session!==active)return;
       selected.delete(photo.id);
       dialog.close();
-      if(detailVersion===version)detail.close();
       if(!upload.hidden)message('upload-message','Photo removed from the archive.');
       await loadGallery(offset);
       if(session===active)message('gallery-message','Photo removed from the archive.');
-    }catch(error){if(session===active&&detailVersion===version)fail('photo-remove-message',error);}
+    }catch(error){if(session===active)fail('photo-remove-message',error);}
     finally{submit.disabled=false;}
   };
   dialog.showModal();
@@ -1797,8 +1785,7 @@ async function openPhoto(id) {
     actions.append(button('Download record ZIP', () => exportSelection([id], 'internal', 'detail-message')));
     if(photoManagementEnabled){
       const manage=text('div','','actions photo-management');
-      manage.append(button('Edit Details',()=>editPhotoDialog(photo,active,version)),
-        button('Remove Photo',()=>removePhotoDialog(photo,active,version)));
+      manage.append(button('Edit Details',()=>editPhotoDialog(photo,active,version)));
       content.append(manage);
     }
     content.append(story, location, participants, credit, review, files);
@@ -1833,6 +1820,7 @@ if (session) {
   api('photoLocationCapabilities').then(capabilities => {
     if (!session) return;
     photoManagementEnabled = capabilities?.photoManagement === true;
+    if(photoManagementEnabled)for(const control of cards.querySelectorAll('.card-remove-photo'))control.hidden=false;
     donorSubmissionsEnabled = admin && capabilities?.donorSubmissions === true;
     if (donorSubmissionsEnabled) {
       byId('donor-filter').hidden = false;
