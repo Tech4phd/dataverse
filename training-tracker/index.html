@@ -36,7 +36,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 #event{margin-bottom:16px}
 @media(max-width:600px){.opd-fields{grid-template-columns:1fr}.opd-entry fieldset{padding:14px}.opd-actions .primary{width:100%}}
 
-.suggest-field{display:grid;align-content:start;gap:7px;min-width:0}.suggest-field .search-status{margin:0;font-size:.85rem}.search-matches{display:grid;gap:5px;max-height:15rem;overflow:auto;padding:3px}.opd-entry .search-matches button{text-align:left;white-space:normal;overflow-wrap:anywhere}.opd-entry .search-matches button:hover{border-color:var(--opd-mint)}.suggest-field .search-other{text-align:left;width:100%}.opd-entry textarea{width:100%;padding:9px;border:1px solid #456576;border-radius:8px;color:#f3fafc;background:#081e2d;font:inherit;resize:vertical}.contact-note{margin:0;font-size:.8rem}
+.suggest-field{display:grid;align-content:start;gap:7px;min-width:0}.suggest-field .search-status{margin:0;font-size:.85rem}.search-matches{display:grid;gap:5px;max-height:15rem;overflow:auto;padding:3px}.search-matches button{text-align:left;white-space:normal;overflow-wrap:anywhere}.opd-entry .search-matches button:hover{border-color:var(--opd-mint)}.suggest-field .search-other{text-align:left;width:100%}.opd-entry textarea{width:100%;padding:9px;border:1px solid #456576;border-radius:8px;color:#f3fafc;background:#081e2d;font:inherit;resize:vertical}.contact-note{margin:0;font-size:.8rem}
 .history{margin-bottom:18px}.history td:last-child{min-width:180px}.filters button{align-self:end}.metric{box-shadow:0 4px 0 #cedfe5,0 8px 14px #102c4412;transition:transform .18s}.metric:hover{transform:translateY(-3px)}.metric strong{animation:metric-in .35s ease both}@keyframes metric-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}.fill{box-shadow:inset 0 -3px #0b394640}.pie-disc{width:min(180px,55vw);aspect-ratio:1;transform:rotateX(24deg);border-radius:50%;box-shadow:0 9px 0 #307378,0 15px 18px #102c4426;margin:5px auto 20px;animation:metric-in .4s ease}.chart-key{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0;margin:8px 0}.chart-key li{font-size:.85rem}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.trend{width:100%;height:auto;display:block;animation:reveal .45s ease both}.trend-values{font-size:.81rem;color:#476273;overflow-wrap:anywhere}.download-item{display:block;margin-bottom:5px}
 @media(prefers-reduced-motion:reduce){.metric,.metric strong,.pie-disc,.trend{animation:none;transition:none}}
 @media (hover:hover){
@@ -295,7 +295,7 @@ function demo(action,args){
 }
 function saveDemo(){ localStorage.setItem('phd-training-design',JSON.stringify(demoStore)); }
 async function api(action,...args){
- if(!live&&!['customForm','submitCustomForm'].includes(action)){
+ if(!live&&!['customForm','submitCustomForm','suggestCustomStaff'].includes(action)){
   if(action==='listCustomForms')return [];
   if(['publishCustomForm','renewCustomForm'].includes(action))throw Error('Open Form Creator from the signed-in Dataverse gateway to publish.');
   return demo(action,args);
@@ -503,14 +503,14 @@ const lookupText = value => String(value).normalize('NFC').toLowerCase()
 // Refine results already returned for this invitation without loading the roster.
 const nameLookupText = value => String(value).toLowerCase()
  .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
-function cachedNameLookup(type,query){
+function cachedNameLookup(type,query,cache=staffNameMatches){
  const prefix=type+'|',text=nameLookupText(query);
  if(text.length<2||query.length>100)return null;
- const exact=staffNameMatches.get(prefix+text);
+ const exact=cache.get(prefix+text);
  if(exact)return {items:exact,complete:true};
  const terms=text.split(' ');
  let preview=null;
- for(const [key,items] of staffNameMatches){
+ for(const [key,items] of cache){
   if(!key.startsWith(prefix)||!key.slice(prefix.length).split(' ')
       .every(previous=>terms.some(term=>term.includes(previous))))continue;
   const filtered=items.filter(item=>terms.every(term=>nameLookupText(item.name).includes(term)));
@@ -556,10 +556,8 @@ function resetIdentity(){
  for(const field of Object.values(searchFields))field.reset();
  el('confirm').checked=false;
 }
-function searchableField(field,label){
- const input=el(field+'Search'),choice=el(field+'Choice'),status=el(field+'SearchStatus');
- const customLabel=el(field+'CustomField'),custom=el(field+'Custom'),other=el(field+'Other');
- const suggestions=el(field+'Matches');
+function searchableField(field,label,{input,choice,status,customLabel,custom,other,suggestions,
+ lookup,canSearch,cacheLookup,onSelect=()=>{},onClear=()=>{},reportError=()=>{},isRequired=()=>true}){
  let timer,sequence=0,matches=[];
  const optionLabel=item=>field==='name'?[item.name,item.role,item.posting].filter(Boolean).join(' · '):item;
  function hideSuggestions(){
@@ -581,7 +579,7 @@ function searchableField(field,label){
   suggestions.hidden=false;
  }
  function setCustom(enabled){
-  customLabel.hidden=!enabled;custom.required=enabled;
+  customLabel.hidden=!enabled;custom.required=enabled&&isRequired();
   if(!enabled)custom.value='';
  }
  function message(text,noMatches=false){
@@ -597,38 +595,31 @@ function searchableField(field,label){
    if(selected!=='other')input.value=field==='name'?matches[Number(selected)].name:matches[Number(selected)];
   }
   setCustom(selected==='other');
-  if(field==='name'){
-   directorySelection=selected&&selected!=='other'?matches[Number(selected)]:null;
-   if(directorySelection){
-    searchFields.role.selectDesignation(directorySelection.role);
-    const camp=String(directorySelection.posting||'').match(/^camp[ -]*0?(21|4|5|12)$/i);
-    if(camp&&!el('camp').value)el('camp').value='Camp '+camp[1];
-   }
-  }
+  onSelect(selected&&selected!=='other'?matches[Number(selected)]:null);
   if(selected==='other')custom.focus();
  };
  other.onclick=()=>{choice.value='other';choice.onchange();};
  input.oninput=()=>{
-  if(field==='name')directorySelection=null;
-  const query=input.value.trim(),type=el('kind').value;
+  onClear();
+  const query=input.value.trim();
   const request=++sequence;
   clearTimeout(timer);render([]);setCustom(false);message('');
-  if(!type||!invitationToken||!query)return;
+  if(!canSearch()||!query)return;
   if(query.length<2){message('Type at least two characters to search.');return;}
   function showMatches(items){
    render(items,'',true);
    message(items.length?items.length+' matches. Select a suggestion or use the dropdown.':'No matches. Choose Other to enter the exact '+label+'.',!items.length);
   }
-  const cached=field==='name'&&live?cachedNameLookup(type,query):null;
+  const cached=cacheLookup?.(query);
   if(cached?.complete){showMatches(cached.items);return;}
   if(cached)render(cached.items,'',true);
   message(cached?'Searching for more matches…':'Searching…');
   timer=setTimeout(async()=>{
    try{
-    const items=await getParticipantMatches(field,type,query);
-    if(request!==sequence||el('kind').value!==type)return;
+    const items=await lookup(query);
+    if(request!==sequence||!canSearch())return;
     showMatches(items);
-   }catch(error){if(request===sequence){message('Search unavailable. You can choose Other.');notify(error.message,true);}}
+   }catch(error){if(request===sequence){message('Search unavailable. You can choose Other.');reportError(error);}}
   },field==='role'?0:90);
  };
  input.onkeydown=e=>{
@@ -653,10 +644,29 @@ function searchableField(field,label){
   const item=matches[Number(choice.value)];
   return field==='name'?item?.name||'':item||'';
  }
+ reset();
  return {reset,selectDesignation,value};
 }
-searchFields.name=searchableField('name','name');
-searchFields.role=searchableField('role','designation');
+function trainingDirectoryField(field,label,callbacks={}){
+ const [input,choice,status,customLabel,custom,other,suggestions]=
+  ['Search','Choice','SearchStatus','CustomField','Custom','Other','Matches'].map(suffix=>el(field+suffix));
+ return searchableField(field,label,{input,choice,status,customLabel,custom,other,suggestions,
+  canSearch:()=>Boolean(el('kind').value&&invitationToken),
+  lookup:query=>getParticipantMatches(field,el('kind').value,query),
+  cacheLookup:query=>field==='name'&&live?cachedNameLookup(el('kind').value,query):null,
+  reportError:error=>notify(error.message,true),...callbacks});
+}
+searchFields.name=trainingDirectoryField('name','name',{
+ onClear:()=>{directorySelection=null;},
+ onSelect:person=>{
+  directorySelection=person;
+  if(!person)return;
+  searchFields.role.selectDesignation(person.role);
+  const camp=String(person.posting||'').match(/^camp[ -]*0?(21|4|5|12)$/i);
+  if(camp&&!el('camp').value)el('camp').value='Camp '+camp[1];
+ }
+});
+searchFields.role=trainingDirectoryField('role','designation');
 el('kind').onchange=resetIdentity;
 function readMaterials(){
  const files=Array.from(el('trainingMaterials').files);

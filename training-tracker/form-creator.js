@@ -114,8 +114,69 @@ function displayCustomLink(invite) {
  el('downloadCustomQr').href=renderQr(el('customQr'),url.href);
 }
 
-function renderCustomQuestions(definition,target) {
- const controls=[];
+function customStaffField(field,row,title,token,cache,onStaffSelect) {
+ const name=field.type==='staffName',kind=name?'name':'role';
+ const input=customInput('search',''),choice=component('select'),status=component('p',null,'search-status');
+ const custom=customInput('text',''),other=component('button','Other','search-other');
+ const suggestions=component('div',null,'search-matches');
+ choice.name=field.id;
+ choice.setAttribute('aria-label','Select '+field.label);
+ status.setAttribute('role','status');
+ suggestions.setAttribute('role','group');
+ suggestions.setAttribute('aria-label','Suggestions for '+field.label);
+ input.placeholder='Search '+(name?'staff name':'designation');
+ input.maxLength=100;custom.maxLength=120;
+ input.spellcheck=false;custom.spellcheck=false;
+ other.type='button';
+ const manualLabel=customLabel('Enter '+(name?'staff name':'designation'),custom);
+ row.classList.add('suggest-field');
+ row.append(customLabel(title,input),status,suggestions,other,choice,manualLabel);
+ const lookup=async query=>{
+  const key=kind+'|'+nameLookupText(query);
+  if(cache.has(key))return cache.get(key);
+  let items;
+  if(token){
+   items=await api('suggestCustomStaff',token,field.id,query);
+  }else{
+   const examples=Object.values(demoPeople).filter(person=>person.type==='Staff');
+   const terms=nameLookupText(query).split(' ');
+   items=(name?examples:examples.map(person=>person.role)).filter(item=>
+    terms.every(term=>nameLookupText(name?item.name:item).includes(term)));
+  }
+  if(cache.size>=50)cache.delete(cache.keys().next().value);
+  cache.set(key,items);
+  return items;
+ };
+ const widget=searchableField(kind,name?'staff name':'designation',{
+  input,choice,status,customLabel:manualLabel,custom,other,suggestions,lookup,
+  canSearch:()=>row.isConnected&&!row.hidden,
+  cacheLookup:query=>name?cachedNameLookup(kind,query,cache):null,
+  isRequired:()=>field.required&&!row.hidden,
+  onSelect:item=>{if(name)onStaffSelect(item);},
+  onClear:()=>{if(name)onStaffSelect(null);}
+ });
+ return {
+  ...widget,
+  setRequired(visible){
+   choice.required=visible&&field.required;
+   custom.required=choice.value==='other'&&choice.required;
+  }
+ };
+}
+
+function renderCustomQuestions(definition,target,token) {
+ const controls=[],staffCache=new Map(),designations=[];
+ const pair=definition.fields.filter(field=>field.type==='staffName').length===1&&
+  definition.fields.filter(field=>field.type==='staffDesignation').length===1;
+ let autoDesignation='';
+ function selectStaff(person){
+  const designation=designations[0];
+  if(!pair||!designation)return;
+  const current=designation.value();
+  if(current&&current!==autoDesignation)return;
+  autoDesignation=person?.role||'';
+  designation.selectDesignation(autoDesignation);
+ }
  target.replaceChildren();
  for(const field of definition.fields){
   const row=component('div',null,'custom-answer');
@@ -138,6 +199,11 @@ function renderCustomQuestions(definition,target) {
    const label=component('label',null,'check');label.append(input,document.createTextNode(title));row.append(label);
    read=()=>input.checked?'Yes':'No';
    setRequired=active=>{input.required=active&&field.required;};
+  }else if(['staffName','staffDesignation'].includes(field.type)){
+   const widget=customStaffField(field,row,title,token,staffCache,selectStaff);
+   if(field.type==='staffDesignation')designations.push(widget);
+   read=widget.value;
+   setRequired=widget.setRequired;
   }else if(field.type==='select'){
    const search=customInput('search',''),select=component('select');
    search.placeholder='Search choices';select.name=field.id;
@@ -231,7 +297,7 @@ async function openCustomResponse(token) {
  const {definition}=result;
  el('customResponseTitle').textContent=definition.title;
  el('customResponseDescription').textContent=definition.description;
- const read=renderCustomQuestions(definition,el('customResponseQuestions'));
+ const read=renderCustomQuestions(definition,el('customResponseQuestions'),token);
  const requestId=crypto.randomUUID();
  form.hidden=false;
  form.onsubmit=event=>{

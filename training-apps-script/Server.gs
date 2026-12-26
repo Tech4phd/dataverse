@@ -65,6 +65,7 @@ function doPost(event) {
         data={definition:JSON.parse(row[1]),expiresAt:row[5]};
         break;
       }
+      case 'suggestCustomStaff': data=suggestCustomStaff_(args[0],args[1],args[2]); break;
       case 'submitCustomForm': data=submitCustomForm_(args[0],args[1],args[2]); break;
       case 'training': data = invitedTraining_(args[0]); break;
       case 'suggestParticipants': data = suggestParticipants_(args[0], args[1], args[2], args[3]); break;
@@ -223,6 +224,10 @@ function checkTrainingGitHubCatalog_() {
 
 function suggestParticipants_(token, type, field, query) {
   invitation_(token);
+  return directoryMatches_(type,field,query);
+}
+
+function directoryMatches_(type,field,query) {
   if (!['Staff','Volunteer'].includes(type) || !['name','role'].includes(field) ||
       typeof query !== 'string' || query.length > 100) return [];
   const terms = normalize_(query).split(' ').filter(Boolean);

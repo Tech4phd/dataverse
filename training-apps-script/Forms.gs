@@ -118,3 +118,11 @@ function trainingSheetConnector_(value) {
     return {spreadsheetId:id};
   });
 }
+
+function suggestCustomStaff_(token,fieldId,query) {
+  const row=invitedCustomForm_(token);
+  const field=JSON.parse(row[1]).fields.find(item=>item.id===fieldId);
+  if (!['staffName','staffDesignation'].includes(field?.type)) return [];
+  if (field.type==='staffDesignation') return directoryMatches_('Staff','role',query);
+  return directoryMatches_('Staff','name',query).map(({name,role,posting})=>({name,role,posting}));
+}

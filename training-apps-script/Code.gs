@@ -1,6 +1,7 @@
 const formFieldTypes = {
   text:'Short text', paragraph:'Long text', email:'Email', phone:'Phone', number:'Number / scale',
-  date:'Date', time:'Time', select:'Searchable dropdown', radio:'Single choice',
+  date:'Date', time:'Time', staffName:'Staff name (directory search)',
+  staffDesignation:'Staff designation (directory search)', select:'Searchable dropdown', radio:'Single choice',
   multiple:'Multiple choices', checkbox:'Checkbox / consent', section:'Section heading'
 };
 const formChoiceTypes = ['select','radio','multiple'];
@@ -190,6 +191,7 @@ function doPost(event) {
         data={definition:JSON.parse(row[1]),expiresAt:row[5]};
         break;
       }
+      case 'suggestCustomStaff': data=suggestCustomStaff_(args[0],args[1],args[2]); break;
       case 'submitCustomForm': data=submitCustomForm_(args[0],args[1],args[2]); break;
       case 'training': data = invitedTraining_(args[0]); break;
       case 'suggestParticipants': data = suggestParticipants_(args[0], args[1], args[2], args[3]); break;
@@ -348,6 +350,10 @@ function checkTrainingGitHubCatalog_() {
 
 function suggestParticipants_(token, type, field, query) {
   invitation_(token);
+  return directoryMatches_(type,field,query);
+}
+
+function directoryMatches_(type,field,query) {
   if (!['Staff','Volunteer'].includes(type) || !['name','role'].includes(field) ||
       typeof query !== 'string' || query.length > 100) return [];
   const terms = normalize_(query).split(' ').filter(Boolean);
@@ -720,4 +726,12 @@ function trainingSheetConnector_(value) {
     PropertiesService.getScriptProperties().setProperty('TRAINING_RESPONSE_SPREADSHEET_ID',id);
     return {spreadsheetId:id};
   });
+}
+
+function suggestCustomStaff_(token,fieldId,query) {
+  const row=invitedCustomForm_(token);
+  const field=JSON.parse(row[1]).fields.find(item=>item.id===fieldId);
+  if (!['staffName','staffDesignation'].includes(field?.type)) return [];
+  if (field.type==='staffDesignation') return directoryMatches_('Staff','role',query);
+  return directoryMatches_('Staff','name',query).map(({name,role,posting})=>({name,role,posting}));
 }

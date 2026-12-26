@@ -1,6 +1,7 @@
 const formFieldTypes = {
   text:'Short text', paragraph:'Long text', email:'Email', phone:'Phone', number:'Number / scale',
-  date:'Date', time:'Time', select:'Searchable dropdown', radio:'Single choice',
+  date:'Date', time:'Time', staffName:'Staff name (directory search)',
+  staffDesignation:'Staff designation (directory search)', select:'Searchable dropdown', radio:'Single choice',
   multiple:'Multiple choices', checkbox:'Checkbox / consent', section:'Section heading'
 };
 const formChoiceTypes = ['select','radio','multiple'];
