@@ -8,6 +8,7 @@ addIycfRegisters(registerSchema);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const validation = read('src/validation.js');
 const deployment = JSON.parse(read('deployment.json'));
+const mchSheetGatewayUrl = JSON.parse(read('mch-staff/deployment.json')).appsScriptUrl;
 const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || deployment.appsScriptUrl;
 const iycfDeploymentUrl = deployment.iycfAppsScriptUrl;
 const trainingDeploymentUrl = deployment.trainingAppsScriptUrl;
@@ -29,7 +30,7 @@ const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JS
   'const hostLocations = ' + JSON.stringify(JSON.parse(read('src/host-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
 const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-assist.js') + '\n' + read('src/writing-spelling.js');
 const writingStyles = read('src/writing-assist.css');
-const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js')].join('\n');
+const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js')].join('\n');
 const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
 const staffLogo = 'data:image/png;base64,' + readFileSync(new URL('src/staff-database-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html')
@@ -52,10 +53,10 @@ const pageSource = 'const dataverseHtml = [\n' +
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
 
 // The staff contact form uses a separate Apps Script project and spreadsheet.
-write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'),
+write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'), read('src/SheetConnector.gs'),
   read('mch-staff-apps-script/Server.gs')].join('\n'));
 
 // Serve the photo workspace from Pages; the Apps Script template still supports older deployments.
@@ -76,4 +77,4 @@ if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {
 }
 write('photo-archive/index.html', photoPage);
 
-write('training-apps-script/Code.gs', ['training-tracker/form-schema.js','training-apps-script/Server.gs','training-apps-script/Forms.gs'].map(read).join('\n'));
+write('training-apps-script/Code.gs', ['training-tracker/form-schema.js','src/SheetConnector.gs','training-apps-script/Server.gs','training-apps-script/Forms.gs'].map(read).join('\n'));

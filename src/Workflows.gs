@@ -263,11 +263,12 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
     return { error: 'Enter your name, email and contact number.' };
   }
   const register = schema.registers.find(item => item.tab === tab);
-  const workbook = requiredRegisterBook_(clinicalBooks_(operator), register);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const record = submittedRow_(workbook, tab, receipt, operator.userId);
+    const books = clinicalBooks_(operator);
+    const workbook = clinicalBaseBook_(books,register);
+    const record = submittedRow_(requiredRegisterBook_(books,register), tab, receipt, operator.userId);
     if (!validEditFields_(record.register, details.fields)) return { error: 'Select the specific fields you want to edit.' };
     const queue = editQueue_(workbook, true);
     const current = findExactRows_(queue, 3, receipt).map(number => editRow_(queue, number))
@@ -323,10 +324,10 @@ function listEditRequests(token, review, before) {
 function reviewRecordEdit(token, id, decision, details) {
   const operator = operator_(token, null, 'edit-review');
   if (!isReceipt_(id) || !['Approved', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
-  const books = clinicalBooks_(operator);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const books = clinicalBooks_(operator);
     const { workbook: workspace, queue, number } = findEditRequest_(books, id);
     const request = editRow_(queue, number);
     if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
@@ -336,7 +337,8 @@ function reviewRecordEdit(token, id, decision, details) {
     if (!person) return { error: 'Enter the reviewer name and email.' };
     let approved = [];
     if (decision === 'Approved') {
-      const { register } = submittedRow_(workspace, request.tab, request.receipt, request.user);
+      const target = schema.registers.find(item=>item.tab===request.tab);
+      const { register } = submittedRow_(requiredRegisterBook_(books,target), request.tab, request.receipt, request.user);
       approved = details.fields;
       if (!validEditFields_(register, approved) || !approved.every(field => request.requestedFields.includes(field))) {
         return { error: 'Approve at least one requested field. Older requests without fields need to be resubmitted.' };
@@ -368,7 +370,8 @@ function approvedEdit_(token, id) {
   const direct = request.kind === 'Admin';
   if (!direct && !request.approvedFields.length) throw new Error('Submit a new request with specific fields.');
   if (direct && !operator.admin) throw new Error('Administrator access required.');
-  const record = submittedRow_(workbook, request.tab, request.receipt, direct ? null : operator.userId);
+  const target = schema.registers.find(item=>item.tab===request.tab);
+  const record = submittedRow_(requiredRegisterBook_(books,target), request.tab, request.receipt, direct ? null : operator.userId);
   return { queue, request, record, workbook, books };
 }
 
@@ -387,11 +390,12 @@ function editPayload_(request, record) {
 function openAdminEdit(token, tab, receipt) {
   const operator = operator_(token, tab, 'admin-edit');
   const register = schema.registers.find(item => item.tab === tab);
-  const workbook = requiredRegisterBook_(clinicalBooks_(operator), register);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const record = submittedRow_(workbook, tab, receipt, null);
+    const books = clinicalBooks_(operator);
+    const workbook = clinicalBaseBook_(books,register);
+    const record = submittedRow_(requiredRegisterBook_(books,register), tab, receipt, null);
     const queue = editQueue_(workbook, true);
     const current = findExactRows_(queue, 3, receipt).map(number => editRow_(queue, number))
       .find(item => item.kind === 'Admin' && item.tab === tab && item.user === operator.userId && item.status === 'Approved');
@@ -475,11 +479,12 @@ function markEditApplied_(queue, number) {
 function editRecordHistory(token, tab, receipt) {
   const operator = operator_(token, tab, 'admin-edit');
   const register = schema.registers.find(item => item.tab === tab);
-  const workbook = requiredRegisterBook_(clinicalBooks_(operator), register);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const record = submittedRow_(workbook, tab, receipt, null);
+    const books = clinicalBooks_(operator);
+    const workbook = clinicalBaseBook_(books,register);
+    const record = submittedRow_(requiredRegisterBook_(books,register), tab, receipt, null);
     const queue = editQueue_(workbook);
     if (!queue) return { fields: [], legacy: false };
     const latest = recordFromRow_(record.register, record.row).values.lastEditRequest;

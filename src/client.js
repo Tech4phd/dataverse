@@ -1257,6 +1257,8 @@ function endSession(message) {
   byId('review-edits').hidden = true;
   byId('photo-admin').hidden = true;
   trainingDialog.close();
+  byId('open-sheet-connector').hidden = true;
+  byId('sheet-connector').close();
   byId('staff-database').hidden = true;
   byId('staff-database').open = false;
   byId('photo-admin-status').hidden = true;
@@ -1425,6 +1427,7 @@ staffLoginForm.addEventListener('submit', event => {
     const admin = adminWorkflowReady && session.canManageRecords === true;
     byId('photo-admin').hidden = !admin;
     byId('staff-database').hidden = session.canManageRecords !== true;
+    byId('open-sheet-connector').hidden = session.canManageRecords !== true;
     byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
     byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
       'Select a register to open its form.';

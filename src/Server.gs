@@ -24,6 +24,8 @@ function doPost(event) {
           throw new Error('IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.');
         }
         break;
+      case 'clinicalConnector': data = clinicalConnector(args[0], args[1], args[2]); break;
+      case 'staffSheetConnector': data = staffSheetConnector(args[0], args[1]); break;
       case 'trainingGateway': data = trainingGateway(args[0], args[1], args[2]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
@@ -42,7 +44,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = ['Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...sheetConnectorErrors, 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -54,7 +56,7 @@ function doPost(event) {
 
 function trainingGateway(token, action, args) {
   const admin = operator_(token, '', 'admin-edit');
-  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm'].includes(action) || !Array.isArray(args)) {
+  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm', 'trainingSheetConnector'].includes(action) || !Array.isArray(args)) {
     return { ok: false, error: 'Invalid training request.' };
   }
   const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');
@@ -177,11 +179,28 @@ function clinicalBooks_(operator) {
   } catch (error) {
     // The general registers remain available if the IYCF workbook has not been shared.
   }
-  return { general, iycf, editScope:operator.editScope };
+  return { general, iycf, editScope:operator.editScope, connected:new Map(), connections:new Map() };
+}
+
+function clinicalBaseBook_(books, register) {
+  return register.department === 'iycf' ? books.iycf : books.general;
 }
 
 function registerBook_(books, register) {
-  return register.department === 'iycf' ? books.iycf : books.general;
+  const base=clinicalBaseBook_(books,register);
+  if(!base)return null;
+  const baseId=base.getId();
+  if(!books.connections.has(baseId)){
+    const settings=base.getSheetByName(clinicalConnectionsTab_);
+    const map=new Map(settings?.getDataRange().getDisplayValues().slice(1).filter(row=>row[0]&&row[1])||[]);
+    books.connections.set(baseId,map);
+  }
+  const id=books.connections.get(baseId).get(register.tab);
+  if(!id||id===baseId)return base;
+  if(!books.connected.has(id))books.connected.set(id,connectorOpen_(id));
+  const destination=books.connected.get(id);
+  if(!destination.getSheetByName(register.tab))throw new Error(sheetConnectorErrors[3]);
+  return destination;
 }
 
 function requiredRegisterBook_(books, register) {
@@ -199,13 +218,13 @@ function saveRecord(token, tab, input, requestId) {
   const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
   const result = checkRecord(register, input, today);
   if (Object.keys(result.errors).length) return { errors: result.errors };
-  const books = clinicalBooks_(operator);
-  const workbook = requiredRegisterBook_(books, register);
   const fields = sheetFields_(register);
   const headers = headers_(register);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const books = clinicalBooks_(operator);
+    const workbook = requiredRegisterBook_(books, register);
     const sheet = workbook.getSheetByName(tab) || workbook.insertSheet(tab);
     ensureRegisterHeaders_(sheet, register);
     const count = sheet.getLastRow() - 1;

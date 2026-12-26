@@ -85,6 +85,44 @@ function validateFormAnswers(definition, input) {
   return answers;
 }
 
+const sheetConnectorErrors = [
+  'Enter a valid Google Sheets URL or spreadsheet ID.',
+  'The deployment account cannot access or edit that Google Sheet.',
+  'The destination already contains this tab. Choose a spreadsheet without that tab.',
+  'The connected Google Sheet or its response tab is unavailable.'
+];
+
+function connectorSpreadsheetId_(value) {
+  const input=typeof value==='string'?value.trim():'';
+  const id=input.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/)?.[1]||input;
+  if(!/^[\w-]{20,100}$/.test(id))throw new Error(sheetConnectorErrors[0]);
+  return id;
+}
+
+function connectorOpen_(id) {
+  try { return SpreadsheetApp.openById(id); }
+  catch { throw new Error(sheetConnectorErrors[1]); }
+}
+
+function connectorCopy_(source,destination,name,initialize) {
+  if(source?.getParent().getId()===destination.getId()){
+    return source;
+  }
+  if(destination.getSheetByName(name))throw new Error(sheetConnectorErrors[2]);
+  let target;
+  try {
+    target=source?source.copyTo(destination):destination.insertSheet(name);
+    if(source)target.setName(name);
+    initialize(target);
+    SpreadsheetApp.flush();
+    return target;
+  } catch(error) {
+    // This tab was created by this operation and is not yet an active destination.
+    if(target)try {destination.deleteSheet(target);} catch {}
+    throw new Error(sheetConnectorErrors[1]);
+  }
+}
+
 const BOOK = '1SA_lPo7cq0FkZ3sYnlmUGydZ2C1kCBOn3rerGjuPZ5w';
 const HEADERS = {
   Trainings: ['id','topic','type','project','start','end','mode','venue','target','invitationAmount','invitationUnit'],
@@ -161,7 +199,7 @@ function doPost(event) {
     }
     reply = {ok:true, data};
   } catch (error) {
-    const messages = [
+    const messages = [...sheetConnectorErrors,
       'Invalid request.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
@@ -193,6 +231,7 @@ function dataverseGateway_(gateway, action, args) {
   if (difference) throw new Error('Organizer access required.');
   switch (action) {
     case 'workspace': return { role: 'organizer', configurableInvitationExpiry: true, trainings: rows_('Trainings'), records: rows_('Training Register') };
+    case 'trainingSheetConnector': return trainingSheetConnector_(args[0]);
     case 'createInvitation': return createInvitation_(args[0], gateway.userId, args[1]);
     case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));
     case 'publishCustomForm': return publishCustomForm_(args[0],gateway.userId);
@@ -204,7 +243,8 @@ function dataverseGateway_(gateway, action, args) {
 }
 
 function sheet_(name) {
-  const sheet = SpreadsheetApp.openById(BOOK).getSheetByName(name);
+  const id=name==='Training Register'?trainingResponseWorkbookId_():BOOK;
+  const sheet = connectorOpen_(id).getSheetByName(name);
   if (!sheet) throw new Error('Training Tracker has not been initialized.');
   return sheet;
 }
@@ -661,5 +701,23 @@ function submitCustomForm_(token,requestId,input) {
     if(lastRow>=sheet.getMaxRows())sheet.insertRowsAfter(lastRow,1);
     writeRow_(sheet,lastRow+1,[id,new Date().toISOString(),...values]);
     return {id};
+  });
+}
+
+function trainingResponseWorkbookId_() {
+  return PropertiesService.getScriptProperties().getProperty('TRAINING_RESPONSE_SPREADSHEET_ID')||BOOK;
+}
+
+function trainingSheetConnector_(value) {
+  return locked_(()=>{
+    const active=trainingResponseWorkbookId_();
+    if(value===undefined||value===null)return {spreadsheetId:active};
+    const id=connectorSpreadsheetId_(value);
+    if(id===active)return {spreadsheetId:id};
+    const name='Training Register';
+    const source=sheet_(name);
+    connectorCopy_(source,connectorOpen_(id),name,sheet=>ensureHeaders_(sheet,HEADERS[name]));
+    PropertiesService.getScriptProperties().setProperty('TRAINING_RESPONSE_SPREADSHEET_ID',id);
+    return {spreadsheetId:id};
   });
 }
