@@ -30,3 +30,5 @@ body.custom-form-active main{max-width:960px}
 #customMotion{margin:0 0 16px}
 @media(prefers-reduced-motion:reduce){.custom-scenery video{display:none}}
 @media(prefers-reduced-transparency:reduce){#customResponse,#customFormPreview{background:#0d2945;backdrop-filter:none}}
+
+body.custom-form-active #environment{display:none}

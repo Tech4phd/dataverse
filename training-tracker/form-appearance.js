@@ -13,11 +13,13 @@ const participantEntrance=formEntrance(el('participantEntrance'),el('enterPartic
   descriptionAnimation=new AbortController();
   typeFormDescription([entranceDescription],reduced,descriptionAnimation.signal);
  }
+ if(entranceDescription)entranceDescription.style.visibility='';
 });
 
 function showParticipantEntrance(title,heading,description) {
  entranceHeading=heading;
  entranceDescription=description;
+ if(description&&!description.hidden&&!customMotionPreference.matches)description.style.visibility='hidden';
  participantEntrance.show(title);
 }
 
@@ -44,6 +46,7 @@ function syncCustomMotion() {
 function updateFormAppearance(active) {
  participantEntrance.dismiss();
  descriptionAnimation?.abort();
+ if(entranceDescription)entranceDescription.style.visibility='';
  responseAppearance=active;
  document.body.classList.toggle('custom-form-active',active);
  el('customScenery').hidden=!active;

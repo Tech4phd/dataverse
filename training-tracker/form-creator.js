@@ -206,15 +206,61 @@ function renderCustomQuestions(definition,target,token) {
    setRequired=widget.setRequired;
   }else if(field.type==='select'){
    const search=customInput('search',''),select=component('select');
-   search.placeholder='Search choices';select.name=field.id;
-   const refresh=()=>{
-    const selected=select.value,query=search.value.trim().toLocaleLowerCase();
-    const filtered=field.options.filter(option=>option===selected||option.toLocaleLowerCase().includes(query));
-    select.replaceChildren(new Option(filtered.length?'Select an answer':'No matching choices',''),...filtered.map(option=>new Option(option,option)));
-    select.value=selected;
-   };
-   search.addEventListener('input',refresh);refresh();
-   row.append(customLabel('Search choices for '+field.label,search),customLabel(title,select));
+   const status=component('small',null,'search-status'),results=component('div',null,'search-matches');
+   search.placeholder='Search '+field.label;
+   search.autocomplete='off';
+   select.name=field.id;
+   select.append(new Option('Select an answer',''),...field.options.map(option=>new Option(option,option)));
+   status.setAttribute('role','status');
+   results.setAttribute('role','group');
+   results.setAttribute('aria-label','Suggestions for '+field.label);
+   function refresh(){
+    const terms=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches=terms.length?field.options.filter(option=>terms.every(term=>option.toLowerCase().includes(term))):[];
+    results.replaceChildren(...matches.map(option=>{
+     const button=component('button',option);
+     button.type='button';
+     button.onclick=()=>{
+      select.value=option;
+      search.value='';
+      refresh();
+      select.dispatchEvent(new Event('input',{bubbles:true}));
+      select.focus();
+     };
+     return button;
+    }));
+    results.hidden=!matches.length;
+    status.textContent=terms.length?(matches.length?matches.length+' matches':'No matches.'):'';
+    status.hidden=!terms.length;
+   }
+   search.addEventListener('input',refresh);
+   search.addEventListener('keydown',event=>{
+    if(event.isComposing||results.hidden)return;
+    if(event.key==='ArrowDown'||event.key==='Enter'){
+     event.preventDefault();
+     results.firstElementChild?.focus();
+    }
+    if(event.key==='Escape'){
+     event.stopPropagation();
+     results.hidden=true;
+     status.hidden=true;
+    }
+   });
+   results.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){
+     event.stopPropagation();
+     results.hidden=true;
+     status.hidden=true;
+     search.focus();
+    }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+     event.preventDefault();
+     const next=event.key==='ArrowDown'?event.target.nextElementSibling||select:event.target.previousElementSibling||search;
+     next.focus();
+    }
+   });
+   select.addEventListener('change',()=>{search.value='';refresh();});
+   refresh();
+   row.append(customLabel('Search choices for '+field.label,search),status,results,customLabel(title,select));
    read=()=>select.value;
    setRequired=active=>{select.required=active&&field.required;};
   }else{

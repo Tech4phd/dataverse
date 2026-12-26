@@ -16,9 +16,6 @@
 .form-entry-brand img{width:28px;height:28px;border-radius:5px;object-fit:contain}
 .entry-gate.opening .form-entry-content{opacity:0;pointer-events:none}
 body:has(.entry-gate[open]){overflow:hidden}
-.type-line{display:grid}
-.type-line>*{grid-area:1/1}
-.type-line .type-source{color:transparent}
 .type-cursor::after{content:'';display:inline-block;height:.95em;margin-left:2px;border-left:2px solid var(--entry-accent,#00ff99);vertical-align:-.1em;animation:form-cursor-blink .8s steps(1) infinite}
 @keyframes form-cursor-blink{50%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.gate-panel,.form-entry-button,.form-entry-content{transition:none}.type-cursor::after{animation:none}}
