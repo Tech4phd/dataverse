@@ -1207,21 +1207,36 @@ const trainingFrame = byId('training-frame');
 const trainingLink = byId('training-database-link');
 const trainingOrigin = new URL(trainingLink.href).origin;
 
+let trainingActions = [];
+
+function openTrainingWorkspace(formCreator) {
+  if (!operator?.canManageRecords) return;
+  const url = new URL(trainingLink.href);
+  url.searchParams.set('gateway', '1');
+  if (formCreator) url.searchParams.set('view', 'forms');
+  trainingActions = formCreator
+    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm']
+    : ['workspace', 'createInvitation', 'createTraining', 'review'];
+  const title = formCreator ? 'Form Creator' : 'PHD Training Database';
+  byId('training-dialog-title').textContent = title;
+  trainingFrame.title = title;
+  trainingFrame.src = url.href;
+  trainingDialog.showModal();
+}
+
 trainingLink.addEventListener('click', event => {
   if (!operator?.canManageRecords) return;
   event.preventDefault();
-  const url = new URL(trainingLink.href);
-  url.searchParams.set('gateway', '1');
-  trainingFrame.src = url.href;
-  trainingDialog.showModal();
+  openTrainingWorkspace(false);
 });
+byId('open-form-creator').addEventListener('click', () => openTrainingWorkspace(true));
 
 trainingDialog.addEventListener('close', () => trainingFrame.removeAttribute('src'));
 window.addEventListener('message', async event => {
   const request = event.data;
   if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||
       request?.channel !== 'phd-training-request' || typeof request.id !== 'string' ||
-      !['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm'].includes(request.action) || !Array.isArray(request.args)) return;
+      !trainingActions.includes(request.action) || !Array.isArray(request.args)) return;
   const session = operator;
   if (!session?.canManageRecords) return;
   let result;
@@ -1229,7 +1244,7 @@ window.addEventListener('message', async event => {
     result = await callBackend('trainingGateway', session.token, request.action, request.args);
   } catch (error) {
     if (session === operator && handleExpired(error)) return;
-    result = { ok: false, error: 'Dataverse could not load the Training Tracker. Check the gateway deployment.' };
+    result = { ok: false, error: 'Dataverse could not load this workspace. Check the gateway deployment.' };
   }
   if (session === operator && trainingDialog.open) {
     event.source.postMessage({ channel: 'phd-training-response', id: request.id, result }, trainingOrigin);
@@ -1262,6 +1277,7 @@ function endSession(message) {
   byId('account-creator').close();
   byId('sheet-connector').close();
   byId('staff-database').hidden = true;
+  byId('form-creator-launcher').hidden = true;
   byId('staff-database').open = false;
   byId('photo-admin-status').hidden = true;
   saving = false;
@@ -1429,6 +1445,7 @@ staffLoginForm.addEventListener('submit', event => {
     const admin = adminWorkflowReady && session.canManageRecords === true;
     byId('photo-admin').hidden = !admin;
     byId('staff-database').hidden = session.canManageRecords !== true;
+    byId('form-creator-launcher').hidden = session.canManageRecords !== true;
     byId('open-sheet-connector').hidden = session.canManageRecords !== true;
     byId('open-account-creator').hidden = session.canManageRecords !== true;
     byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';

@@ -98,7 +98,6 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
 <button type="button" class="launch" id="openDashboard"><span><strong>Explore the Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
 <button type="button" class="launch" id="openInvitations"><span><strong>Generate a Training Attendance Link</strong><small>Copy a shareable URL or download its QR code.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
-<button type="button" class="launch" id="openFormCreator"><span><strong>Form Creator</strong><small>Build a form, connect a Google Sheet and share a link or QR.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
 </div></section>
 <section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
 <section id="dashboard" hidden>
@@ -235,6 +234,7 @@ const fragment = new URLSearchParams(location.hash.slice(1));
 const live = params.get('demo') !== '1';
 let endpoint;
 const gatewayFrame = live && params.get('gateway') === '1' && window.parent !== window;
+const formCreatorWorkspace = gatewayFrame && params.get('view') === 'forms' && !fragment.has('form') && !fragment.has('invite');
 const parentOrigin = gatewayFrame && document.referrer ? new URL(document.referrer).origin : location.origin;
 const requests = new Map();
 window.addEventListener('message', event => {
@@ -849,23 +849,26 @@ el('findTraining').onsubmit=e=>{
 };
 function visit(key){
  notify('');
- const needsAccess=(key==='dashboard'&&state.role==='participant')||(['invitations','formCreator'].includes(key)&&state.role!=='organizer');
+ const needsAccess=(key==='dashboard'&&state.role==='participant')||(key==='invitations'&&state.role!=='organizer');
  if(needsAccess){
   const generator=key==='invitations';
-  el('accessTitle').textContent=key==='formCreator'?'Form Creator':generator?'Generate a Training Attendance Link':'Explore the Dashboard';
+  el('accessTitle').textContent=generator?'Generate a Training Attendance Link':'Explore the Dashboard';
   el('accessMessage').textContent='Open Staff Database → PHD Training Database from your signed-in Dataverse admin account.';
   show('dashboardAccess');
   return;
  }
  show(key);
- if(key==='formCreator'){
-  if(!el('customQuestions').children.length)addCustomQuestion();
-  listCustomLinks().catch(error=>notify(error.message,true));
- }
  if(key==='dashboard')refresh().catch(error=>notify(error.message,true));
 }
 document.addEventListener('DOMContentLoaded',()=>{
 (async()=>{
+ if(formCreatorWorkspace){
+  document.title='Form Creator · PHD Dataverse';
+  await listCustomLinks();
+  addCustomQuestion();
+  show('formCreator');
+  return;
+ }
  el('environment').textContent=live?'Training registration and monitoring':'Interactive design preview · sample data';
  if(live){
   const response=await fetch('../deployment.json',{cache:'no-store'});
@@ -909,4 +912,4 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <script src="form-appearance.js"></script>
-<script src="form-creator.js"></script></body></html>
+<script src="form-creator.js?v=2"></script></body></html>

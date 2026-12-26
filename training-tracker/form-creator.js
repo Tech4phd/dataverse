@@ -299,7 +299,6 @@ function renderCustomQuestions(definition,target,token) {
  return update;
 }
 
-el('openFormCreator').onclick=()=>visit('formCreator');
 el('addCustomQuestion').onclick=addCustomQuestion;
 el('previewCustomForm').onclick=()=>run(el('previewCustomForm'),async()=>{
  const definition=readCustomDefinition();

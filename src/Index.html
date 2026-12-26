@@ -118,6 +118,21 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .staff-database-links a{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;background:#102c3b;color:var(--ink);font-weight:700}
 .staff-database-links a:hover{border-color:#75b8fc}
 @media(max-width:560px){.database-launchers{gap:8px}}
+/* Form Creator launcher */
+.form-creator-launcher{display:block;cursor:pointer}
+.form-creator-launcher .form-creator-card{
+  position:relative;display:flex;flex-direction:column;justify-content:flex-end;
+  width:var(--tree-node-width);aspect-ratio:1;overflow:hidden;padding:0;border:1px solid var(--line);
+  border-radius:10px;background:linear-gradient(150deg,#24677d,#102c3b 65%);color:var(--ink);
+  text-align:left;font-size:1.125rem
+}
+.form-creator-launcher .form-creator-card:hover{border-color:var(--tree-edge);box-shadow:0 0 16px #55a6ff66}
+.form-creator-card strong{padding:12px 28px 12px 12px;background:linear-gradient(transparent,#071928 45%)}
+.form-creator-card strong::after{content:"";position:absolute;right:14px;bottom:17px;width:8px;height:8px;border:solid var(--mint);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.form-creator-art{position:absolute;top:13%;left:29%;width:42%;height:52%;border:2px solid #c0f7ff;border-radius:9px;background:#0c334a;box-shadow:7px 7px 0 #80efd43b}
+.form-creator-art::before,.form-creator-art::after{content:"";position:absolute;left:18%;right:18%;height:5%;border-radius:4px;background:var(--mint);box-shadow:0 .6em 0 #c0f7ff}
+.form-creator-art::before{top:25%}
+.form-creator-art::after{top:62%;right:40%;box-shadow:none}
 /* Clinical register tree */
 .register-tree{overflow-x:auto;padding:8px}
 .register-collection{--tree-gap:clamp(44px,7vw,104px);--tree-edge:#75b8fc;--tree-node-width:11rem;width:max-content;max-width:none}
@@ -259,7 +274,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 </section>
 <button type="button" class="button motion-control" id="background-motion" hidden>Pause background</button>
 </section>
-<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="open-account-creator" hidden>Account Creator</button><button type="button" class="button" id="open-sheet-connector" hidden>Google Sheet connections</button><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="database-launchers"><div class="register-tree"><details class="register-section register-collection" id="register-collection"><summary><img class="database-card-logo" src="/* CLINICAL REGISTERS LOGO */" width="475" height="421" alt=""><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></div><details class="register-section staff-database" id="staff-database" hidden><summary><img class="database-card-logo" src="/* STAFF DATABASE LOGO */" width="447" height="447" alt=""><strong>Staff Database</strong></summary><div class="staff-database-links"><a href="https://tech4phd.github.io/dataverse/mch-staff/">PHD Staff Database</a><a id="training-database-link" href="https://tech4phd.github.io/dataverse/training-tracker/">PHD Training Database <small id="training-preview-label" /* TRAINING PREVIEW VISIBILITY */>(preview)</small></a></div></details></div></section>
+<section id="registers" hidden><div class="section-head"><div><h2 id="register-heading">Clinical registers</h2><p id="register-description">Select a register to open its form.</p></div><div class="actions"><button type="button" class="button" id="open-account-creator" hidden>Account Creator</button><button type="button" class="button" id="open-sheet-connector" hidden>Google Sheet connections</button><button type="button" class="button" id="review-edits" hidden>Review edit requests</button><button type="button" class="button" id="photo-admin" hidden>Photo Archive</button><a id="guide-section-link" href="#guide">View the coding guide ↗</a></div></div><p id="photo-admin-status" role="status" hidden></p><div class="database-launchers"><div class="register-tree"><details class="register-section register-collection" id="register-collection"><summary><img class="database-card-logo" src="/* CLINICAL REGISTERS LOGO */" width="475" height="421" alt=""><strong>All Clinical Registers</strong></summary><div class="register-sections" id="cards"></div></details></div><details class="register-section staff-database" id="staff-database" hidden><summary><img class="database-card-logo" src="/* STAFF DATABASE LOGO */" width="447" height="447" alt=""><strong>Staff Database</strong></summary><div class="staff-database-links"><a href="https://tech4phd.github.io/dataverse/mch-staff/">PHD Staff Database</a><a id="training-database-link" href="https://tech4phd.github.io/dataverse/training-tracker/">PHD Training Database <small id="training-preview-label" /* TRAINING PREVIEW VISIBILITY */>(preview)</small></a></div></details><div class="staff-database form-creator-launcher" id="form-creator-launcher" hidden><button type="button" class="form-creator-card" id="open-form-creator"><span class="form-creator-art" aria-hidden="true"></span><strong>Form Creator</strong></button></div></div></section>
 </div>
 <dialog id="account-creator" class="panel records-dialog" aria-labelledby="account-creator-title">
 <div class="records-dialog-header"><h2 id="account-creator-title">Account Creator</h2><form method="dialog"><button class="button">Close</button></form></div>
@@ -281,8 +296,8 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <p id="sheet-connector-status" role="status"></p>
 </form>
 </dialog>
-<dialog id="training-dialog" aria-label="PHD Training Database">
-<div class="training-dialog-head"><strong>PHD Training Database</strong><form method="dialog"><button class="button" autofocus>Close</button></form></div>
+<dialog id="training-dialog" aria-labelledby="training-dialog-title">
+<div class="training-dialog-head"><strong id="training-dialog-title">PHD Training Database</strong><form method="dialog"><button class="button" autofocus>Close</button></form></div>
 <iframe id="training-frame" title="PHD Training Database"></iframe>
 </dialog>
 <section id="workspace" hidden aria-labelledby="form-title">
