@@ -3,6 +3,7 @@ const PHOTO_COLUMNS = ['id', 'created', 'owner', 'status', 'community', 'camp', 
   'permission', 'creditName', 'designation', 'organization', 'department', 'phone', 'email',
   'reviewNote', 'reviewedBy', 'reviewedAt'];
 const PHOTO_LOCATION_COLUMN = 'locationName';
+const MANAGEMENT_COLUMNS = ['detailsUpdatedAt','detailsUpdatedBy','removedAt','removedBy'];
 const DONOR_COLUMNS = ['donorName', 'donorSubmittedDate', 'donorMaterial', 'donorRecordedBy', 'donorRecordedAt'];
 const PEOPLE_COLUMNS = ['id', 'participant', 'age'];
 const CONSENT_COLUMNS = ['contributorType', 'consentDate', 'consentPhone', 'consentEmail', 'consentAddress', 'preferredName'];
@@ -56,6 +57,8 @@ function photoApi_(body) {
       ['getPhoto', [2, getPhoto]],
       ['photoFile', [3, photoFile]],
       ['submitPhoto', [3, submitPhoto]],
+      ['editPhotoDetails', [4, editPhotoDetails]],
+      ['removePhoto', [2, removePhoto]],
       ['reviewPhoto', [4, reviewPhoto]],
       ['saveDonorSubmission', [3, saveDonorSubmission]],
       ['exportPhotos', [3, exportPhotos]]
@@ -191,6 +194,11 @@ function photoTable_(book, name, columns) {
     const trailing = sheet.getRange(1, columns.length + 1, 1, DONOR_COLUMNS.length).getDisplayValues()[0];
     if (DONOR_COLUMNS.every((column, index) => trailing[index] === column)) columns = [...columns, ...DONOR_COLUMNS];
   }
+  if (name === 'Photos' && columns.includes(DONOR_COLUMNS[0]) &&
+      sheet.getMaxColumns() >= columns.length + MANAGEMENT_COLUMNS.length) {
+    const trailing = sheet.getRange(1, columns.length + 1, 1, MANAGEMENT_COLUMNS.length).getDisplayValues()[0];
+    if (MANAGEMENT_COLUMNS.every((column, index) => trailing[index] === column)) columns = [...columns, ...MANAGEMENT_COLUMNS];
+  }
   return { sheet, columns };
 }
 
@@ -207,7 +215,7 @@ function extendPhotoTable_(table, extras) {
 }
 
 function photoLocationCapabilities() {
-  return { customLocations: true, campHierarchy: true, participantConsentDetails: true, refugeeUpazila: true, donorSubmissions: true };
+  return { customLocations: true, campHierarchy: true, participantConsentDetails: true, refugeeUpazila: true, donorSubmissions: true, photoManagement: true };
 }
 
 function participantConsent_(person) {
@@ -247,7 +255,7 @@ function suggestPhotoLocations(token, community, query) {
   if (!terms.length) return [];
   const names = new Map();
   for (const photo of photoRows_(photoTables_().photos)) {
-    if ((!session.admin && photo.owner !== session.user) || photo.community !== community || !photo.locationName) continue;
+    if (photo.removedAt || (!session.admin && photo.owner !== session.user) || photo.community !== community || !photo.locationName) continue;
     const key = photoLocationKey_(photo.locationName);
     if (terms.every(term => key.includes(term)) && !names.has(key)) names.set(key, photo.locationName);
   }
@@ -306,20 +314,38 @@ function photoChoice_(input, key, options) {
   return value;
 }
 
-function photoMetadata_(input) {
-  const data = Object.fromEntries(Object.entries({
-    title: 100, caption: 300, story: 4000, activity: 100, creditName: 120,
-    designation: 100, department: 100, phone: 25, email: 254, captured: 10
-  }).map(([key, limit]) => [key, photoText_(input, key, limit)]));
+const PHOTO_DETAIL_LIMITS = {
+  title: 100, caption: 300, story: 4000, activity: 100, creditName: 120,
+  designation: 100, department: 100, phone: 25, email: 254, captured: 10
+};
+const PHOTO_LOCATION_FIELDS = ['community','camp','block','subBlock','upazila','union','ward','village','locationName'];
+
+function validatePhotoCapture_(captured) {
   const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
-  const date = new Date(data.captured + 'T00:00:00Z');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data.captured) || !Number.isFinite(date.getTime()) ||
-      date.toISOString().slice(0, 10) !== data.captured || data.captured > today) throw new Error('Check the capture date.');
-  if (!/^\+?[0-9][0-9 ()-]{6,23}$/.test(data.phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+  const date = new Date(captured+'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(captured) || !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0,10)!==captured || captured>today) throw new Error('Check the capture date.');
+}
+
+function validatePhotoCredit_(key,value) {
+  if ((key==='phone'&&!/^\+?[0-9][0-9 ()-]{6,23}$/.test(value)) ||
+      (key==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) {
     throw new Error('Check the photo credit phone and email.');
   }
-  data.organization = 'PHD';
-  data.permission = photoChoice_(input, 'permission', PERMISSIONS);
+}
+
+function photoMetadata_(input) {
+  const data=Object.fromEntries(Object.entries(PHOTO_DETAIL_LIMITS).map(([key,limit])=>[key,photoText_(input,key,limit)]));
+  validatePhotoCapture_(data.captured);
+  validatePhotoCredit_('phone',data.phone);
+  validatePhotoCredit_('email',data.email);
+  data.organization='PHD';
+  data.permission=photoChoice_(input,'permission',PERMISSIONS);
+  return {...data,...photoCaptureLocation_(input)};
+}
+
+function photoCaptureLocation_(input) {
+  const data={};
   data.community = photoChoice_(input, 'community', ['Refugee', 'Host', 'Facility', 'Other']);
   if (data.community === 'Refugee') {
     data.camp = photoText_(input, 'camp', 120);
@@ -389,6 +415,7 @@ function submitPhoto(token, id, input) {
     const tables = photoTables_();
     const existing = photoRows_(tables.photos).find(photo => photo.id === id);
     if (existing) {
+      if (existing.removedAt) throw new Error('Photo unavailable.');
       if (existing.owner !== session.user) throw new Error('Invalid submission ID.');
       return { id };
     }
@@ -420,14 +447,14 @@ function submitPhoto(token, id, input) {
 }
 
 function photoAccess_(tables, session, id) {
-  const photo = photoRows_(tables.photos).find(row => row.id === id && (session.admin || row.owner === session.user));
+  const photo = photoRows_(tables.photos).find(row => row.id === id && !row.removedAt && (session.admin || row.owner === session.user));
   if (!photo) throw new Error('Photo unavailable.');
   return photo;
 }
 
 function listPhotos(token, filters, offset) {
   const session = photoSession_(token);
-  const rows = photoRows_(photoTables_().photos).filter(photo => session.admin || photo.owner === session.user);
+  const rows = photoRows_(photoTables_().photos).filter(photo => !photo.removedAt && (session.admin || photo.owner === session.user));
   const query = String(filters?.query || '').trim().toLowerCase();
   const filtered = rows.filter(photo =>
     (!filters?.month || photo.captured.startsWith(filters.month)) &&
@@ -468,6 +495,76 @@ function photoFile(token, id, name) {
   if (!file) throw new Error('File unavailable.');
   const blob = DriveApp.getFileById(file.fileId).getBlob();
   return { data: Utilities.base64Encode(blob.getBytes()), mime: blob.getContentType(), name: file.name };
+}
+
+function extendPhotoManagement_(table) {
+  extendPhotoTable_(table,[PHOTO_LOCATION_COLUMN]);
+  extendPhotoTable_(table,DONOR_COLUMNS);
+  extendPhotoTable_(table,MANAGEMENT_COLUMNS);
+}
+
+function updatePhotoRow_(table,row,changes) {
+  const range=table.sheet.getRange(row,1,1,table.columns.length);
+  const values=range.getValues()[0],formulas=range.getFormulas()[0];
+  const next=table.columns.map((column,index)=>{
+    const changed=Object.prototype.hasOwnProperty.call(changes,column);
+    if(!changed&&formulas[index])return formulas[index];
+    const value=changed?changes[column]:values[index];
+    return typeof value==='string'&&/^[=+\-@']/.test(value)?"'"+value:value;
+  });
+  range.setValues([next]);
+  SpreadsheetApp.flush();
+}
+
+function editPhotoDetails(token,id,revision,input) {
+  const session=photoSession_(token);
+  if(!input||typeof input!=='object'||Array.isArray(input)||
+     Object.keys(input).some(key=>key!=='location'&&!Object.prototype.hasOwnProperty.call(PHOTO_DETAIL_LIMITS,key))) {
+    throw new Error('Invalid photo details.');
+  }
+  const lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const tables=photoTables_(),table=tables.photos;
+    const photo=photoAccess_(tables,session,id);
+    if((photo.detailsUpdatedAt||'')!==revision)throw new Error('This photo changed. Reopen its details before editing.');
+    const changes={};
+    for(const [key,limit] of Object.entries(PHOTO_DETAIL_LIMITS)){
+      if(!Object.prototype.hasOwnProperty.call(input,key))continue;
+      const value=photoText_(input,key,limit);
+      if(value===photo[key])continue;
+      if(key==='captured')validatePhotoCapture_(value);
+      validatePhotoCredit_(key,value);
+      changes[key]=value;
+    }
+    if(input.location!==undefined){
+      const location=photoCaptureLocation_(input.location);
+      for(const key of PHOTO_LOCATION_FIELDS)if((photo[key]||'')!==(location[key]||''))changes[key]=location[key]||'';
+    }
+    if(!Object.keys(changes).length)return {id,changed:false};
+    extendPhotoManagement_(table);
+    updatePhotoRow_(table,photo.row,{...changes,status:STATUSES[0],reviewNote:'',reviewedBy:'',reviewedAt:'',
+      detailsUpdatedAt:new Date().toISOString(),detailsUpdatedBy:session.user});
+    return {id,changed:true};
+  } finally {lock.releaseLock();}
+}
+
+function removePhoto(token,id) {
+  const session=photoSession_(token);
+  const lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const table=photoTables_().photos;
+    const photo=photoRows_(table).find(row=>row.id===id&&(session.admin||row.owner===session.user));
+    if(!photo)throw new Error('Photo unavailable.');
+    if(!photo.removedAt){
+      extendPhotoManagement_(table);
+      const start=table.columns.indexOf('removedAt')+1;
+      table.sheet.getRange(photo.row,start,1,2).setNumberFormat('@').setValues([[new Date().toISOString(),session.user]]);
+      SpreadsheetApp.flush();
+    }
+    return {id};
+  } finally {lock.releaseLock();}
 }
 
 function reviewPhoto(token, id, status, note) {
@@ -531,7 +628,7 @@ function exportPhotos(token, ids, audience) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 12 || new Set(ids).size !== ids.length) throw new Error('Select 1–12 records.');
   if (donor && !session.admin) throw new Error('Admin access required.');
   const tables = photoTables_();
-  const photos = photoRows_(tables.photos).filter(photo => ids.includes(photo.id) && (session.admin || photo.owner === session.user));
+  const photos = photoRows_(tables.photos).filter(photo => ids.includes(photo.id) && !photo.removedAt && (session.admin || photo.owner === session.user));
   if (photos.length !== ids.length || (donor && photos.some(photo => photo.status !== STATUSES[2] || photo.permission === PERMISSIONS[0]))) {
     throw new Error('The export includes unavailable or unapproved photos.');
   }
