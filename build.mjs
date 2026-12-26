@@ -76,4 +76,4 @@ if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {
 }
 write('photo-archive/index.html', photoPage);
 
-write('training-apps-script/Code.gs', read('training-apps-script/Server.gs'));
+write('training-apps-script/Code.gs', ['training-tracker/form-schema.js','training-apps-script/Server.gs','training-apps-script/Forms.gs'].map(read).join('\n'));

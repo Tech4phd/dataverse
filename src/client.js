@@ -1221,7 +1221,7 @@ window.addEventListener('message', async event => {
   const request = event.data;
   if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||
       request?.channel !== 'phd-training-request' || typeof request.id !== 'string' ||
-      !['workspace', 'createInvitation', 'createTraining', 'review'].includes(request.action) || !Array.isArray(request.args)) return;
+      !['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm'].includes(request.action) || !Array.isArray(request.args)) return;
   const session = operator;
   if (!session?.canManageRecords) return;
   let result;

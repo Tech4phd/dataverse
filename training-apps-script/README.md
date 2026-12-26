@@ -33,3 +33,11 @@ Use the existing private **Tech4phd/training-staff-directory** repository. Its m
 3. Replace **Training_Tracker** Code.gs with the generated file, add the manifest's `script.external_request` scope alongside the existing scopes, authorize as the deployer, and deploy a new version of the existing web app. Main Dataverse does not need a redeploy.
 4. Open a valid invitation. Staff names are searched on the server and responses contain at most eight matches. Designations are sent with the invitation form data for local searching. The server caches the GitHub catalogs for five minutes. Directory remains available for volunteers, additional staff matches, and GitHub lookup failures.
 5. To check the connection, run `checkTrainingGitHubCatalog_` in the Apps Script editor. If the editor hides private functions, add a temporary wrapper that calls it, run the wrapper from the editor, and remove the wrapper before deployment. Only the record counts and safe status messages are logged.
+
+## Custom forms
+
+Open **Staff Database → PHD Training Database → Form Creator** as an admin. Add questions and section headings, configure required answers, choices or numeric bounds, and preview the form. A question can be shown when an earlier choice matches or does not match the selected answer. Dictionary assistance can be enabled for short and long text.
+
+Publish into a **separate Google spreadsheet** shared with the Training Tracker deployment account as an editor. Enter its URL or ID and an unused tab name. Dataverse creates the tab and records one row per submitted response. Published field definitions are fixed to keep the tab's columns stable. Hidden answers are ignored on the server. Use the published-form selector to replace the URL and QR without changing existing responses.
+
+Deploy new versions of both existing Apps Script web apps using their respective generated files, `apps-script/Code.gs` and `training-apps-script/Code.gs`. The existing project properties, spreadsheet authorization and deployment URLs are used. No manual creation of the Custom Forms catalog tab is required.

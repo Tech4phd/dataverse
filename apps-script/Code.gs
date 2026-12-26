@@ -2299,6 +2299,7 @@ const dataverseHtml = [
   "}",
   "",
   "const writingStarters = {",
+  "  general: [],",
   "  complaint: ['Patient reports ', 'The symptoms began ', 'রোগী জানান যে '],",
   "  history: ['Relevant medical history includes ', 'Family history includes ', 'পূর্বের চিকিৎসার ইতিহাসে '],",
   "  followup: ['At follow-up, the patient reported ', 'The next review is scheduled for ', 'ফলো-আপে রোগী জানান যে '],",
@@ -2332,7 +2333,7 @@ const dataverseHtml = [
   "function loadEnglishDictionary() {",
   "  if (!englishDictionaryRequest) {",
   "    // The request is identical for every field and never contains any typed text.",
-  "    englishDictionaryRequest = fetch('https://tech4phd.github.io/dataverse/media/english-words-v1.txt', {credentials: 'omit'})",
+  "    englishDictionaryRequest = fetch(typeof dataverseEnglishDictionaryUrl === 'string' ? dataverseEnglishDictionaryUrl : 'https://tech4phd.github.io/dataverse/media/english-words-v1.txt', {credentials: 'omit'})",
   "      .then(response => {",
   "        if (!response.ok) throw new Error('English dictionary unavailable');",
   "        return response.text();",
@@ -4193,7 +4194,7 @@ const dataverseHtml = [
   "  const request = event.data;",
   "  if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||",
   "      request?.channel !== 'phd-training-request' || typeof request.id !== 'string' ||",
-  "      !['workspace', 'createInvitation', 'createTraining', 'review'].includes(request.action) || !Array.isArray(request.args)) return;",
+  "      !['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm'].includes(request.action) || !Array.isArray(request.args)) return;",
   "  const session = operator;",
   "  if (!session?.canManageRecords) return;",
   "  let result;",
@@ -4960,7 +4961,7 @@ function doPost(event) {
 
 function trainingGateway(token, action, args) {
   const admin = operator_(token, '', 'admin-edit');
-  if (!['workspace', 'createInvitation', 'createTraining', 'review'].includes(action) || !Array.isArray(args)) {
+  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm'].includes(action) || !Array.isArray(args)) {
     return { ok: false, error: 'Invalid training request.' };
   }
   const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');

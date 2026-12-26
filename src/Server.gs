@@ -54,7 +54,7 @@ function doPost(event) {
 
 function trainingGateway(token, action, args) {
   const admin = operator_(token, '', 'admin-edit');
-  if (!['workspace', 'createInvitation', 'createTraining', 'review'].includes(action) || !Array.isArray(args)) {
+  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm'].includes(action) || !Array.isArray(args)) {
     return { ok: false, error: 'Invalid training request.' };
   }
   const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');

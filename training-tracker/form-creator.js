@@ -1,0 +1,248 @@
+'use strict';
+
+let nextCustomQuestion = 0;
+
+function customLabel(text, control) {
+ const label=component('label',text);
+ label.append(control);
+ return label;
+}
+
+function customInput(type,name,value='') {
+ const input=component('input');
+ input.type=type;
+ input.name=name;
+ if(type==='checkbox')input.checked=Boolean(value);
+ else input.value=value;
+ return input;
+}
+
+function addCustomQuestion() {
+ const list=el('customQuestions');
+ if(list.children.length>=40){notify('A form can contain up to 40 questions and section headings.',true);return;}
+ const card=component('fieldset',null,'custom-question');
+ card.dataset.id='q'+(++nextCustomQuestion);
+ const label=customInput('text','label'),type=component('select'),help=customInput('text','help');
+ const required=customInput('checkbox','required'),writing=customInput('checkbox','writing');
+ const choices=component('textarea'),min=customInput('number','min'),max=customInput('number','max');
+ const source=component('select'),operator=component('select'),expected=component('select');
+ type.name='type';choices.name='choices';source.name='source';operator.name='operator';expected.name='expected';
+ label.maxLength=120;help.maxLength=500;min.step=max.step='any';
+ type.append(...Object.entries(formFieldTypes).map(([value,text])=>new Option(text,value)));
+ operator.append(new Option('Matches','is'),new Option('Does not match','isNot'));
+ const choiceLabel=customLabel('Choices (one per line)',choices);
+ const bounds=component('div',null,'grid');bounds.append(customLabel('Minimum',min),customLabel('Maximum',max));
+ const writingLabel=customLabel('Enable dictionary suggestions',writing);writingLabel.className='check';
+ const requiredLabel=customLabel('Required',required);requiredLabel.className='check';
+ const advanced=component('details',null,'filter-details');
+ advanced.append(component('summary','Conditional logic'),customLabel('Show this question based on',source),
+  customLabel('Condition',operator),customLabel('Answer',expected));
+ const controls=component('div',null,'invite-tools');
+ const createButton=(text,action)=>{
+  const button=component('button',text);button.type='button';button.onclick=action;controls.append(button);
+ };
+ createButton('Move up',()=>{if(card.previousElementSibling)list.insertBefore(card,card.previousElementSibling);refreshCustomRules();});
+ createButton('Move down',()=>{if(card.nextElementSibling)list.insertBefore(card.nextElementSibling,card);refreshCustomRules();});
+ createButton('Remove',()=>{card.remove();refreshCustomRules();});
+ card.append(component('legend','Question'),customLabel('Question or heading',label),customLabel('Field type',type),
+  customLabel('Help text',help),requiredLabel,choiceLabel,bounds,writingLabel,advanced,controls);
+ type.addEventListener('change',()=>{
+  choiceLabel.hidden=!formChoiceTypes.includes(type.value);
+  bounds.hidden=type.value!=='number';
+  writingLabel.hidden=!['text','paragraph'].includes(type.value);
+  requiredLabel.hidden=type.value==='section';
+  refreshCustomRules();
+ });
+ source.addEventListener('change',refreshCustomRules);
+ label.addEventListener('input',refreshCustomRules);
+ choices.addEventListener('input',refreshCustomRules);
+ list.append(card);
+ type.dispatchEvent(new Event('change'));
+ label.focus();
+}
+
+function customQuestionCards() { return Array.from(el('customQuestions').children); }
+function customControl(card,name) { return card.querySelector('[name='+name+']'); }
+function customChoices(card) { return customControl(card,'choices').value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean); }
+
+function refreshCustomRules() {
+ const prior=[];
+ for(const [index,card] of customQuestionCards().entries()){
+  card.querySelector('legend').textContent='Item '+(index+1);
+  const source=customControl(card,'source'),expected=customControl(card,'expected');
+  const sourceId=source.value,value=expected.value;
+  // Keep references to removed or reordered questions visibly invalid until the admin resolves them.
+  const missing=sourceId&&!prior.some(item=>item.id===sourceId);
+  source.replaceChildren(new Option('Always show',''),...prior.map(item=>new Option(item.label,item.id)));
+  if(missing)source.append(new Option('Unavailable question — choose another',sourceId));
+  source.value=sourceId;
+  const candidates=prior.find(item=>item.id===source.value)?.choices||[];
+  expected.replaceChildren(new Option('Select answer',''),...candidates.map(option=>new Option(option,option)));
+  expected.value=candidates.includes(value)?value:'';
+  const type=customControl(card,'type').value;
+  if(type==='checkbox'||formChoiceTypes.includes(type))prior.push({id:card.dataset.id,
+   label:customControl(card,'label').value.trim()||'Item '+(index+1),
+   choices:type==='checkbox'?['Yes','No']:customChoices(card)});
+ }
+}
+
+function readCustomDefinition() {
+ const form=el('createCustomForm').elements;
+ const fields=customQuestionCards().map(card=>{
+  const value=name=>customControl(card,name).value;
+  return {id:card.dataset.id,label:value('label'),type:value('type'),help:value('help'),
+   required:customControl(card,'required').checked,writing:customControl(card,'writing').checked,
+   options:customChoices(card),min:value('min'),max:value('max'),
+   rule:{source:value('source'),operator:value('operator'),value:value('expected')}};
+ });
+ return normalizeFormDefinition({title:form.title.value,description:form.description.value,fields});
+}
+
+async function listCustomLinks() {
+ const items=await api('listCustomForms');
+ const list=el('publishedCustomForm');
+ list.replaceChildren(new Option('Select a form',''),...items.map(item=>new Option(item.title,item.id)));
+}
+
+function displayCustomLink(invite) {
+ const url=new URL(location.pathname,location.origin);
+ url.hash=new URLSearchParams({form:invite.token}).toString();
+ el('customLinkResult').hidden=false;
+ el('customFormUrl').value=url.href;
+ el('openCustomLink').href=url.href;
+ el('customExpiry').textContent='Expires '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(invite.expiresAt))+' (Bangladesh time)';
+ el('downloadCustomQr').href=renderQr(el('customQr'),url.href);
+}
+
+function renderCustomQuestions(definition,target) {
+ const controls=[];
+ target.replaceChildren();
+ for(const field of definition.fields){
+  const row=component('div',null,'custom-answer');
+  const title=field.label+(field.required&&field.type!=='section'?' (required)':'');
+  let read=()=>'',setRequired=()=>{};
+  if(field.type==='section')row.append(component('h2',field.label));
+  else if(field.type==='radio'||field.type==='multiple'){
+   const group=component('fieldset');group.append(component('legend',title));
+   const choices=field.options.map(value=>{
+    const input=customInput(field.type==='radio'?'radio':'checkbox',field.id);
+    input.value=value;
+    const label=component('label',null,'check');label.append(input,document.createTextNode(value));
+    group.append(label);return input;
+   });
+   read=()=>field.type==='radio'?(choices.find(choice=>choice.checked)?.value||''):choices.filter(choice=>choice.checked).map(choice=>choice.value);
+   setRequired=active=>{if(field.type==='radio')choices[0].required=active&&field.required;};
+   row.append(group);
+  }else if(field.type==='checkbox'){
+   const input=customInput('checkbox',field.id);
+   const label=component('label',null,'check');label.append(input,document.createTextNode(title));row.append(label);
+   read=()=>input.checked?'Yes':'No';
+   setRequired=active=>{input.required=active&&field.required;};
+  }else if(field.type==='select'){
+   const search=customInput('search',''),select=component('select');
+   search.placeholder='Search choices';select.name=field.id;
+   const refresh=()=>{
+    const selected=select.value,query=search.value.trim().toLocaleLowerCase();
+    const filtered=field.options.filter(option=>option===selected||option.toLocaleLowerCase().includes(query));
+    select.replaceChildren(new Option(filtered.length?'Select an answer':'No matching choices',''),...filtered.map(option=>new Option(option,option)));
+    select.value=selected;
+   };
+   search.addEventListener('input',refresh);refresh();
+   row.append(customLabel('Search choices for '+field.label,search),customLabel(title,select));
+   read=()=>select.value;
+   setRequired=active=>{select.required=active&&field.required;};
+  }else{
+   const input=field.type==='paragraph'?component('textarea'):customInput(({text:'text',phone:'tel'})[field.type]||field.type,field.id);
+   input.name=field.id;
+   if(field.type==='number'){
+    input.step='any';
+    if(field.min!==undefined)input.min=field.min;
+    if(field.max!==undefined)input.max=field.max;
+   }else if(['text','paragraph','phone','email'].includes(field.type)){
+    input.maxLength=({text:500,paragraph:4000,phone:30,email:254})[field.type];
+   }
+   const label=customLabel(title,input);row.append(label);
+   if(field.writing&&typeof addWritingAssist==='function')addWritingAssist(input,'general',label,'afterend');
+   read=()=>input.value;
+   setRequired=active=>{input.required=active&&field.required;};
+  }
+  if(field.help)row.append(component('small',field.help));
+  controls.push({field,row,read,setRequired});
+  target.append(row);
+ }
+ function update(){
+  const answers=Object.create(null);
+  for(const {field,row,read,setRequired} of controls){
+   const visible=formFieldVisible(field,answers);
+   row.hidden=!visible;
+   setRequired(visible);
+   for(const control of row.querySelectorAll('input,select,textarea'))control.disabled=!visible;
+   if(visible&&field.type!=='section')answers[field.id]=read();
+  }
+  return answers;
+ }
+ target.oninput=update;
+ target.onchange=update;
+ update();
+ return update;
+}
+
+el('openFormCreator').onclick=()=>visit('formCreator');
+el('addCustomQuestion').onclick=addCustomQuestion;
+el('previewCustomForm').onclick=()=>run(el('previewCustomForm'),async()=>{
+ const definition=readCustomDefinition();
+ renderCustomQuestions(definition,el('customPreviewQuestions'));
+ el('customFormPreview').showModal();
+});
+el('createCustomForm').onsubmit=event=>{
+ event.preventDefault();
+ const form=event.currentTarget;
+ run(form.querySelector('[type=submit]'),async()=>{
+  const config=Object.fromEntries(new FormData(form));
+  const spreadsheetId=config.spreadsheet.trim().match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/)?.[1]||config.spreadsheet.trim();
+  const result=await api('publishCustomForm',{...readCustomDefinition(),spreadsheetId,
+   tab:config.tab,amount:config.amount,unit:config.unit});
+  displayCustomLink(result);
+  el('customFormUrl').focus();
+  try {await listCustomLinks();el('publishedCustomForm').value=result.id;}
+  catch {notify('Form published. Reopen Form Creator to reload the published forms list.');}
+ });
+};
+el('renewCustomForm').onsubmit=event=>{
+ event.preventDefault();
+ const form=event.currentTarget;
+ run(form.querySelector('button'),async()=>{
+  const {formId,amount,unit}=Object.fromEntries(new FormData(form));
+  displayCustomLink(await api('renewCustomForm',formId,amount,unit));
+  el('customFormUrl').focus();
+ });
+};
+el('copyCustomLink').onclick=()=>run(el('copyCustomLink'),async()=>{
+ try {await navigator.clipboard.writeText(el('customFormUrl').value);notify('Form URL copied.');}
+ catch {el('customFormUrl').select();notify('Select and copy the form URL.');}
+});
+
+async function openCustomResponse(token) {
+ show('customResponse');
+ const form=el('customResponseForm');
+ form.hidden=true;el('customReceipt').hidden=true;
+ const result=await api('customForm',token);
+ if(new URLSearchParams(location.hash.slice(1)).get('form')!==token)return;
+ const {definition}=result;
+ el('customResponseTitle').textContent=definition.title;
+ el('customResponseDescription').textContent=definition.description;
+ const read=renderCustomQuestions(definition,el('customResponseQuestions'));
+ const requestId=crypto.randomUUID();
+ form.hidden=false;
+ form.onsubmit=event=>{
+  event.preventDefault();
+  run(form.querySelector('button'),async()=>{
+   const answers=validateFormAnswers(definition,read());
+   const receipt=await api('submitCustomForm',token,requestId,answers);
+   form.hidden=true;
+   el('customReceipt').textContent='Response submitted successfully. Receipt '+receipt.id+'.';
+   el('customReceipt').hidden=false;
+   el('customReceipt').focus();
+  });
+ };
+}

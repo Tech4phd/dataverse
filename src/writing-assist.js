@@ -1,4 +1,5 @@
 const writingStarters = {
+  general: [],
   complaint: ['Patient reports ', 'The symptoms began ', 'রোগী জানান যে '],
   history: ['Relevant medical history includes ', 'Family history includes ', 'পূর্বের চিকিৎসার ইতিহাসে '],
   followup: ['At follow-up, the patient reported ', 'The next review is scheduled for ', 'ফলো-আপে রোগী জানান যে '],
@@ -32,7 +33,7 @@ let englishDictionaryRequest;
 function loadEnglishDictionary() {
   if (!englishDictionaryRequest) {
     // The request is identical for every field and never contains any typed text.
-    englishDictionaryRequest = fetch('/* ENGLISH DICTIONARY URL */', {credentials: 'omit'})
+    englishDictionaryRequest = fetch(typeof dataverseEnglishDictionaryUrl === 'string' ? dataverseEnglishDictionaryUrl : '/* ENGLISH DICTIONARY URL */', {credentials: 'omit'})
       .then(response => {
         if (!response.ok) throw new Error('English dictionary unavailable');
         return response.text();

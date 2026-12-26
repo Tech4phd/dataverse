@@ -1,3 +1,90 @@
+const formFieldTypes = {
+  text:'Short text', paragraph:'Long text', email:'Email', phone:'Phone', number:'Number / scale',
+  date:'Date', time:'Time', select:'Searchable dropdown', radio:'Single choice',
+  multiple:'Multiple choices', checkbox:'Checkbox / consent', section:'Section heading'
+};
+const formChoiceTypes = ['select','radio','multiple'];
+const formSetupError = 'Check the form title, questions, options and rules.';
+const formAnswerError = 'Check the required answers and their formats.';
+
+function normalizeFormDefinition(input) {
+  const text = (value, limit, required = false) => {
+    const result = typeof value === 'string' ? value.trim() : '';
+    if (result.length > limit || (required && !result)) throw new Error(formSetupError);
+    return result;
+  };
+  if (!Array.isArray(input?.fields) || input.fields.length < 1 || input.fields.length > 40) throw new Error(formSetupError);
+  const seen = new Map();
+  const fields = input.fields.map(raw => {
+    const id = text(raw?.id, 40, true), type = raw?.type;
+    if (!/^q[0-9]+$/.test(id) || seen.has(id) || !Object.prototype.hasOwnProperty.call(formFieldTypes,type)) throw new Error(formSetupError);
+    const field = {id,type,label:text(raw.label,120,true),help:text(raw.help,500),required:raw.required===true};
+    if (formChoiceTypes.includes(type)) {
+      if (!Array.isArray(raw.options) || !raw.options.length || raw.options.length > 100) throw new Error(formSetupError);
+      field.options = raw.options.map(option=>text(option,120,true));
+      if (new Set(field.options).size !== field.options.length) throw new Error(formSetupError);
+    }
+    if (type === 'number') {
+      for (const key of ['min','max']) {
+        if (raw[key] === '' || raw[key] == null) continue;
+        const bound = Number(raw[key]);
+        if (!Number.isFinite(bound)) throw new Error(formSetupError);
+        field[key] = bound;
+      }
+      if (field.min > field.max) throw new Error(formSetupError);
+    }
+    if (['text','paragraph'].includes(type)) field.writing = raw.writing === true;
+    if (raw.rule?.source) {
+      const source = seen.get(raw.rule.source), value = text(raw.rule.value,120,true);
+      if (!source || !(source.type === 'checkbox' ? ['Yes','No'] : source.options)?.includes(value)) throw new Error(formSetupError);
+      field.rule = {source:source.id,value,operator:raw.rule.operator==='isNot'?'isNot':'is'};
+    }
+    seen.set(id,field);
+    return field;
+  });
+  if (!fields.some(field=>field.type!=='section')) throw new Error(formSetupError);
+  return {title:text(input.title,120,true),description:text(input.description,1000),fields};
+}
+
+function formFieldVisible(field, answers) {
+  if (!field.rule) return true;
+  if (!Object.prototype.hasOwnProperty.call(answers,field.rule.source)) return false;
+  const answer = answers[field.rule.source];
+  if (answer === '' || (Array.isArray(answer) && !answer.length)) return false;
+  const matches = Array.isArray(answer) ? answer.includes(field.rule.value) : answer === field.rule.value;
+  return field.rule.operator === 'isNot' ? !matches : matches;
+}
+
+function validateFormAnswers(definition, input) {
+  const answers = Object.create(null);
+  for (const field of definition.fields) {
+    if (field.type === 'section' || !formFieldVisible(field,answers)) continue;
+    let value = Object.prototype.hasOwnProperty.call(input || {},field.id) ? input[field.id] : '';
+    if (field.type === 'multiple') {
+      if (value === '') value = [];
+      if (!Array.isArray(value) || value.some(option=>!field.options.includes(option))) throw new Error(formAnswerError);
+      value = [...new Set(value)];
+      if (field.required && !value.length) throw new Error(formAnswerError);
+    } else {
+      if (typeof value !== 'string') throw new Error(formAnswerError);
+      value = value.trim();
+      const limit = field.type === 'paragraph' ? 4000 : field.type === 'text' ? 500 : 254;
+      if (value.length > limit || (field.required && (!value || (field.type === 'checkbox' && value !== 'Yes')))) throw new Error(formAnswerError);
+      if (value && (
+        (field.options && !field.options.includes(value)) ||
+        (field.type === 'checkbox' && !['Yes','No'].includes(value)) ||
+        (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) ||
+        (field.type === 'phone' && !/^\+?[\d() .-]{6,30}$/.test(value)) ||
+        (field.type === 'number' && (!Number.isFinite(Number(value)) || Number(value)<field.min || Number(value)>field.max)) ||
+        (field.type === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10)!==value)) ||
+        (field.type === 'time' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))
+      )) throw new Error(formAnswerError);
+    }
+    answers[field.id] = value;
+  }
+  return answers;
+}
+
 const BOOK = '1SA_lPo7cq0FkZ3sYnlmUGydZ2C1kCBOn3rerGjuPZ5w';
 const HEADERS = {
   Trainings: ['id','topic','type','project','start','end','mode','venue','target','invitationAmount','invitationUnit'],
@@ -56,10 +143,16 @@ function doPost(event) {
     if (typeof body !== 'string' || body.length > 11200000) throw new Error('Invalid request.');
     const {action, args, gateway} = JSON.parse(body);
     if (!Array.isArray(args)) throw new Error('Invalid request.');
-    if (action !== 'submit' && body.length > 16000) throw new Error('Invalid request.');
+    if (action !== 'submit' && body.length > (['dataverseGateway','submitCustomForm'].includes(action) ? 240000 : 16000)) throw new Error('Invalid request.');
     let data;
     switch (action) {
       case 'dataverseGateway': data = dataverseGateway_(gateway, args[0], args[1]); break;
+      case 'customForm': {
+        const row=invitedCustomForm_(args[0]);
+        data={definition:JSON.parse(row[1]),expiresAt:row[5]};
+        break;
+      }
+      case 'submitCustomForm': data=submitCustomForm_(args[0],args[1],args[2]); break;
       case 'training': data = invitedTraining_(args[0]); break;
       case 'suggestParticipants': data = suggestParticipants_(args[0], args[1], args[2], args[3]); break;
       case 'identify': data = identify(args[0], args[1], args[2]); break;
@@ -69,7 +162,7 @@ function doPost(event) {
     reply = {ok:true, data};
   } catch (error) {
     const messages = [
-      'Invalid request.', 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
+      'Invalid request.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
@@ -101,6 +194,9 @@ function dataverseGateway_(gateway, action, args) {
   switch (action) {
     case 'workspace': return { role: 'organizer', configurableInvitationExpiry: true, trainings: rows_('Trainings'), records: rows_('Training Register') };
     case 'createInvitation': return createInvitation_(args[0], gateway.userId, args[1]);
+    case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));
+    case 'publishCustomForm': return publishCustomForm_(args[0],gateway.userId);
+    case 'renewCustomForm': return renewCustomForm_(args[0],args[1],args[2]);
     case 'createTraining': return createTraining_(args[0]);
     case 'review': return review_(args[0], args[1], args[2], gateway.userId);
     default: throw new Error('Invalid request.');
@@ -462,5 +558,108 @@ function review_(form, verification, attendance, userId) {
     sheet.getRange(n+1, 13, 1, 4).setValues([[verification,attendance,userId,time]]);
     SpreadsheetApp.flush();
     return true;
+  });
+}
+
+const CUSTOM_FORMS_SHEET = 'Custom Forms';
+const CUSTOM_FORMS_HEADERS = ['id','definition','spreadsheetId','sheetId','tokenDigest','expiresAt','createdBy'];
+const formDestinationError = 'Use a different editable Google spreadsheet and a new response tab name.';
+const formExpiredError = 'This form link has expired or been replaced. Ask the organizer for a new link.';
+const formStorageError = 'The response sheet is unavailable or its headers have changed. Contact the organizer.';
+
+function customFormsSheet_() {
+  return SpreadsheetApp.openById(BOOK).getSheetByName(CUSTOM_FORMS_SHEET);
+}
+
+function customForms_() {
+  const sheet = customFormsSheet_();
+  return sheet ? sheet.getDataRange().getDisplayValues().slice(1).filter(row=>row[0]) : [];
+}
+
+function customFormHeaders_(definition) {
+  return ['Response ID','Submitted at',...definition.fields.filter(field=>field.type!=='section')
+    .map(field=>field.id+' · '+field.label)];
+}
+
+function customFormLink_(amount,unit) {
+  const expiresAt = invitationExpiry_(amount,unit);
+  const token = Utilities.getUuid()+Utilities.getUuid();
+  return {token,expiresAt};
+}
+
+function publishCustomForm_(input,userId) {
+  const definition = normalizeFormDefinition(input);
+  const serialized = JSON.stringify(definition);
+  if (serialized.length > 45000) throw new Error(formSetupError);
+  const spreadsheetId = input.spreadsheetId;
+  const tab = typeof input.tab === 'string' ? input.tab.trim() : '';
+  if (typeof spreadsheetId !== 'string' || !/^[\w-]{20,100}$/.test(spreadsheetId) ||
+      spreadsheetId === BOOK || !tab || tab.length>100 || /[:\\/?*\[\]]/.test(tab)) throw new Error(formDestinationError);
+  return locked_(()=>{
+    const invite = customFormLink_(input.amount,input.unit);
+    let book;
+    try { book=SpreadsheetApp.openById(spreadsheetId); } catch { throw new Error(formDestinationError); }
+    if (book.getSheetByName(tab)) throw new Error(formDestinationError);
+    const catalog = customFormsSheet_() || SpreadsheetApp.openById(BOOK).insertSheet(CUSTOM_FORMS_SHEET);
+    ensureHeaders_(catalog,CUSTOM_FORMS_HEADERS);
+    const headers = customFormHeaders_(definition);
+    let sheet;
+    try {
+      sheet = book.insertSheet(tab);
+      if (sheet.getMaxColumns()<headers.length) sheet.insertColumnsAfter(sheet.getMaxColumns(),headers.length-sheet.getMaxColumns());
+      writeRow_(sheet,1,headers,false);
+      sheet.setFrozenRows(1);
+    } catch { throw new Error(formDestinationError); }
+    const id=Utilities.getUuid();
+    writeRow_(catalog,catalog.getLastRow()+1,[id,serialized,spreadsheetId,sheet.getSheetId(),
+      invitationDigest_(invite.token),invite.expiresAt,userId]);
+    return {id,...invite};
+  });
+}
+
+function renewCustomForm_(id,amount,unit) {
+  return locked_(()=>{
+    const sheet=customFormsSheet_();
+    const index=sheet?.getDataRange().getDisplayValues().findIndex((row,i)=>i>0&&row[0]===id);
+    if (!(index>0)) throw new Error(formExpiredError);
+    const invite=customFormLink_(amount,unit);
+    sheet.getRange(index+1,5,1,2).setNumberFormat('@').setValues([[invitationDigest_(invite.token),invite.expiresAt]]);
+    SpreadsheetApp.flush();
+    return invite;
+  });
+}
+
+function invitedCustomForm_(token) {
+  if (!validToken_(token)) throw new Error(formExpiredError);
+  const digest=invitationDigest_(token);
+  const row=customForms_().find(item=>item[4]===digest);
+  if (!row || !(Date.parse(row[5])>Date.now())) throw new Error(formExpiredError);
+  return row;
+}
+
+function submitCustomForm_(token,requestId,input) {
+  if (typeof requestId!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) throw new Error('Invalid request.');
+  return locked_(()=>{
+    const row=invitedCustomForm_(token);
+    const definition=JSON.parse(row[1]);
+    const answers=validateFormAnswers(definition,input);
+    const headers=customFormHeaders_(definition);
+    let sheet;
+    try {
+      const book=SpreadsheetApp.openById(row[2]);
+      sheet=book.getSheets().find(item=>item.getSheetId()===Number(row[3]));
+      const actual=sheet?.getRange(1,1,1,headers.length).getDisplayValues()[0];
+      if (!actual || !headers.every((header,i)=>header===actual[i])) throw new Error();
+    } catch { throw new Error(formStorageError); }
+    const id='FR-'+requestId.toUpperCase();
+    const lastRow=sheet.getLastRow();
+    if (lastRow>1 && sheet.getRange(2,1,lastRow-1,1).createTextFinder(id).matchEntireCell(true).findNext()) return {id};
+    const values=definition.fields.filter(field=>field.type!=='section').map(field=>{
+      const value=answers[field.id];
+      return Array.isArray(value) ? JSON.stringify(value) : value || '';
+    });
+    if(lastRow>=sheet.getMaxRows())sheet.insertRowsAfter(lastRow,1);
+    writeRow_(sheet,lastRow+1,[id,new Date().toISOString(),...values]);
+    return {id};
   });
 }
