@@ -27,10 +27,10 @@ function photoPage_(session, notice = '') {
   } else {
     output = HtmlService.createHtmlOutput(
       '<main style="max-width:32rem;margin:12vh auto;padding:20px;font:1rem system-ui">' +
-      '<h1>PHD SCI Health Project</h1><p>' + notice + '</p><p><a target="_top" href="' +
+      '<h1>PHD Dataverse</h1><p>' + notice + '</p><p><a target="_top" href="' +
       DATAVERSE_SIGN_IN + '">Return to Dataverse sign-in</a></p></main>');
   }
-  return output.setTitle('PHD SCI Health Project | Photo Archive')
+  return output.setTitle('PHD Dataverse | Photo Archive')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
