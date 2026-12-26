@@ -1,0 +1,72 @@
+'use strict';
+const customMotionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+const customMobileMotion=matchMedia('(max-width:600px)');
+const customVideo=el('customBackgroundVideo');
+const customMotionButton=el('customMotion');
+let customMotionPaused=false;
+let responseAppearance=false;
+let entranceHeading,entranceDescription,descriptionAnimation;
+
+const participantEntrance=formEntrance(el('participantEntrance'),el('enterParticipantForm'),reduced=>{
+ entranceHeading?.focus({preventScroll:true});
+ if(entranceDescription&&!entranceDescription.hidden&&!reduced.matches){
+  descriptionAnimation=new AbortController();
+  typeFormDescription([entranceDescription],reduced,descriptionAnimation.signal);
+ }
+});
+
+function showParticipantEntrance(title,heading,description) {
+ entranceHeading=heading;
+ entranceDescription=description;
+ participantEntrance.show(title);
+}
+
+function syncCustomMotion() {
+ if(!responseAppearance||customMotionPreference.matches){
+  customVideo.pause();
+  customMotionButton.hidden=true;
+  return;
+ }
+ if(!customVideo.children.length){
+  const suffix=customMobileMotion.matches?'-mobile':'';
+  for(const format of ['webm','mp4']){
+   const source=document.createElement('source');
+   source.src='../media/clinic-at-golden-hour'+suffix+'.'+format;
+   source.type='video/'+format;
+   customVideo.append(source);
+  }
+ }
+ customMotionButton.hidden=false;
+ customMotionButton.textContent='Play background';
+ if(!customMotionPaused)customVideo.play().catch(()=>{});
+}
+
+function updateFormAppearance(active) {
+ participantEntrance.dismiss();
+ descriptionAnimation?.abort();
+ responseAppearance=active;
+ document.body.classList.toggle('custom-form-active',active);
+ el('customScenery').hidden=!active;
+ syncCustomMotion();
+}
+
+customVideo.addEventListener('playing',()=>{
+ if(!responseAppearance||customMotionPreference.matches)return;
+ customVideo.classList.add('playing');
+ customMotionButton.textContent='Pause background';
+});
+customMotionButton.onclick=()=>{
+ customMotionPaused=!customVideo.paused;
+ if(customMotionPaused){
+  customVideo.pause();
+  customMotionButton.textContent='Play background';
+ }else syncCustomMotion();
+};
+customMotionPreference.addEventListener('change',syncCustomMotion);
+customMobileMotion.addEventListener('change',()=>{
+ if(!customVideo.children.length)return;
+ customVideo.classList.remove('playing');
+ customVideo.replaceChildren();
+ customVideo.load();
+ syncCustomMotion();
+});

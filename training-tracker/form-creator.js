@@ -257,6 +257,7 @@ el('openFormCreator').onclick=()=>visit('formCreator');
 el('addCustomQuestion').onclick=addCustomQuestion;
 el('previewCustomForm').onclick=()=>run(el('previewCustomForm'),async()=>{
  const definition=readCustomDefinition();
+ el('customPreviewTitle').textContent=definition.title;
  renderCustomQuestions(definition,el('customPreviewQuestions'));
  el('customFormPreview').showModal();
 });
@@ -292,14 +293,18 @@ async function openCustomResponse(token) {
  show('customResponse');
  const form=el('customResponseForm');
  form.hidden=true;el('customReceipt').hidden=true;
+ el('customResponseTitle').textContent='Open form';
+ el('customResponseDescription').hidden=true;
  const result=await api('customForm',token);
  if(new URLSearchParams(location.hash.slice(1)).get('form')!==token)return;
  const {definition}=result;
  el('customResponseTitle').textContent=definition.title;
  el('customResponseDescription').textContent=definition.description;
+ el('customResponseDescription').hidden=!definition.description;
  const read=renderCustomQuestions(definition,el('customResponseQuestions'),token);
  const requestId=crypto.randomUUID();
  form.hidden=false;
+ showParticipantEntrance(definition.title,el('customResponseTitle'),el('customResponseDescription'));
  form.onsubmit=event=>{
   event.preventDefault();
   run(form.querySelector('button'),async()=>{

@@ -270,61 +270,10 @@ mobile.addEventListener('change', () => {
 const gate = document.getElementById('entry-gate');
 const enterForm = document.getElementById('enter-form');
 
-async function typeDescription() {
-  const lines = [...document.querySelectorAll('[data-type-line]')];
-  const copies = lines.map(source => {
-    const wrap = document.createElement('span');
-    wrap.className = 'type-line';
-    source.before(wrap);
-    source.classList.add('type-source');
-    const copy = document.createElement(source.tagName.toLowerCase());
-    copy.setAttribute('aria-hidden', 'true');
-    wrap.append(source, copy);
-    return { wrap, source, copy };
-  });
-  for (const [index, { source, copy }] of copies.entries()) {
-    if (reduced.matches) break;
-    const content = source.textContent;
-    copy.classList.add('type-cursor');
-    await new Promise(resolve => {
-      let start;
-      function tick(time) {
-        start ??= time;
-        const length = reduced.matches ? content.length : Math.floor((time - start) / (index === 0 ? 32 : 27)) + 1;
-        copy.textContent = content.slice(0, length);
-        if (length >= content.length) resolve();
-        else requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    });
-    copy.classList.remove('type-cursor');
-  }
-  for (const { wrap, source } of copies) {
-    source.classList.remove('type-source');
-    wrap.replaceWith(source);
-  }
-}
-
-function openForm() {
-  if (gate.classList.contains('opening')) return;
-  gate.classList.add('opening');
-  function reveal() {
-    gate.close();
-    document.getElementById('page-title').focus({ preventScroll: true });
-    if (!reduced.matches) typeDescription();
-  }
-  if (reduced.matches) reveal();
-  else setTimeout(reveal, 1220);
-}
-
-if (typeof gate.showModal === 'function') {
-  gate.showModal();
-  enterForm.addEventListener('click', openForm);
-  gate.addEventListener('cancel', event => {
-    event.preventDefault();
-    openForm();
-  });
-}
+formEntrance(gate,enterForm,motionPreference=>{
+  document.getElementById('page-title').focus({preventScroll:true});
+  if(!motionPreference.matches)typeFormDescription([...document.querySelectorAll('[data-type-line]')],motionPreference);
+}).show(document.getElementById('page-title').textContent);
 
 syncMotion();
 connect();

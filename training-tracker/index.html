@@ -77,8 +77,22 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 #customQr{display:block;max-width:100%;height:auto;margin-top:12px}
 </style>
 <link rel="stylesheet" href="../src/writing-assist.css">
+<link rel="stylesheet" href="../media/form-entry.css">
+<link rel="stylesheet" href="form-appearance.css">
 </head>
-<body><header><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt="PHD Dataverse"><div><strong>PHD Training Tracker</strong><p id="environment"></p></div></div><nav id="nav" aria-label="Training Tracker"></nav></header>
+<body>
+<dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
+ <div class="gate-panel gate-panel-left" aria-hidden="true"></div><div class="gate-panel gate-panel-right" aria-hidden="true"></div>
+ <div class="form-entry-content">
+  <button id="enterParticipantForm" class="form-entry-button" type="button" autofocus>Open form</button>
+  <span class="form-entry-brand"><img src="../media/dataverse-icon.png" width="28" height="28" alt="">Powered by PHD Dataverse</span>
+ </div>
+</dialog>
+<div class="custom-scenery" id="customScenery" aria-hidden="true" hidden>
+ <picture><source media="(max-width: 600px)" srcset="../media/clinic-at-golden-hour-mobile.webp"><img src="../media/clinic-at-golden-hour.webp" alt="" loading="lazy"></picture>
+ <video id="customBackgroundVideo" muted loop playsinline preload="none"></video>
+</div>
+<header><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt="PHD Dataverse"><div><strong>PHD Training Tracker</strong><p id="environment"></p></div></div><nav id="nav" aria-label="Training Tracker"></nav></header>
 
 <main><p id="message" class="status" role="status" hidden></p>
 <section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
@@ -101,7 +115,7 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <div class="panel history"><h2>Training history by participant</h2><div class="tablewrap"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
 <div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
 <section id="participant" class="opd-entry" hidden aria-labelledby="trainingTitle">
-<div class="opd-entry-head"><button type="button" id="trainingBack">← Training Tracker</button><h1 id="trainingTitle">Training Form</h1><p>Confirm your training and participant details.</p></div>
+<div class="opd-entry-head"><button type="button" id="trainingBack">← Training Tracker</button><h1 id="trainingTitle" tabindex="-1">Training Form</h1><p>Confirm your training and participant details.</p></div>
 <form id="findTraining"><fieldset><legend>Training invitation</legend><label><span><b class="field-number">1.</b> Training invitation link</span><input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></fieldset></form>
 <fieldset id="event" hidden><legend>Training details</legend><div id="trainingFields" class="opd-fields"></div></fieldset>
 <form id="entry" hidden>
@@ -191,18 +205,21 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 </div>
 </section>
 <section id="customResponse" class="panel narrow" hidden>
-<h1 id="customResponseTitle">Open form</h1><p id="customResponseDescription"></p>
+<div class="form-entry-brand"><img src="../media/dataverse-icon.png" width="28" height="28" alt="">Powered by PHD Dataverse</div>
+<h1 id="customResponseTitle" tabindex="-1">Open form</h1><p id="customResponseDescription" hidden></p>
+<button type="button" id="customMotion" hidden>Pause background</button>
 <p id="customReceipt" class="status" role="status" tabindex="-1" hidden></p>
 <form id="customResponseForm" hidden><div id="customResponseQuestions" class="custom-questions"></div><button class="primary">Submit response</button></form>
 </section>
 </main>
-<dialog id="customFormPreview" aria-label="Form preview"><form method="dialog"><button>Close preview</button></form><div id="customPreviewQuestions" class="custom-questions"></div></dialog>
+<dialog id="customFormPreview" aria-label="Form preview"><form method="dialog"><button>Close preview</button></form><div class="form-entry-brand"><img src="../media/dataverse-icon.png" width="28" height="28" alt="">Powered by PHD Dataverse</div><h2 id="customPreviewTitle"></h2><div id="customPreviewQuestions" class="custom-questions"></div></dialog>
 <dialog id="submissionDialog" aria-labelledby="submissionTitle" aria-describedby="submissionReceipt">
  <h2 id="submissionTitle">Registration submitted successfully</h2>
  <p id="submissionReceipt"></p>
  <form method="dialog"><button class="primary" autofocus>Done</button></form>
 </dialog>
 <dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><div id="dialogMaterials"></div><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
+<script src="../media/form-entry.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="../src/writing-grammar.js"></script>
 <script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script>
@@ -322,7 +339,8 @@ async function run(control,action){
  try{await action();}catch(error){notify(error.message||String(error),true);}finally{control.disabled=false;}
 }
 const screens={home:'Home',dashboardAccess:'Dashboard',dashboard:'Dashboard',participant:'Training Form',setup:'Organizer setup',invitations:'Training invitations',formCreator:'Form Creator',customResponse:'Form'};
-function show(id){for(const key of Object.keys(screens))el(key).hidden=key!==id;
+function show(id){updateFormAppearance(id==='customResponse');
+ for(const key of Object.keys(screens))el(key).hidden=key!==id;
  for(const button of el('nav').children)button.setAttribute('aria-current',String(button.dataset.screen===id));}
 function options(id,values){
  const s=el(id),selected=s.value;s.replaceChildren(new Option('All',''),...values.map(v=>new Option(v[1]||v[0],v[0])));
@@ -806,7 +824,7 @@ function drawTraining(){
  el('trainingFields').replaceChildren(displayField('Training title',eventData.topic),displayField('Training date',Array.from(new Set(dates)).join(' – ')),
   displayField('Mode',eventData.mode),displayField('Venue / Platform',eventData.venue));
  el('entry').hidden=false;
-
+ showParticipantEntrance(eventData.topic||'Training Form',el('trainingTitle'));
 }
 async function openTraining(token){
  staffNameMatches.clear();
@@ -890,4 +908,5 @@ document.addEventListener('DOMContentLoaded',()=>{
 })().catch(error=>notify(error.message,true));
 });
 </script>
+<script src="form-appearance.js"></script>
 <script src="form-creator.js"></script></body></html>

@@ -9,17 +9,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=designation-search-2">
+<link rel="stylesheet" href="./style.css?v=form-entry-branding">
+<script src="../media/form-entry.js" defer></script>
 <script src="./validation.js" defer></script>
-<script src="./form.js?v=designation-search-2" defer></script>
+<script src="./form.js?v=form-entry-branding" defer></script>
 <style>
 </style>
+<link rel="stylesheet" href="../media/form-entry.css">
 </head>
 <body>
 <dialog id="entry-gate" class="entry-gate" aria-label="PHD SCI Health Project staff contact form entrance">
   <div class="gate-panel gate-panel-left" aria-hidden="true"></div>
   <div class="gate-panel gate-panel-right" aria-hidden="true"></div>
-  <button id="enter-form" type="button" autofocus>Enter staff contact form</button>
+  <div class="form-entry-content">
+    <button id="enter-form" class="form-entry-button" type="button" autofocus>Staff Contact Form</button>
+    <span class="form-entry-brand"><img src="../media/dataverse-icon.png" width="28" height="28" alt="">Powered by PHD Dataverse</span>
+  </div>
 </dialog>
 <div class="scenery" aria-hidden="true">
   <picture>
