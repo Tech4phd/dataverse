@@ -15,7 +15,7 @@ function account_(userId) {
 }
 
 function rolePermissions_(name) {
-  if (name === 'admin') return Object.fromEntries(schema.registers.map(register => [
+  if (hasFullAccess_(name)) return Object.fromEntries(schema.registers.map(register => [
     register.tab, { read: 'all', write: true }
   ]));
   const role = propertyJson_('ROLE.' + name);
@@ -81,7 +81,7 @@ function login(userId, password) {
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
   return { token, userId, role: account.role, permissions, expires,
-    canManageRecords: account.role === 'admin', canReviewEdits: account.role === 'admin' || canReviewEdits_(userId) };
+    canManageRecords: hasFullAccess_(account.role), canReviewEdits: hasFullAccess_(account.role) || canReviewEdits_(userId) };
 }
 
 function operator_(token, tab, action) {
@@ -106,7 +106,7 @@ function operator_(token, tab, action) {
     if (!account || !secret || session.role !== account.role ||
         session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
     permissions = rolePermissions_(account.role);
-    admin = account.role === 'admin';
+    admin = hasFullAccess_(account.role);
     reviewer = admin || canReviewEdits_(session.userId);
   }
   const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
@@ -130,5 +130,68 @@ function operator_(token, tab, action) {
 function logout(token) {
   if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)) {
     CacheService.getScriptCache().remove('session:' + digest_(token));
+  }
+}
+
+const accountCreatorErrors = [
+  'Access denied for this register.',
+  'Use a valid Dataverse User ID with 3–64 characters.',
+  'Choose a role with access to at least one register.',
+  'Use a password with at least 12 characters and no more than 72 UTF-8 bytes.',
+  'That User ID is already registered.'
+];
+
+function hasFullAccess_(role) {
+  return role === 'admin' || role === 'project-coordinator';
+}
+
+function manageableRoles_() {
+  const roles = new Map([
+    ['project-coordinator', 'Project Coordinator (full access)'],
+    ['admin', 'Administrator (full access)'],
+    ['assistant-officer-mis', 'Assistant Officer MIS'],
+    ['officer-mis', 'Officer MIS'],
+    ['program-team', 'Program Team']
+  ]);
+  for (const key of PropertiesService.getScriptProperties().getKeys()) {
+    const match = /^ROLE\.([a-z][a-z0-9_-]{0,39})$/.exec(key);
+    if (match && !roles.has(match[1])) roles.set(match[1], match[1]);
+  }
+  return Array.from(roles, ([value, label]) => ({ value, label })).filter(({ value }) =>
+    Object.values(rolePermissions_(value)).some(rule => rule.write || rule.read !== 'none'));
+}
+
+function accountCreatorRoles(token) {
+  operator_(token, '', 'admin-edit');
+  return manageableRoles_();
+}
+
+function createDataverseAccount(token, input) {
+  const actor = operator_(token, '', 'admin-edit');
+  const userId = typeof input?.userId === 'string' ? input.userId.trim().toLowerCase() : '';
+  if (!/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(userId) || /^(chw-|photo-admin-)/.test(userId)) {
+    throw new Error(accountCreatorErrors[1]);
+  }
+  const { role, password } = input || {};
+  if (!manageableRoles_().some(item => item.value === role)) throw new Error(accountCreatorErrors[2]);
+  if (typeof password !== 'string' || password.length > 72 || Array.from(password).length < 12 ||
+      !password.trim() || globalThis.bcrypt.truncates(password)) throw new Error(accountCreatorErrors[3]);
+  const key = 'USER.' + userId;
+  const settings = PropertiesService.getScriptProperties();
+  if (settings.getProperty(key) !== null) throw new Error(accountCreatorErrors[4]);
+  const saltSeed = 'dataverse-account-salt:' + Utilities.getUuid() + ':' + Utilities.getUuid();
+  const saltBytes = Utilities.computeHmacSha256Signature(saltSeed, settings.getProperty('SESSION_SECRET'))
+    .slice(0, 16).map(byte => byte & 255);
+  const salt = '$2b$12$' + globalThis.bcrypt.encodeBase64(saltBytes, 16);
+  const hash = globalThis.bcrypt.hashSync(password, salt);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    operator_(token, '', 'admin-edit');
+    if (settings.getProperty(key) !== null) throw new Error(accountCreatorErrors[4]);
+    settings.setProperty(key, JSON.stringify({ enabled:true, role, hash, createdBy:actor.userId, createdAt:new Date().toISOString() }));
+    return { userId, role };
+  } finally {
+    lock.releaseLock();
   }
 }

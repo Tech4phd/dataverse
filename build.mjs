@@ -30,7 +30,7 @@ const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JS
   'const hostLocations = ' + JSON.stringify(JSON.parse(read('src/host-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
 const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-assist.js') + '\n' + read('src/writing-spelling.js');
 const writingStyles = read('src/writing-assist.css');
-const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js')].join('\n');
+const client = [photoApi, medications, camps, read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/account-creator.js')].join('\n');
 const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
 const staffLogo = 'data:image/png;base64,' + readFileSync(new URL('src/staff-database-logo.png', import.meta.url)).toString('base64');
 const template = read('src/Index.html')

@@ -13,6 +13,8 @@ function doPost(event) {
     let data;
     switch (action) {
       case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'accountCreatorRoles': data = accountCreatorRoles(args[0]); break;
+      case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1]); break;
       case 'login': data = login(args[0], args[1]); break;
       case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
       case 'exchangeIycfTicket':
@@ -44,7 +46,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...sheetConnectorErrors, 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...accountCreatorErrors, ...sheetConnectorErrors, 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',

@@ -1258,6 +1258,8 @@ function endSession(message) {
   byId('photo-admin').hidden = true;
   trainingDialog.close();
   byId('open-sheet-connector').hidden = true;
+  byId('open-account-creator').hidden = true;
+  byId('account-creator').close();
   byId('sheet-connector').close();
   byId('staff-database').hidden = true;
   byId('staff-database').open = false;
@@ -1428,6 +1430,7 @@ staffLoginForm.addEventListener('submit', event => {
     byId('photo-admin').hidden = !admin;
     byId('staff-database').hidden = session.canManageRecords !== true;
     byId('open-sheet-connector').hidden = session.canManageRecords !== true;
+    byId('open-account-creator').hidden = session.canManageRecords !== true;
     byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
     byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
       'Select a register to open its form.';
