@@ -235,6 +235,7 @@ const live = params.get('demo') !== '1';
 let endpoint;
 const gatewayFrame = live && params.get('gateway') === '1' && window.parent !== window;
 const formCreatorWorkspace = gatewayFrame && params.get('view') === 'forms' && !fragment.has('form') && !fragment.has('invite');
+const parentNavigation = gatewayFrame && params.get('navigation') === '2' && !formCreatorWorkspace;
 const parentOrigin = gatewayFrame && document.referrer ? new URL(document.referrer).origin : location.origin;
 const requests = new Map();
 window.addEventListener('message', event => {
@@ -855,7 +856,15 @@ function updateTrainingNavigation() {
  el('training-history-forward').disabled=position>=lastTrainingPage;
 }
 
+function requestTrainingNavigation(input) {
+ window.parent.postMessage({channel:'phd-training-navigation',...input},parentOrigin);
+}
+
 function visit(key, addHistory=true){
+ if(parentNavigation&&addHistory){
+  requestTrainingNavigation({screen:key});
+  return;
+ }
  if(gatewayFrame&&!formCreatorWorkspace&&addHistory){
   const previous=history.state?.training;
   if(previous?.key!==key){
@@ -904,9 +913,19 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(gatewayFrame){
   for(const [id,label,direction] of [['training-history-back','← Back',-1],['training-history-forward','Forward →',1]]){
    const button=component('button',label);button.id=id;button.type='button';
-   button.onclick=()=>history.go(direction);el('nav').append(button);
+   button.onclick=()=>parentNavigation ? requestTrainingNavigation({direction}) : history.go(direction);el('nav').append(button);
   }
   lastTrainingPage=history.state?.training?.position ?? 0;
+  if(parentNavigation){
+   window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==parentOrigin||event.data?.channel!=='phd-training-navigation')return;
+    const {screen,canBack,canForward}=event.data;
+    if(!['home','dashboard','invitations','setup'].includes(screen))return;
+    if(el(screen).hidden)visit(screen,false);
+    el('training-history-back').disabled=!canBack;
+    el('training-history-forward').disabled=!canForward;
+   });
+  }
   window.addEventListener('popstate',event=>{
    if(!event.state?.training)return;
    visit(event.state.training.key,false);
@@ -937,6 +956,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   show('participant');
   el('trainingReference').value=location.href;
   await openTraining(token);
+ }else if(parentNavigation){
+  visit('home',false);
+  el('training-history-back').disabled=true;
+  el('training-history-forward').disabled=true;
+  requestTrainingNavigation({});
  }else if(gatewayFrame){
   if(!history.state?.training)visit('home');
   else {visit(history.state.training.key,false);updateTrainingNavigation();}

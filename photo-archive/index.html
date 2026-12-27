@@ -1192,7 +1192,10 @@ function fail(id, error) {
 }
 function closeSession(note = '') {
   session = null;
-  try { sessionStorage.removeItem('phd.photo-active-session'); } catch {}
+  try {
+    sessionStorage.removeItem('phd.photo-active-session');
+    sessionStorage.removeItem('phd.photo-navigation');
+  } catch {}
   history.replaceState(null, '');
   galleryVersion++;
   detailVersion++;
@@ -1225,21 +1228,48 @@ function showGallery() {
   byId('show-gallery').setAttribute('aria-pressed', 'true');
   loadGallery(0);
 }
+const photoNavigationKey = 'phd.photo-navigation';
 let lastPhotoPage = history.state?.photo?.position ?? 0;
-
-function showPhotoPage(page, addHistory = true) {
-  if (!session) return;
-  const previous = history.state?.photo;
-  if (addHistory && previous?.page !== page) {
-    const position = previous ? previous.position + 1 : 0;
-    const entry = { photo: { page, position } };
-    if (previous) history.pushState(entry, '');
-    else history.replaceState(entry, '');
-    lastPhotoPage = position;
+const dataverseHome = byId('back-to-dataverse');
+const homeUrl = new URL(dataverseHome.href);
+let fromDataverse = false;
+try {
+  const referrer = document.referrer && new URL(document.referrer);
+  fromDataverse = Boolean(referrer && referrer.origin === homeUrl.origin &&
+    referrer.pathname.replace(/index\.html$/, '') === homeUrl.pathname);
+  if (history.state?.photo) {
+    fromDataverse = Boolean(history.state.photo.fromDataverse);
+    lastPhotoPage = Math.max(lastPhotoPage, Number(sessionStorage.getItem(photoNavigationKey)) || 0);
   }
+} catch {}
+
+function rememberPhotoPage(page, photoId) {
+  const previous = history.state?.photo;
+  if (previous?.page === page && previous.photoId === photoId) return;
+  const position = previous ? previous.position + 1 : 0;
+  const entry = { photo: { page, photoId, position, fromDataverse } };
+  if (previous) history.pushState(entry, '');
+  else history.replaceState(entry, '');
+  lastPhotoPage = position;
+  try { sessionStorage.setItem(photoNavigationKey, String(position)); } catch {}
+}
+
+function updatePhotoNavigation() {
   const position = history.state?.photo?.position ?? 0;
-  byId('photo-back').disabled = position === 0;
+  byId('photo-back').disabled = position === 0 && !fromDataverse && dataverseHome.hidden;
   byId('photo-forward').disabled = position >= lastPhotoPage;
+}
+
+function showPhotoPage(page, addHistory = true, photoId) {
+  if (!session) return;
+  if (addHistory) rememberPhotoPage(page, photoId);
+  updatePhotoNavigation();
+  if (page === 'detail' && photoId) {
+    if (upload.hidden && byId('gallery').hidden) showGallery();
+    openPhoto(photoId, false);
+    return;
+  }
+  for (const dialog of [byId('edit-photo-dialog'), byId('remove-photo-dialog'), detail]) dialog.close();
   if (page === 'gallery') showGallery();
   else {
     upload.hidden = false;
@@ -1250,10 +1280,19 @@ function showPhotoPage(page, addHistory = true) {
 }
 byId('show-gallery').addEventListener('click', () => showPhotoPage('gallery'));
 byId('show-form').addEventListener('click', () => showPhotoPage('upload'));
-byId('photo-back').addEventListener('click', () => history.back());
+byId('photo-back').addEventListener('click', () => {
+  if (fromDataverse || (history.state?.photo?.position ?? 0) > 0) history.back();
+  else if (!dataverseHome.hidden) dataverseHome.click();
+});
 byId('photo-forward').addEventListener('click', () => history.forward());
+dataverseHome.addEventListener('click', event => {
+  if (!fromDataverse) return;
+  event.preventDefault();
+  history.go(-1 - (history.state?.photo?.position ?? 0));
+});
 window.addEventListener('popstate', event => {
-  if (event.state?.photo) showPhotoPage(event.state.photo.page, false);
+  const entry = event.state?.photo;
+  if (entry) showPhotoPage(entry.page, false, entry.photoId);
 });
 window.addEventListener('pageshow', event => {
   if (event.persisted && session && typeof consumePhotoSession === 'function' &&
@@ -1778,7 +1817,10 @@ function removePhotoDialog(photo,active) {
   dialog.showModal();
 }
 
-async function openPhoto(id) {
+async function openPhoto(id, addHistory = true) {
+  if (!session) return;
+  if (addHistory) rememberPhotoPage('detail', id);
+  updatePhotoNavigation();
   const active = session, version = ++detailVersion;
   const content = byId('detail-content'), image = byId('detail-image');
   content.replaceChildren();
@@ -1847,8 +1889,20 @@ async function openPhoto(id) {
     if (version === detailVersion && session === active) { image.src = previewSource(preview); image.hidden = false; }
   } catch (error) { if (version === detailVersion && session === active) fail('detail-message', error); }
 }
-byId('close-detail').addEventListener('click', () => detail.close());
-detail.addEventListener('close', () => { detailVersion++; byId('detail-image').removeAttribute('src'); });
+function closePhotoDetails() {
+  if (history.state?.photo?.page === 'detail' && history.state.photo.position > 0) history.back();
+  else showPhotoPage('gallery');
+}
+byId('close-detail').addEventListener('click', closePhotoDetails);
+detail.addEventListener('cancel', event => {
+  event.preventDefault();
+  closePhotoDetails();
+});
+detail.addEventListener('close', () => {
+  if (detail.open) return;
+  detailVersion++;
+  byId('detail-image').removeAttribute('src');
+});
 
 if (session) {
   api('photoLocationCapabilities').then(capabilities => {
@@ -1880,7 +1934,8 @@ if (session) {
     const staff = JSON.parse(sessionStorage.getItem('phd.dataverse.staff-session'));
     byId('back-to-dataverse').hidden = !(staff?.expires > Date.now());
   } catch {}
-  showPhotoPage(history.state?.photo?.page ?? (admin ? 'gallery' : 'upload'));
+  const entry = history.state?.photo;
+  showPhotoPage(entry?.page ?? (admin ? 'gallery' : 'upload'), !entry, entry?.photoId);
 } else {
   login.hidden = false;
   message('login-message', 'Sign in through PHD Dataverse to open the photo workspace.');

@@ -1626,15 +1626,15 @@ function updateNavigation() {
   const position = history.state?.dataverse?.position ?? 0;
   byId('workspace-navigation').hidden = !operator;
   byId('history-back').disabled = position === 0;
-  byId('history-forward').disabled = position >= furthestPage;
+  byId('history-forward').disabled = position >= furthestPage && !history.state?.dataverse?.externalForward;
 }
 
-function rememberPage(page, tab) {
+function rememberPage(page, tab, start) {
   if (!operator || applyingHistory) return;
   const previous = history.state?.dataverse;
   if (previous?.page === page && previous.tab === tab) return;
   const position = previous ? previous.position + 1 : 0;
-  const entry = { dataverse: { page, tab, position } };
+  const entry = { dataverse: { page, tab, position, start } };
   if (previous) history.pushState(entry, '');
   else history.replaceState(entry, '');
   furthestPage = position;
@@ -2663,10 +2663,24 @@ const trainingOrigin = new URL(trainingLink.href).origin;
 
 let trainingActions = [];
 
+const trainingScreens = ['home', 'dashboard', 'invitations', 'setup'];
+
+function sendTrainingNavigation() {
+  const entry = history.state?.dataverse;
+  if (!trainingDialog.open || entry?.page !== 'training') return;
+  trainingFrame.contentWindow.postMessage({
+    channel: 'phd-training-navigation',
+    screen: entry.tab || 'home',
+    canBack: entry.position > 0,
+    canForward: entry.position < furthestPage
+  }, trainingOrigin);
+}
+
 function openTrainingWorkspace(formCreator) {
   if (!operator?.canManageRecords) return;
   const url = new URL(trainingLink.href);
   url.searchParams.set('gateway', '1');
+  url.searchParams.set('navigation', '2');
   if (formCreator) url.searchParams.set('view', 'forms');
   trainingActions = formCreator
     ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm']
@@ -2681,7 +2695,9 @@ function openTrainingWorkspace(formCreator) {
     trainingFrame = nextFrame;
   }
   if (!trainingDialog.open) trainingDialog.showModal();
-  rememberPage(formCreator ? 'forms' : 'training');
+  rememberPage(formCreator ? 'forms' : 'training', formCreator ? undefined : 'home',
+    (history.state?.dataverse?.position ?? 0) + 1);
+  sendTrainingNavigation();
 }
 
 trainingLink.addEventListener('click', event => {
@@ -2693,9 +2709,10 @@ byId('open-form-creator').addEventListener('click', () => openTrainingWorkspace(
 
 trainingDialog.addEventListener('close', () => {
   if (!operator || trainingDialog.open) return;
-  const page = history.state?.dataverse?.page;
-  if (page === 'training' || page === 'forms') {
-    goToRegisters();
+  const entry = history.state?.dataverse;
+  if (entry?.page === 'training' || entry?.page === 'forms') {
+    if (entry.position > 0) history.go((entry.start ?? entry.position) - entry.position - 1);
+    else goToRegisters();
   }
 });
 
@@ -2737,10 +2754,19 @@ window.addEventListener('popstate', event => {
 window.addEventListener('message', async event => {
   const request = event.data;
   if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||
-      request?.channel !== 'phd-training-request' || typeof request.id !== 'string' ||
+      !operator?.canManageRecords) return;
+  if (request?.channel === 'phd-training-navigation') {
+    const entry = history.state?.dataverse;
+    if (entry?.page !== 'training') return;
+    if (trainingScreens.includes(request.screen)) rememberPage('training', request.screen, entry.start);
+    else if (request.direction === -1 && entry.position > 0) history.back();
+    else if (request.direction === 1 && entry.position < furthestPage) history.forward();
+    sendTrainingNavigation();
+    return;
+  }
+  if (request?.channel !== 'phd-training-request' || typeof request.id !== 'string' ||
       !trainingActions.includes(request.action) || !Array.isArray(request.args)) return;
   const session = operator;
-  if (!session?.canManageRecords) return;
   let result;
   try {
     result = await callBackend('trainingGateway', session.token, request.action, request.args);
@@ -2850,6 +2876,10 @@ byId('login-redirect').addEventListener('click', () => window.location.assign(ba
 function enterPhotoWorkspace(session, sessionExpires = Date.now() + 1800000) {
   if (!session?.token) throw new Error('Photo access was not confirmed.');
   sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000, sessionExpires }));
+  const entry = history.state?.dataverse;
+  if (operator && entry) {
+    history.replaceState({ dataverse: { ...entry, externalForward: true } }, '');
+  }
   window.location.assign(photoArchiveUrl);
 }
 
@@ -2968,6 +2998,7 @@ window.addEventListener('pageshow', event => {
     let ended = operator.expires <= Date.now();
     try { ended ||= JSON.parse(sessionStorage.getItem(staffSessionKey))?.token !== operator.token; } catch {}
     if (ended) endSession('Your session ended. Sign in again.');
+    else updateNavigation();
     return;
   }
   if (signInReady) restoreStaffSession();
