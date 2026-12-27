@@ -71,7 +71,7 @@ const photoPage = read('photo-apps-script/Index.html')
   .replace(/<\?!= JSON\.stringify\(initialSession\).*?\?>/, 'consumePhotoSession()')
   .replaceAll('https://tech4phd.github.io/dataverse/media/dataverse-', '../media/dataverse-')
   .replace('https://tech4phd.github.io/dataverse/media/photo-export/archive.js', '../media/photo-export/archive.js')
-  .replace('<?= signInUrl ?>', 'https://tech4phd.github.io/dataverse/');
+  .replaceAll('<?= signInUrl ?>', 'https://tech4phd.github.io/dataverse/');
 if (photoPage.includes('<?') || photoPage.includes('google.script.run')) {
   throw new Error('The Pages photo workspace must not depend on Apps Script HTML templating.');
 }

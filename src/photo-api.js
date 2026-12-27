@@ -25,9 +25,14 @@ function consumePhotoSession() {
     const value = sessionStorage.getItem(photoSessionKey);
     sessionStorage.removeItem(photoSessionKey);
     const handoff = JSON.parse(value);
-    if (handoff?.expires > Date.now() && handoff.session?.token &&
-        /^[\w-]{43}$/.test(handoff.session.token) && ['chw', 'admin'].includes(handoff.session.role)) {
-      return handoff.session;
+    const received = handoff?.expires > Date.now();
+    const activeKey = 'phd.photo-active-session';
+    const active = received ? { session: handoff.session, expires: handoff.sessionExpires || Date.now() + 900000 } :
+      JSON.parse(sessionStorage.getItem(activeKey));
+    if (active?.expires > Date.now() && /^[\w-]{43}$/.test(active.session?.token || '') &&
+        ['chw', 'admin'].includes(active.session.role)) {
+      if (received) sessionStorage.setItem(activeKey, JSON.stringify(active));
+      return active.session;
     }
   } catch {
     // Browsers with storage disabled can still show the sign-in link.

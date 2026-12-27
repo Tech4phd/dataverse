@@ -1,3 +1,6 @@
+
+const dataverseBack = document.getElementById('dataverse-back');
+if (dataverseBack) dataverseBack.hidden = new URLSearchParams(location.search).get('from') !== 'dataverse';
 const form = document.getElementById('contact-form');
 const submit = document.getElementById('submit');
 const status = document.getElementById('form-status');

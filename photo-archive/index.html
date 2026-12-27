@@ -224,7 +224,7 @@ summary { cursor:pointer; font-weight:750 }
 </section>
 <section id="workspace" hidden>
   <h1 id="workspace-title">Photo archive</h1><p id="identity"></p>
-  <div class="actions"><button type="button" id="show-gallery" aria-pressed="true">Gallery</button><button type="button" id="show-form" aria-pressed="false">New photo</button></div>
+  <div class="actions"><button type="button" id="show-gallery" aria-pressed="true">Gallery</button><button type="button" id="show-form" aria-pressed="false">New photo</button><button type="button" id="photo-back">← Back</button><button type="button" id="photo-forward">Forward →</button><a href="https://tech4phd.github.io/dataverse/" id="back-to-dataverse" target="_top" hidden>Dataverse home</a></div>
   <section class="panel" id="gallery">
     <h2>Photo gallery</h2>
     <div class="stats">
@@ -925,9 +925,14 @@ function consumePhotoSession() {
     const value = sessionStorage.getItem(photoSessionKey);
     sessionStorage.removeItem(photoSessionKey);
     const handoff = JSON.parse(value);
-    if (handoff?.expires > Date.now() && handoff.session?.token &&
-        /^[\w-]{43}$/.test(handoff.session.token) && ['chw', 'admin'].includes(handoff.session.role)) {
-      return handoff.session;
+    const received = handoff?.expires > Date.now();
+    const activeKey = 'phd.photo-active-session';
+    const active = received ? { session: handoff.session, expires: handoff.sessionExpires || Date.now() + 900000 } :
+      JSON.parse(sessionStorage.getItem(activeKey));
+    if (active?.expires > Date.now() && /^[\w-]{43}$/.test(active.session?.token || '') &&
+        ['chw', 'admin'].includes(active.session.role)) {
+      if (received) sessionStorage.setItem(activeKey, JSON.stringify(active));
+      return active.session;
     }
   } catch {
     // Browsers with storage disabled can still show the sign-in link.
@@ -1187,6 +1192,8 @@ function fail(id, error) {
 }
 function closeSession(note = '') {
   session = null;
+  try { sessionStorage.removeItem('phd.photo-active-session'); } catch {}
+  history.replaceState(null, '');
   galleryVersion++;
   detailVersion++;
   clearTimeout(filterTimer);
@@ -1218,12 +1225,39 @@ function showGallery() {
   byId('show-gallery').setAttribute('aria-pressed', 'true');
   loadGallery(0);
 }
-byId('show-gallery').addEventListener('click', showGallery);
-byId('show-form').addEventListener('click', () => {
-  upload.hidden = false;
-  byId('gallery').hidden = true;
-  byId('show-gallery').setAttribute('aria-pressed', 'false');
-  byId('show-form').setAttribute('aria-pressed', 'true');
+let lastPhotoPage = history.state?.photo?.position ?? 0;
+
+function showPhotoPage(page, addHistory = true) {
+  if (!session) return;
+  const previous = history.state?.photo;
+  if (addHistory && previous?.page !== page) {
+    const position = previous ? previous.position + 1 : 0;
+    const entry = { photo: { page, position } };
+    if (previous) history.pushState(entry, '');
+    else history.replaceState(entry, '');
+    lastPhotoPage = position;
+  }
+  const position = history.state?.photo?.position ?? 0;
+  byId('photo-back').disabled = position === 0;
+  byId('photo-forward').disabled = position >= lastPhotoPage;
+  if (page === 'gallery') showGallery();
+  else {
+    upload.hidden = false;
+    byId('gallery').hidden = true;
+    byId('show-gallery').setAttribute('aria-pressed', 'false');
+    byId('show-form').setAttribute('aria-pressed', 'true');
+  }
+}
+byId('show-gallery').addEventListener('click', () => showPhotoPage('gallery'));
+byId('show-form').addEventListener('click', () => showPhotoPage('upload'));
+byId('photo-back').addEventListener('click', () => history.back());
+byId('photo-forward').addEventListener('click', () => history.forward());
+window.addEventListener('popstate', event => {
+  if (event.state?.photo) showPhotoPage(event.state.photo.page, false);
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && session && typeof consumePhotoSession === 'function' &&
+      consumePhotoSession()?.token !== session.token) closeSession('Your session expired. Sign in again.');
 });
 const locationName = byId('location-name');
 const locationSuggestions = byId('location-suggestions');
@@ -1842,8 +1876,11 @@ if (session) {
   byId('donor-export').hidden = !admin;
   byId('workspace-title').textContent = admin ? 'Photo review dashboard' : 'My photo archive';
   byId('identity').textContent = session.user;
-  if (admin) showGallery();
-  else byId('show-form').click();
+  try {
+    const staff = JSON.parse(sessionStorage.getItem('phd.dataverse.staff-session'));
+    byId('back-to-dataverse').hidden = !(staff?.expires > Date.now());
+  } catch {}
+  showPhotoPage(history.state?.photo?.page ?? (admin ? 'gallery' : 'upload'));
 } else {
   login.hidden = false;
   message('login-message', 'Sign in through PHD Dataverse to open the photo workspace.');

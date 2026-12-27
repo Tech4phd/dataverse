@@ -197,9 +197,38 @@ mobileBackground.addEventListener('change', () => {
 });
 syncBackground();
 
+const staffSessionKey = 'phd.dataverse.staff-session';
+const navigationKey = 'phd.dataverse.navigation';
+let furthestPage = 0;
+let applyingHistory = false;
+
+function updateNavigation() {
+  const position = history.state?.dataverse?.position ?? 0;
+  byId('workspace-navigation').hidden = !operator;
+  byId('history-back').disabled = position === 0;
+  byId('history-forward').disabled = position >= furthestPage;
+}
+
+function rememberPage(page, tab) {
+  if (!operator || applyingHistory) return;
+  const previous = history.state?.dataverse;
+  if (previous?.page === page && previous.tab === tab) return;
+  const position = previous ? previous.position + 1 : 0;
+  const entry = { dataverse: { page, tab, position } };
+  if (previous) history.pushState(entry, '');
+  else history.replaceState(entry, '');
+  furthestPage = position;
+  try { sessionStorage.setItem(navigationKey, String(position)); } catch {}
+  updateNavigation();
+}
+
+byId('history-back').addEventListener('click', () => { if (!saving) history.back(); });
+byId('history-forward').addEventListener('click', () => { if (!saving) history.forward(); });
+
 function show(section) {
   if (saving) return;
   currentSection = section;
+  rememberPage(section, section === 'workspace' ? active?.tab : undefined);
   for (const id of ['landing', 'workspace', 'guide']) byId(id).hidden = id !== section;
   syncBackground();
   if (section === 'workspace') byId('form-title').focus();
@@ -1193,8 +1222,13 @@ function goToRegisters(event) {
 byId('register-link').addEventListener('click', goToRegisters);
 byId('guide-link').addEventListener('click', openGuide);
 byId('guide-section-link').addEventListener('click', openGuide);
-byId('guide-back').addEventListener('click', () => show(beforeGuide));
-byId('back').addEventListener('click', goToRegisters);
+function backToPrevious(fallback) {
+  if (saving) return;
+  if (operator && history.state?.dataverse?.position > 0) history.back();
+  else fallback();
+}
+byId('guide-back').addEventListener('click', () => backToPrevious(() => show(beforeGuide)));
+byId('back').addEventListener('click', () => backToPrevious(goToRegisters));
 
 function handleExpired(error) {
   if (!String(error?.message).includes('Sign in again.')) return false;
@@ -1203,7 +1237,7 @@ function handleExpired(error) {
 }
 
 const trainingDialog = byId('training-dialog');
-const trainingFrame = byId('training-frame');
+let trainingFrame = byId('training-frame');
 const trainingLink = byId('training-database-link');
 const trainingOrigin = new URL(trainingLink.href).origin;
 
@@ -1220,8 +1254,14 @@ function openTrainingWorkspace(formCreator) {
   const title = formCreator ? 'Form Creator' : 'PHD Training Database';
   byId('training-dialog-title').textContent = title;
   trainingFrame.title = title;
-  trainingFrame.src = url.href;
-  trainingDialog.showModal();
+  if (trainingFrame.getAttribute('src') !== url.href) {
+    const nextFrame = trainingFrame.cloneNode(false);
+    nextFrame.src = url.href;
+    trainingFrame.replaceWith(nextFrame);
+    trainingFrame = nextFrame;
+  }
+  if (!trainingDialog.open) trainingDialog.showModal();
+  rememberPage(formCreator ? 'forms' : 'training');
 }
 
 trainingLink.addEventListener('click', event => {
@@ -1231,7 +1271,49 @@ trainingLink.addEventListener('click', event => {
 });
 byId('open-form-creator').addEventListener('click', () => openTrainingWorkspace(true));
 
-trainingDialog.addEventListener('close', () => trainingFrame.removeAttribute('src'));
+trainingDialog.addEventListener('close', () => {
+  if (!operator || trainingDialog.open) return;
+  const page = history.state?.dataverse?.page;
+  if (page === 'training' || page === 'forms') {
+    goToRegisters();
+  }
+});
+
+async function restorePage(entry) {
+  if (!operator || !entry || saving) return;
+  applyingHistory = true;
+  try {
+    if (entry.page === 'training' || entry.page === 'forms') {
+      if (!operator.canManageRecords) { goToRegisters(); return; }
+      openTrainingWorkspace(entry.page === 'forms');
+      return;
+    }
+    trainingDialog.close();
+    if (entry.page === 'workspace') {
+      const register = registers.get(entry.tab);
+      const permission = operator.permissions[entry.tab];
+      if (!register || !permission || (!permission.write && permission.read === 'none')) {
+        goToRegisters();
+        return;
+      }
+      if (iycfTabs.has(register.tab)) await getIycfSession(operator);
+      if (active !== register) await renderRegister(register);
+      else show('workspace');
+    } else if (entry.page === 'guide') show('guide');
+    else goToRegisters();
+  } catch (error) {
+    if (!handleExpired(error)) goToRegisters();
+  } finally {
+    applyingHistory = false;
+    updateNavigation();
+  }
+}
+
+window.addEventListener('popstate', event => {
+  if (!operator) return;
+  for (const id of ['record-dialog', 'submission-dialog', 'edits-dialog', 'account-creator', 'sheet-connector']) byId(id).close();
+  restorePage(event.state?.dataverse ?? { page: 'landing' });
+});
 window.addEventListener('message', async event => {
   const request = event.data;
   if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||
@@ -1246,7 +1328,7 @@ window.addEventListener('message', async event => {
     if (session === operator && handleExpired(error)) return;
     result = { ok: false, error: 'Dataverse could not load this workspace. Check the gateway deployment.' };
   }
-  if (session === operator && trainingDialog.open) {
+  if (session === operator && trainingDialog.open && event.source === trainingFrame.contentWindow) {
     event.source.postMessage({ channel: 'phd-training-response', id: request.id, result }, trainingOrigin);
   }
 });
@@ -1255,6 +1337,15 @@ function endSession(message) {
   const token = operator?.token;
   const iycfToken = iycfSession?.token;
   operator = null;
+  try {
+    sessionStorage.removeItem(staffSessionKey);
+    sessionStorage.removeItem(navigationKey);
+    sessionStorage.removeItem(photoSessionKey);
+    sessionStorage.removeItem('phd.photo-active-session');
+  } catch {}
+  history.replaceState(null, '');
+  furthestPage = 0;
+  updateNavigation();
   iycfSession = null;
   pendingIycfSession = null;
   if (iycfToken) callDeployment(iycfUrl, 'logout', iycfToken).catch(() => {});
@@ -1272,6 +1363,11 @@ function endSession(message) {
   byId('review-edits').hidden = true;
   byId('photo-admin').hidden = true;
   trainingDialog.close();
+  const blankFrame = trainingFrame.cloneNode(false);
+  blankFrame.removeAttribute('src');
+  trainingFrame.replaceWith(blankFrame);
+  trainingFrame = blankFrame;
+  trainingActions = [];
   byId('open-sheet-connector').hidden = true;
   byId('open-account-creator').hidden = true;
   byId('account-creator').close();
@@ -1299,7 +1395,8 @@ function endSession(message) {
 }
 
 byId('logout').addEventListener('click', () => endSession('You are signed out.'));
-if (!signInReady) {
+if (signInReady) queueMicrotask(restoreStaffSession);
+else {
   byId('login-status').textContent = 'Connecting to staff sign-in…';
   loadBackendUrl().then(() => {
     if (!backendUrl) throw new Error('Backend URL required.');
@@ -1320,6 +1417,7 @@ if (!signInReady) {
     signInReady = true;
     byId('login-form').hidden = false;
     byId('login-status').textContent = '';
+    restoreStaffSession();
   }).catch(() => {
     byId('login-status').textContent = backendUrl
       ? 'Clinical sign-in is unavailable. You can open the clinical staff portal.'
@@ -1329,9 +1427,9 @@ if (!signInReady) {
 }
 byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));
 
-function enterPhotoWorkspace(session) {
+function enterPhotoWorkspace(session, sessionExpires = Date.now() + 1800000) {
   if (!session?.token) throw new Error('Photo access was not confirmed.');
-  sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000 }));
+  sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000, sessionExpires }));
   window.location.assign(photoArchiveUrl);
 }
 
@@ -1357,7 +1455,7 @@ byId('photo-admin').addEventListener('click', async () => {
       return;
     }
     if (photoSession?.role !== 'admin') throw new Error('Photo admin access was not confirmed.');
-    enterPhotoWorkspace(photoSession);
+    enterPhotoWorkspace(photoSession, Math.min(active.expires, Date.now() + 900000));
   } catch {
     if (operator === active) status.textContent = 'Photo administration is unavailable. Check the Photo Archive deployment and admin connection.';
   } finally {
@@ -1404,9 +1502,56 @@ async function openPhotoWorkspace(userId, password) {
   }
 }
 
+function activateStaffSession(session) {
+  operator = session;
+  expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
+  byId('login-form').hidden = true;
+  byId('login-status').textContent = 'Signed in as ' + session.userId + ' · ' + session.role;
+  byId('logout').hidden = false;
+  byId('registers').hidden = false;
+  byId('register-link').hidden = false;
+  const admin = adminWorkflowReady && session.canManageRecords === true;
+  byId('photo-admin').hidden = !admin;
+  byId('staff-database').hidden = session.canManageRecords !== true;
+  byId('form-creator-launcher').hidden = session.canManageRecords !== true;
+  byId('open-sheet-connector').hidden = session.canManageRecords !== true;
+  byId('open-account-creator').hidden = session.canManageRecords !== true;
+  byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
+  byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
+    'Select a register to open its form.';
+  byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
+  renderRegisterSections(session);
+  updateNavigation();
+}
+
+function restoreStaffSession() {
+  if (operator) return;
+  let session;
+  try {
+    session = JSON.parse(sessionStorage.getItem(staffSessionKey));
+    furthestPage = Number(sessionStorage.getItem(navigationKey)) || 0;
+  } catch { return; }
+  if (!session?.token || !session.permissions || !(session.expires > Date.now())) return;
+  activateStaffSession(session);
+  const entry = history.state?.dataverse;
+  if (entry) restorePage(entry);
+  else {
+    rememberPage('landing');
+    goToRegisters();
+  }
+}
+
 const staffLoginForm = byId('login-form');
 window.addEventListener('pageshow', event => {
-  if (!event.persisted || operator) return;
+  if (!event.persisted) return;
+  if (operator) {
+    let ended = operator.expires <= Date.now();
+    try { ended ||= JSON.parse(sessionStorage.getItem(staffSessionKey))?.token !== operator.token; } catch {}
+    if (ended) endSession('Your session ended. Sign in again.');
+    return;
+  }
+  if (signInReady) restoreStaffSession();
+  if (operator) return;
   byId('login').disabled = false;
   byId('password').value = '';
   if (signInReady) byId('login-status').textContent = '';
@@ -1435,25 +1580,14 @@ staffLoginForm.addEventListener('submit', event => {
     try { draftKey = await unlockDrafts(session.userId, password); }
     catch { draftKey = null; }
     byId('login').disabled = false;
-    operator = session;
-    expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
-    byId('login-form').hidden = true;
-    byId('login-status').textContent = 'Signed in as ' + session.userId + ' · ' + session.role;
-    byId('logout').hidden = false;
-    byId('registers').hidden = false;
-    byId('register-link').hidden = false;
-    const admin = adminWorkflowReady && session.canManageRecords === true;
-    byId('photo-admin').hidden = !admin;
-    byId('staff-database').hidden = session.canManageRecords !== true;
-    byId('form-creator-launcher').hidden = session.canManageRecords !== true;
-    byId('open-sheet-connector').hidden = session.canManageRecords !== true;
-    byId('open-account-creator').hidden = session.canManageRecords !== true;
-    byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
-    byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
-      'Select a register to open its form.';
-    byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
-    renderRegisterSections(session);
-    byId('registers').scrollIntoView();
+    try {
+      sessionStorage.setItem(staffSessionKey, JSON.stringify(session));
+      sessionStorage.removeItem(navigationKey);
+    } catch {}
+    history.replaceState(null, '');
+    activateStaffSession(session);
+    rememberPage('landing');
+    goToRegisters();
     byId('register-collection').querySelector('summary').focus({ preventScroll: true });
   }).catch(() => {
     byId('login').disabled = false;

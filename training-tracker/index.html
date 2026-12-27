@@ -847,7 +847,26 @@ el('findTraining').onsubmit=e=>{
   await openTraining(token);
  });
 };
-function visit(key){
+let lastTrainingPage = 0;
+
+function updateTrainingNavigation() {
+ const position=history.state?.training?.position ?? 0;
+ el('training-history-back').disabled=position===0;
+ el('training-history-forward').disabled=position>=lastTrainingPage;
+}
+
+function visit(key, addHistory=true){
+ if(gatewayFrame&&!formCreatorWorkspace&&addHistory){
+  const previous=history.state?.training;
+  if(previous?.key!==key){
+   const position=previous ? previous.position+1 : 0;
+   const entry={training:{key,position}};
+   if(previous)history.pushState(entry,'');
+   else history.replaceState(entry,'');
+   lastTrainingPage=position;
+  }
+  updateTrainingNavigation();
+ }
  notify('');
  const needsAccess=(key==='dashboard'&&state.role==='participant')||(key==='invitations'&&state.role!=='organizer');
  if(needsAccess){
@@ -882,6 +901,18 @@ document.addEventListener('DOMContentLoaded',()=>{
  for(const key of allowed){
   const button=component('button',screens[key]);button.dataset.screen=key;button.onclick=()=>visit(key);el('nav').append(button);
  }
+ if(gatewayFrame){
+  for(const [id,label,direction] of [['training-history-back','← Back',-1],['training-history-forward','Forward →',1]]){
+   const button=component('button',label);button.id=id;button.type='button';
+   button.onclick=()=>history.go(direction);el('nav').append(button);
+  }
+  lastTrainingPage=history.state?.training?.position ?? 0;
+  window.addEventListener('popstate',event=>{
+   if(!event.state?.training)return;
+   visit(event.state.training.key,false);
+   updateTrainingNavigation();
+  });
+ }
  if(state.role!=='participant'){const button=component('button','Refresh data');button.onclick=()=>run(button,refresh);el('nav').append(button);}
  el('openDashboard').onclick=()=>visit('dashboard');
  el('openInvitations').onclick=()=>visit('invitations');
@@ -906,6 +937,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   show('participant');
   el('trainingReference').value=location.href;
   await openTraining(token);
+ }else if(gatewayFrame){
+  if(!history.state?.training)visit('home');
+  else {visit(history.state.training.key,false);updateTrainingNavigation();}
  }else show('home');
  if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh().catch(()=>{});},30000);
 })().catch(error=>notify(error.message,true));
