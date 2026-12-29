@@ -9,6 +9,7 @@ const filterLabel=value=>value||'(Blank)';
 function filterButton(key,scope){
  const button=node('button');
  button.type='button';button.className='facet-button';button.dataset.facet=key;
+ if(scope)button.dataset.scoped='true';
  button.setAttribute('aria-haspopup','dialog');
  button.setAttribute('popovertarget','staff-filter');
  button.onclick=()=>{
@@ -31,7 +32,7 @@ function mountFilters(){
 }
 
 function refreshFilterLabels(){
- for(const button of document.querySelectorAll('[data-facet]:not([data-pivot])')){
+ for(const button of document.querySelectorAll('[data-facet]:not([data-scoped])')){
   const key=button.dataset.facet,count=filterValues.get(key)?.size;
   button.textContent=fields[key]+(count===undefined?'':count?' · '+count:' · None');
  }

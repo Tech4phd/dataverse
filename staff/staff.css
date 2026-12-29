@@ -356,15 +356,10 @@ main:has(#workspace[hidden]) .staff-history{display:none}
  .camp-staff-content :is(.city-roster-scroll,.camp-staff-bars){max-height:31dvh}
 }
 
-.camp-staff-filter-bar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin-bottom:8px;font-size:.8rem}
-.camp-staff-filter-bar details{max-width:100%;border:1px solid #cbdce7;border-radius:7px;background:#f4f8fb}
-.camp-staff-filter-bar summary,.camp-staff-filter-bar button{padding:5px 8px}
+.camp-staff-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:.8rem}
+#camp-designation-clear,#camp-designation-heading .facet-button{padding:4px 7px;font-size:.78rem}
+#camp-designation-heading .facet-button{background:#f3f8fb;border-color:#bed5e3}
 #camp-designation-status{padding:6px 0;color:#3c566b}
-.camp-designation-options{padding:0 7px 6px}
-#camp-designation-search{width:100%;padding:5px 6px;font-size:inherit}
-#camp-designation-options{display:grid;gap:3px;max-height:22dvh;overflow:auto;margin:5px 0 0;padding:4px 6px;border:1px solid #cbdce7;min-width:0}
-#camp-designation-options label{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
-#camp-designation-options input{margin:0}
 .camp-staff-bars li{padding:0}
 .camp-staff-bars .visual-row{font-size:inherit;border-color:#d6e4ec;background:#eef5f9}
 .camp-staff-bars .visual-row[aria-pressed=true]{background:#d8eeed}
