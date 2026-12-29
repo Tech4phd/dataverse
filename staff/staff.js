@@ -10,6 +10,7 @@ let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, e
 const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
 const columnFilters=new Map();
 const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
+const fieldValue=(row,key)=>key==='joiningMonth'?(row.joining?.match(/^\d{4}-\d{2}/)?.[0]||''):(row[key]||'');
 const credentials=()=>JSON.parse(sessionStorage.getItem('phd.dataverse.staff-session')||'null');
 
 async function api(action,input){
@@ -53,10 +54,9 @@ function render(){
  const selection=Object.fromEntries(new FormData(filters));
  const term=selection.search.toLowerCase().trim();
  visible=records.filter(row=>known.every(key=>!selection[key]||row[key]===selection[key])&&
-  [...columnFilters].every(([key,value])=>(row[key]||'')===value)&&
+  [...columnFilters].every(([key,value])=>fieldValue(row,key)===value)&&
   (!term||columns().some(key=>String(row[key]||'').toLowerCase().includes(term))));
- $('total').textContent=number.format(records.length);$('matching').textContent=number.format(visible.length);
- $('roles').textContent=number.format(new Set(visible.map(row=>row.designation).filter(Boolean)).size);
+ renderStaffOverview();
  const key=$('category').value, groups=new Map();
  for(const row of visible){const value=row[key]||'';groups.set(value,(groups.get(value)||0)+1);}
  chartRows=[...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
@@ -123,9 +123,9 @@ async function load(){
   $('workspace').hidden=false;$('enrol').hidden=!canEdit;
   $('connection').hidden=!account.canManageRecords;
   for(const [key,value] of columnFilters){
-   if(!columns().includes(key)||!records.some(row=>(row[key]||'')===value))columnFilters.delete(key);
+   if(!(columns().includes(key)||(canEdit&&key==='joiningMonth'))||!records.some(row=>fieldValue(row,key)===value))columnFilters.delete(key);
   }
-  updateOptions();render();$('status').textContent='';
+  updateOptions();updatePivotOptions();render();$('status').textContent='';
  }catch(error){$('workspace').hidden=true;$('connection').hidden=!account.canManageRecords;$('status').textContent=error.message;}
 }
 
@@ -157,11 +157,24 @@ filters.onreset=event=>{
 $('category').onchange=render;$('size').onchange=()=>{page=1;render();};
 $('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
 
+function updatePivotOptions(){
+ for(const [id,fallback] of [['pivot-rows','designation'],['pivot-columns','location']]){
+  const select=$(id), previous=select.options.length?select.value:fallback;
+  const options=columns().map(key=>new Option(fields[key],key));
+  if(id==='pivot-columns')options.unshift(new Option('None',''));
+  select.replaceChildren(...options);
+  select.value=options.some(option=>option.value===previous)?previous:fallback;
+ }
+}
+$('pivot-export').onclick=()=>{
+ $('download-scope').value='pivot';syncDownload();
+ const menu=$('download-scope').closest('details');menu.open=true;
+ menu.scrollIntoView({block:'nearest'});$('download-format').focus({preventScroll:true});
+};
+
 function renderPivot(){
  const rowKey=$('pivot-rows').value;
  const colSelect=$('pivot-columns');
- for(const option of colSelect.options)option.disabled=option.value===rowKey;
- if(colSelect.value===rowKey)colSelect.value='';
  const colKey=colSelect.value;
  const groups=new Map(), columnCounts=new Map();
  for(const record of visible){
@@ -183,8 +196,10 @@ function renderPivot(){
  const table=$('pivot-table'),header=node('tr');
  for(const label of heading){const th=node('th',label);th.scope='col';header.append(th);}
  table.tHead.replaceChildren(header);
+ const peak=Array.from(columnCounts.values()).reduce((max,count)=>Math.max(max,count),1);
  const countCell=(count,where,label)=>{
   const cell=node('td');
+  if(where.length===2&&count)cell.style.backgroundColor='hsl(175 65% '+(96-28*count/peak)+'%)';
   if(!count){cell.textContent='0';return cell;}
   const button=node('button',number.format(count));
   button.type='button';

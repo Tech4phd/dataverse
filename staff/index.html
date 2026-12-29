@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=3"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=4"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><h1>Staff Database</h1><p id="status" role="status"></p>
 <form id="connection" class="panel" hidden><label>Staff Records Google Sheet URL<input name="spreadsheet" type="url" required></label><button>Connect Google Sheet</button></form>
@@ -13,17 +13,28 @@
    <button type="button" id="download-data">Download</button>
   </div>
  </details><button id="png">Download chart PNG</button></div>
- <section class="metrics" aria-label="Staff totals"><div>Total staff<strong id="total"></strong></div><div>Matching filters<strong id="matching"></strong></div><div>Designations in selection<strong id="roles"></strong></div></section>
  <details class="panel" open><summary>Filters</summary><form id="filters" class="controls">
   <label>Search records<input type="search" name="search"></label><label>Designation<select name="designation"></select></label>
   <label>Posting location<select name="location"></select></label><label>Award / programme<select name="award"></select></label>
   <button type="reset">Clear filters</button></form></details>
+ <section class="overview panel" aria-labelledby="overview-title">
+  <h2 id="overview-title">Workforce overview</h2>
+  <div id="staff-metrics" class="staff-metrics"></div>
+  <div class="overview-grid">
+   <section><h3>Programme distribution</h3><p id="programme-base"></p><div id="programmes" class="visual-list"></div></section>
+   <section><h3>Posting location share</h3><div id="locations" class="visual-list"></div></section>
+   <section id="joining-chart"><h3>Monthly joining</h3><div id="joining-trend" class="visual-list"></div></section>
+   <section><h3>Programmes by location</h3><div id="location-programmes" class="visual-list"></div></section>
+   <section class="staff-map"><h3>Staff by camp</h3><div class="map-layout"><canvas id="camp-map" width="780" height="500" role="img" aria-label="Map of staff counts by posting camp. Counts and filters are also available in the location list."></canvas><div id="camp-legend" class="visual-list"></div></div><p id="camp-source" role="status"></p></section>
+  </div>
+ </section>
  <section class="panel"><div class="toolbar"><h2>Staff by category</h2><label>Group by <select id="category"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select></label></div><div id="chart" class="chart"></div></section>
  <details class="panel" id="pivot-panel" open><summary>Pivot summary</summary>
   <div class="toolbar">
-   <label>Rows <select id="pivot-rows"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select></label>
-   <label>Columns <select id="pivot-columns"><option value="">None</option><option value="location" selected>Posting location</option><option value="designation">Designation</option><option value="award">Award / programme</option></select></label>
+   <label>Rows <select id="pivot-rows"></select></label>
+   <label>Columns <select id="pivot-columns"></select></label>
   </div>
+  <button type="button" id="pivot-export">Export pivot</button>
   <p id="pivot-count" role="status"></p>
   <div class="scroll pivot-scroll" tabindex="0" aria-label="Pivot summary"><table id="pivot-table"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
  </details>
@@ -35,4 +46,5 @@
 </main>
 <dialog id="detail"><h2 id="dialog-title"></h2><form id="editor"><div id="fields" class="controls"></div>
 <p id="edit-status" role="status"></p><div class="toolbar"><button id="cancel" type="button">Close</button><button id="save">Save to Google Sheet</button></div></form></dialog>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="staff.js?v=3"></script></body></html>
+<dialog id="overview-detail" aria-labelledby="overview-detail-title"><h2 id="overview-detail-title"></h2><div id="overview-detail-list" class="visual-list"></div><form method="dialog"><button>Close</button></form></dialog>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="overview.js?v=1"></script><script src="staff.js?v=4"></script></body></html>
