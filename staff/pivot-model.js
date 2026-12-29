@@ -1,3 +1,38 @@
+const staffDesignationCollator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+const staffDesignationLevels=[
+ [0,/^project coordinator\b/],
+ [1,/\bcoordinator\b/],
+ [2,/\bmanager\b/],
+ [3,/^(?:senior|sr) (?:[a-z]+ )*officer\b/],
+ [5,/^(?:assistant|asst) (?:[a-z]+ )*officer\b/],
+ [4,/\bofficer\b/],
+ [6,/\blead\b/],
+ [8,/^(?:assistant|asst) .*\bsupervisor\b/],
+ [7,/\bsupervisor\b/],
+ [9,/^(?:senior|sr)\b/],
+ [11,/^(?:kitchen|office|general) assistant\b/]
+];
+
+function compareStaffDesignations(left,right){
+ const title=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const rank=text=>text?(staffDesignationLevels.find(([,pattern])=>pattern.test(text))?.[0]??10):12;
+ const a=title(left),b=title(right);
+ const lead=/ lead$/;
+ const sameRole=a.replace(lead,'')===b.replace(lead,'');
+ return rank(a)-rank(b)||(sameRole?Number(lead.test(b))-Number(lead.test(a)):0)||
+  staffDesignationCollator.compare(left??'',right??'');
+}
+
+function compareStaffRecords(left,right){
+ return compareStaffDesignations(left.designation,right.designation)||
+  staffDesignationCollator.compare(left.name,right.name)||staffDesignationCollator.compare(left.id,right.id);
+}
+
+function compareStaffGroups(key,left,right){
+ return key==='designation'?compareStaffDesignations(left[0],right[0]):
+  right[1]-left[1]||staffDesignationCollator.compare(left[0],right[0]);
+}
+
 function staffPivotMeasureMatches(aggregate,value){
  return aggregate==='records'||(aggregate==='blank'?value==='':value!=='');
 }
@@ -7,7 +42,11 @@ function buildStaffPivot(records, settings, fields, valueOf) {
  const {rows: rowKeys, columns: columnKeys, measure, aggregate, display, sort, limit, valueFilter}=settings;
  const compare=new Intl.Collator('en',{numeric:true,sensitivity:'base'}).compare;
  const id=values=>JSON.stringify(values);
- const byLabels=(a,b)=>{
+ const byLabels=(a,b,keys)=>{
+  const designation=keys.indexOf('designation');
+  if(designation>=0){
+   const rank=compareStaffDesignations(a[designation],b[designation]);if(rank)return rank;
+  }
   for(let i=0;i<a.length;i++){const result=compare(a[i],b[i])||a[i].localeCompare(b[i],'en');if(result)return result;}
   return 0;
  };
@@ -33,15 +72,16 @@ function buildStaffPivot(records, settings, fields, valueOf) {
   return count(total);
  };
  const sorted=[...grouped.values()].map(row=>({...row,total:subtotal(row.records)}));
- sorted.sort((a,b)=>(sort==='high'?b.total-a.total:sort==='low'?a.total-b.total:0)||
-  (sort==='za'?-1:1)*byLabels(a.labels,b.labels));
+ const rowSort=rowKeys.includes('designation')?'az':sort;
+ sorted.sort((a,b)=>(rowSort==='high'?b.total-a.total:rowSort==='low'?a.total-b.total:0)||
+  (rowSort==='za'?-1:1)*byLabels(a.labels,b.labels,rowKeys));
  const eligible=valueFilter?sorted.filter(({total})=>valueFilter.operator==='gte'?total>=valueFilter.value:
   valueFilter.operator==='lte'?total<=valueFilter.value:total===valueFilter.value):sorted;
  const rows=limit?eligible.slice(0,limit):eligible;
  const included=rows.flatMap(row=>row.records);
  const includedColumns=new Set(rows.flatMap(row=>[...row.cells.keys()]));
  const cols=columnKeys.length?[...columns].filter(([key])=>includedColumns.has(key))
-  .sort((a,b)=>byLabels(a[1],b[1])).map(([key,labels])=>({
+  .sort((a,b)=>byLabels(a[1],b[1],columnKeys)).map(([key,labels])=>({
    key,labels,total:subtotal(rows.flatMap(row=>row.cells.get(key)?.records||[]))
   })):[];
  const grand=subtotal(included);

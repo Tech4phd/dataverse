@@ -35,11 +35,12 @@ function render(){
  renderStaffOverview();
  const key=$('category').value, groups=new Map();
  for(const row of visible){const value=fieldValue(row,key);groups.set(value,(groups.get(value)||0)+1);}
- chartRows=[...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
+ chartRows=[...groups].sort((a,b)=>compareStaffGroups(key,a,b));
+ const chartMax=chartRows.reduce((max,[,count])=>Math.max(max,count),1);
  $('chart').replaceChildren();
  for(const [index,[value,count]] of chartRows.entries()){
   const label=node('span',value||'Unspecified'), track=node('span'),fill=node('i'),button=node('button');
-  track.className='bar';track.setAttribute('aria-hidden','true');fill.style.width=count/chartRows[0][1]*100+'%';
+  track.className='bar';track.setAttribute('aria-hidden','true');fill.style.width=count/chartMax*100+'%';
   track.append(fill);button.append(label,track,node('strong',number.format(count)));
   button.style.setProperty('--motion-order',Math.min(index,10));
   button.onclick=()=>selectStaffFilters([[key,value]]);
@@ -105,7 +106,7 @@ function openRecord(row,key){
 async function load(){
  $('status').textContent='Loading staff records…';
  try{
-  const result=await api('list');records=result.rows;canEdit=result.canEdit;
+  const result=await api('list');records=[...result.rows].sort(compareStaffRecords);canEdit=result.canEdit;
   $('workspace').hidden=false;$('enrol').hidden=!canEdit;
   $('connection-panel').hidden=!account.canManageRecords;
   for(const key of filterValues.keys())if(!columns().includes(key))filterValues.delete(key);
@@ -210,8 +211,9 @@ $('png').onclick=()=>{
  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.fillStyle='#102c44';ctx.font='bold 24px sans-serif';ctx.fillText('PHD Staff Database · '+fields[$('category').value],24,40);
  ctx.font='16px sans-serif';
+ const chartMax=chartRows.reduce((max,[,count])=>Math.max(max,count),1);
  chartRows.forEach(([label,count],index)=>{
-  const y=72+index*37,length=640*count/chartRows[0][1];
+  const y=72+index*37,length=640*count/chartMax;
   ctx.fillStyle='#102c44';ctx.fillText(label||'Unspecified',24,y+13,420);
   ctx.fillStyle='#0a8196';ctx.fillRect(465,y,length,17);
   ctx.fillStyle='#102c44';ctx.fillText(number.format(count),480+length,y+13);

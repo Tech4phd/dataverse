@@ -10,7 +10,7 @@ function staffGroups(rows,key){
   const value=fieldValue(row,key);
   groups.set(value,(groups.get(value)||0)+1);
  }
- return [...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
+ return [...groups].sort((a,b)=>compareStaffGroups(key,a,b));
 }
 
 function staffBreakdown(target,groups,key,base,{showShare=false,shareScale=false,palette=staffPalette,select}={}){
@@ -139,7 +139,7 @@ function renderStaffCityInset(){
  const staffCard=$('city-staff-open');
  staffCard.disabled=!available;
  staffCard.onclick=()=>{
-  const list=[...officeStaff].sort((a,b)=>collate.compare(a.name,b.name)||collate.compare(a.designation,b.designation));
+  const list=[...officeStaff].sort(compareStaffRecords);
   $('city-staff-list').replaceChildren(...list.map(person=>{
    const row=node('tr'),name=node('th',person.name),designation=node('td',person.designation||'—');
    name.scope='row';row.append(name,designation);return row;

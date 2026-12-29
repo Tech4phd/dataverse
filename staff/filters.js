@@ -66,7 +66,7 @@ function selectStaffFilters(entries){
 function openStaffFilter(key,trigger,scope){
  const dialog=$('staff-filter'),list=$('facet-options'),search=$('facet-search'),selectAll=$('facet-all');
  const state=scope?.state||filterValues;
- const values=[...new Set((scope?.records()||records).map(row=>fieldValue(row,key)))].sort(collate.compare);
+ const values=[...new Set((scope?.records()||records).map(row=>fieldValue(row,key)))].sort(key==='designation'?compareStaffDesignations:collate.compare);
  const selection=new Set(state.get(key)||values);
  const expanded=new Set();
  const monthGroups=new Map();

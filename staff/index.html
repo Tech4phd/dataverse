@@ -85,7 +85,7 @@
    <section><h3>Values</h3><label>Field<select id="pivot-measure"></select></label><label>Summarize by<select id="pivot-aggregate"><option value="records">Count records</option><option value="filled">Count nonblank values</option><option value="distinct">Count distinct values</option><option value="blank">Count blanks</option></select></label><label>Show values as<select id="pivot-display"><option value="count">Count</option><option value="row">% of row total</option><option value="column">% of column total</option><option value="grand">% of grand total</option></select></label></section>
   </div>
   <div class="toolbar pivot-tools">
-   <label>Sort rows<select id="pivot-sort"><option value="az">Label A–Z</option><option value="za">Label Z–A</option><option value="high">Highest value first</option><option value="low">Lowest value first</option></select></label>
+   <span id="pivot-designation-order" hidden>Row order: Designation hierarchy</span><label id="pivot-sort-control">Sort rows<select id="pivot-sort"><option value="az">Label A–Z</option><option value="za">Label Z–A</option><option value="high">Highest value first</option><option value="low">Lowest value first</option></select></label>
    <label>Row limit<select id="pivot-limit"><option value="0">All rows</option><option value="5">5 rows</option><option value="10">10 rows</option><option value="20">20 rows</option></select></label>
    <label>Value filter<select id="pivot-value-operator"><option value="">Any value</option><option value="gte">At least</option><option value="lte">At most</option><option value="eq">Equals</option></select></label>
    <label id="pivot-value-input" hidden>Count<input id="pivot-value" type="number" min="0" step="1" value="1"></label>
@@ -122,4 +122,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=3"></script><script src="overview.js?v=8"></script><script src="pivot-model.js?v=2"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=4"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=10"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=4"></script><script src="overview.js?v=9"></script><script src="pivot-model.js?v=3"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=11"></script></body></html>

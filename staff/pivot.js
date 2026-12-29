@@ -119,7 +119,7 @@ function renderSlicers(){
   multi.onchange=()=>{if(multi.checked)pivotSlicerMulti.add(key);else pivotSlicerMulti.delete(key);};
   multiLabel.append(multi,node('span','Multi-select'));
   const list=node('div');list.className='pivot-slicer-items';
-  const options=[...new Set(visible.map(row=>fieldValue(row,key)))].sort(collate.compare);
+  const options=[...new Set(visible.map(row=>fieldValue(row,key)))].sort(key==='designation'?compareStaffDesignations:collate.compare);
   const active=pivotFilters.get(key);
   const draw=()=>{
    const matches=options.filter(value=>filterText(filterLabel(value)).includes(filterText(search.value)));
@@ -145,7 +145,11 @@ function renderSlicers(){
 function renderPivot(){
  if(pivotRecordIds){pivotRecordIds=undefined;page=1;renderRecords();}
  pivotChartPage=1;
- const settings=readPivotSettings(), model=buildStaffPivot(pivotRecords(),settings,fields,fieldValue);
+ const settings=readPivotSettings();
+ const hierarchy=settings.rows.includes('designation');
+ $('pivot-sort-control').hidden=hierarchy;
+ $('pivot-designation-order').hidden=!hierarchy;
+ const model=buildStaffPivot(pivotRecords(),settings,fields,fieldValue);
  pivotData=model;
  renderPivotFilters();renderSlicers();
  const table=$('pivot-table'),header=node('tr');

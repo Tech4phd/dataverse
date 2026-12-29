@@ -84,7 +84,7 @@ function staffDirectory(token,action,input) {
     const ids=pivot?input?.ids:input;
     if(!Array.isArray(ids)||ids.length>rows.length)throw new Error('Invalid request.');
     const filter=new Set(ids);
-    const visible=rows.filter(row=>filter.has(row.id));
+    const visible=rows.filter(row=>filter.has(row.id)).sort(compareStaffRecords);
     if(!visible.length)throw new Error('Invalid request.');
     if(pivot)return createStaffExportSheet_(email,staffDirectoryPivot_(visible,input,edit),'PHD Staff Database - Pivot');
     const headings=['Staff ID','Name','Designation','Posting Location','Award Name',...(edit?['Joining Date','Mobile No','Email']:[])];
