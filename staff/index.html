@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=13"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=14"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
@@ -56,13 +56,15 @@
       <div class="zoom-controls" aria-label="City map zoom"><button id="city-in" type="button" aria-label="Zoom in city map">+</button><button id="city-out" type="button" aria-label="Zoom out city map">−</button><button id="city-reset" type="button" aria-label="Reset city map">Reset</button></div>
      </div>
      <div class="city-map-layout">
-      <figure class="city-inset">
-       <div class="city-map">
+      <div class="city-inset">
+       <div class="city-map"><div class="city-map-scene">
         <img src="cox-bazar-district.png" width="600" height="400" alt="Cox’s Bazar district boundary on the Bay of Bengal">
         <button id="cox-bazar-pin" title="Show all Cox’s Bazar postings and clear other filters" type="button" disabled><span aria-hidden="true"></span>Cox’s Bazar city</button>
-       </div>
-       <figcaption class="staff-metric city-staff-metric"><strong id="cox-bazar-count"></strong><span>Program Staff</span></figcaption>
-      </figure>
+       </div></div>
+       <button id="city-staff-open" class="staff-metric city-staff-metric" type="button" aria-haspopup="dialog" disabled>
+        <strong id="cox-bazar-count"></strong><span>Program Staff</span><span class="city-staff-arrow" aria-hidden="true">↗</span>
+       </button>
+      </div>
       <div class="map-breakdown" aria-labelledby="city-designation-title">
        <h4 id="city-designation-title">Staff by designation</h4>
        <div class="facet-buttons" data-chart-filter="designation"></div>
@@ -111,8 +113,13 @@
 <dialog id="detail"><h2 id="dialog-title"></h2><form id="editor"><div id="fields" class="controls"></div>
 <p id="edit-status" role="status"></p><div class="toolbar"><button id="cancel" type="button">Close</button><button id="save">Save to Google Sheet</button></div></form></dialog>
 <dialog id="overview-detail" aria-labelledby="overview-detail-title"><h2 id="overview-detail-title"></h2><div id="overview-detail-list" class="visual-list"></div><form method="dialog"><button>Close</button></form></dialog>
+<dialog id="city-staff-dialog" aria-labelledby="city-staff-title">
+ <h2 id="city-staff-title">Cox’s Bazar Program Staff</h2>
+ <div class="city-roster-scroll"><table class="city-roster"><thead><tr><th scope="col">Name</th><th scope="col">Designation</th></tr></thead><tbody id="city-staff-list"></tbody></table></div>
+ <form method="dialog"><button type="submit" autofocus>Close</button></form>
+</dialog>
 <div id="staff-filter" popover role="dialog" aria-labelledby="facet-title"><form id="facet-form"><h2 id="facet-title"></h2>
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=3"></script><script src="overview.js?v=7"></script><script src="pivot-model.js?v=2"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=4"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=10"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=3"></script><script src="overview.js?v=8"></script><script src="pivot-model.js?v=2"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=4"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=10"></script></body></html>

@@ -125,7 +125,8 @@ function renderStaffStacks(){
 const staffCampKey=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'');
 function renderStaffCityInset(){
  const location="Cox's Bazar";
- const available=records.filter(row=>isCoxCity(row.location)).length;
+ const officeStaff=records.filter(row=>isCoxCity(row.location));
+ const available=officeStaff.length;
  const cityStaff=visible.filter(row=>isCoxCity(row.location));
  const count=cityStaff.length;
  staffBreakdown($('city-designations'),staffGroups(cityStaff,'designation'),'designation',count,{
@@ -135,6 +136,16 @@ function renderStaffCityInset(){
  pin.disabled=!available;
  pin.setAttribute('aria-pressed',String(filterValues.get('location')?.has(location)===true));
  $('cox-bazar-count').textContent=number.format(available);
+ const staffCard=$('city-staff-open');
+ staffCard.disabled=!available;
+ staffCard.onclick=()=>{
+  const list=[...officeStaff].sort((a,b)=>collate.compare(a.name,b.name)||collate.compare(a.designation,b.designation));
+  $('city-staff-list').replaceChildren(...list.map(person=>{
+   const row=node('tr'),name=node('th',person.name),designation=node('td',person.designation||'—');
+   name.scope='row';row.append(name,designation);return row;
+  }));
+  $('city-staff-dialog').showModal();
+ };
  pin.onclick=()=>{
   const alreadyOnlyCity=filterValues.size===1&&filterValues.get('location')?.size===1&&filterValues.get('location').has(location)&&!filters.elements.search.value;
   clearStaffFilters();
