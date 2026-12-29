@@ -2902,7 +2902,7 @@ window.addEventListener('message', async event => {
     result = await callBackend('trainingGateway', session.token, request.action, request.args);
   } catch (error) {
     if (session === operator && handleExpired(error)) return;
-    result = { ok: false, error: 'Dataverse could not load this workspace. Check the gateway deployment.' };
+    result = { ok: false, retryable: true, error: 'Dataverse could not confirm the workspace response. Try again.' };
   }
   if (session === operator && trainingDialog.open && event.source === trainingFrame.contentWindow) {
     event.source.postMessage({ channel: 'phd-training-response', id: request.id, result }, trainingOrigin);

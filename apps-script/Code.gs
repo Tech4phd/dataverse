@@ -4564,7 +4564,7 @@ const dataverseHtml = [
   "    result = await callBackend('trainingGateway', session.token, request.action, request.args);",
   "  } catch (error) {",
   "    if (session === operator && handleExpired(error)) return;",
-  "    result = { ok: false, error: 'Dataverse could not load this workspace. Check the gateway deployment.' };",
+  "    result = { ok: false, retryable: true, error: 'Dataverse could not confirm the workspace response. Try again.' };",
   "  }",
   "  if (session === operator && trainingDialog.open && event.source === trainingFrame.contentWindow) {",
   "    event.source.postMessage({ channel: 'phd-training-response', id: request.id, result }, trainingOrigin);",
@@ -5619,19 +5619,42 @@ function trainingGateway(token, action, args) {
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint || '') || !/^[a-f0-9]{64}$/.test(secret || '')) {
     return { ok: false, error: 'Training integration is not configured in Dataverse.' };
   }
+  let status;
   try {
-    const response = UrlFetchApp.fetch(endpoint, {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    let response = UrlFetchApp.fetch(endpoint, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: false,
       payload: JSON.stringify({ action: 'dataverseGateway', args: [action, args], gateway: { secret, userId: admin.userId } })
     });
+    status = response.getResponseCode();
+    if ([301,302,303,307,308].includes(status)) {
+      const headers = response.getAllHeaders();
+      const header = Object.entries(headers).find(([key]) => key.toLowerCase() === 'location')?.[1];
+      const location = Array.isArray(header) ? header[0] : header;
+      if (typeof location !== 'string' ||
+          !/^https:\/\/script\.googleusercontent\.com\/macros\/echo\?[^#\s]+$/.test(location)) {
+        console.warn('Training Tracker unexpected redirect: '+action+' (HTTP '+status+')');
+        return {ok:false,error:'Training Tracker redirected away from its response endpoint. Check the deployed web app URL and access settings.'};
+      }
+      // Apps Script ContentService serves the result of the POST at a separate, one-time GET URL.
+      response = UrlFetchApp.fetch(location, { method:'get', muteHttpExceptions:true, followRedirects:false });
+      status = response.getResponseCode();
+    }
     const body = response.getContentText();
-    if (!/^\s*\{/.test(body)) return {ok:false,error:'Training Tracker returned a sign-in or deployment page. Check the web app URL and access settings.'};
-    const result = JSON.parse(body);
-    if (typeof result?.ok === 'boolean') return result;
+    if (status >= 200 && status < 300 && /^\s*\{/.test(body)) {
+      const result = JSON.parse(body);
+      if (typeof result?.ok === 'boolean') return result;
+    }
+    console.warn('Training Tracker response could not be read: '+action+' (HTTP '+status+')');
+    if (status === 401 || status === 403) {
+      return {ok:false,error:'Training Tracker denied access. Check the web app deployment access settings.'};
+    }
+    if (status === 404 || status === 410) {
+      return {ok:false,error:'Training Tracker web app was not found. Check its deployed URL.'};
+    }
   } catch {
-    // The request contains a server credential.
+    console.warn('Training Tracker request or response failed: '+action);
   }
-  return { ok: false, error: 'Dataverse could not reach the Training Tracker.' };
+  return {ok:false, retryable:true,error:'Dataverse could not confirm the Training Tracker response. Try again.'};
 }
 
 function photoAdminTicket(token) {

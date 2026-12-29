@@ -1,5 +1,5 @@
 const CUSTOM_FORMS_SHEET = 'Custom Forms';
-const CUSTOM_FORMS_HEADERS = ['id','definition','spreadsheetId','sheetId','tokenDigest','expiresAt','createdBy'];
+const CUSTOM_FORMS_HEADERS = ['id','definition','spreadsheetId','sheetId','tokenDigest','expiresAt','createdBy','lastEditRequest'];
 const formDestinationError = 'Use a different editable Google spreadsheet and a new response tab name.';
 const formExpiredError = 'This form link has expired or been replaced. Ask the organizer for a new link.';
 const formStorageError = 'The response sheet is unavailable or its headers have changed. Contact the organizer.';
@@ -137,10 +137,25 @@ function updateCustomForm_(id, revision, input) {
   const definition = normalizeFormDefinition(input);
   const serialized = JSON.stringify(definition);
   if (serialized.length > 45000) throw new Error(formSetupError);
+  const requestId=input.requestId;
+  if(requestId!==undefined&&(typeof requestId!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId))) {
+    throw new Error('Invalid request.');
+  }
+  const fingerprint=requestId?invitationDigest_(JSON.stringify([revision,serialized,input.spreadsheet??null,input.tab??null,
+    input.changeExpiry===true,input.amount??null,input.unit??null])):'';
   return locked_(() => {
     const {catalog,index,row} = customFormEntry_(id);
     const previous = JSON.parse(row[1]);
     const {sheet,ids} = customResponseSheet_(row,previous);
+    if(requestId && row[7]){
+      const [savedId,savedFingerprint,moved,savedRevision]=row[7].split('|');
+      if(savedId===requestId){
+        const currentRevision=customFormRevision_(row,sheet.getName());
+        if(fingerprint!==savedFingerprint || savedRevision!==currentRevision)throw new Error(formEditConflictError);
+        return {id,revision:currentRevision,moved:moved==='1',expiresAt:row[5],
+          spreadsheetUrl:'https://docs.google.com/spreadsheets/d/'+row[2]+'/edit',tab:sheet.getName()};
+      }
+    }
     if (revision !== customFormRevision_(row,sheet.getName())) throw new Error(formEditConflictError);
     const activeIds = new Set(previous.fields.filter(field => field.type !== 'section').map(field => field.id));
     const questions = definition.fields.filter(field => field.type !== 'section');
@@ -157,6 +172,7 @@ function updateCustomForm_(id, revision, input) {
       target.getRange(1,column,1,additions.length).setNumberFormat('@').setValues([additions]);
     };
     const expiresAt=input.changeExpiry===true?invitationExpiry_(input.amount,input.unit):row[5];
+    if(requestId)ensureHeaders_(catalog,CUSTOM_FORMS_HEADERS);
     const moved=destinationId!==row[2];
     let target=sheet;
     if(moved)target=connectorCopy_(sheet,connectorOpen_(destinationId),tab,appendHeaders);
@@ -168,9 +184,13 @@ function updateCustomForm_(id, revision, input) {
       appendHeaders(sheet);
     }
     const sheetId=String(target.getSheetId());
-    catalog.getRange(index+1,2,1,5).setNumberFormat('@').setValues([[serialized,destinationId,sheetId,row[4],expiresAt]]);
+    const savedRevision=customFormRevision_([id,serialized,destinationId,sheetId,'',expiresAt],target.getName());
+    const metadata=[serialized,destinationId,sheetId,row[4],expiresAt,row[6]];
+    if(requestId)metadata.push([requestId,fingerprint,moved?'1':'0',savedRevision].join('|'));
+    else if(row[7])metadata.push('');
+    catalog.getRange(index+1,2,1,metadata.length).setNumberFormat('@').setValues([metadata]);
     SpreadsheetApp.flush();
-    return {id,revision:customFormRevision_([id,serialized,destinationId,sheetId,'',expiresAt],target.getName()),moved,expiresAt,
+    return {id,revision:savedRevision,moved,expiresAt,
       spreadsheetUrl:'https://docs.google.com/spreadsheets/d/'+destinationId+'/edit',tab:target.getName()};
   });
 }

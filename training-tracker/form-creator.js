@@ -400,9 +400,21 @@ el('createCustomForm').onsubmit=event=>{
   if(editingCustomForm){
    const edit=editingCustomForm;
    const definition=readCustomDefinition();
-   const saved=await api('updateCustomForm',edit.id,edit.revision,
-    {...definition,spreadsheet:config.spreadsheet,tab:config.tab,changeExpiry:config.changeExpiry==='on',amount:config.amount,unit:config.unit});
+   const changes={...definition,spreadsheet:config.spreadsheet,tab:config.tab,
+    changeExpiry:config.changeExpiry==='on',amount:config.amount,unit:config.unit};
+   const key=JSON.stringify(changes);
+   const requestId=edit.pendingSave?.key===key?edit.pendingSave.requestId:crypto.randomUUID();
+   edit.pendingSave={key,requestId};
+   const save=()=>api('updateCustomForm',edit.id,edit.revision,{...changes,requestId});
+   let saved;
+   try{saved=await save();}
+   catch(error){
+    if(!error.retryable||editingCustomForm!==edit)throw error;
+    notify('Confirming the previous save…');
+    saved=await save();
+   }
    if(editingCustomForm!==edit)return;
+   delete edit.pendingSave;
    edit.revision=saved.revision;
    edit.definition=definition;
    edit.reservedIds=[...new Set([...edit.reservedIds,...definition.fields.filter(field=>field.type!=='section').map(field=>field.id)])];

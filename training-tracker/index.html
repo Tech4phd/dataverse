@@ -305,12 +305,14 @@ window.addEventListener('message', event => {
  clearTimeout(pending.timer);
  const result=event.data.result;
  if(result?.ok===true)pending.resolve(result.data);
- else pending.reject(Error(result?.error||'Dataverse could not load the Training Tracker.'));
+ else pending.reject(Object.assign(Error(result?.error||'Dataverse could not load the Training Tracker.'),{
+  retryable:result?.retryable===true
+ }));
 });
 function gatewayRequest(action,args){
  return new Promise((resolve,reject)=>{
   const id=crypto.randomUUID();
-  const timer=setTimeout(()=>{requests.delete(id);reject(Error('Dataverse did not respond. Close the tracker and open it again.'));},32000);
+  const timer=setTimeout(()=>{requests.delete(id);reject(Object.assign(Error('Dataverse did not respond. Try again.'),{retryable:true}));},32000);
   requests.set(id,{resolve,reject,timer});
   window.parent.postMessage({channel:'phd-training-request',id,action,args},parentOrigin);
  });
@@ -1030,4 +1032,4 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 <script src="form-appearance.js"></script>
 <script src="forms-dashboard.js?v=3"></script>
-<script src="form-creator.js?v=5"></script></body></html>
+<script src="form-creator.js?v=6"></script></body></html>
