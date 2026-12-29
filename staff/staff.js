@@ -38,10 +38,11 @@ function render(){
  for(const row of visible){const value=fieldValue(row,key);groups.set(value,(groups.get(value)||0)+1);}
  chartRows=[...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
  $('chart').replaceChildren();
- for(const [value,count] of chartRows){
+ for(const [index,[value,count]] of chartRows.entries()){
   const label=node('span',value||'Unspecified'), track=node('span'),fill=node('i'),button=node('button');
   track.className='bar';track.setAttribute('aria-hidden','true');fill.style.width=count/chartRows[0][1]*100+'%';
   track.append(fill);button.append(label,track,node('strong',number.format(count)));
+  button.style.setProperty('--motion-order',Math.min(index,10));
   button.onclick=()=>selectStaffFilters([[key,value]]);
   $('chart').append(button);
  }
@@ -61,8 +62,8 @@ function renderRecords(){
  const start=(page-1)*size, table=$('records'),header=node('tr');
  for(const key of columns())header.append(columnHeader(key));
  table.tHead.replaceChildren(header);
- table.tBodies[0].replaceChildren(...matching.slice(start,start+size).map(row=>{
-  const tr=node('tr');
+ table.tBodies[0].replaceChildren(...matching.slice(start,start+size).map((row,index)=>{
+  const tr=node('tr');tr.style.setProperty('--motion-order',Math.min(index,10));
   for(const key of columns()){
    const cell=node('td');
    if(canEdit&&key!=='id'){

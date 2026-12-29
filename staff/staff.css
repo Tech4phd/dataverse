@@ -233,3 +233,62 @@ body>header img{width:26px}
 .staff-history{display:flex;gap:4px}
 .staff-history button{min-height:34px;padding:5px 8px;font-size:.85rem}
 main:has(#workspace[hidden]) .staff-history{display:none}
+
+:root{--staff-ease:cubic-bezier(.2,.72,.24,1)}
+#pivot-chart-panel{background:#f5f9fc;border-color:#c2d8e5;padding:clamp(8px,1.4vw,18px)}
+#pivot-chart-panel>summary{color:#163b55}
+#pivot-chart-panel .pivot-tools{margin-bottom:10px}
+.pivot-chart-stage{position:relative;border:1px solid #cbdfe9;border-radius:14px;background:#f8fbfd;box-shadow:0 10px 26px #19375212}
+#pivot-chart-plot{overflow:auto;max-height:min(39rem,80dvh);border-radius:inherit}
+#pivot-chart{display:block;width:100%;min-width:0;max-width:none;height:auto;border-radius:inherit}
+#pivot-chart-tooltip{position:absolute;z-index:1;pointer-events:none;max-width:min(260px,86%);padding:7px 10px;border-radius:8px;background:#122a43;color:#fff;font-size:.8rem;line-height:1.35;box-shadow:0 5px 16px #071b3850;overflow-wrap:anywhere}
+#pivot-chart-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:start;gap:5px;margin-top:8px}
+#pivot-chart-legend button{text-align:left;line-height:1.3;margin:0;padding:6px 7px;overflow-wrap:anywhere}
+#pivot-chart-legend .pivot-series-key::before{flex:0 0 .55rem;border-radius:50%}
+#pivot-chart-legend:empty{display:none}
+
+@media(prefers-reduced-motion:no-preference){
+ .staff-actions button,.staff-actions summary,.staff-history button,.facet-button,.overview .visual-row,
+ .pivot-axis-chip button,.pivot-slicer-items button,.pivot-tools button,#pivot-chart-legend button,.editable-cell,
+ .zoom-controls button,#cox-bazar-pin,#pivot-table td button{
+  transition:background-color .24s var(--staff-ease),border-color .24s var(--staff-ease),box-shadow .24s var(--staff-ease),transform .24s var(--staff-ease);
+ }
+ :is(.staff-actions button,.facet-button,.pivot-tools button,.zoom-controls button,#pivot-chart-legend button):active:not(:disabled){transform:scale(.97)}
+ .overview .staff-metric{
+  animation:staff-surface-in .5s var(--staff-ease) both;
+  animation-delay:calc(var(--motion-order,0)*42ms);
+  transition:background-color .3s var(--staff-ease),border-color .3s var(--staff-ease),box-shadow .3s var(--staff-ease),translate .3s var(--staff-ease);
+ }
+ .staff-metric strong{animation:staff-number-in .52s var(--staff-ease) both;animation-delay:calc(var(--motion-order,0)*42ms)}
+ .overview-grid>section{transition:background-color .35s var(--staff-ease),border-color .35s var(--staff-ease)}
+ :is(.overview-grid>section,.staff-metric):focus-within{border-color:#86dcd6}
+ .overview .visual-row,.category-card .chart button{
+  animation:staff-row-in .36s var(--staff-ease) both;
+  animation-delay:calc(var(--motion-order,0)*24ms);
+ }
+ .overview :is(.bar i,.visual-track i,.staff-stack){animation-duration:.68s;animation-timing-function:var(--staff-ease)}
+ .overview .location-ring{animation:staff-ring-in .65s var(--staff-ease)}
+ .camp-view canvas,.city-map img{transition:filter .3s var(--staff-ease),transform .4s var(--staff-ease)}
+ .city-map button span{transition:background-color .28s,box-shadow .28s}
+ .city-map button[aria-pressed=true] span{box-shadow:0 0 0 3px #46e8d275}
+ #staff-filter:popover-open,.staff-download[open] .download-fields,#connection-panel[open] form,
+ dialog[open],.pivot-subpanel[open]>:not(summary){
+  animation:staff-surface-in .3s var(--staff-ease) both;
+ }
+ .pivot-slicer,#active-filters button,#pivot-table tbody tr,.scroll #records tbody tr{
+  animation:staff-row-in .28s var(--staff-ease) both;
+  animation-delay:calc(var(--motion-order,0)*14ms);
+ }
+ @media(hover:hover){
+  .staff-metric:is(button):hover{translate:0 -3px;box-shadow:0 10px 24px #02122475}
+  .overview-grid>section:hover{background:#ffffff19}
+  .overview .visual-row:hover{translate:2px 0;transition:translate .24s var(--staff-ease),background-color .24s}
+  #pivot-chart-legend button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 5px 12px #0e394c18}
+ }
+}
+@keyframes staff-surface-in{from{opacity:.3;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes staff-row-in{from{opacity:.45;translate:0 4px}to{opacity:1;translate:0 0}}
+@keyframes staff-number-in{from{opacity:.3;transform:translateY(5px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes staff-ring-in{from{opacity:.3;transform:rotate(-55deg) scale(.79)}to{opacity:1;transform:none}}
+#pivot-chart-values{margin-top:8px}
+#pivot-chart-values summary{font-size:.83rem;color:#294d66}

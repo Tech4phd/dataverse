@@ -153,8 +153,8 @@ function renderPivot(){
  table.tHead.replaceChildren(header);
  const peak=model.groups.reduce((max,row)=>row.cells.reduce((high,value)=>Math.max(high,value),max),1);
  const display=value=>number.format(value)+(model.percentage?'%':'');
- table.tBodies[0].replaceChildren(...model.groups.map(group=>{
-  const tr=node('tr');
+ table.tBodies[0].replaceChildren(...model.groups.map((group,index)=>{
+  const tr=node('tr');tr.style.setProperty('--motion-order',Math.min(index,10));
   for(const [i,label] of group.labels.entries()){
    const th=node('th',filterLabel(label));th.scope='row';
    if(i===0)th.className='pivot-primary';tr.append(th);
@@ -194,8 +194,7 @@ const pivotChartPageSize=16;
 function renderPivotChart(){
  const model=pivotData;
  if(!model)return;
- const canvas=$('pivot-chart'),ctx=canvas.getContext('2d'),type=$('pivot-chart-type').value;
- const series=$('pivot-chart-series').value;
+ const type=$('pivot-chart-type').value,series=$('pivot-chart-series').value;
  const selected=type==='stacked'?-1:model.cols.findIndex(col=>col.key===series);
  const pages=Math.max(1,Math.ceil(model.groups.length/pivotChartPageSize));
  pivotChartPage=Math.min(pivotChartPage,pages);
@@ -205,96 +204,44 @@ function renderPivotChart(){
  $('pivot-chart-prev').disabled=pivotChartPage===1;
  $('pivot-chart-next').disabled=pivotChartPage===pages;
  $('pivot-chart-range').textContent=groups.length?`${start+1}–${start+groups.length} of ${model.groups.length}`:'';
-
- const colors=['#087b75','#465ad1','#b04972','#a64d16','#226ca5','#6b429d','#517300'];
- const labels=groups.map(group=>group.labels.map(filterLabel).join(' / '));
- const values=groups.map(group=>selected<0?group.total:group.cells[selected]);
- const columnParts=model.cols.length?model.cols.map(col=>col.labels.map(filterLabel).join(' / ')):[];
+ $('pivot-chart-series').disabled=type==='stacked';
+ $('pivot-chart-replay').disabled=!groups.length||staffReducedMotion.matches;
+ const columnParts=model.cols.map(col=>col.labels.map(filterLabel).join(' / '));
  const stacked=type==='stacked'&&columnParts.length>0;
- const seriesControl=$('pivot-chart-series');
- seriesControl.disabled=type==='stacked';
- canvas.width=960;canvas.height=type==='bar'?Math.max(155,55+groups.length*30):370;
- const w=canvas.width,h=canvas.height;
- ctx.fillStyle='#f5fafc';ctx.fillRect(0,0,w,h);
- ctx.font='15px system-ui';ctx.fillStyle='#17354d';
- const picks=[];
- const addButton=(group,index)=>{
-  const button=node('button',labels[index]+' · '+number.format(values[index])+(model.percentage?'%':''));
-  button.type='button';
-  button.disabled=!(selected<0?group.count:group.counts[selected]);
-  button.onclick=()=>pivotDrill(group.keys,selected<0||type==='stacked'?[]:model.cols[selected].labels);
+ const plotValue=group=>selected<0?group.total:group.cells[selected];
+ const points=groups.map((group,i)=>({
+  label:group.labels.map(filterLabel).join(' / '),value:plotValue(group),
+  parts:group.cells,color:(start+i)%pivotPalette.length,position:start+i+1
+ }));
+ const drill=(index,column)=>{
+  const group=groups[index],col=column??selected;
+  if(!(col>=0?group.counts[col]:group.count))return;
+  pivotDrill(group.keys,col>=0?model.cols[col].labels:[]);
+ };
+ const heading={bar:'Horizontal bar',column:'Column',stacked:'Stacked column',line:'Line',donut:'Doughnut'}[type];
+ const subtitle=[selected<0?(stacked?'All series':'Row totals'):columnParts[selected],
+  groups.length?`${start+1}–${start+groups.length} of ${model.groups.length} categories`:''].filter(Boolean).join(' · ');
+ const graphic={
+  type,stacked,points,series:columnParts,percentage:model.percentage,
+  title:model.metric,subtitle:heading+' · '+subtitle,drill,
+  max:model.groups.reduce((peak,group)=>Math.max(peak,stacked?group.cells.reduce((sum,value)=>sum+value,0):plotValue(group)),1)
+ };
+ graphic.signature=JSON.stringify([type,series,graphic.title,graphic.subtitle,graphic.max,points,columnParts]);
+ setPivotGraphic(graphic);
+ $('pivot-chart-legend').replaceChildren(...points.map((point,i)=>{
+  const button=node('button',(type==='bar'||type==='donut'?'':point.position+'. ')+point.label+' · '+chartValue(graphic,point.value));
+  button.type='button';button.disabled=!(selected<0?groups[i].count:groups[i].counts[selected]);
+  button.className='pivot-series-key';
+  button.style.setProperty('--series-color',type==='line'?pivotPalette[1][0]:stacked?'#708398':pivotPalette[point.color][0]);
+  button.onclick=()=>drill(i);
   return button;
- };
- $('pivot-chart-legend').replaceChildren(...groups.map(addButton));
+ }));
  const note=$('pivot-chart-note');
- note.textContent=pages>1&&type==='donut'?'Slices show the relative values of the categories on this page.':'';
- if(!groups.length){
-  ctx.fillText('No matching records',26,42);
- }else if(type==='donut'){
-  const total=values.reduce((sum,value)=>sum+value,0);
-  if(!total)ctx.fillText('No positive values to plot',26,42);
-  let start=-Math.PI/2;
-  for(const [index,value] of values.entries()){
-   if(!value)continue;
-   const item=$('pivot-chart-legend').children[index];
-   item.classList.add('pivot-series-key');item.style.setProperty('--series-color',colors[index%colors.length]);
-   const end=start+2*Math.PI*value/total;
-   const path=new Path2D();
-   path.arc(w/2,h/2,145,start,end);
-   path.arc(w/2,h/2,78,end,start,true);path.closePath();
-   ctx.fillStyle=colors[index%colors.length];ctx.fill(path);picks.push({path,index});start=end;
-  }
- }else if(type==='bar'){
-  const max=model.groups.reduce((peak,group)=>Math.max(peak,selected<0?group.total:group.cells[selected]),1);
-  for(const [index,value] of values.entries()){
-   const y=22+index*30,x=315,length=value/max*535;
-   ctx.fillStyle='#17354d';ctx.fillText(labels[index],22,y+16,273);
-   ctx.fillStyle=colors[index%colors.length];ctx.fillRect(x,y,length,21);
-   const path=new Path2D();path.rect(x,y,Math.max(10,length),21);picks.push({path,index});
-   ctx.fillStyle='#17354d';ctx.fillText(number.format(value)+(model.percentage?'%':''),x+length+7,y+16);
-  }
- }else{
-  const max=model.groups.reduce((peak,group)=>Math.max(peak,stacked?group.cells.reduce((sum,value)=>sum+value,0):
-   selected<0?group.total:group.cells[selected]),1);
-  const origin=h-66,height=h-97,step=(w-95)/groups.length;
-  const points=[];
-  ctx.strokeStyle='#c7dae3';
-  for(let tick=0;tick<=4;tick++){
-   const y=origin-tick*height/4;ctx.beginPath();ctx.moveTo(65,y);ctx.lineTo(w-20,y);ctx.stroke();
-   ctx.fillText(number.format(max*tick/4)+(model.percentage?'%':''),8,y+5,52);
-  }
-  for(const [index,group] of groups.entries()){
-   const x=69+step*(index+.5),value=values[index],parts=stacked?group.cells:[value];
-   let base=origin;
-   ctx.fillStyle='#17354d';ctx.fillText(String(index+1),x-5,origin+20);
-   if(type==='line'){points.push([x,origin-height*value/max]);continue;}
-   for(const [i,part] of parts.entries()){
-    const size=height*part/max,width=Math.min(72,step*.68),left=x-width/2;
-    if(size>0){
-     ctx.fillStyle=colors[i%colors.length];ctx.fillRect(left,base-size,width,size);
-     const path=new Path2D();path.rect(left,base-size,width,size);picks.push({path,index,col:stacked?i:undefined});
-    }
-    base-=size;
-   }
-  }
-  if(type==='line'){
-   ctx.strokeStyle=colors[0];ctx.lineWidth=3;ctx.beginPath();
-   points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
-   points.forEach(([x,y],index)=>{
-    const path=new Path2D();path.arc(x,y,6,0,Math.PI*2);ctx.fillStyle=colors[0];ctx.fill(path);picks.push({path,index});
-   });
-  }
-  [...$('pivot-chart-legend').children].forEach((button,i)=>button.prepend((i+1)+'. '));
-  if(stacked)note.append((note.textContent?' ':'')+'Stacked series: ',...columnParts.map((label,i)=>{
-   const item=node('span',label);item.className='pivot-series-key';item.style.setProperty('--series-color',colors[i%colors.length]);return item;
-  }));
- }
- canvas.onclick=event=>{
-  const box=canvas.getBoundingClientRect();
-  const x=(event.clientX-box.left)*w/box.width,y=(event.clientY-box.top)*h/box.height;
-  const hit=picks.find(({path})=>ctx.isPointInPath(path,x,y));
-  if(hit)pivotDrill(groups[hit.index].keys,hit.col!==undefined?model.cols[hit.col].labels:selected<0||stacked?[]:model.cols[selected].labels);
- };
+ note.textContent=pages>1&&type==='donut'?'Slices show relative values on this page.':'';
+ if(stacked)note.append('Stacked series: ',...columnParts.map((label,i)=>{
+  const item=node('span',label);item.className='pivot-series-key';
+  item.style.setProperty('--series-color',pivotPalette[i%pivotPalette.length][0]);return item;
+ }));
  $('pivot-chart-download').disabled=!groups.length;
  rememberStaffView();
 }
@@ -330,9 +277,13 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('pivot-chart-panel').ontoggle=()=>{if($('pivot-chart-panel').open)renderPivotChart();};
  $('pivot-chart-prev').onclick=()=>{pivotChartPage--;renderPivotChart();};
  $('pivot-chart-next').onclick=()=>{pivotChartPage++;renderPivotChart();};
- $('pivot-chart-type').onchange=$('pivot-chart-series').onchange=renderPivotChart;
+ $('pivot-chart-type').onchange=()=>{
+  $('pivot-chart-values').open=$('pivot-chart-type').value!=='bar';
+  renderPivotChart();
+ };
+ $('pivot-chart-series').onchange=renderPivotChart;
  $('pivot-chart-download').onclick=()=>{
   const filename='PHD Staff Pivot Chart'+($('pivot-chart-pages').hidden?'':' - Page '+pivotChartPage)+'.png';
-  $('pivot-chart').toBlob(blob=>{if(blob)download(blob,filename);});
+  exportPivotGraphic(filename);
  };
 });

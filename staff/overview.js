@@ -23,6 +23,7 @@ function staffBreakdown(target,groups,key,base,{months=false,showShare=false,pal
   const button=node('button');
   button.type='button';
   button.className='visual-row';
+  button.style.setProperty('--motion-order',Math.min(index,10));
   button.setAttribute('aria-pressed',String(filterValues.get(key)?.has(value)===true));
   button.append(node('span',label),node('strong',number.format(count)+(showShare&&base?' · '+staffPercent.format(count/base):'')));
   const track=node('span'),fill=node('i');
@@ -64,6 +65,7 @@ function renderStaffOverview(){
  metrics.replaceChildren(...cards.map(([title,count,sub,key,groups,options],index)=>{
   const card=node(key?'button':'div');card.className='staff-metric';
   card.style.setProperty('--accent',staffPalette[index]);
+  card.style.setProperty('--motion-order',index);
   card.append(node('span',title),node('strong',number.format(count)),node('small',sub));
   if(key){
    card.type='button';card.dataset.metric=key;
@@ -144,7 +146,7 @@ function renderStaffCityInset(){
  return location;
 }
 
-function renderStaffCampMap(cityLocation){
+function renderStaffCampMap(cityLocation,mapOnly=false){
  const canvas=$('camp-map'),note=$('camp-source'),legend=$('camp-legend');
  if(!staffCampFeatures){
   if(staffCampLoading)return;
@@ -204,6 +206,7 @@ function renderStaffCampMap(cityLocation){
   const hit=staffCampPaths.find(({path})=>context.isPointInPath(path,x,y,'evenodd'));
   if(hit)selectStaffFilters([['location',hit.value]]);
  };
+ if(mapOnly)return;
  const mapped=counts.filter(([value])=>matched.has(staffCampKey(value)));
  const other=counts.filter(([value])=>value!==cityLocation&&!matched.has(staffCampKey(value)));
  const mappedList=node('div'),otherList=node('div');
@@ -219,10 +222,27 @@ function renderStaffCampMap(cityLocation){
 const campViewport={zoom:1,x:0,y:0,drag:null,skipClick:false};
 let cityZoom=1;
 
+let campZoomFrame,campTargetZoom=1;
+
 function changeCampZoom(factor){
- campViewport.zoom=factor?Math.min(12,Math.max(1,campViewport.zoom*factor)):1;
- if(campViewport.zoom===1)campViewport.x=campViewport.y=0;
- renderStaffCampMap(renderStaffCityInset());
+ cancelAnimationFrame(campZoomFrame);
+ campTargetZoom=factor?Math.min(12,Math.max(1,campTargetZoom*factor)):1;
+ const start=campViewport.zoom,target=campTargetZoom,x=campViewport.x,y=campViewport.y;
+ if(!staffCampFeatures||staffReducedMotion.matches){
+  campViewport.zoom=target;
+  if(target===1)campViewport.x=campViewport.y=0;
+  renderStaffCampMap(renderStaffCityInset());return;
+ }
+ let first;
+ const frame=time=>{
+  first??=time;
+  const progress=Math.min(1,(time-first)/320),eased=chartEase(progress);
+  campViewport.zoom=start+(target-start)*eased;
+  if(target===1){campViewport.x=x*(1-eased);campViewport.y=y*(1-eased);}
+  renderStaffCampMap(undefined,true);
+  if(progress<1)campZoomFrame=requestAnimationFrame(frame);
+ };
+ campZoomFrame=requestAnimationFrame(frame);
 }
 function changeCityZoom(factor){
  cityZoom=factor?Math.min(4,Math.max(1,cityZoom*factor)):1;
@@ -235,6 +255,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  canvas.onpointerdown=event=>{
   if(campViewport.zoom===1||event.button!==0)return;
+  cancelAnimationFrame(campZoomFrame);campTargetZoom=campViewport.zoom;
   campViewport.drag={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
   canvas.setPointerCapture(event.pointerId);
  };
@@ -248,7 +269,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   campViewport.x=clamp(campViewport.x+dx/canvas.clientWidth);
   campViewport.y=clamp(campViewport.y+dy/canvas.clientHeight);
   Object.assign(drag,{x:event.clientX,y:event.clientY,moved:true});
-  renderStaffCampMap(renderStaffCityInset());
+  renderStaffCampMap(undefined,true);
  };
  const finish=()=>{
   if(campViewport.drag?.moved){

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=9"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=10"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
@@ -72,10 +72,10 @@
   <div class="scroll pivot-scroll" tabindex="0" aria-label="Pivot summary"><table id="pivot-table"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
   <details id="pivot-chart-panel" class="pivot-subpanel"><summary>Pivot chart</summary>
    <div class="toolbar pivot-tools"><label>Chart type<select id="pivot-chart-type"><option value="bar">Horizontal bar</option><option value="column">Column</option><option value="stacked">Stacked column</option><option value="line">Line</option><option value="donut">Doughnut</option></select></label>
-   <label>Series<select id="pivot-chart-series"></select></label><button type="button" id="pivot-chart-download">Download chart PNG</button></div>
+   <label>Series<select id="pivot-chart-series"></select></label><button type="button" id="pivot-chart-replay">Replay motion</button><button type="button" id="pivot-chart-download">Download chart PNG</button></div>
    <div id="pivot-chart-pages" class="toolbar" hidden aria-label="Pivot chart pages"><button type="button" id="pivot-chart-prev">Previous chart page</button><span id="pivot-chart-range" role="status"></span><button type="button" id="pivot-chart-next">Next chart page</button></div>
-   <div id="pivot-chart-plot"><canvas id="pivot-chart" width="960" height="420" role="img" aria-label="Pivot chart. Exact values are available in the pivot table."></canvas></div>
-   <p id="pivot-chart-note"></p><div id="pivot-chart-legend" class="facet-buttons"></div>
+   <div class="pivot-chart-stage"><div id="pivot-chart-plot"><canvas id="pivot-chart" width="960" height="420" role="img" aria-label="Pivot chart. Exact values are available in the pivot table."></canvas></div><div id="pivot-chart-tooltip" hidden aria-hidden="true"></div></div>
+   <p id="pivot-chart-note"></p><details id="pivot-chart-values"><summary>Chart values and records</summary><div id="pivot-chart-legend" class="facet-buttons"></div></details>
   </details>
  </details>
  <details class="panel" id="staff-records-panel" open><summary>Staff records</summary>
@@ -91,4 +91,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=2"></script><script src="overview.js?v=3"></script><script src="pivot-model.js?v=2"></script><script src="pivot.js?v=3"></script><script src="navigation.js?v=1"></script><script src="staff.js?v=8"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=2"></script><script src="overview.js?v=4"></script><script src="pivot-model.js?v=2"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=4"></script><script src="navigation.js?v=1"></script><script src="staff.js?v=9"></script></body></html>
