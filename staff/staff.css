@@ -198,3 +198,35 @@ main h1{margin:8px 0;font-size:clamp(1.45rem,3vw,2rem)}
 .pivot-series-key::before{content:'';width:.65rem;height:.65rem;background:var(--series-color)}
 @container (max-width:700px){.pivot-areas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #pivot-value{width:5rem;padding:5px}
+
+.staff-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px}
+.staff-heading h1{margin:0;line-height:1.16}
+.staff-actions{position:relative;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px}
+main:has(#workspace[hidden]) .staff-actions>:is(button,.staff-download){display:none}
+.staff-heading .connection-panel{margin:0}
+.staff-heading :is(.staff-download,.connection-panel){position:static}
+.staff-actions > button,.staff-actions > details > summary{
+ padding:5px 8px;min-height:34px;font-size:.85rem;line-height:22px;
+}
+.staff-actions .connection-panel summary{background:#e3eef4;border:1px solid #b8cfdb;border-radius:7px;color:#17384e}
+.staff-actions :is(.download-fields,#connection){
+ position:absolute;inset-inline-end:0;top:100%;z-index:5;
+ width:min(360px,calc(100vw - 26px));min-width:0;margin:4px 0 0;
+ box-shadow:0 8px 22px #112c4326;
+}
+#connection{flex-wrap:wrap}
+#connection label{flex:1 1 13rem}
+#filters{padding:6px 8px;gap:5px;margin-bottom:8px}
+#filters [type=search]{flex-basis:10rem;max-width:17rem;min-height:34px;padding:5px 8px;font-size:.88rem}
+#filters :is(.facet-button,summary,[type=reset]){min-height:32px;font-size:.82rem;padding:4px 7px}
+#filters summary{line-height:24px;padding-block:2px}
+#filters [type=reset]{margin-inline-start:auto}
+body>header{padding-block:8px}
+body>header img{width:26px}
+@media(max-width:600px){
+ .staff-heading{align-items:flex-start}
+ .staff-actions{width:100%;justify-content:flex-start}
+ .staff-actions :is(button,details>summary),#filters :is([type=search],button,summary){min-height:36px}
+ #filters [type=search]{max-width:none;flex-basis:100%}
+ #filters [type=reset]{margin-inline-start:0}
+}

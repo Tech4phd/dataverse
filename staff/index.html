@@ -1,18 +1,21 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=7"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=8"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
-<main><h1>Staff Database</h1><p id="status" role="status"></p>
-<details id="connection-panel" class="connection-panel" hidden><summary>Google Sheet connection</summary><form id="connection" class="panel"><label>Staff Records Google Sheet URL<input name="spreadsheet" type="url" required></label><button>Connect Google Sheet</button></form></details>
-<div id="workspace" hidden>
- <div class="toolbar"><button id="enrol" hidden>Staff Database Form</button><button id="reload">Refresh</button>
- <details class="staff-download"><summary>Download data</summary>
+<main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
+
+ <button id="enrol" hidden>Staff Database Form</button><button id="reload" type="button">Refresh</button>
+ <details class="staff-download" name="staff-action"><summary>Download data</summary>
   <div class="download-fields">
    <label>Data to download<select id="download-scope"><option value="filtered">Filtered records</option><option value="all">All available records</option><option value="pivot">Pivot summary of filtered records</option></select></label>
    <label>Format<select id="download-format"><option value="excel">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option><option value="r">R data script (.R)</option><option value="python">Python / pandas (.json)</option><option value="google">Google Sheets</option></select></label>
    <button type="button" id="download-data">Download</button>
   </div>
- </details></div>
+ </details>
+ <details id="connection-panel" class="connection-panel" name="staff-action" hidden><summary>Google Sheet connection</summary><form id="connection" class="panel"><label>Staff Records Google Sheet URL<input name="spreadsheet" type="url" required></label><button>Connect Google Sheet</button></form></details>
+</div></div>
+<p id="status" role="status"></p>
+<div id="workspace" hidden>
  <div id="export-status" role="status"></div>
  <form id="filters" class="panel filter-bar" aria-label="Dashboard filters">
   <input type="search" name="search" aria-label="Search records" placeholder="Search staff">
