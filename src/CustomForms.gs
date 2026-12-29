@@ -81,24 +81,54 @@ function invitedCustomForm_(token) {
   return row;
 }
 
+const formResponsePermissionError = 'The organizer must give the Dataverse deployment account Editor access and allow edits to the response tab.';
+const formResponseWriteError = 'Dataverse could not save the response to its Google Sheet. Try again or contact the organizer.';
+const formSubmitBusyError = 'The response sheet is busy. Please try submitting again.';
+
 function submitCustomForm_(token,requestId,input) {
   if (typeof requestId!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) throw new Error('Invalid request.');
-  return locked_(()=>{
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(15000))throw new Error(formSubmitBusyError);
+  try{
     const row=invitedCustomForm_(token);
     const definition=JSON.parse(row[1]);
-    const answers=validateFormAnswers(definition,input);
     const {sheet, ids} = customResponseSheet_(row, definition);
     const id='FR-'+requestId.toUpperCase();
-    const lastRow=sheet.getLastRow();
-    if (lastRow>1 && sheet.getRange(2,1,lastRow-1,1).createTextFinder(id).matchEntireCell(true).findNext()) return {id};
+    let lastRow;
+    try{
+      lastRow=sheet.getLastRow();
+      if (lastRow>1 && sheet.getRange(2,1,lastRow-1,1).createTextFinder(id).matchEntireCell(true).findNext()) return {id};
+    }catch{
+      console.warn('Dataverse Forms: could not check the response receipt.');
+      throw new Error(formStorageError);
+    }
+    const answers=validateFormAnswers(definition,input);
     const values=ids.map(fieldId=>{
-      const value=answers[fieldId];
-      return Array.isArray(value) ? (value.length ? JSON.stringify(value) : '') : value || '';
+      const value=Object.prototype.hasOwnProperty.call(answers,fieldId)?answers[fieldId]:'';
+      return Array.isArray(value) ? (value.length ? JSON.stringify(value) : '') : value;
     });
-    if(lastRow>=sheet.getMaxRows())sheet.insertRowsAfter(lastRow,1);
-    writeRow_(sheet,lastRow+1,[id,new Date().toISOString(),...values]);
+    const maxRows=sheet.getMaxRows();
+    try{
+      const next=sheet.getRange(Math.min(lastRow+1,maxRows),1,1,ids.length+2);
+      if(!next.canEdit())throw new Error(formResponsePermissionError);
+      if(lastRow>=maxRows)sheet.insertRowsAfter(lastRow,1);
+      const destination=lastRow>=maxRows?sheet.getRange(lastRow+1,1,1,ids.length+2):next;
+      if(lastRow>=maxRows&&!destination.canEdit())throw new Error(formResponsePermissionError);
+      // Write the whole row before returning its receipt; make user values literal.
+      destination.setNumberFormat('@').setValues([[id,new Date().toISOString(),...values].map(value=>
+        /^[=+\-@]/.test(String(value))?"'"+value:String(value))]);
+      SpreadsheetApp.flush();
+    }catch(error){
+      if(error.message===formResponsePermissionError||
+          /permission|protected|access denied|not authorized|cannot edit/i.test(error.message||'')){
+        console.warn('Dataverse Forms: response row permission denied.');
+        throw new Error(formResponsePermissionError);
+      }
+      console.warn('Dataverse Forms: response row write failed.');
+      throw new Error(formResponseWriteError);
+    }
     return {id};
-  });
+  }finally{lock.releaseLock();}
 }
 
 const formEditConflictError = 'This form changed while you were editing. Open it again before saving.';
@@ -372,7 +402,8 @@ function suggestCustomStaff_(token,fieldId,query) {
 const FORMS_STAFF_DIRECTORY = 'Form Staff Directory';
 const formImportError = 'The source spreadsheet must contain the original Custom Forms tab.';
 const formsErrors = [formSetupError,formAnswerError,formDestinationError,formExpiredError,formStorageError,
-  formEditConflictError,formResponseConflictError,formQuestionIdError,formImportError,INVITATION_DURATION_ERROR,'Enter a valid date range.'];
+  formEditConflictError,formResponseConflictError,formQuestionIdError,formImportError,
+  formResponsePermissionError,formResponseWriteError,formSubmitBusyError,INVITATION_DURATION_ERROR,'Enter a valid date range.'];
 
 function formsStaffRows_(book) {
   const sheet=book.getSheetByName(FORMS_STAFF_DIRECTORY)||book.getSheetByName('Staff List')||book.getSheetByName('Directory');
