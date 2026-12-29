@@ -149,6 +149,51 @@ function dashboardColumnHeader(id,label) {
  return cell;
 }
 
+const downloadResponsesButton=el('downloadCustomResponses');
+let exportingResponses=false;
+let dashboardLoading=false;
+function syncResponseDownload(){
+ downloadResponsesButton.disabled=exportingResponses||dashboardLoading||!formsDashboard.data?.matched;
+}
+
+downloadResponsesButton.onclick=async()=>{
+ const id=formsDashboard.id, data=formsDashboard.data;
+ if(!id||!data?.matched||exportingResponses||dashboardLoading)return;
+ const query={...formsDashboard.query};
+ const sequence=formsDashboard.sequence;
+ const current=()=>formsDashboard.id===id&&formsDashboard.sequence===sequence&&!el('customDashboard').hidden;
+ exportingResponses=true;
+ syncResponseDownload();
+ dashboardStatus.textContent='Preparing Excel download…';
+ try{
+  let beforeRow=null,headers;
+  const rows=[];
+  do {
+   const batch=await api('customFormDashboard',id,{...query,exportResponses:true,beforeRow});
+   if(!current())return;
+   if(!Array.isArray(batch.headers)||!Array.isArray(batch.rows)){
+    throw Error('Update the Training Tracker Apps Script deployment to download responses.');
+   }
+   if(!headers)headers=batch.headers;
+   if(JSON.stringify(headers)!==JSON.stringify(batch.headers)||batch.rows.some(row=>!Array.isArray(row)||row.length!==headers.length)){
+    throw Error('The form changed while exporting. Reload the dashboard and try again.');
+   }
+   if(batch.nextRow!=null&&(!Number.isSafeInteger(batch.nextRow)||batch.nextRow<2||
+       (beforeRow!==null&&batch.nextRow>=beforeRow)))throw Error('The export could not continue. Reload the dashboard and try again.');
+   for(const row of batch.rows)rows.push(row);
+   beforeRow=batch.nextRow??null;
+  }while(beforeRow!==null);
+  const title=data.title.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').trim()||'Form';
+  downloadSimpleWorkbook(headers,rows,'Responses',title+'.xlsx');
+  dashboardStatus.textContent=rows.length+' responses exported.';
+ }catch(error){
+  if(current())dashboardStatus.textContent=error.message;
+ }finally{
+  exportingResponses=false;
+  syncResponseDownload();
+ }
+};
+
 let editingDashboardCell;
 const dashboardEdit = el('formResponseEdit');
 const dashboardEditDialog = el('formResponseEditDialog');
@@ -281,6 +326,8 @@ async function loadFormsDashboard() {
  const id=formsDashboard.id;
  const sequence=++formsDashboard.sequence;
  if(!id)return;
+ dashboardLoading=true;
+ syncResponseDownload();
  dashboardStatus.textContent='Loading responses…';
  for(const name of ['formPagePrev','formPageNext'])el(name).disabled=true;
  try{
@@ -306,7 +353,14 @@ async function loadFormsDashboard() {
  }catch(error){
   if(sequence!==formsDashboard.sequence||el('customDashboard').hidden)return;
   dashboardStatus.textContent=error.message;
-  if(formsDashboard.data)renderDashboardTable(formsDashboard.data);
+  // The previous table may represent a different filter selection.
+  formsDashboard.data=null;
+  el('customDashboardContent').hidden=true;
+ }finally{
+  if(sequence===formsDashboard.sequence){
+   dashboardLoading=false;
+   syncResponseDownload();
+  }
  }
 }
 
@@ -324,7 +378,7 @@ function openFormsDashboard(id) {
   el('formChartQuestion').replaceChildren();
  }
  if(id)loadFormsDashboard();
- else{formsDashboard.sequence++;dashboardStatus.textContent='Select a published form.';}
+ else{formsDashboard.sequence++;dashboardLoading=false;syncResponseDownload();dashboardStatus.textContent='Select a published form.';}
 }
 
 dashboardFilters.elements.field.onchange=()=>setDashboardAnswer();

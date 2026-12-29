@@ -251,13 +251,19 @@ function customFormDashboard_(id, query = {}) {
   const columns=Object.entries(query?.columns||{}).filter(([key,filter])=>columnIndex.has(key)&&
     typeof filter?.value==='string'&&filter.value.length<=4000&&filter.value.trim())
     .map(([key,filter])=>({index:columnIndex.get(key),value:filter.value.trim(),exact:filter.exact===true}));
-  const facetIndex=columnIndex.get(query?.facet);
+  const facetIndex=query?.exportResponses===true?undefined:columnIndex.get(query?.facet);
   const facets=new Map();
   const summaries = fields.map(field=>({field,answered:0, counts:new Map(),sum:0,n:0,min:Infinity,max:-Infinity}));
   let total=0, matched=0;
   const days=new Map(), records=[], lastPage=[];
-  for(let end=last;end>=2;){
-    const first=Math.max(2,end-399);
+  const exporting=query?.exportResponses===true;
+  const exportRows=[];
+  const exportStart=exporting&&Number.isSafeInteger(query.beforeRow)?
+    Math.max(1,Math.min(last,query.beforeRow)):last;
+  const exportFloor=exporting?Math.max(2,exportStart-1999):2;
+  let nextRow=null, exportSize=0;
+  scan: for(let end=exportStart;end>=exportFloor;){
+    const first=Math.max(exportFloor,end-399);
     const chunk=sheet.getRange(first,1,end-first+1,fields.length+2).getDisplayValues();
     for(let i=chunk.length-1;i>=0;i--){
       const record=chunk[i];
@@ -275,6 +281,17 @@ function customFormDashboard_(id, query = {}) {
         [new Date(date+21600000).toISOString().slice(0,10)]:dashboardAnswers_(record[index]);
       if(columns.some(filter=>filter.index!==facetIndex&&!answersAt(filter.index).some(value=>
         filter.exact?value===filter.value:value.toLowerCase().includes(filter.value.toLowerCase()))))continue;
+      if(exporting){
+        const values=record.slice(2);
+        const size=JSON.stringify(values).length;
+        if(exportRows.length&&(exportSize+size>300000||exportRows.length>=250)){
+          nextRow=first+i;
+          break scan;
+        }
+        exportRows.push(values);
+        exportSize+=size;
+        continue;
+      }
       if(facetIndex!==undefined){
         for(const value of answersAt(facetIndex))facets.set(value,(facets.get(value)||0)+1);
         continue;
@@ -306,6 +323,8 @@ function customFormDashboard_(id, query = {}) {
     }
     end=first-1;
   }
+  if(exporting)return {headers:fields.map(field=>field.label),rows:exportRows,
+    nextRow:nextRow??(exportFloor>2?exportFloor-1:null)};
   if(facetIndex!==undefined)return {categories:[...facets].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))};
   const pages=Math.max(1,Math.ceil(matched/pageSize));
   const questions=summaries.map(({field,answered,counts,sum,n,min,max})=>({

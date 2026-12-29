@@ -184,7 +184,10 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
  <p id="customCatalogStatus" role="status"></p>
 </div>
 <section id="customDashboard" hidden aria-labelledby="customDashboardTitle">
- <h2 id="customDashboardTitle">Responses dashboard</h2>
+ <div class="forms-dashboard-heading">
+  <h2 id="customDashboardTitle">Responses dashboard</h2>
+  <button class="primary" type="button" id="downloadCustomResponses" disabled>Download Excel</button>
+ </div>
  <p id="formsDashboardStatus" role="status"></p>
  <div id="customDashboardContent" hidden>
   <details class="forms-filter">
@@ -282,7 +285,7 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <script src="../src/writing-spelling.js"></script>
 <script src="form-schema.js"></script>
 <script src="vendor/fflate.js"></script>
-<script src="participants-export.js"></script>
+<script src="participants-export.js?v=2"></script>
 <script>
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1026,5 +1029,5 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <script src="form-appearance.js"></script>
-<script src="forms-dashboard.js?v=2"></script>
+<script src="forms-dashboard.js?v=3"></script>
 <script src="form-creator.js?v=5"></script></body></html>

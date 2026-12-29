@@ -54,3 +54,5 @@ body:has(#customDashboard:not([hidden])) main { max-width: none; }
 #formResponsesTable .forms-edit-cell:hover, #formResponsesTable .forms-edit-cell:focus-visible {
   border-color: #8bb5ca; background: #e8f5fa;
 }
+
+.forms-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
