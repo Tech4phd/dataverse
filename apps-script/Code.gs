@@ -6227,24 +6227,51 @@ function formsAdmin(token,action,args) {
 }
 
 const staffDesignationCollator=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
-const staffDesignationLevels=[
+function normalizeStaffDesignation(value){
+ return String(value??'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+}
+
+// Camp 21 MCH organogram, 23 December 2026. Groups follow the SmartArt reporting
+// connections. Aliases cover the shorter labels used in the staff directory.
+const staffOrganogramLevels=[
+ [10,'Hospital Lead'],
+ [20,'Senior Officer Pharmacy','Sr Officer Pharmacy','Consultant Clinical Lead','Technical Specialist IPC and WASH',
+  'Technical Manager Laboratory','Admin and Logistics Manager','MIS Manager','MIS Managerr'],
+ [30,'Officer Medical Warehouse','Pharmacist','Dispenser (Pharmacist)','Officer Pharmacy','Consultant Anaesthesiology',
+  'Conslutant Anaesthesiology','Consultant Neonatology','Consulant Neonatology','Consultant Obs & Gynae','Quality Incharge',
+  'Lab Technologist Lead','Laboratory Technologist Lead','Officer ICT','Officer Admin and Logistics','Officer (Admin & Logistics)',
+  'Admin & Log Officer','Officer Procurement and Supply Chain','Officer Procurement & Supply Chain','Vendor Guard Lead','WASH Officer','MIS/SO Officer','MIS Officer'],
+ [40,'Assistant Pharmacy Officer','Assistant Officer Pharmacy','Junior Consultant Anaesthesia','Senior Staff Nurse','OT Incharge',
+  'Senior Medical Officer','Senior Medical Officer Neonatology','Junior Consultant Obs & Gynae','Senior Medical Officer Obs & Gynae',
+  'BEmONC Lead','Ultrasonologist','Sr Medical Officer Emergency','Senior Medical Officer Emergency','Senior Medical Officer IPD',
+  'Senior Medical Officer OPD','Lab Technologist','Laboratory Technologist','Phlebotomist','Phlebotomis t','Volunteer',
+  'Admin and Logistic Assistant','Admin and Logistic Assitant','Assistant Officer (Admin & Logistics)','Kitchen Assistant',
+  'Assistant Officer Electrician','Vendor Guard','Assistant Officer MIS'],
+ [50,'Post Operative Nurse','OT Nurse','SCANU Incharge Nurse','Medical Officer','Medical Officer Maternity','Midwife Lead',
+  'Medical Officer Emergency','Medical Assistant Lead','Medical Officer IPD','Senior Staff Nurse IPD','Medical Officer OPD',
+  'CHW Supervisor','Clinical Psychologist','Sr Officer Rehabilitation','Senior Officer Rehabilitation'],
+ [60,'SCANU Nurse','Midwife','Medical Assistant','Nurse IPD','Nurse','CHW Lead','Assistant CHW Supervisor','Assistant Officer MHPSS'],
+ [70,'CHW','Community Health Worker']
+];
+const staffOrganogramRanks=new Map(staffOrganogramLevels.flatMap(([rank,...titles])=>
+ titles.map(title=>[normalizeStaffDesignation(title),rank])));
+const staffProjectLevels=[
  [0,/^project coordinator\b/],
- [1,/\bcoordinator\b/],
- [2,/\bmanager\b/],
- [3,/^(?:senior|sr) (?:[a-z]+ )*officer\b/],
- [5,/^(?:assistant|asst) (?:[a-z]+ )*officer\b/],
- [4,/\bofficer\b/],
- [6,/\blead\b/],
- [8,/^(?:assistant|asst) .*\bsupervisor\b/],
- [7,/\bsupervisor\b/],
- [9,/^(?:senior|sr)\b/],
- [11,/^(?:kitchen|office|general) assistant\b/]
+ [15,/\bcoordinator\b/],
+ [20,/\bmanager\b/],
+ [29,/^(?:senior|sr) (?:[a-z]+ )*officer\b/],
+ [41,/^(?:assistant|asst) (?:[a-z]+ )*officer\b/],
+ [35,/\bofficer\b/],
+ [46,/\blead\b/],
+ [61,/^(?:assistant|asst) .*\bsupervisor\b/],
+ [51,/\bsupervisor\b/],
+ [48,/^(?:senior|sr)\b/],
+ [75,/^(?:kitchen|office|general) assistant\b/]
 ];
 
 function compareStaffDesignations(left,right){
- const title=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
- const rank=text=>text?(staffDesignationLevels.find(([,pattern])=>pattern.test(text))?.[0]??10):12;
- const a=title(left),b=title(right);
+ const rank=text=>text?(staffOrganogramRanks.get(text)??staffProjectLevels.find(([,pattern])=>pattern.test(text))?.[0]??65):80;
+ const a=normalizeStaffDesignation(left),b=normalizeStaffDesignation(right);
  const lead=/ lead$/;
  const sameRole=a.replace(lead,'')===b.replace(lead,'');
  return rank(a)-rank(b)||(sameRole?Number(lead.test(b))-Number(lead.test(a)):0)||
