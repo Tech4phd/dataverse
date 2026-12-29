@@ -79,7 +79,7 @@ export function addIycfRegisters(schema) {
           ...(beneficiary ? [field('beneficiaryType','Beneficiary type','text',{fixed:beneficiary})] : []),
           {...opd.get('c3'), displayLabel:'Beneficiary name'}, opd.get('dob'),
           {...opd.get('c4'), ...age},
-          ...(age.ageUnit === 'months' ? [derived('ageInMonthsAndDays','Exact age at service','ageInMonthsAndDays','dob','c2','c4')] : []),
+          ...(age.ageUnit === 'months' ? [derived('ageInMonthsAndDays','Exact age at service','ageInMonthsAndDays','dob','c2')] : []),
           ...(tab === 'IYCF - Pregnant Women'
             ? [derived('beneficiaryAgeCategory','Age category','ageCategory','c4'),
               {...derived('c5','Sex','femaleAgeBand','c4'), options:'sex'}]

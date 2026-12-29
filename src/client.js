@@ -591,7 +591,14 @@ function renderField(field, number) {
     if (field.type === 'patientId') control.placeholder = 'Enter an existing ID or leave blank for a new patient';
     if (field.type === 'calculated') {
       control.readOnly = true;
-      control.placeholder = 'Calculated from weight and height';
+      control.placeholder = {
+        ageInMonthsAndDays: 'Enter date of birth and date of service',
+        ageCategory: 'Calculated from age',
+        femaleAgeBand: 'Calculated from age',
+        childMuac: 'Calculated from child MUAC',
+        maternalMuac: 'Calculated from maternal MUAC'
+      }[field.calculation] || (field.id === 'c45' && active.tab === 'NCD' ?
+        'Calculated from weight and height' : 'Calculated automatically');
     }
   }
   if (control.tagName === 'TEXTAREA') control.maxLength = 2000;
@@ -614,6 +621,12 @@ function renderField(field, number) {
   if (field.id === 'dob') {
     const hint = node('small');
     hint.id = 'dob-hint';
+    wrapper.append(hint);
+  }
+  if (field.calculation === 'ageInMonthsAndDays') {
+    const hint = node('small', 'Completed months and remaining days from the actual date of birth to the date of service.');
+    hint.id = 'exact-age-hint';
+    control.setAttribute('aria-describedby', hint.id);
     wrapper.append(hint);
   }
   wrapper.append(error);
@@ -1058,7 +1071,15 @@ function refresh(all = false) {
     sex.disabled = !options.length;
   }
   for (const field of fieldsFor(active).filter(field => field.calculation)) {
-    byId(field.id).value = result.values[field.id] ?? '';
+    const control = byId(field.id);
+    control.value = result.values[field.id] ?? '';
+    if (field.calculation === 'ageInMonthsAndDays') {
+      const serviceDate = data[active.serviceDateField];
+      control.placeholder = !validDate(serviceDate) || result.errors[active.serviceDateField] ?
+        'Enter a valid date of service' :
+        result.errors.dob ? 'Check the date of birth' :
+        'Enter the actual date of birth to calculate exact age';
+    }
   }
   if (activeEdit && !activeEdit.direct) {
     const approved = new Set(activeEdit.approvedFields);
