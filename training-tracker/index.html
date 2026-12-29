@@ -78,8 +78,8 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 </style>
 <link rel="stylesheet" href="../src/writing-assist.css">
 <link rel="stylesheet" href="../media/form-entry.css">
-<link rel="stylesheet" href="form-appearance.css">
-<link rel="stylesheet" href="forms-dashboard.css">
+<link rel="stylesheet" href="../forms/form-appearance.css">
+
 </head>
 <body>
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
@@ -171,106 +171,7 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <label>Invitation URL<input id="inviteLink" readonly></label>
 <div class="invite-tools"><a id="openInviteLink" target="_blank" rel="noopener noreferrer">Open URL</a><button type="button" id="copyInvite">Copy URL</button><a id="downloadQr" download="training-invitation.png">Download QR PNG</a></div>
 <canvas id="inviteQr" aria-label="Training invitation QR code"></canvas></div></section>
-<section id="formCreator" class="panel narrow" hidden>
-<h1>Form Creator</h1>
-<div class="custom-form-tools">
- <label>Published form<select name="formId" id="publishedCustomForm" form="renewCustomForm" required><option value="">Select a form</option></select></label>
- <div class="invite-tools">
-  <button type="button" id="reloadCustomForms">Reload forms</button>
-  <button type="button" id="editCustomForm" disabled>Edit form</button>
-  <button type="button" id="openCustomDashboard" disabled>Responses dashboard</button>
-  <button type="button" id="newCustomForm">New form</button>
- </div>
- <p id="customCatalogStatus" role="status"></p>
-</div>
-<section id="customDashboard" hidden aria-labelledby="customDashboardTitle">
- <div class="forms-dashboard-heading">
-  <h2 id="customDashboardTitle">Responses dashboard</h2>
-  <button class="primary" type="button" id="downloadCustomResponses" disabled>Download Excel</button>
- </div>
- <p id="formsDashboardStatus" role="status"></p>
- <div id="customDashboardContent" hidden>
-  <details class="forms-filter">
-   <summary>Filters <span id="formFilterCount"></span></summary>
-   <form id="formsDashboardFilters">
-    <label>Search responses<input name="search" type="search" maxlength="200"></label>
-    <label>Submitted from<input name="from" type="date"></label>
-    <label>Submitted to<input name="to" type="date"></label>
-    <label>Question<select name="field"></select></label>
-    <label>Answer<span id="formFilterAnswer"></span></label>
-    <div class="invite-tools"><button class="primary" type="submit">Apply filters</button><button type="button" id="clearFormFilters">Clear</button></div>
-   </form>
-  </details>
-  <div id="formResponseMetrics" class="forms-metrics"></div>
-  <div class="forms-charts">
-   <section class="forms-card"><h3>Submissions over time</h3><div id="formTrendChart"></div></section>
-   <section class="forms-card"><h3>Answer breakdown</h3><label>Chart question<select id="formChartQuestion"></select></label><div id="formAnswerChart"></div></section>
-  </div>
-  <details class="forms-card forms-response-table">
-   <summary>Submitted responses <span id="formTableCount"></span></summary>
-   <div class="form-table-toolbar">
-    <label>Rows per page<select id="formRowsPerPage"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
-    <span id="formTableRange" role="status"></span>
-    <div class="invite-tools"><button type="button" id="formPagePrev">Previous</button><button type="button" id="formPageNext">Next</button></div>
-   </div>
-   <div class="forms-table-scroll" tabindex="0" role="region" aria-label="Submitted responses"><table id="formResponsesTable"><thead></thead><tbody></tbody></table></div>
-  </details>
- </div>
- <dialog id="formResponseEditDialog" aria-labelledby="formResponseEditTitle">
-  <form id="formResponseEdit">
-   <h2 id="formResponseEditTitle">Edit response</h2>
-   <label><span id="formResponseEditLabel"></span><span id="formResponseEditor"></span></label>
-   <p id="formResponseEditStatus" role="status"></p>
-   <div class="invite-tools"><button type="button" id="cancelFormResponseEdit">Cancel</button><button class="primary" type="submit">Save to Google Sheet</button></div>
-  </form>
- </dialog>
-</section>
-<div id="customFormBuilder">
-<h2 id="customFormEditorTitle">New form</h2>
-<form id="createCustomForm">
- <label>Form title<input name="title" maxlength="120" required></label>
- <label>Description<textarea name="description" maxlength="1000"></textarea></label>
- <div id="customQuestions" class="custom-questions"></div>
- <div class="invite-tools"><button type="button" id="addCustomQuestion">Add question</button><button type="button" id="previewCustomForm">Preview</button></div>
- <fieldset id="customFormDestination" class="custom-question"><legend>Google Sheet connection</legend>
-  <p id="customSheetHelp">Use a separate spreadsheet that the Training Tracker deployer can edit. Publishing creates a new tab for responses.</p>
-  <label>Google Sheet URL or ID<input name="spreadsheet" required maxlength="500"></label>
-  <label>Response tab name<input name="tab" required maxlength="100"></label>
- </fieldset>
- <fieldset id="customFormInitialExpiry"><legend>Link and QR expiry</legend>
- <label id="customExpiryEditOption" class="check" hidden><input name="changeExpiry" type="checkbox"> Update link expiry from now</label>
- <p id="customCurrentExpiry" hidden></p>
- <div class="grid">
-  <label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
-  <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
- </div></fieldset>
- <button type="submit" class="primary" id="saveCustomForm">Publish and generate link</button>
-</form>
-<hr>
-<form id="renewCustomForm">
- <h2>Generate a new link for a published form</h2>
-
- <div class="grid"><label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
- <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label></div>
- <button>Replace link and QR</button>
-</form>
-<div id="customLinkResult" hidden>
- <p id="customExpiry" class="status" role="status"></p>
- <label>Form URL<input id="customFormUrl" readonly></label>
- <div class="invite-tools"><a id="openCustomLink" target="_blank" rel="noopener noreferrer">Open form</a><button type="button" id="copyCustomLink">Copy URL</button><a id="downloadCustomQr" download="form-invitation.png">Download QR PNG</a></div>
- <canvas id="customQr" aria-label="Form QR code"></canvas>
-</div>
-</div>
-</section>
-<section id="customResponse" class="panel narrow" hidden>
-<div class="form-entry-brand"><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></div>
-<h1 id="customResponseTitle" tabindex="-1">Open form</h1><p id="customResponseDescription" hidden></p>
-<button type="button" id="customMotion" hidden>Pause background</button>
-<p id="customReceipt" class="status" role="status" tabindex="-1" hidden></p>
-<form id="customResponseForm" hidden><div id="customResponseQuestions" class="custom-questions"></div><button class="primary">Submit response</button></form>
-</section>
 </main>
-<dialog id="customFormPreview" aria-label="Form preview"><form method="dialog"><button>Close preview</button></form><div class="form-entry-brand"><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></div><h2 id="customPreviewTitle"></h2><div id="customPreviewQuestions" class="custom-questions"></div></dialog>
 <dialog id="submissionDialog" aria-labelledby="submissionTitle" aria-describedby="submissionReceipt">
  <h2 id="submissionTitle">Registration submitted successfully</h2>
  <p id="submissionReceipt"></p>
@@ -278,14 +179,15 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 </dialog>
 <dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><div id="dialogMaterials"></div><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
 <script src="../media/form-entry.js"></script>
-<script src="vendor/qrcode.js"></script>
+<script src="../media/vendor/qrcode.js"></script>
 <script src="../src/writing-grammar.js"></script>
 <script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script>
 <script src="../src/writing-assist.js"></script>
 <script src="../src/writing-spelling.js"></script>
-<script src="form-schema.js"></script>
-<script src="vendor/fflate.js"></script>
-<script src="participants-export.js?v=2"></script>
+<script src="../media/vendor/fflate.js"></script>
+<script src="../media/simple-workbook.js"></script>
+<script src="participants-export.js?v=3"></script>
+<script src="../media/directory-search.js"></script>
 <script>
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -293,8 +195,15 @@ const fragment = new URLSearchParams(location.hash.slice(1));
 const live = params.get('demo') !== '1';
 let endpoint;
 const gatewayFrame = live && params.get('gateway') === '1' && window.parent !== window;
-const formCreatorWorkspace = gatewayFrame && params.get('view') === 'forms' && !fragment.has('form') && !fragment.has('invite');
-const parentNavigation = gatewayFrame && params.get('navigation') === '2' && !formCreatorWorkspace;
+function redirectLegacyForm() {
+ const legacy=new URLSearchParams(location.hash.slice(1)).get('form');
+ if(!legacy)return false;
+ const url=new URL('../forms/',location.href);
+ url.hash=new URLSearchParams({form:legacy}).toString();
+ location.replace(url.href);
+ return true;
+}
+const parentNavigation = gatewayFrame && params.get('navigation') === '2' ;
 const parentOrigin = gatewayFrame && document.referrer ? new URL(document.referrer).origin : location.origin;
 const requests = new Map();
 window.addEventListener('message', event => {
@@ -374,12 +283,10 @@ function demo(action,args){
 }
 function saveDemo(){ localStorage.setItem('phd-training-design',JSON.stringify(demoStore)); }
 async function api(action,...args){
- if(!live&&!['customForm','submitCustomForm','suggestCustomStaff'].includes(action)){
-  if(action==='listCustomForms')return [];
-  if(['publishCustomForm','renewCustomForm'].includes(action))throw Error('Open Form Creator from the signed-in Dataverse gateway to publish.');
+ if(!live){
   return demo(action,args);
  }
- if(['workspace','createInvitation','createTraining','review','listCustomForms','publishCustomForm','renewCustomForm','getCustomFormEditor','updateCustomForm','customFormDashboard'].includes(action)){
+ if(['workspace','createInvitation','createTraining','review'].includes(action)){
   if(!gatewayFrame)throw Error('Open PHD Training Database from the main Dataverse gateway.');
   return gatewayRequest(action,args);
  }
@@ -400,8 +307,8 @@ async function run(control,action){
  control.disabled=true;notify('');
  try{await action();}catch(error){notify(error.message||String(error),true);}finally{control.disabled=false;}
 }
-const screens={home:'Home',dashboardAccess:'Dashboard',dashboard:'Dashboard',participant:'Training Form',setup:'Organizer setup',invitations:'Training invitations',formCreator:'Form Creator',customResponse:'Form'};
-function show(id){updateFormAppearance(id==='customResponse');
+const screens={home:'Home',dashboardAccess:'Dashboard',dashboard:'Dashboard',participant:'Training Form',setup:'Organizer setup',invitations:'Training invitations'};
+function show(id){updateFormAppearance(false);
  for(const key of Object.keys(screens))el(key).hidden=key!==id;
  for(const button of el('nav').children)button.setAttribute('aria-current',String(button.dataset.screen===id));}
 function options(id,values){
@@ -577,29 +484,6 @@ async function refresh(){
  el('updated').textContent='Last updated '+new Date().toLocaleString();dashboard();
 }
 let designationList;
-const staffNameMatches = new Map();
-const lookupText = value => String(value).normalize('NFC').toLowerCase()
- .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
-// Refine results already returned for this invitation without loading the roster.
-const nameLookupText = value => String(value).toLowerCase()
- .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
-function cachedNameLookup(type,query,cache=staffNameMatches){
- const prefix=type+'|',text=nameLookupText(query);
- if(text.length<2||query.length>100)return null;
- const exact=cache.get(prefix+text);
- if(exact)return {items:exact,complete:true};
- const terms=text.split(' ');
- let preview=null;
- for(const [key,items] of cache){
-  if(!key.startsWith(prefix)||!key.slice(prefix.length).split(' ')
-      .every(previous=>terms.some(term=>term.includes(previous))))continue;
-  const filtered=items.filter(item=>terms.every(term=>nameLookupText(item.name).includes(term)));
-  // An empty narrowed result can still have matches in the fallback directory.
-  if(filtered.length&&items.length<8)return {items:filtered,complete:true};
-  if(filtered.length>(preview?.items.length||0))preview={items:filtered,complete:false};
- }
- return preview;
-}
 function loadDesignations(){
  designationList ||= fetch(new URL('designations.json',location.href))
   .then(response=>{
@@ -635,97 +519,6 @@ function resetIdentity(){
  directorySelection=null;
  for(const field of Object.values(searchFields))field.reset();
  el('confirm').checked=false;
-}
-function searchableField(field,label,{input,choice,status,customLabel,custom,other,suggestions,
- lookup,canSearch,cacheLookup,onSelect=()=>{},onClear=()=>{},reportError=()=>{},isRequired=()=>true}){
- let timer,sequence=0,matches=[];
- const optionLabel=item=>field==='name'?[item.name,item.role,item.posting].filter(Boolean).join(' · '):item;
- function hideSuggestions(){
-  suggestions.hidden=true;
-  suggestions.replaceChildren();
- }
- function render(items,selected='',showMatches=false){
-  matches=items;
-  choice.replaceChildren(new Option('Select '+label,''),...items.map((item,i)=>new Option(optionLabel(item),String(i))),
-   new Option('Other','other'));
-  choice.value=selected;
-  hideSuggestions();
-  if(!showMatches||selected||!items.length)return;
-  for(const [i,item] of items.entries()){
-   const button=component('button',optionLabel(item));button.type='button';
-   button.onclick=()=>{choice.value=String(i);choice.onchange();choice.focus();};
-   suggestions.append(button);
-  }
-  suggestions.hidden=false;
- }
- function setCustom(enabled){
-  customLabel.hidden=!enabled;custom.required=enabled&&isRequired();
-  if(!enabled)custom.value='';
- }
- function message(text,noMatches=false){
-  status.textContent=text;status.hidden=!text;other.hidden=!noMatches;
- }
- const reset=()=>{
-  ++sequence;clearTimeout(timer);input.value='';render([]);setCustom(false);message('');
- };
- choice.onchange=()=>{
-  const selected=choice.value;
-  if(selected){
-   ++sequence;clearTimeout(timer);hideSuggestions();message('');
-   if(selected!=='other')input.value=field==='name'?matches[Number(selected)].name:matches[Number(selected)];
-  }
-  setCustom(selected==='other');
-  onSelect(selected&&selected!=='other'?matches[Number(selected)]:null);
-  if(selected==='other')custom.focus();
- };
- other.onclick=()=>{choice.value='other';choice.onchange();};
- input.oninput=()=>{
-  onClear();
-  const query=input.value.trim();
-  const request=++sequence;
-  clearTimeout(timer);render([]);setCustom(false);message('');
-  if(!canSearch()||!query)return;
-  if(query.length<2){message('Type at least two characters to search.');return;}
-  function showMatches(items){
-   render(items,'',true);
-   message(items.length?items.length+' matches. Select a suggestion or use the dropdown.':'No matches. Choose Other to enter the exact '+label+'.',!items.length);
-  }
-  const cached=cacheLookup?.(query);
-  if(cached?.complete){showMatches(cached.items);return;}
-  if(cached)render(cached.items,'',true);
-  message(cached?'Searching for more matches…':'Searching…');
-  timer=setTimeout(async()=>{
-   try{
-    const items=await lookup(query);
-    if(request!==sequence||!canSearch())return;
-    showMatches(items);
-   }catch(error){if(request===sequence){message('Search unavailable. You can choose Other.');reportError(error);}}
-  },field==='role'?0:90);
- };
- input.onkeydown=e=>{
-  if(e.key==='ArrowDown'){e.preventDefault();(suggestions.querySelector('button')||choice).focus();}
-  if(e.key==='Escape')hideSuggestions();
- };
- suggestions.onkeydown=e=>{
-  if(e.key==='Escape'){hideSuggestions();input.focus();}
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-   e.preventDefault();
-   const target=e.key==='ArrowDown'?e.target.nextElementSibling||choice:e.target.previousElementSibling||input;
-   target.focus();
-  }
- };
- function selectDesignation(role){
-  reset();
-  if(role){input.value=role;render([role],'0');}
- }
- function value(){
-  if(choice.value==='other')return custom.value.trim();
-  if(!choice.value)return '';
-  const item=matches[Number(choice.value)];
-  return field==='name'?item?.name||'':item||'';
- }
- reset();
- return {reset,selectDesignation,value};
 }
 function trainingDirectoryField(field,label,callbacks={}){
  const [input,choice,status,customLabel,custom,other,suggestions]=
@@ -820,15 +613,6 @@ function renderInvite(invite){
  const label=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date(invite.expiresAt));
  el('inviteExpiry').textContent='Expires '+label+' (Bangladesh time)';
  el('downloadQr').href=renderQr(el('inviteQr'),url.href);
-}
-function renderQr(canvas,url){
- const qr=qrcode(0,'M');
- qr.addData(url);qr.make();
- const size=qr.getModuleCount(), scale=10, quiet=4;
- canvas.width=canvas.height=(size+2*quiet)*scale;
- const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
- for(let row=0;row<size;row++)for(let col=0;col<size;col++)if(qr.isDark(row,col))ctx.fillRect((col+quiet)*scale,(row+quiet)*scale,scale,scale);
- return canvas.toDataURL('image/png');
 }
 function loadInvitationDuration(){
  const event=state.trainings.find(item=>item.id===el('invitationBatch').value);
@@ -926,7 +710,7 @@ function visit(key, addHistory=true){
   requestTrainingNavigation({screen:key});
   return;
  }
- if(gatewayFrame&&!formCreatorWorkspace&&addHistory){
+ if(gatewayFrame&&addHistory){
   const previous=history.state?.training;
   if(previous?.key!==key){
    const position=previous ? previous.position+1 : 0;
@@ -951,13 +735,7 @@ function visit(key, addHistory=true){
 }
 document.addEventListener('DOMContentLoaded',()=>{
 (async()=>{
- if(formCreatorWorkspace){
-  document.title='Form Creator · PHD Dataverse';
-  addCustomQuestion();
-  show('formCreator');
-  await refreshCustomCatalog();
-  return;
- }
+ if(redirectLegacyForm())return;
  el('environment').textContent=live?'Training registration and monitoring':'Interactive design preview · sample data';
  if(live){
   const response=await fetch('../deployment.json',{cache:'no-store'});
@@ -1000,8 +778,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  el('trainingBack').onclick=()=>visit('home');
  window.addEventListener('hashchange',()=>{
   const params=new URLSearchParams(location.hash.slice(1));
-  const custom=params.get('form');
-  if(custom){notify('');openCustomResponse(custom).catch(error=>notify(error.message,true));return;}
+  if(redirectLegacyForm())return;
   const next=params.get('invite');
   if(next){
    visit('participant');
@@ -1010,10 +787,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
  });
  const token=fragment.get('invite');
- const customToken=fragment.get('form');
- if(customToken){
-  await openCustomResponse(customToken);
- }else if(token){
+ if(token){
   show('participant');
   el('trainingReference').value=location.href;
   await openTraining(token);
@@ -1030,6 +804,4 @@ document.addEventListener('DOMContentLoaded',()=>{
 })().catch(error=>notify(error.message,true));
 });
 </script>
-<script src="form-appearance.js"></script>
-<script src="forms-dashboard.js?v=3"></script>
-<script src="form-creator.js?v=6"></script></body></html>
+<script src="../forms/form-appearance.js"></script></body></html>

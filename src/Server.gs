@@ -28,6 +28,14 @@ function doPost(event) {
         break;
       case 'clinicalConnector': data = clinicalConnector(args[0], args[1], args[2]); break;
       case 'staffSheetConnector': data = staffSheetConnector(args[0], args[1]); break;
+      case 'formsAdmin': data = formsAdmin(args[0], args[1], args[2]); break;
+      case 'customForm': {
+        const row=invitedCustomForm_(args[0]);
+        data={definition:JSON.parse(row[1]),expiresAt:row[5]};
+        break;
+      }
+      case 'suggestCustomStaff': data=suggestCustomStaff_(args[0],args[1],args[2]); break;
+      case 'submitCustomForm': data=submitCustomForm_(args[0],args[1],args[2]); break;
       case 'trainingGateway': data = trainingGateway(args[0], args[1], args[2]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
@@ -46,7 +54,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...accountCreatorErrors, ...sheetConnectorErrors, 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -58,7 +66,7 @@ function doPost(event) {
 
 function trainingGateway(token, action, args) {
   const admin = operator_(token, '', 'admin-edit');
-  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard', 'trainingSheetConnector'].includes(action) || !Array.isArray(args)) {
+  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'trainingSheetConnector'].includes(action) || !Array.isArray(args)) {
     return { ok: false, error: 'Invalid training request.' };
   }
   const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');

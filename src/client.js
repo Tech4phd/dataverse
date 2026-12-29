@@ -1342,12 +1342,15 @@ function sendTrainingNavigation() {
 
 function openTrainingWorkspace(formCreator) {
   if (!operator?.canManageRecords) return;
-  const url = new URL(trainingLink.href);
-  url.searchParams.set('gateway', '1');
-  url.searchParams.set('navigation', '2');
-  if (formCreator) url.searchParams.set('view', 'forms');
+  const url = formCreator
+    ? new URL('https://tech4phd.github.io/dataverse/forms/?workspace=admin')
+    : new URL(trainingLink.href);
+  if (!formCreator) {
+    url.searchParams.set('gateway', '1');
+    url.searchParams.set('navigation', '2');
+  }
   trainingActions = formCreator
-    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard']
+    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard', 'importCustomForms']
     : ['workspace', 'createInvitation', 'createTraining', 'review'];
   const title = formCreator ? 'Form Creator' : 'PHD Training Database';
   byId('training-dialog-title').textContent = title;
@@ -1428,18 +1431,22 @@ window.addEventListener('message', async event => {
     sendTrainingNavigation();
     return;
   }
-  if (request?.channel !== 'phd-training-request' || typeof request.id !== 'string' ||
+  const forms = history.state?.dataverse?.page === 'forms';
+  const channel = forms ? 'phd-forms' : 'phd-training';
+  if (request?.channel !== channel+'-request' || typeof request.id !== 'string' ||
       !trainingActions.includes(request.action) || !Array.isArray(request.args)) return;
   const session = operator;
   let result;
   try {
-    result = await callBackend('trainingGateway', session.token, request.action, request.args);
+    const data = await callBackend(forms?'formsAdmin':'trainingGateway',session.token,request.action,request.args);
+    result = forms ? {ok:true,data} : data;
   } catch (error) {
     if (session === operator && handleExpired(error)) return;
-    result = { ok: false, retryable: true, error: 'Dataverse could not confirm the workspace response. Try again.' };
+    result = {ok:false,retryable:!forms||error.message==='Dataverse is unavailable.'||error.name==='TimeoutError',
+      error:forms?error.message:'Dataverse could not confirm the workspace response. Try again.'};
   }
   if (session === operator && trainingDialog.open && event.source === trainingFrame.contentWindow) {
-    event.source.postMessage({ channel: 'phd-training-response', id: request.id, result }, trainingOrigin);
+    event.source.postMessage({ channel: channel+'-response', id: request.id, result }, trainingOrigin);
   }
 });
 

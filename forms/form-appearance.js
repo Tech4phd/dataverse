@@ -10,8 +10,12 @@ let entranceHeading,entranceDescription,descriptionAnimation;
 const participantEntrance=formEntrance(el('participantEntrance'),el('enterParticipantForm'),reduced=>{
  entranceHeading?.focus({preventScroll:true});
  if(entranceDescription&&!entranceDescription.hidden&&!reduced.matches){
+  const description=entranceDescription;
   descriptionAnimation=new AbortController();
-  typeFormDescription([entranceDescription],reduced,descriptionAnimation.signal);
+  description.style.minHeight=description.offsetHeight+'px';
+  typeFormDescription([description],reduced,descriptionAnimation.signal).finally(()=>{
+   description.style.minHeight='';
+  });
  }
  if(entranceDescription)entranceDescription.style.visibility='';
 });
@@ -26,7 +30,7 @@ function showParticipantEntrance(title,heading,description) {
 function syncCustomMotion() {
  if(!responseAppearance||customMotionPreference.matches){
   customVideo.pause();
-  customMotionButton.hidden=true;
+  if(customMotionButton)customMotionButton.hidden=true;
   return;
  }
  if(!customVideo.children.length){
@@ -38,8 +42,8 @@ function syncCustomMotion() {
    customVideo.append(source);
   }
  }
- customMotionButton.hidden=false;
- customMotionButton.textContent='Play background';
+ if(customMotionButton)customMotionButton.hidden=false;
+ if(customMotionButton)customMotionButton.textContent='Play background';
  if(!customMotionPaused)customVideo.play().catch(()=>{});
 }
 
@@ -56,13 +60,13 @@ function updateFormAppearance(active) {
 customVideo.addEventListener('playing',()=>{
  if(!responseAppearance||customMotionPreference.matches)return;
  customVideo.classList.add('playing');
- customMotionButton.textContent='Pause background';
+ if(customMotionButton)customMotionButton.textContent='Pause background';
 });
-customMotionButton.onclick=()=>{
+if(customMotionButton)customMotionButton.onclick=()=>{
  customMotionPaused=!customVideo.paused;
  if(customMotionPaused){
   customVideo.pause();
-  customMotionButton.textContent='Play background';
+  if(customMotionButton)customMotionButton.textContent='Play background';
  }else syncCustomMotion();
 };
 customMotionPreference.addEventListener('change',syncCustomMotion);

@@ -151,15 +151,7 @@ function customStaffField(field,row,title,token,cache,onStaffSelect) {
  const lookup=async query=>{
   const key=kind+'|'+nameLookupText(query);
   if(cache.has(key))return cache.get(key);
-  let items;
-  if(token){
-   items=await api('suggestCustomStaff',token,field.id,query);
-  }else{
-   const examples=Object.values(demoPeople).filter(person=>person.type==='Staff');
-   const terms=nameLookupText(query).split(' ');
-   items=(name?examples:examples.map(person=>person.role)).filter(item=>
-    terms.every(term=>nameLookupText(name?item.name:item).includes(term)));
-  }
+  const items=token?await api('suggestCustomStaff',token,field.id,query):[];
   if(cache.size>=50)cache.delete(cache.keys().next().value);
   cache.set(key,items);
   return items;
@@ -358,7 +350,7 @@ function showCustomBuilder(edit) {
  syncCustomExpiryEditor();
  el('customSheetHelp').textContent=edit?
   'Changing the spreadsheet copies existing responses to the new file and sends future submissions there. The shared form link stays the same.':
-  'Use a separate spreadsheet that the Training Tracker deployer can edit. Publishing creates a new tab for responses.';
+  'Publishing creates a new response tab in the selected spreadsheet.';
  el('customFormBuilder').hidden=false;
  el('customDashboard').hidden=true;
  el('formCreator').classList.add('narrow');
@@ -472,7 +464,7 @@ async function openCustomResponse(token) {
  showParticipantEntrance(definition.title,el('customResponseTitle'),el('customResponseDescription'));
  form.onsubmit=event=>{
   event.preventDefault();
-  run(form.querySelector('button'),async()=>{
+  run(form.querySelector('button[type=submit]'),async()=>{
    const answers=validateFormAnswers(definition,read());
    const receipt=await api('submitCustomForm',token,requestId,answers);
    form.hidden=true;
@@ -482,3 +474,14 @@ async function openCustomResponse(token) {
   });
  };
 }
+
+el('importLegacyForms').onsubmit=event=>{
+ event.preventDefault();
+ const form=event.currentTarget;
+ run(form.querySelector('button'),async()=>{
+  const result=await api('importCustomForms',form.elements.source.value);
+  await refreshCustomCatalog();
+  notify(result.imported+' imported · '+result.skipped+' already present · '+result.unavailable+
+   ' unavailable. For unavailable forms, check the Dataverse account’s access to their response spreadsheets.',result.unavailable>0);
+ });
+};

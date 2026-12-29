@@ -18,31 +18,6 @@ const MATERIAL_TYPES = {
   xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg'
 };
-const INVITATION_DURATION_ERROR = 'Enter a valid positive whole-number invitation duration and select Hours, Days or Months.';
-
-function invitationExpiry_(amount, unit, now = Date.now()) {
-  const duration = Number(amount);
-  if (!/^\d+$/.test(String(amount)) || !Number.isSafeInteger(duration) || duration < 1 ||
-      !['hours','days','months'].includes(unit)) throw new Error(INVITATION_DURATION_ERROR);
-  const hour = 60 * 60 * 1000;
-  let expiry;
-  if (unit === 'months') {
-    // Bangladesh time is UTC+06:00. Keep the local time and clamp short months.
-    const local = new Date(now + 6 * hour);
-    const day = local.getUTCDate();
-    local.setUTCDate(1);
-    local.setUTCMonth(local.getUTCMonth() + duration);
-    const lastDay = new Date(local);
-    lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
-    local.setUTCDate(Math.min(day, lastDay.getUTCDate()));
-    expiry = new Date(local.getTime() - 6 * hour);
-  } else {
-    expiry = new Date(now + duration * hour * (unit === 'days' ? 24 : 1));
-  }
-  if (!Number.isFinite(expiry.getTime()) || expiry.getUTCFullYear() > 9999) throw new Error(INVITATION_DURATION_ERROR);
-  return expiry.toISOString();
-}
-
 function doGet(event) {
   const destination = TRAINING_PAGE + (event?.parameter?.invite ? '#invite=' + encodeURIComponent(event.parameter.invite) : '');
   return HtmlService.createHtmlOutput('<p><a target="_top" rel="noreferrer" href="' +
@@ -56,17 +31,10 @@ function doPost(event) {
     if (typeof body !== 'string' || body.length > 11200000) throw new Error('Invalid request.');
     const {action, args, gateway} = JSON.parse(body);
     if (!Array.isArray(args)) throw new Error('Invalid request.');
-    if (action !== 'submit' && body.length > (['dataverseGateway','submitCustomForm'].includes(action) ? 240000 : 16000)) throw new Error('Invalid request.');
+    if (action !== 'submit' && body.length > (action === 'dataverseGateway' ? 240000 : 16000)) throw new Error('Invalid request.');
     let data;
     switch (action) {
       case 'dataverseGateway': data = dataverseGateway_(gateway, args[0], args[1]); break;
-      case 'customForm': {
-        const row=invitedCustomForm_(args[0]);
-        data={definition:JSON.parse(row[1]),expiresAt:row[5]};
-        break;
-      }
-      case 'suggestCustomStaff': data=suggestCustomStaff_(args[0],args[1],args[2]); break;
-      case 'submitCustomForm': data=submitCustomForm_(args[0],args[1],args[2]); break;
       case 'training': data = invitedTraining_(args[0]); break;
       case 'suggestParticipants': data = suggestParticipants_(args[0], args[1], args[2], args[3]); break;
       case 'identify': data = identify(args[0], args[1], args[2]); break;
@@ -76,7 +44,7 @@ function doPost(event) {
     reply = {ok:true, data};
   } catch (error) {
     const messages = [...sheetConnectorErrors,
-      'Invalid request.', 'Enter a valid date range.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, formEditConflictError, formResponseConflictError, formQuestionIdError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
+      'Invalid request.', 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
@@ -92,10 +60,6 @@ function doPost(event) {
   return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function validToken_(token) {
-  return typeof token === 'string' && /^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}){2}$/i.test(token);
-}
-
 function dataverseGateway_(gateway, action, args) {
   const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');
   if (!/^[a-f0-9]{64}$/.test(secret || '')) throw new Error('Training integration is not configured in Training Tracker.');
@@ -109,12 +73,6 @@ function dataverseGateway_(gateway, action, args) {
     case 'workspace': return { role: 'organizer', configurableInvitationExpiry: true, trainings: rows_('Trainings'), records: rows_('Training Register') };
     case 'trainingSheetConnector': return trainingSheetConnector_(args[0]);
     case 'createInvitation': return createInvitation_(args[0], gateway.userId, args[1]);
-    case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));
-    case 'publishCustomForm': return publishCustomForm_(args[0],gateway.userId);
-    case 'getCustomFormEditor': return getCustomFormEditor_(args[0]);
-    case 'updateCustomForm': return updateCustomForm_(args[0],args[1],args[2]);
-    case 'customFormDashboard': return customFormDashboard_(args[0],args[1]);
-    case 'renewCustomForm': return renewCustomForm_(args[0],args[1],args[2]);
     case 'createTraining': return createTraining_(args[0]);
     case 'review': return review_(args[0], args[1], args[2], gateway.userId);
     default: throw new Error('Invalid request.');
@@ -131,17 +89,6 @@ function sheet_(name) {
 function rows_(name) {
   return sheet_(name).getDataRange().getDisplayValues().slice(1).filter(row => row[0])
     .map(row => Object.fromEntries(HEADERS[name].map((key, i) => [key, row[i]])));
-}
-
-function ensureHeaders_(sheet, headers) {
-  if (sheet.getMaxColumns() < headers.length) sheet.insertColumnsAfter(sheet.getMaxColumns(), headers.length - sheet.getMaxColumns());
-  const previous = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
-  const used = previous.reduce((last, value, i) => value ? i + 1 : last, 0);
-  if (previous.slice(0, used).some((value, i) => value !== headers[i])) {
-    throw new Error(sheet.getName() + ' headers need review.');
-  }
-  if (used < headers.length) sheet.getRange(1, used + 1, 1, headers.length - used).setValues([headers.slice(used)]);
-  sheet.setFrozenRows(1);
 }
 
 function setup_() {
@@ -266,10 +213,6 @@ function training_(id) {
   return value;
 }
 
-function invitationDigest_(token) {
-  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
-}
-
 function invitation_(token) {
   const invalid = 'This invitation has expired or been replaced. Ask the organizer for a new link.';
   if (!validToken_(token)) throw new Error(invalid);
@@ -322,19 +265,6 @@ function identify(token, type, id) {
   invitation_(token);
   const {name, role, posting} = identity_(type, id);
   return {name, role, posting};
-}
-
-function locked_(action) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try { return action(); } finally { lock.releaseLock(); }
-}
-
-function writeRow_(sheet, row, values, flush = true) {
-  const range = sheet.getRange(row, 1, 1, values.length);
-  range.setNumberFormat('@');
-  range.setValues([values.map(value => /^[=+\-@]/.test(String(value)) ? "'" + value : String(value))]);
-  if (flush) SpreadsheetApp.flush();
 }
 
 function submit(token, type, details, confirmed) {

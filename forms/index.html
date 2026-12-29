@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHD Dataverse Forms</title>
+<link rel="icon" type="image/png" href="../media/dataverse-icon.png">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="../src/writing-assist.css">
+<link rel="stylesheet" href="../media/form-entry.css">
+<link rel="stylesheet" href="form-appearance.css">
+<link rel="stylesheet" href="forms-dashboard.css">
+</head><body>
+<dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
+ <div class="gate-panel gate-panel-left" aria-hidden="true"></div><div class="gate-panel gate-panel-right" aria-hidden="true"></div>
+ <div class="form-entry-content">
+  <button id="enterParticipantForm" class="form-entry-button" type="button" autofocus>Open form</button>
+  <span class="form-entry-brand"><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></span>
+ </div>
+</dialog>
+<div class="custom-scenery" id="customScenery" aria-hidden="true" hidden>
+ <picture><source media="(max-width: 600px)" srcset="../media/clinic-at-golden-hour-mobile.webp"><img src="../media/clinic-at-golden-hour.webp" alt="" loading="lazy"></picture>
+ <video id="customBackgroundVideo" muted loop playsinline preload="none"></video>
+</div>
+<header><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt=""><strong>PHD Dataverse</strong></div></header>
+<main>
+<p id="message" class="status" role="status" hidden></p>
+<section id="formsAccess" class="panel narrow" hidden><h1>Form Creator</h1><p>Open Form Creator from the Dataverse Administration workspace.</p><a href="../">Open Dataverse</a></section>
+<section id="formCreator" class="panel narrow" hidden>
+<h1>Form Creator</h1>
+<div class="custom-form-tools">
+ <label>Published form<select name="formId" id="publishedCustomForm" form="renewCustomForm" required><option value="">Select a form</option></select></label>
+ <div class="invite-tools">
+  <button type="button" id="reloadCustomForms">Reload forms</button>
+  <button type="button" id="editCustomForm" disabled>Edit form</button>
+  <button type="button" id="openCustomDashboard" disabled>Responses dashboard</button>
+  <button type="button" id="newCustomForm">New form</button>
+ </div>
+ <p id="customCatalogStatus" role="status"></p>
+ <details class="filter-details"><summary>Import existing forms</summary>
+  <form id="importLegacyForms">
+   <p>Enter the spreadsheet that contains the existing Custom Forms tab. This copies form definitions and preserves links and response tabs.</p>
+   <label>Original catalog Google Sheet URL or ID<input name="source" required maxlength="500"></label>
+   <button type="submit">Import forms</button>
+  </form>
+ </details>
+</div>
+<section id="customDashboard" hidden aria-labelledby="customDashboardTitle">
+ <div class="forms-dashboard-heading">
+  <h2 id="customDashboardTitle">Responses dashboard</h2>
+  <button class="primary" type="button" id="downloadCustomResponses" disabled>Download Excel</button>
+ </div>
+ <p id="formsDashboardStatus" role="status"></p>
+ <div id="customDashboardContent" hidden>
+  <details class="forms-filter">
+   <summary>Filters <span id="formFilterCount"></span></summary>
+   <form id="formsDashboardFilters">
+    <label>Search responses<input name="search" type="search" maxlength="200"></label>
+    <label>Submitted from<input name="from" type="date"></label>
+    <label>Submitted to<input name="to" type="date"></label>
+    <label>Question<select name="field"></select></label>
+    <label>Answer<span id="formFilterAnswer"></span></label>
+    <div class="invite-tools"><button class="primary" type="submit">Apply filters</button><button type="button" id="clearFormFilters">Clear</button></div>
+   </form>
+  </details>
+  <div id="formResponseMetrics" class="forms-metrics"></div>
+  <div class="forms-charts">
+   <section class="forms-card"><h3>Submissions over time</h3><div id="formTrendChart"></div></section>
+   <section class="forms-card"><h3>Answer breakdown</h3><label>Chart question<select id="formChartQuestion"></select></label><div id="formAnswerChart"></div></section>
+  </div>
+  <details class="forms-card forms-response-table">
+   <summary>Submitted responses <span id="formTableCount"></span></summary>
+   <div class="form-table-toolbar">
+    <label>Rows per page<select id="formRowsPerPage"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
+    <span id="formTableRange" role="status"></span>
+    <div class="invite-tools"><button type="button" id="formPagePrev">Previous</button><button type="button" id="formPageNext">Next</button></div>
+   </div>
+   <div class="forms-table-scroll" tabindex="0" role="region" aria-label="Submitted responses"><table id="formResponsesTable"><thead></thead><tbody></tbody></table></div>
+  </details>
+ </div>
+ <dialog id="formResponseEditDialog" aria-labelledby="formResponseEditTitle">
+  <form id="formResponseEdit">
+   <h2 id="formResponseEditTitle">Edit response</h2>
+   <label><span id="formResponseEditLabel"></span><span id="formResponseEditor"></span></label>
+   <p id="formResponseEditStatus" role="status"></p>
+   <div class="invite-tools"><button type="button" id="cancelFormResponseEdit">Cancel</button><button class="primary" type="submit">Save to Google Sheet</button></div>
+  </form>
+ </dialog>
+</section>
+<div id="customFormBuilder">
+<h2 id="customFormEditorTitle">New form</h2>
+<form id="createCustomForm">
+ <label>Form title<input name="title" maxlength="120" required></label>
+ <label>Description<textarea name="description" maxlength="1000"></textarea></label>
+ <div id="customQuestions" class="custom-questions"></div>
+ <div class="invite-tools"><button type="button" id="addCustomQuestion">Add question</button><button type="button" id="previewCustomForm">Preview</button></div>
+ <fieldset id="customFormDestination" class="custom-question"><legend>Google Sheet connection</legend>
+  <p id="customSheetHelp">Publishing creates a new response tab in the selected spreadsheet.</p>
+  <p id="customSheetAccess">In Google Sheets, select Share and add <strong>nayeemsarker.sta.sust.bd@gmail.com</strong> as <strong>Editor</strong>. General access can stay <strong>Restricted</strong>. Form respondents only need the shared form link.</p>
+  <label>Google Sheet URL or ID<input name="spreadsheet" required maxlength="500" aria-describedby="customSheetAccess"></label>
+  <label>Response tab name<input name="tab" required maxlength="100"></label>
+ </fieldset>
+ <fieldset id="customFormInitialExpiry"><legend>Link and QR expiry</legend>
+ <label id="customExpiryEditOption" class="check" hidden><input name="changeExpiry" type="checkbox"> Update link expiry from now</label>
+ <p id="customCurrentExpiry" hidden></p>
+ <div class="grid">
+  <label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
+  <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
+ </div></fieldset>
+ <button type="submit" class="primary" id="saveCustomForm">Publish and generate link</button>
+</form>
+<hr>
+<form id="renewCustomForm">
+ <h2>Generate a new link for a published form</h2>
+
+ <div class="grid"><label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
+ <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label></div>
+ <button>Replace link and QR</button>
+</form>
+<div id="customLinkResult" hidden>
+ <p id="customExpiry" class="status" role="status"></p>
+ <label>Form URL<input id="customFormUrl" readonly></label>
+ <div class="invite-tools"><a id="openCustomLink" target="_blank" rel="noopener noreferrer">Open form</a><button type="button" id="copyCustomLink">Copy URL</button><a id="downloadCustomQr" download="form-invitation.png">Download QR PNG</a></div>
+ <canvas id="customQr" aria-label="Form QR code"></canvas>
+</div>
+</div>
+</section>
+<section id="customResponse" class="panel narrow" hidden>
+<div class="form-entry-brand"><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></div>
+<h1 id="customResponseTitle" tabindex="-1">Open form</h1><p id="customResponseDescription" hidden></p>
+<button type="button" id="customMotion" hidden>Pause background</button>
+<p id="customReceipt" class="status" role="status" tabindex="-1" hidden></p>
+<form id="customResponseForm" hidden><div id="customResponseQuestions" class="custom-questions"></div><button type="submit" class="primary">Submit response</button></form>
+</section>
+</main>
+<dialog id="customFormPreview" aria-label="Form preview"><form method="dialog"><button>Close preview</button></form><div class="form-entry-brand"><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></div><h2 id="customPreviewTitle"></h2><div id="customPreviewQuestions" class="custom-questions"></div></dialog>
+<script src="../media/form-entry.js"></script>
+<script src="../media/vendor/qrcode.js"></script>
+<script src="../src/writing-grammar.js"></script>
+<script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script>
+<script src="../src/writing-assist.js"></script>
+<script src="../src/writing-spelling.js"></script>
+<script src="form-schema.js"></script>
+<script src="../media/vendor/fflate.js"></script>
+<script src="../media/simple-workbook.js"></script>
+<script src="app.js"></script>
+<script src="../media/directory-search.js"></script>
+<script src="form-appearance.js"></script>
+<script src="forms-dashboard.js"></script>
+<script src="form-creator.js"></script>
+</body></html>

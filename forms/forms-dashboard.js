@@ -172,7 +172,7 @@ downloadResponsesButton.onclick=async()=>{
    const batch=await api('customFormDashboard',id,{...query,exportResponses:true,beforeRow});
    if(!current())return;
    if(!Array.isArray(batch.headers)||!Array.isArray(batch.rows)){
-    throw Error('Update the Training Tracker Apps Script deployment to download responses.');
+    throw Error('Update the Dataverse Apps Script deployment to download responses.');
    }
    if(!headers)headers=batch.headers;
    if(JSON.stringify(headers)!==JSON.stringify(batch.headers)||batch.rows.some(row=>!Array.isArray(row)||row.length!==headers.length)){
@@ -333,7 +333,7 @@ async function loadFormsDashboard() {
  try{
   const data=await api('customFormDashboard',id,{...formsDashboard.query});
   if(sequence!==formsDashboard.sequence||el('customDashboard').hidden)return;
-  if(!Array.isArray(data.records)||!Array.isArray(data.chartCounts))throw Error('Update the Training Tracker Apps Script deployment to use the responses dashboard.');
+  if(!Array.isArray(data.records)||!Array.isArray(data.chartCounts))throw Error('Update the Dataverse Apps Script deployment to use the responses dashboard.');
   formsDashboard.data=data;
   formsDashboard.query.page=data.page;
   el('customDashboardTitle').textContent=data.title+' · Responses';
