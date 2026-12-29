@@ -34,3 +34,23 @@ body:has(#customDashboard:not([hidden])) main { max-width: none; }
 .forms-response-detail table { width: 100%; }
 .forms-response-detail table th { width: 30%; }
 .forms-response-detail table td { white-space: pre-wrap; }
+
+.forms-table-scroll { overflow: scroll; scrollbar-gutter: stable; }
+#formResponsesTable { width: max-content; min-width: 100%; }
+#formResponsesTable > thead > tr > th, #formResponsesTable > tbody > tr:not(.forms-response-detail) > td {
+  min-width: 11rem; max-width: 19rem; white-space: pre-wrap;
+}
+.forms-column-filter { font-weight: 400; font-size: .85rem; margin-top: .3rem; }
+.forms-column-filter summary { font-weight: 500; color: #095e81; }
+.forms-column-filter form { display: grid; gap: .3rem; padding: .4rem 0; }
+#formAnswerChart .forms-bars { max-height: 25rem; overflow-y: auto; }
+
+#formResponseEditDialog { width: min(36rem,calc(100vw - 2rem)); }
+#formResponseEditor { display: block; }
+#formResponsesTable .forms-edit-cell {
+  display: block; width: 100%; padding: .3rem; border-color: transparent; background: transparent;
+  text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit;
+}
+#formResponsesTable .forms-edit-cell:hover, #formResponsesTable .forms-edit-cell:focus-visible {
+  border-color: #8bb5ca; background: #e8f5fa;
+}

@@ -27,7 +27,7 @@ function syncDashboardFilters(data) {
  field.value=query.field||'';
  for(const name of ['search','from','to'])dashboardFilters.elements[name].value=query[name]||'';
  setDashboardAnswer(query.answer);
- const active=['search','from','to','answer'].filter(name=>query[name]).length;
+ const active=['search','from','to','answer'].filter(name=>query[name]).length+Object.keys(query.columns||{}).length;
  el('formFilterCount').textContent=active?'('+active+' active)':'';
 }
 
@@ -59,7 +59,7 @@ function renderDashboardCharts(data) {
  const questions=data.questions;
  select.replaceChildren(...questions.map(item=>new Option(item.label,item.id)));
  select.disabled=!questions.length;
- select.value=questions.some(item=>item.id===chosen)?chosen:(questions.find(item=>item.counts.length||item.numeric)||questions[0])?.id||'';
+ select.value=data.chartId||(questions.some(item=>item.id===chosen)?chosen:questions[0]?.id)||'';
  renderDashboardBreakdown();
 }
 
@@ -70,9 +70,10 @@ function renderDashboardBreakdown() {
  target.replaceChildren();
  if(!question){target.append(component('p','No questions to chart.'));return;}
  target.append(component('p',question.answered+' of '+data.matched+' answered'));
- if(question.counts.length){
-  const counts=question.counts.slice(0,10);
-  const others=question.counts.slice(10).reduce((sum,[,count])=>sum+count,0);
+ const categories=data.chartCounts||question.counts;
+ if(categories.length){
+  const counts=categories.slice(0,10);
+  const others=categories.slice(10).reduce((sum,[,count])=>sum+count,0);
   if(others)counts.push([null,others]);
   const sum=counts.reduce((total,[,value])=>total+value,0);
   let angle=0;
@@ -88,8 +89,9 @@ function renderDashboardBreakdown() {
   ring.append(component('strong',numberLabel.format(sum)));
   target.append(ring);
   const breakdown=component('div',null,'forms-bars');
-  for(const [label,value] of counts)breakdown.append(dashboardBar(label??'Other or previous choices',value,
-   Math.max(...counts.map(([,count])=>count)),label===null?null:()=>applyDashboardChartFilter({field:question.id,answer:label})));
+  const max=categories.reduce((highest,[,count])=>Math.max(highest,count),1);
+  for(const [label,value] of categories)breakdown.append(dashboardBar(label??'Previous choices',value,max,
+   label===null?null:()=>setColumnFilter(question.id,label,true)));
   target.append(breakdown);
  }else if(question.numeric){
   const {min,mean,max}=question.numeric;
@@ -99,12 +101,127 @@ function renderDashboardBreakdown() {
  }
 }
 
+function setColumnFilter(id,value,exact) {
+ const columns={...formsDashboard.query.columns};
+ if(value.trim())columns[id]={value,exact};
+ else delete columns[id];
+ applyDashboardChartFilter({columns});
+}
+
+function dashboardColumnHeader(id,label) {
+ const cell=component('th');
+ cell.scope='col';
+ const filter=formsDashboard.query.columns?.[id];
+ cell.append(component('span',label));
+ const menu=component('details',null,'forms-column-filter');
+ const summary=component('summary',filter?'Filter active':'Filter');
+ summary.setAttribute('aria-label','Filter '+label);
+ const form=component('form');
+ const search=component('input');
+ search.type='search';search.maxLength=4000;search.placeholder='Contains';search.value=filter?.value||'';
+ search.setAttribute('aria-label','Search '+label);
+ const select=component('select');
+ select.setAttribute('aria-label',label+' categories');
+ select.disabled=true;
+ const status=component('small');
+ status.setAttribute('role','status');
+ const go=component('button','Apply');go.type='submit';
+ const clear=component('button','Clear');clear.type='button';
+ clear.onclick=()=>setColumnFilter(id,'',false);
+ select.onchange=()=>{if(select.value)setColumnFilter(id,select.value,true);};
+ form.onsubmit=event=>{event.preventDefault();setColumnFilter(id,search.value,false);};
+ form.append(search,select,status,go,clear);
+ menu.append(summary,form);
+ menu.addEventListener('toggle',async()=>{
+  if(!menu.open||menu.dataset.loaded)return;
+  menu.dataset.loaded='loading';
+  status.textContent='Loading categories…';
+  try{
+   const data=await api('customFormDashboard',formsDashboard.id,{...formsDashboard.query,facet:id});
+   if(!menu.isConnected)return;
+   select.replaceChildren(new Option('Select a category',''),...data.categories.map(([value,count])=>new Option(value+' ('+count+')',value)));
+   if(filter?.exact)select.value=filter.value;
+   select.disabled=!data.categories.length;
+   status.textContent=select.disabled?'No matching categories.':'';
+  }catch(error){delete menu.dataset.loaded;status.textContent=error.message;}
+ });
+ cell.append(menu);
+ return cell;
+}
+
+let editingDashboardCell;
+const dashboardEdit = el('formResponseEdit');
+const dashboardEditDialog = el('formResponseEditDialog');
+const dashboardEditStatus = el('formResponseEditStatus');
+
+function editDashboardCell(responseId,field,original) {
+ const type=field.type;
+ const input=component(field.options.length?'select':type==='paragraph'?'textarea':'input');
+ input.name='editedValue';
+ input.setAttribute('aria-labelledby','formResponseEditLabel');
+ input.required=field.required;
+ if(input.tagName==='SELECT'){
+  input.multiple=type==='multiple';
+  if(!input.multiple)input.append(new Option('Select…',''));
+  input.append(...field.options.map(value=>new Option(value,value)));
+  let values=[original];
+  if(input.multiple){try{values=JSON.parse(original||'[]');}catch{}}
+  if(!Array.isArray(values))values=[original];
+  for(const value of values)if(value&&!field.options.includes(value))input.append(new Option(value+' (previous answer)',value));
+  for(const option of input.options)option.selected=values.includes(option.value);
+ }else{
+  if(input.tagName==='INPUT')input.type=({number:'number',email:'email',phone:'tel',date:'date',time:'time'})[type]||'text';
+  if(type==='number'){input.step='any';input.min=field.min??'';input.max=field.max??'';}
+  input.maxLength=type==='paragraph'?4000:type==='text'?500:254;
+  input.value=original;
+ }
+ editingDashboardCell={formId:formsDashboard.id,responseId,field:field.id,original};
+ el('formResponseEditLabel').textContent=field.label;
+ el('formResponseEditor').replaceChildren(input);
+ dashboardEditStatus.textContent='';
+ dashboardEditDialog.showModal();
+}
+
+function responseValueCell(responseId,field,value) {
+ const cell=component('td');
+ if(!field.id){cell.textContent=value||'—';return cell;}
+ const button=component('button',value||'—','forms-edit-cell');
+ button.type='button';
+ button.setAttribute('aria-label','Edit '+field.label+(value?' ('+value+')':' (blank)'));
+ button.onclick=()=>editDashboardCell(responseId,field,value||'');
+ cell.append(button);
+ return cell;
+}
+
+el('cancelFormResponseEdit').onclick=()=>dashboardEditDialog.close();
+dashboardEditDialog.addEventListener('cancel',event=>{
+ if(dashboardEdit.querySelector('[type=submit]').disabled)event.preventDefault();
+});
+dashboardEdit.onsubmit=async event=>{
+ event.preventDefault();
+ const edit=editingDashboardCell;
+ const input=dashboardEdit.elements.editedValue;
+ const submit=dashboardEdit.querySelector('[type=submit]');
+ if(!edit||submit.disabled)return;
+ const value=input.multiple?Array.from(input.selectedOptions,option=>option.value):input.value;
+ submit.disabled=el('cancelFormResponseEdit').disabled=true;
+ dashboardEditStatus.textContent='Saving…';
+ try{
+  await api('customFormDashboard',edit.formId,{edit:{responseId:edit.responseId,field:edit.field,original:edit.original,value}});
+  dashboardEditDialog.close();
+  if(edit.formId===formsDashboard.id){
+   await loadFormsDashboard();
+   if(!dashboardStatus.textContent)dashboardStatus.textContent='Response saved to Google Sheet.';
+  }
+ }catch(error){dashboardEditStatus.textContent=error.message;}
+ finally{submit.disabled=el('cancelFormResponseEdit').disabled=false;}
+};
+
 function renderDashboardTable(data) {
  const table=el('formResponsesTable');
  const headers=component('tr');
- for(const label of ['Response','Submitted',...data.previewFields.map(field=>field.label)]){
-  const cell=component('th',label);cell.scope='col';headers.append(cell);
- }
+ headers.append(dashboardColumnHeader('responseId','Response'),dashboardColumnHeader('submittedAt','Submitted'),
+  ...data.fields.map(field=>dashboardColumnHeader(field.id,field.label+(field.archived?' (archived)':''))));
  table.tHead.replaceChildren(headers);
  const body=table.tBodies[0];
  body.replaceChildren();
@@ -135,7 +252,7 @@ function renderDashboardTable(data) {
     for(const field of [{label:'Response ID',value:response.id},{label:'Submitted at',value:dashboardDate(response.submittedAt)},...response.fields]){
      const line=component('tr'),heading=component('th',field.label+(field.archived?' (archived)':''));
      heading.scope='row';
-     line.append(heading,component('td',field.value||'—'));
+     line.append(heading,responseValueCell(record.id,field,field.value));
      body.append(line);
     }
     detailTable.append(body);
@@ -146,7 +263,7 @@ function renderDashboardTable(data) {
    }
   };
   cell.append(button);
-  row.append(cell,component('td',dashboardDate(record.submittedAt)),...record.values.map(value=>component('td',value||'—')));
+  row.append(cell,component('td',dashboardDate(record.submittedAt)),...record.values.map((value,index)=>responseValueCell(record.id,data.fields[index],value)));
   body.append(row,details);
  }
  if(!data.records.length){
@@ -169,7 +286,7 @@ async function loadFormsDashboard() {
  try{
   const data=await api('customFormDashboard',id,{...formsDashboard.query});
   if(sequence!==formsDashboard.sequence||el('customDashboard').hidden)return;
-  if(!Array.isArray(data.records))throw Error('Update the Training Tracker Apps Script deployment to use the responses dashboard.');
+  if(!Array.isArray(data.records)||!Array.isArray(data.chartCounts))throw Error('Update the Training Tracker Apps Script deployment to use the responses dashboard.');
   formsDashboard.data=data;
   formsDashboard.query.page=data.page;
   el('customDashboardTitle').textContent=data.title+' · Responses';
@@ -222,7 +339,7 @@ el('clearFormFilters').onclick=()=>{
  syncDashboardFilters(formsDashboard.data);
  loadFormsDashboard();
 };
-el('formChartQuestion').onchange=renderDashboardBreakdown;
+el('formChartQuestion').onchange=event=>applyDashboardChartFilter({chartField:event.target.value});
 el('formRowsPerPage').onchange=event=>applyDashboardChartFilter({pageSize:Number(event.target.value)});
 el('formPagePrev').onclick=()=>{formsDashboard.query.page--;loadFormsDashboard();};
 el('formPageNext').onclick=()=>{formsDashboard.query.page++;loadFormsDashboard();};

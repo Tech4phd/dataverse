@@ -213,6 +213,14 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
    <div class="forms-table-scroll" tabindex="0" role="region" aria-label="Submitted responses"><table id="formResponsesTable"><thead></thead><tbody></tbody></table></div>
   </details>
  </div>
+ <dialog id="formResponseEditDialog" aria-labelledby="formResponseEditTitle">
+  <form id="formResponseEdit">
+   <h2 id="formResponseEditTitle">Edit response</h2>
+   <label><span id="formResponseEditLabel"></span><span id="formResponseEditor"></span></label>
+   <p id="formResponseEditStatus" role="status"></p>
+   <div class="invite-tools"><button type="button" id="cancelFormResponseEdit">Cancel</button><button class="primary" type="submit">Save to Google Sheet</button></div>
+  </form>
+ </dialog>
 </section>
 <div id="customFormBuilder">
 <h2 id="customFormEditorTitle">New form</h2>
@@ -222,11 +230,14 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
  <div id="customQuestions" class="custom-questions"></div>
  <div class="invite-tools"><button type="button" id="addCustomQuestion">Add question</button><button type="button" id="previewCustomForm">Preview</button></div>
  <fieldset id="customFormDestination" class="custom-question"><legend>Google Sheet connection</legend>
-  <p>Use a separate spreadsheet that the Training Tracker deployer can edit. Publishing creates a new tab for responses.</p>
+  <p id="customSheetHelp">Use a separate spreadsheet that the Training Tracker deployer can edit. Publishing creates a new tab for responses.</p>
   <label>Google Sheet URL or ID<input name="spreadsheet" required maxlength="500"></label>
-  <label>New response tab name<input name="tab" required maxlength="100"></label>
+  <label>Response tab name<input name="tab" required maxlength="100"></label>
  </fieldset>
- <fieldset id="customFormInitialExpiry"><legend>Link and QR expiry</legend><div class="grid">
+ <fieldset id="customFormInitialExpiry"><legend>Link and QR expiry</legend>
+ <label id="customExpiryEditOption" class="check" hidden><input name="changeExpiry" type="checkbox"> Update link expiry from now</label>
+ <p id="customCurrentExpiry" hidden></p>
+ <div class="grid">
   <label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
   <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
  </div></fieldset>
@@ -1015,5 +1026,5 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <script src="form-appearance.js"></script>
-<script src="forms-dashboard.js"></script>
-<script src="form-creator.js?v=4"></script></body></html>
+<script src="forms-dashboard.js?v=2"></script>
+<script src="form-creator.js?v=5"></script></body></html>

@@ -202,7 +202,7 @@ function doPost(event) {
     reply = {ok:true, data};
   } catch (error) {
     const messages = [...sheetConnectorErrors,
-      'Invalid request.', 'Enter a valid date range.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, formEditConflictError, formQuestionIdError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
+      'Invalid request.', 'Enter a valid date range.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, formEditConflictError, formResponseConflictError, formQuestionIdError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
@@ -733,11 +733,16 @@ function customResponseSheet_(row, definition) {
   }
 }
 
+function customFormRevision_(row, tab) {
+  return invitationDigest_(JSON.stringify([...row.slice(1,4),row[5],tab]));
+}
+
 function getCustomFormEditor_(id) {
   const {row} = customFormEntry_(id);
   const definition = JSON.parse(row[1]);
-  const {ids} = customResponseSheet_(row, definition);
-  return {definition, reservedIds: ids, revision: invitationDigest_(row[1])};
+  const {ids,sheet} = customResponseSheet_(row, definition);
+  return {definition,reservedIds:ids,revision:customFormRevision_(row,sheet.getName()),
+    spreadsheetUrl:'https://docs.google.com/spreadsheets/d/'+row[2]+'/edit', tab:sheet.getName(),expiresAt:row[5]};
 }
 
 function updateCustomForm_(id, revision, input) {
@@ -746,22 +751,39 @@ function updateCustomForm_(id, revision, input) {
   if (serialized.length > 45000) throw new Error(formSetupError);
   return locked_(() => {
     const {catalog,index,row} = customFormEntry_(id);
-    if (revision !== invitationDigest_(row[1])) throw new Error(formEditConflictError);
     const previous = JSON.parse(row[1]);
     const {sheet,ids} = customResponseSheet_(row,previous);
+    if (revision !== customFormRevision_(row,sheet.getName())) throw new Error(formEditConflictError);
     const activeIds = new Set(previous.fields.filter(field => field.type !== 'section').map(field => field.id));
     const questions = definition.fields.filter(field => field.type !== 'section');
     if (questions.some(field => ids.includes(field.id) && !activeIds.has(field.id))) throw new Error(formQuestionIdError);
     const additions = questions.filter(field => !ids.includes(field.id)).map(field => field.id + ' · ' + field.label);
-    if (additions.length) {
-      const column = ids.length + 3;
-      const required = column + additions.length - 1;
-      if (required > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), required - sheet.getMaxColumns());
-      sheet.getRange(1,column,1,additions.length).setNumberFormat('@').setValues([additions]);
+    const destinationId=input.spreadsheet===undefined?row[2]:connectorSpreadsheetId_(input.spreadsheet);
+    const tab=typeof input.tab==='string'?input.tab.trim():sheet.getName();
+    if(destinationId===BOOK||!tab||tab.length>100||/[:\\/?*\[\]]/.test(tab))throw new Error(formDestinationError);
+    const appendHeaders=target=>{
+      if(!additions.length)return;
+      const column=ids.length+3;
+      const required=column+additions.length-1;
+      if(required>target.getMaxColumns())target.insertColumnsAfter(target.getMaxColumns(),required-target.getMaxColumns());
+      target.getRange(1,column,1,additions.length).setNumberFormat('@').setValues([additions]);
+    };
+    const expiresAt=input.changeExpiry===true?invitationExpiry_(input.amount,input.unit):row[5];
+    const moved=destinationId!==row[2];
+    let target=sheet;
+    if(moved)target=connectorCopy_(sheet,connectorOpen_(destinationId),tab,appendHeaders);
+    else {
+      if(tab!==sheet.getName()){
+        if(sheet.getParent().getSheetByName(tab))throw new Error(sheetConnectorErrors[2]);
+        sheet.setName(tab);
+      }
+      appendHeaders(sheet);
     }
-    catalog.getRange(index+1,2).setNumberFormat('@').setValue(serialized);
+    const sheetId=String(target.getSheetId());
+    catalog.getRange(index+1,2,1,5).setNumberFormat('@').setValues([[serialized,destinationId,sheetId,row[4],expiresAt]]);
     SpreadsheetApp.flush();
-    return {id, revision: invitationDigest_(serialized)};
+    return {id,revision:customFormRevision_([id,serialized,destinationId,sheetId,'',expiresAt],target.getName()),moved,expiresAt,
+      spreadsheetUrl:'https://docs.google.com/spreadsheets/d/'+destinationId+'/edit',tab:target.getName()};
   });
 }
 
@@ -776,7 +798,33 @@ function dashboardAnswers_(value) {
   return [value];
 }
 
+const formResponseConflictError = 'This response was changed. Reload the dashboard before editing it again.';
+
+function updateCustomResponse_(formId, edit) {
+  return locked_(() => {
+    const {row}=customFormEntry_(formId);
+    const definition=JSON.parse(row[1]);
+    const {sheet,ids}=customResponseSheet_(row,definition);
+    const index=ids.indexOf(edit.field);
+    const last=sheet.getLastRow();
+    if(index<0||typeof edit.responseId!=='string'||!/^FR-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(edit.responseId)||last<2)
+      throw new Error(formStorageError);
+    const match=sheet.getRange(2,1,last-1,1).createTextFinder(edit.responseId).matchEntireCell(true).findNext();
+    if(!match)throw new Error(formStorageError);
+    const target=sheet.getRange(match.getRow(),index+3);
+    if(target.getDisplayValue()!==edit.original)throw new Error(formResponseConflictError);
+    const current=definition.fields.find(field=>field.id===edit.field&&field.type!=='section');
+    const field=current?{...current,rule:undefined}:{id:edit.field,type:'paragraph',required:false};
+    const value=validateFormAnswers({fields:[field]},{[field.id]:edit.value})[field.id];
+    const serialized=Array.isArray(value)?(value.length?JSON.stringify(value):''):value;
+    target.setNumberFormat('@').setValue(/^[=+\-@]/.test(serialized)?"'"+serialized:serialized);
+    SpreadsheetApp.flush();
+    return {value:serialized};
+  });
+}
+
 function customFormDashboard_(id, query = {}) {
+  if(query?.edit&&typeof query.edit==='object')return updateCustomResponse_(id,query.edit);
   const {row} = customFormEntry_(id);
   const definition = JSON.parse(row[1]);
   const {sheet,ids,headers} = customResponseSheet_(row,definition);
@@ -784,7 +832,7 @@ function customFormDashboard_(id, query = {}) {
   const fields = ids.map((fieldId,index) => {
     const field = current.get(fieldId);
     return {id:fieldId, label:field?.label ?? headers[index].slice(fieldId.length+3),
-      archived:!field, type:field?.type || 'text', options:field?.type === 'checkbox' ? ['Yes','No'] : field?.options || []};
+      archived:!field, type:field?.type || 'paragraph', required:field?.required===true, min:field?.min, max:field?.max, options:field?.type === 'checkbox' ? ['Yes','No'] : field?.options || []};
   });
   const last = sheet.getLastRow();
   if (query?.responseId) {
@@ -795,7 +843,7 @@ function customFormDashboard_(id, query = {}) {
     if (!match) throw new Error(formStorageError);
     const values = sheet.getRange(match.getRow(),1,1,fields.length+2).getDisplayValues()[0];
     return {id:values[0], submittedAt:values[1], fields:fields.map((field,index)=>({
-      label:field.label, archived:field.archived, value:values[index+2]
+      ...field, value:values[index+2]
     }))};
   }
   const pageSize = [20,50,100].includes(query?.pageSize) ? query.pageSize : 20;
@@ -808,11 +856,18 @@ function customFormDashboard_(id, query = {}) {
   if (from && to && from > to) throw new Error('Enter a valid date range.');
   const startTime = from ? Date.parse(from+'T00:00:00+06:00') : -Infinity;
   const endTime = to ? Date.parse(to+'T00:00:00+06:00')+86400000 : Infinity;
-  const selectedFields = fields.slice(0,3);
+  const chartId=fields.some(field=>field.id===query?.chartField)?query.chartField:
+    (fields.find(field=>field.type==='staffDesignation')||fields.find(field=>field.options.length)||fields[0])?.id;
+  const chartCounts=new Map();
+  const columnIndex=new Map([['responseId',0],['submittedAt',1],...fields.map((field,i)=>[field.id,i+2])]);
+  const columns=Object.entries(query?.columns||{}).filter(([key,filter])=>columnIndex.has(key)&&
+    typeof filter?.value==='string'&&filter.value.length<=4000&&filter.value.trim())
+    .map(([key,filter])=>({index:columnIndex.get(key),value:filter.value.trim(),exact:filter.exact===true}));
+  const facetIndex=columnIndex.get(query?.facet);
+  const facets=new Map();
   const summaries = fields.map(field=>({field,answered:0, counts:new Map(),sum:0,n:0,min:Infinity,max:-Infinity}));
   let total=0, matched=0;
   const days=new Map(), records=[], lastPage=[];
-  const shown = value => value.length>120 ? value.slice(0,117)+'…' : value;
   for(let end=last;end>=2;){
     const first=Math.max(2,end-399);
     const chunk=sheet.getRange(first,1,end-first+1,fields.length+2).getDisplayValues();
@@ -828,19 +883,28 @@ function customFormDashboard_(id, query = {}) {
         const exact=fields[filterIndex].options.length>0;
         if(!answers.some(value=>exact?value===answer:value.toLowerCase().includes(answer.toLowerCase())))continue;
       }
+      const answersAt=index=>index===1&&Number.isFinite(date)?
+        [new Date(date+21600000).toISOString().slice(0,10)]:dashboardAnswers_(record[index]);
+      if(columns.some(filter=>filter.index!==facetIndex&&!answersAt(filter.index).some(value=>
+        filter.exact?value===filter.value:value.toLowerCase().includes(filter.value.toLowerCase()))))continue;
+      if(facetIndex!==undefined){
+        for(const value of answersAt(facetIndex))facets.set(value,(facets.get(value)||0)+1);
+        continue;
+      }
       matched++;
       if(Number.isFinite(date)){
         const day=new Date(date+21600000).toISOString().slice(0,10);
         days.set(day,(days.get(day)||0)+1);
       }
       if((matched-1)%pageSize===0)lastPage.length=0;
-      const preview={id:record[0],submittedAt:record[1],values:selectedFields.map((_,index)=>shown(record[index+2]))};
+      const preview={id:record[0],submittedAt:record[1],values:record.slice(2)};
       lastPage.push(preview);
       if(Math.ceil(matched/pageSize)===page)records.push(preview);
       for(const [index,summary] of summaries.entries()){
         const value=record[index+2], {field}=summary;
         if(!value||value==='[]')continue;
         summary.answered++;
+        if(field.id===chartId)for(const item of dashboardAnswers_(value))chartCounts.set(item,(chartCounts.get(item)||0)+1);
         if(field.options.length){
           for(const item of dashboardAnswers_(value)){
             const key=field.options.includes(item)?item:null;
@@ -854,11 +918,12 @@ function customFormDashboard_(id, query = {}) {
     }
     end=first-1;
   }
+  if(facetIndex!==undefined)return {categories:[...facets].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))};
   const pages=Math.max(1,Math.ceil(matched/pageSize));
-  const questions=summaries.filter(({field})=>!field.archived).map(({field,answered,counts,sum,n,min,max})=>({
-    id:field.id,label:field.label,answered,counts:[...counts].sort((a,b)=>b[1]-a[1]),numeric:n?{min,max,mean:sum/n}:null
+  const questions=summaries.map(({field,answered,counts,sum,n,min,max})=>({
+    id:field.id,label:field.label+(field.archived?' (archived)':''),answered,counts:[...counts].sort((a,b)=>b[1]-a[1]),numeric:n?{min,max,mean:sum/n}:null
   }));
-  return {title:definition.title,total,matched,analyzed:matched,page:Math.min(page,pages),pageSize,pages,fields,previewFields:selectedFields,
+  return {title:definition.title,total,matched,analyzed:matched,page:Math.min(page,pages),pageSize,pages,fields,previewFields:fields,chartId,chartCounts:[...chartCounts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),
     records:page>pages?lastPage:records,days:[...days].sort(([a],[b])=>a.localeCompare(b)),questions};
 }
 

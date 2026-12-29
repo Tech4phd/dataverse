@@ -76,7 +76,7 @@ function doPost(event) {
     reply = {ok:true, data};
   } catch (error) {
     const messages = [...sheetConnectorErrors,
-      'Invalid request.', 'Enter a valid date range.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, formEditConflictError, formQuestionIdError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
+      'Invalid request.', 'Enter a valid date range.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, formEditConflictError, formResponseConflictError, formQuestionIdError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',

@@ -47,6 +47,10 @@ function addCustomQuestion(field) {
  card.append(component('legend','Question'),customLabel('Question or heading',label),customLabel('Field type',type),
   customLabel('Help text',help),requiredLabel,choiceLabel,bounds,writingLabel,advanced,controls);
  type.addEventListener('change',()=>{
+  if(type.value!=='section' && editingCustomForm?.reservedIds.includes(card.dataset.id) &&
+      editingCustomForm.definition.fields.some(field=>field.id===card.dataset.id&&field.type==='section')){
+   card.dataset.id='q'+(++nextCustomQuestion);
+  }
   choiceLabel.hidden=!formChoiceTypes.includes(type.value);
   bounds.hidden=type.value!=='number';
   writingLabel.hidden=!['text','paragraph'].includes(type.value);
@@ -313,6 +317,11 @@ function renderCustomQuestions(definition,target,token) {
 }
 
 let editingCustomForm;
+function syncCustomExpiryEditor(){
+ const form=el('createCustomForm').elements;
+ form.amount.disabled=form.unit.disabled=Boolean(editingCustomForm)&&!form.changeExpiry.checked;
+}
+el('createCustomForm').elements.changeExpiry.onchange=syncCustomExpiryEditor;
 
 function syncCustomFormButtons() {
  const available=Boolean(el('publishedCustomForm').value);
@@ -341,10 +350,15 @@ function showCustomBuilder(edit) {
  el('customLinkResult').hidden=true;
  el('customFormEditorTitle').textContent=edit?'Edit published form':'New form';
  el('saveCustomForm').textContent=edit?'Save form changes':'Publish and generate link';
- for(const id of ['customFormDestination','customFormInitialExpiry']){
-  el(id).hidden=Boolean(edit);
-  el(id).disabled=Boolean(edit);
- }
+ el('customExpiryEditOption').hidden=!edit;
+ el('customCurrentExpiry').hidden=!edit;
+ const expiresAt=Date.parse(edit?.expiresAt||'');
+ el('customCurrentExpiry').textContent=Number.isFinite(expiresAt)?'Current expiry: '+dashboardDate(edit.expiresAt):'';
+ form.elements.changeExpiry.checked=false;
+ syncCustomExpiryEditor();
+ el('customSheetHelp').textContent=edit?
+  'Changing the spreadsheet copies existing responses to the new file and sends future submissions there. The shared form link stays the same.':
+  'Use a separate spreadsheet that the Training Tracker deployer can edit. Publishing creates a new tab for responses.';
  el('customFormBuilder').hidden=false;
  el('customDashboard').hidden=true;
  el('formCreator').classList.add('narrow');
@@ -352,6 +366,8 @@ function showCustomBuilder(edit) {
  if(edit){
   form.elements.title.value=edit.definition.title;
   form.elements.description.value=edit.definition.description;
+  form.elements.spreadsheet.value=edit.spreadsheetUrl||'';
+  form.elements.tab.value=edit.tab||'';
   for(const field of edit.definition.fields)addCustomQuestion(field);
  }else addCustomQuestion();
 }
@@ -380,16 +396,29 @@ el('createCustomForm').onsubmit=event=>{
  event.preventDefault();
  const form=event.currentTarget;
  run(form.querySelector('[type=submit]'),async()=>{
+  const config=Object.fromEntries(new FormData(form));
   if(editingCustomForm){
    const edit=editingCustomForm;
-   const saved=await api('updateCustomForm',edit.id,edit.revision,readCustomDefinition());
+   const definition=readCustomDefinition();
+   const saved=await api('updateCustomForm',edit.id,edit.revision,
+    {...definition,spreadsheet:config.spreadsheet,tab:config.tab,changeExpiry:config.changeExpiry==='on',amount:config.amount,unit:config.unit});
    if(editingCustomForm!==edit)return;
    edit.revision=saved.revision;
-   notify('Form changes saved. The current shared link still uses this form.');
+   edit.definition=definition;
+   edit.reservedIds=[...new Set([...edit.reservedIds,...definition.fields.filter(field=>field.type!=='section').map(field=>field.id)])];
+   if(saved.spreadsheetUrl)form.elements.spreadsheet.value=saved.spreadsheetUrl;
+   if(saved.tab)form.elements.tab.value=saved.tab;
+   if(saved.expiresAt){
+    edit.expiresAt=saved.expiresAt;
+    el('customCurrentExpiry').textContent='Current expiry: '+dashboardDate(saved.expiresAt);
+   }
+   form.elements.changeExpiry.checked=false;
+   syncCustomExpiryEditor();
+   notify(saved.moved?'Form saved. Existing responses were copied and new submissions will go to the new spreadsheet.':
+    'Form changes saved. The current shared link still uses this form.');
    await refreshCustomCatalog();
    return;
   }
-  const config=Object.fromEntries(new FormData(form));
   const spreadsheetId=config.spreadsheet.trim().match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/)?.[1]||config.spreadsheet.trim();
   const result=await api('publishCustomForm',{...readCustomDefinition(),spreadsheetId,
    tab:config.tab,amount:config.amount,unit:config.unit});
