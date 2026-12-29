@@ -312,7 +312,11 @@ main:has(#workspace[hidden]) .staff-history{display:none}
 #location-share-ring>*{grid-area:1/1}
 #location-share-ring .location-ring{width:62px;height:62px;margin:0}
 #location-share-ring strong{font-size:.84rem;font-variant-numeric:tabular-nums}
-#cox-bazar-count{padding:5px 2px 0;color:#d6e5f5;font-size:.78rem}
+.city-staff-metric{--accent:#32e6c5;display:inline-flex;align-items:baseline;gap:7px;margin-top:7px;padding:5px 10px}
+.city-staff-metric strong{margin:0;line-height:1.1}
+#city-designations{max-height:none;overflow:visible;gap:3px}
+#city-designations .visual-row{padding:3px 5px;gap:3px 5px;font-size:.72rem;line-height:1.15}
+#city-designations .visual-track{height:3px}
 .staff-map :is(#camp-source,.city-source){font-size:.72rem;margin:5px 1px 0;overflow-wrap:anywhere}
 @container (max-width:1020px){.staff-map-grid{grid-template-columns:minmax(0,1fr)}}
 @container (max-width:420px){

@@ -134,7 +134,7 @@ function renderStaffCityInset(){
  const pin=$('cox-bazar-pin');
  pin.disabled=!available;
  pin.setAttribute('aria-pressed',String(filterValues.get('location')?.has(location)===true));
- $('cox-bazar-count').textContent=number.format(count)+' matching staff'+(count!==available?' · '+number.format(available)+' total':'');
+ $('cox-bazar-count').textContent=number.format(available);
  pin.onclick=()=>{
   const alreadyOnlyCity=filterValues.size===1&&filterValues.get('location')?.size===1&&filterValues.get('location').has(location)&&!filters.elements.search.value;
   clearStaffFilters();
