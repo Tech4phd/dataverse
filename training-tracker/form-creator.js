@@ -356,33 +356,9 @@ function showCustomBuilder(edit) {
  }else addCustomQuestion();
 }
 
-function renderCustomDashboard(data) {
- const target=el('customDashboardContent');
- const summary=data.limited?data.analyzed+' recent responses analyzed · '+data.total+' total responses':
-  data.analyzed+' response'+(data.analyzed===1?'':'s');
- target.replaceChildren(component('p',summary));
- el('customDashboardTitle').textContent=data.title+' · Responses';
- if(!data.analyzed)return;
- target.append(chart('Responses by date (Bangladesh time)',data.days.slice(-30)));
- for(const question of data.questions){
-  const card=question.counts?chart(question.label,question.counts):component('section',null,'panel');
-  if(!question.counts)card.append(component('h3',question.label));
-  card.append(component('p',question.answered+' of '+data.analyzed+' answered'));
-  if(question.numeric){
-   const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
-   card.append(component('p','Min '+format.format(question.numeric.min)+' · Average '+format.format(question.numeric.mean)+' · Max '+format.format(question.numeric.max)));
-  }
-  target.append(card);
- }
-}
-
 el('publishedCustomForm').onchange=()=>{
  syncCustomFormButtons();
- if(!el('customDashboard').hidden){
-  el('customDashboardTitle').textContent='Responses dashboard';
-  el('customDashboardContent').replaceChildren();
-  if(el('publishedCustomForm').value)el('openCustomDashboard').click();
- }
+ if(!el('customDashboard').hidden)openFormsDashboard(el('publishedCustomForm').value);
 };
 el('reloadCustomForms').onclick=refreshCustomCatalog;
 el('newCustomForm').onclick=()=>showCustomBuilder();
@@ -391,15 +367,7 @@ el('editCustomForm').onclick=()=>run(el('editCustomForm'),async()=>{
  const edit=await api('getCustomFormEditor',id);
  if(el('publishedCustomForm').value===id)showCustomBuilder({id,...edit});
 });
-el('openCustomDashboard').onclick=()=>run(el('openCustomDashboard'),async()=>{
- const id=el('publishedCustomForm').value;
- const data=await api('customFormDashboard',id);
- if(el('publishedCustomForm').value!==id)return;
- el('customFormBuilder').hidden=true;
- el('customDashboard').hidden=false;
- el('formCreator').classList.remove('narrow');
- renderCustomDashboard(data);
-});
+el('openCustomDashboard').onclick=()=>openFormsDashboard(el('publishedCustomForm').value);
 syncCustomFormButtons();
 el('addCustomQuestion').onclick=()=>addCustomQuestion();
 el('previewCustomForm').onclick=()=>run(el('previewCustomForm'),async()=>{

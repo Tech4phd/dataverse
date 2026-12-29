@@ -79,6 +79,7 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <link rel="stylesheet" href="../src/writing-assist.css">
 <link rel="stylesheet" href="../media/form-entry.css">
 <link rel="stylesheet" href="form-appearance.css">
+<link rel="stylesheet" href="forms-dashboard.css">
 </head>
 <body>
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
@@ -184,7 +185,34 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 </div>
 <section id="customDashboard" hidden aria-labelledby="customDashboardTitle">
  <h2 id="customDashboardTitle">Responses dashboard</h2>
- <div id="customDashboardContent" aria-live="polite"></div>
+ <p id="formsDashboardStatus" role="status"></p>
+ <div id="customDashboardContent" hidden>
+  <details class="forms-filter">
+   <summary>Filters <span id="formFilterCount"></span></summary>
+   <form id="formsDashboardFilters">
+    <label>Search responses<input name="search" type="search" maxlength="200"></label>
+    <label>Submitted from<input name="from" type="date"></label>
+    <label>Submitted to<input name="to" type="date"></label>
+    <label>Question<select name="field"></select></label>
+    <label>Answer<span id="formFilterAnswer"></span></label>
+    <div class="invite-tools"><button class="primary" type="submit">Apply filters</button><button type="button" id="clearFormFilters">Clear</button></div>
+   </form>
+  </details>
+  <div id="formResponseMetrics" class="forms-metrics"></div>
+  <div class="forms-charts">
+   <section class="forms-card"><h3>Submissions over time</h3><div id="formTrendChart"></div></section>
+   <section class="forms-card"><h3>Answer breakdown</h3><label>Chart question<select id="formChartQuestion"></select></label><div id="formAnswerChart"></div></section>
+  </div>
+  <details class="forms-card forms-response-table">
+   <summary>Submitted responses <span id="formTableCount"></span></summary>
+   <div class="form-table-toolbar">
+    <label>Rows per page<select id="formRowsPerPage"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
+    <span id="formTableRange" role="status"></span>
+    <div class="invite-tools"><button type="button" id="formPagePrev">Previous</button><button type="button" id="formPageNext">Next</button></div>
+   </div>
+   <div class="forms-table-scroll" tabindex="0" role="region" aria-label="Submitted responses"><table id="formResponsesTable"><thead></thead><tbody></tbody></table></div>
+  </details>
+ </div>
 </section>
 <div id="customFormBuilder">
 <h2 id="customFormEditorTitle">New form</h2>
@@ -987,4 +1015,5 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <script src="form-appearance.js"></script>
-<script src="form-creator.js?v=3"></script></body></html>
+<script src="forms-dashboard.js"></script>
+<script src="form-creator.js?v=4"></script></body></html>

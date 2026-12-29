@@ -1,0 +1,36 @@
+body:has(#customDashboard:not([hidden])) main { max-width: none; }
+#formCreator:has(#customDashboard:not([hidden])) { max-width: 90rem; margin-inline: auto; background: #f4f7fb; }
+#customDashboard { --chart-ink: #0f2742; --chart-accent: #095e81; color: var(--chart-ink); }
+#customDashboard h2 { margin: .4rem 0 1rem; }
+.forms-filter, .forms-card { border: 1px solid #d5e1ea; border-radius: 14px; background: #fff; padding: 1rem; min-width: 0; }
+.forms-filter, .forms-metrics, .forms-charts { margin-bottom: 1rem; }
+.forms-filter summary, .forms-response-table summary { cursor: pointer; font-weight: 750; }
+.forms-filter summary span, .forms-response-table summary span { margin-inline-start: .5rem; font-weight: 500; }
+#formsDashboardFilters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap: .8rem; align-items: end; margin-top: .9rem; }
+#formFilterAnswer { display: block; }
+.forms-metrics, .forms-charts { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+.forms-charts { grid-template-columns: repeat(auto-fit,minmax(min(100%,25rem),1fr)); }
+.forms-metric { background: #103451; color: #fff; border-radius: 14px; padding: .85rem 1rem; }
+.forms-metric strong { display: block; font-size: clamp(1.5rem,3vw,2.25rem); font-variant-numeric: tabular-nums; }
+.forms-card h3 { margin: 0 0 .8rem; }
+.forms-bars { display: grid; gap: .35rem; margin-top: .6rem; }
+.forms-bar { display: grid; grid-template-columns: minmax(5.5rem,1fr) minmax(4rem,2fr) auto; gap: .55rem; align-items: center; width: 100%; text-align: left; }
+.forms-bar span { overflow-wrap: anywhere; }
+.forms-bar-track { height: .55rem; background: #e2ebf2; border-radius: 12px; overflow: hidden; }
+.forms-bar-fill { display: block; height: 100%; background: #137f9c; border-radius: inherit; transform-origin: left; animation: form-chart-grow .45s ease-out both; }
+@keyframes form-chart-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.forms-donut { width: min(8rem,100%); aspect-ratio: 1; margin: .65rem auto; display: grid; place-items: center; border-radius: 50%; animation: form-chart-appear .4s ease-out both; }
+.forms-donut strong { width: 65%; aspect-ratio: 1; background: #fff; display: grid; place-items: center; border-radius: 50%; }
+@keyframes form-chart-appear { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .forms-bar-fill, .forms-donut { animation: none; } }
+.form-table-toolbar { display: flex; flex-wrap: wrap; gap: .7rem; align-items: end; justify-content: space-between; margin: .65rem 0; }
+.form-table-toolbar label { width: auto; }
+.forms-table-scroll { overflow: auto; max-height: 65vh; }
+#formResponsesTable { width: 100%; border-collapse: collapse; }
+#formResponsesTable :is(th,td) { padding: .6rem; border-bottom: 1px solid #d5e1ea; text-align: left; overflow-wrap: anywhere; vertical-align: top; }
+#formResponsesTable thead th { position: sticky; top: 0; background: #eff5fa; z-index: 1; }
+.forms-row-toggle { white-space: nowrap; }
+.forms-response-detail td { background: #f3f8fc; }
+.forms-response-detail table { width: 100%; }
+.forms-response-detail table th { width: 30%; }
+.forms-response-detail table td { white-space: pre-wrap; }
