@@ -5,7 +5,7 @@ const filterText=value=>String(value).normalize('NFKD').replace(/\p{M}/gu,'').to
 const isCoxCity=value=>['coxsbazar','coxbazar','coxsbazartown','coxsbazarcity','ককসবজর'].includes(filterText(value));
 const filterLabel=value=>value||'(Blank)';
 
-function filterButton(key){
+function filterButton(key,scope){
  const button=node('button');
  button.type='button';button.className='facet-button';button.dataset.facet=key;
  button.setAttribute('aria-haspopup','dialog');
@@ -14,14 +14,14 @@ function filterButton(key){
   const panel=$('staff-filter');
   if(panel.matches(':popover-open')&&panel.anchorButton===button)return;
   if(panel.matches(':popover-open'))panel.hidePopover();
-  openStaffFilter(key,button);
+  openStaffFilter(key,button,scope);
  };
  return button;
 }
 
 function mountFilters(){
  const keys=columns();
- const mount=(container,list)=>container.replaceChildren(...list.map(filterButton));
+ const mount=(container,list)=>container.replaceChildren(...list.map(key=>filterButton(key)));
  mount($('main-facets'),keys.filter(key=>['designation','location','award','joining'].includes(key)));
  mount($('extra-facets'),keys.filter(key=>!['designation','location','award','joining'].includes(key)));
  mount($('chart-facets'),[$('category').value]);
@@ -29,14 +29,8 @@ function mountFilters(){
  mountPivotFilters();
 }
 
-function mountPivotFilters(){
- const keys=[$('pivot-rows').value,$('pivot-columns').value].filter(Boolean);
- $('pivot-facets').replaceChildren(...[...new Set(keys)].map(filterButton));
- refreshFilterLabels();
-}
-
 function refreshFilterLabels(){
- for(const button of document.querySelectorAll('[data-facet]')){
+ for(const button of document.querySelectorAll('[data-facet]:not([data-pivot])')){
   const key=button.dataset.facet,count=filterValues.get(key)?.size;
   button.textContent=fields[key]+(count===undefined?'':count?' · '+count:' · None');
  }
@@ -68,10 +62,11 @@ function selectStaffFilters(entries){
  updateFilteredStaff();
 }
 
-function openStaffFilter(key,trigger){
+function openStaffFilter(key,trigger,scope){
  const dialog=$('staff-filter'),list=$('facet-options'),search=$('facet-search'),selectAll=$('facet-all');
- const values=[...new Set(records.map(row=>fieldValue(row,key)))].sort(collate.compare);
- const selection=new Set(filterValues.get(key)||values);
+ const state=scope?.state||filterValues;
+ const values=[...new Set((scope?.records()||records).map(row=>fieldValue(row,key)))].sort(collate.compare);
+ const selection=new Set(state.get(key)||values);
  const expanded=new Set();
  const monthGroups=new Map();
  const dated=key==='joining';
@@ -131,11 +126,11 @@ function openStaffFilter(key,trigger){
  search.value='';search.oninput=paint;
  $('facet-form').onsubmit=event=>{
   event.preventDefault();
-  if(selection.size===values.length)filterValues.delete(key);
-  else filterValues.set(key,selection);
-  if(key==='joining')filterValues.delete('joiningMonth');
+  if(values.every(value=>selection.has(value)))state.delete(key);
+  else state.set(key,selection);
+  if(key==='joining'&&!scope)state.delete('joiningMonth');
   dialog.hidePopover();
-  updateFilteredStaff();
+  if(scope)scope.update();else updateFilteredStaff();
  };
  $('facet-cancel').onclick=()=>{dialog.hidePopover();trigger.focus({preventScroll:true});};
  dialog.anchorButton=trigger;

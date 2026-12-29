@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=6"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=7"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><h1>Staff Database</h1><p id="status" role="status"></p>
 <details id="connection-panel" class="connection-panel" hidden><summary>Google Sheet connection</summary><form id="connection" class="panel"><label>Staff Records Google Sheet URL<input name="spreadsheet" type="url" required></label><button>Connect Google Sheet</button></form></details>
@@ -47,14 +47,31 @@
   </div>
  </section>
 
- <details class="panel" id="pivot-panel" open><summary>Pivot summary</summary>
-  <div class="toolbar">
-   <label>Rows <select id="pivot-rows"></select></label>
-   <label>Columns <select id="pivot-columns"></select></label>
-   <div id="pivot-facets" class="facet-buttons"></div><button type="button" id="pivot-export">Export pivot</button>
+ <details class="panel" id="pivot-panel" open><summary>Pivot workspace</summary>
+  <div class="pivot-areas">
+   <section><h3>Rows</h3><select id="pivot-rows" aria-label="First row field"></select><div id="pivot-row-fields"></div><select id="pivot-row-add" aria-label="Add row field"></select></section>
+   <section><h3>Columns</h3><select id="pivot-columns" aria-label="First column field"></select><div id="pivot-column-fields"></div><select id="pivot-column-add" aria-label="Add column field"></select></section>
+   <section><h3>Filters</h3><div id="pivot-facets" class="facet-buttons"></div><select id="pivot-filter-add" aria-label="Add filter field"></select><button type="button" id="pivot-clear">Clear pivot filters</button></section>
+   <section><h3>Values</h3><label>Field<select id="pivot-measure"></select></label><label>Summarize by<select id="pivot-aggregate"><option value="records">Count records</option><option value="filled">Count nonblank values</option><option value="distinct">Count distinct values</option><option value="blank">Count blanks</option></select></label><label>Show values as<select id="pivot-display"><option value="count">Count</option><option value="row">% of row total</option><option value="column">% of column total</option><option value="grand">% of grand total</option></select></label></section>
   </div>
+  <div class="toolbar pivot-tools">
+   <label>Sort rows<select id="pivot-sort"><option value="az">Label A–Z</option><option value="za">Label Z–A</option><option value="high">Highest value first</option><option value="low">Lowest value first</option></select></label>
+   <label>Row limit<select id="pivot-limit"><option value="0">All rows</option><option value="5">5 rows</option><option value="10">10 rows</option><option value="20">20 rows</option></select></label>
+   <label>Value filter<select id="pivot-value-operator"><option value="">Any value</option><option value="gte">At least</option><option value="lte">At most</option><option value="eq">Equals</option></select></label>
+   <label id="pivot-value-input" hidden>Count<input id="pivot-value" type="number" min="0" step="1" value="1"></label>
+   <button type="button" id="pivot-export">Export pivot</button>
+  </div>
+  <details class="pivot-subpanel"><summary>Slicers</summary>
+   <select id="pivot-slicer-add" aria-label="Add slicer field"></select><div id="pivot-slicers"></div>
+  </details>
   <p id="pivot-count" role="status"></p>
   <div class="scroll pivot-scroll" tabindex="0" aria-label="Pivot summary"><table id="pivot-table"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <details id="pivot-chart-panel" class="pivot-subpanel"><summary>Pivot chart</summary>
+   <div class="toolbar pivot-tools"><label>Chart type<select id="pivot-chart-type"><option value="bar">Horizontal bar</option><option value="column">Column</option><option value="stacked">Stacked column</option><option value="line">Line</option><option value="donut">Doughnut</option></select></label>
+   <label>Series<select id="pivot-chart-series"></select></label><button type="button" id="pivot-chart-download">Download chart PNG</button></div>
+   <div id="pivot-chart-plot"><canvas id="pivot-chart" width="960" height="420" role="img" aria-label="Pivot chart. Exact values are available in the pivot table."></canvas></div>
+   <p id="pivot-chart-note"></p><div id="pivot-chart-legend" class="facet-buttons"></div>
+  </details>
  </details>
  <details class="panel" open><summary>Staff records</summary>
   <div class="toolbar"><label>Rows per page <select id="size"><option>20</option><option>50</option><option>100</option></select></label><span id="range" role="status"></span><button id="prev">Previous</button><button id="next">Next</button></div>
@@ -69,4 +86,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=1"></script><script src="overview.js?v=3"></script><script src="staff.js?v=5"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=2"></script><script src="overview.js?v=3"></script><script src="pivot-model.js?v=1"></script><script src="pivot.js?v=1"></script><script src="staff.js?v=6"></script></body></html>

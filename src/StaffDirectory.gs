@@ -86,7 +86,7 @@ function staffDirectory(token,action,input) {
     const filter=new Set(ids);
     const visible=rows.filter(row=>filter.has(row.id));
     if(!visible.length)throw new Error('Invalid request.');
-    if(pivot)return createStaffExportSheet_(email,staffDirectoryPivot_(visible,input.row,input.column,edit),'PHD Staff Database - Pivot');
+    if(pivot)return createStaffExportSheet_(email,staffDirectoryPivot_(visible,input,edit),'PHD Staff Database - Pivot');
     const headings=['Staff ID','Name','Designation','Posting Location','Award Name',...(edit?['Joining Date','Mobile No','Email']:[])];
     const values=visible.map(row=>[row.id,row.name,row.designation,row.location,row.award,...(edit?[row.joining,row.mobile,row.email]:[])]);
     return createStaffExportSheet_(email,[headings,...values]);
@@ -94,32 +94,26 @@ function staffDirectory(token,action,input) {
   throw new Error('Invalid request.');
 }
 
-function staffDirectoryPivot_(rows,rowKey,columnKey,edit) {
+function staffDirectoryPivot_(rows,input,edit) {
   const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',
     ...(edit?{joining:'Joining date',mobile:'Mobile',email:'Email'}:{})};
-  const allowed=key=>Object.prototype.hasOwnProperty.call(fields,key);
-  if(!allowed(rowKey)||(columnKey!==''&&!allowed(columnKey)))throw new Error('Invalid request.');
+  const settings=input.settings??{rows:[input.row],columns:input.column?[input.column]:[],measure:'id',
+    aggregate:'records',display:'count',sort:'az',limit:0};
+  const allowed=key=>typeof key==='string'&&Object.prototype.hasOwnProperty.call(fields,key);
+  const validAxis=axis=>Array.isArray(axis)&&axis.length<=Object.keys(fields).length&&new Set(axis).size===axis.length&&axis.every(allowed);
+  if(!validAxis(settings.rows)||!validAxis(settings.columns)||!allowed(settings.measure)||
+     !['records','filled','distinct','blank'].includes(settings.aggregate)||!['count','row','column','grand'].includes(settings.display)||
+     !['az','za','high','low'].includes(settings.sort)||![0,5,10,20].includes(settings.limit)||
+     (settings.valueFilter!=null&&(!['gte','lte','eq'].includes(settings.valueFilter.operator)||
+       !Number.isInteger(settings.valueFilter.value)||settings.valueFilter.value<0)))throw new Error('Invalid request.');
   const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   const aliases=['coxsbazar','coxbazar','coxsbazartown','coxsbazarcity','ককসবজর'];
   const value=(row,key)=>{
     const text=String(row[key]??'').trim();
     return key==='location'&&aliases.includes(normalize(text))?"Cox's Bazar":text;
   };
-  const compare=new Intl.Collator('en',{sensitivity:'base',numeric:true}).compare;
-  const groups=new Map(),totals=new Map();
-  for(const row of rows){
-    const left=value(row,rowKey),right=value(row,columnKey);
-    if(!groups.has(left))groups.set(left,new Map());
-    const group=groups.get(left);
-    group.set(right,(group.get(right)||0)+1);
-    totals.set(right,(totals.get(right)||0)+1);
-  }
-  const columns=columnKey?[...totals.keys()].sort(compare):[];
-  const headings=[fields[rowKey],...columns.map(key=>fields[columnKey]+': '+(key||'(Blank)')),'Staff count'];
-  return [headings,...[...groups.keys()].sort(compare).map(key=>{
-    const group=groups.get(key);
-    return [key,...columns.map(column=>group.get(column)||0),[...group.values()].reduce((a,b)=>a+b,0)];
-  }),['Grand total',...columns.map(column=>totals.get(column)),rows.length]];
+  const model=buildStaffPivot(rows,settings,fields,value);
+  return [model.headers,...model.rows];
 }
 
 function createStaffExportSheet_(email,rows,name='PHD Staff Database - Filtered') {

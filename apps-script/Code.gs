@@ -6216,6 +6216,71 @@ function formsAdmin(token,action,args) {
   }
 }
 
+// Used by the Staff Database and its Apps Script Google Sheets export.
+function buildStaffPivot(records, settings, fields, valueOf) {
+ const {rows: rowKeys, columns: columnKeys, measure, aggregate, display, sort, limit, valueFilter}=settings;
+ const compare=new Intl.Collator('en',{numeric:true,sensitivity:'base'}).compare;
+ const id=values=>JSON.stringify(values);
+ const byLabels=(a,b)=>{
+  for(let i=0;i<a.length;i++){const result=compare(a[i],b[i])||a[i].localeCompare(b[i],'en');if(result)return result;}
+  return 0;
+ };
+ const bucket=()=>({count:0,distinct:new Set()});
+ const tally=(group,value)=>{
+  if(aggregate==='records'||(aggregate==='blank'?value==='':value!==''))group.count++;
+  if(aggregate==='distinct'&&value!=='')group.distinct.add(value);
+ };
+ const count=group=>group?(aggregate==='distinct'?group.distinct.size:group.count):0;
+ const grouped=new Map(), columns=new Map();
+ for(const record of records){
+  const r=rowKeys.map(key=>valueOf(record,key)),c=columnKeys.map(key=>valueOf(record,key));
+  const rowId=id(r),columnId=id(c);
+  if(!grouped.has(rowId))grouped.set(rowId,{labels:r,cells:new Map(),records:[],id:rowId});
+  if(!columns.has(columnId))columns.set(columnId,c);
+  const row=grouped.get(rowId);
+  if(!row.cells.has(columnId))row.cells.set(columnId,{bucket:bucket(),records:[]});
+  const cell=row.cells.get(columnId);
+  tally(cell.bucket,valueOf(record,measure));cell.records.push(record);row.records.push(record);
+ }
+ const subtotal=source=>{
+  const total=bucket();for(const record of source)tally(total,valueOf(record,measure));
+  return count(total);
+ };
+ const sorted=[...grouped.values()].map(row=>({...row,total:subtotal(row.records)}));
+ sorted.sort((a,b)=>(sort==='high'?b.total-a.total:sort==='low'?a.total-b.total:0)||
+  (sort==='za'?-1:1)*byLabels(a.labels,b.labels));
+ const eligible=valueFilter?sorted.filter(({total})=>valueFilter.operator==='gte'?total>=valueFilter.value:
+  valueFilter.operator==='lte'?total<=valueFilter.value:total===valueFilter.value):sorted;
+ const rows=limit?eligible.slice(0,limit):eligible;
+ const included=rows.flatMap(row=>row.records);
+ const includedColumns=new Set(rows.flatMap(row=>[...row.cells.keys()]));
+ const cols=columnKeys.length?[...columns].filter(([key])=>includedColumns.has(key))
+  .sort((a,b)=>byLabels(a[1],b[1])).map(([key,labels])=>({
+   key,labels,total:subtotal(rows.flatMap(row=>row.cells.get(key)?.records||[]))
+  })):[];
+ const grand=subtotal(included);
+ const percentage=display!=='count';
+ const asValue=(value,rowTotal,colTotal)=>{
+  if(!percentage)return value;
+  const base=display==='row'?rowTotal:display==='column'?colTotal:grand;
+  return base?Math.round(value/base*10000)/100:0;
+ };
+ const metric=(aggregate==='records'?'Count of records':
+  ({filled:'Count of ',distinct:'Distinct count of ',blank:'Blank count of '})[aggregate]+fields[measure])+(percentage?' (%)':'');
+ const rowWidth=Math.max(1,rowKeys.length);
+ const headers=[...(rowKeys.length?rowKeys.map(key=>fields[key]):['Rows']),
+  ...cols.map(col=>col.labels.map((label,i)=>fields[columnKeys[i]]+': '+(label||'(Blank)')).join(' / ')),metric];
+ const groups=rows.map(row=>({
+  labels:row.labels.length?row.labels:['All records'],keys:row.labels,
+  present:cols.map(col=>row.cells.has(col.key)),
+  cells:cols.map(col=>asValue(count(row.cells.get(col.key)?.bucket),row.total,col.total)),
+  total:asValue(row.total,row.total,grand)
+ }));
+ const footer=['Grand total',...Array(rowWidth-1).fill(''),...cols.map(col=>asValue(col.total,grand,col.total)),asValue(grand,grand,grand)];
+ return {headers,rows:[...groups.map(group=>[...group.labels,...group.cells,group.total]),footer],groups,cols,
+  footer,rowWidth,percentage,metric,matched:records.length,included:included.length,eligible:eligible.length};
+}
+
 const staffDirectoryHeaders = ['Staff ID','Name','Designation','Joining Date','Posting Location','Award Name','Mobile No','Email'];
 const staffDirectoryErrors = [
   'Connect the Staff Records Google Sheet in the Staff Database workspace.',
@@ -6304,7 +6369,7 @@ function staffDirectory(token,action,input) {
     const filter=new Set(ids);
     const visible=rows.filter(row=>filter.has(row.id));
     if(!visible.length)throw new Error('Invalid request.');
-    if(pivot)return createStaffExportSheet_(email,staffDirectoryPivot_(visible,input.row,input.column,edit),'PHD Staff Database - Pivot');
+    if(pivot)return createStaffExportSheet_(email,staffDirectoryPivot_(visible,input,edit),'PHD Staff Database - Pivot');
     const headings=['Staff ID','Name','Designation','Posting Location','Award Name',...(edit?['Joining Date','Mobile No','Email']:[])];
     const values=visible.map(row=>[row.id,row.name,row.designation,row.location,row.award,...(edit?[row.joining,row.mobile,row.email]:[])]);
     return createStaffExportSheet_(email,[headings,...values]);
@@ -6312,32 +6377,26 @@ function staffDirectory(token,action,input) {
   throw new Error('Invalid request.');
 }
 
-function staffDirectoryPivot_(rows,rowKey,columnKey,edit) {
+function staffDirectoryPivot_(rows,input,edit) {
   const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',
     ...(edit?{joining:'Joining date',mobile:'Mobile',email:'Email'}:{})};
-  const allowed=key=>Object.prototype.hasOwnProperty.call(fields,key);
-  if(!allowed(rowKey)||(columnKey!==''&&!allowed(columnKey)))throw new Error('Invalid request.');
+  const settings=input.settings??{rows:[input.row],columns:input.column?[input.column]:[],measure:'id',
+    aggregate:'records',display:'count',sort:'az',limit:0};
+  const allowed=key=>typeof key==='string'&&Object.prototype.hasOwnProperty.call(fields,key);
+  const validAxis=axis=>Array.isArray(axis)&&axis.length<=Object.keys(fields).length&&new Set(axis).size===axis.length&&axis.every(allowed);
+  if(!validAxis(settings.rows)||!validAxis(settings.columns)||!allowed(settings.measure)||
+     !['records','filled','distinct','blank'].includes(settings.aggregate)||!['count','row','column','grand'].includes(settings.display)||
+     !['az','za','high','low'].includes(settings.sort)||![0,5,10,20].includes(settings.limit)||
+     (settings.valueFilter!=null&&(!['gte','lte','eq'].includes(settings.valueFilter.operator)||
+       !Number.isInteger(settings.valueFilter.value)||settings.valueFilter.value<0)))throw new Error('Invalid request.');
   const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   const aliases=['coxsbazar','coxbazar','coxsbazartown','coxsbazarcity','ককসবজর'];
   const value=(row,key)=>{
     const text=String(row[key]??'').trim();
     return key==='location'&&aliases.includes(normalize(text))?"Cox's Bazar":text;
   };
-  const compare=new Intl.Collator('en',{sensitivity:'base',numeric:true}).compare;
-  const groups=new Map(),totals=new Map();
-  for(const row of rows){
-    const left=value(row,rowKey),right=value(row,columnKey);
-    if(!groups.has(left))groups.set(left,new Map());
-    const group=groups.get(left);
-    group.set(right,(group.get(right)||0)+1);
-    totals.set(right,(totals.get(right)||0)+1);
-  }
-  const columns=columnKey?[...totals.keys()].sort(compare):[];
-  const headings=[fields[rowKey],...columns.map(key=>fields[columnKey]+': '+(key||'(Blank)')),'Staff count'];
-  return [headings,...[...groups.keys()].sort(compare).map(key=>{
-    const group=groups.get(key);
-    return [key,...columns.map(column=>group.get(column)||0),[...group.values()].reduce((a,b)=>a+b,0)];
-  }),['Grand total',...columns.map(column=>totals.get(column)),rows.length]];
+  const model=buildStaffPivot(rows,settings,fields,value);
+  return [model.headers,...model.rows];
 }
 
 function createStaffExportSheet_(email,rows,name='PHD Staff Database - Filtered') {

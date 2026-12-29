@@ -131,70 +131,11 @@ filters.onreset=event=>{
 $('category').onchange=()=>{mountFilters();render();};$('size').onchange=()=>{page=1;render();};
 $('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
 
-function updatePivotOptions(){
- for(const [id,fallback] of [['pivot-rows','designation'],['pivot-columns','location']]){
-  const select=$(id), previous=select.options.length?select.value:fallback;
-  const options=columns().map(key=>new Option(fields[key],key));
-  if(id==='pivot-columns')options.unshift(new Option('None',''));
-  select.replaceChildren(...options);
-  select.value=options.some(option=>option.value===previous)?previous:fallback;
- }
-}
 $('pivot-export').onclick=()=>{
  $('download-scope').value='pivot';syncDownload();
  const menu=$('download-scope').closest('details');menu.open=true;
  menu.scrollIntoView({block:'nearest'});$('download-format').focus({preventScroll:true});
 };
-
-function renderPivot(){
- const rowKey=$('pivot-rows').value;
- const colSelect=$('pivot-columns');
- const colKey=colSelect.value;
- const groups=new Map(), columnCounts=new Map();
- for(const record of visible){
-  const row=fieldValue(record,rowKey),col=colKey?fieldValue(record,colKey):'';
-  if(!groups.has(row))groups.set(row,new Map());
-  const group=groups.get(row);
-  group.set(col,(group.get(col)||0)+1);
-  columnCounts.set(col,(columnCounts.get(col)||0)+1);
- }
- const keys=colKey?[...columnCounts.keys()].sort(collate.compare):[];
- const heading=[fields[rowKey],...keys.map(value=>fields[colKey]+': '+(value||'(Blank)')),'Staff count'];
- const display=[...groups].sort(([left],[right])=>collate.compare(left,right)).map(([label,group])=>{
-  const counts=keys.map(key=>group.get(key)||0);
-  const total=[...group.values()].reduce((sum,count)=>sum+count,0);
-  return {label,counts,total};
- });
- const totals=['Grand total',...keys.map(key=>columnCounts.get(key)),visible.length];
- pivotData={headers:heading,rows:[...display.map(row=>[row.label,...row.counts,row.total]),totals]};
- const table=$('pivot-table'),header=node('tr');
- for(const label of heading){const th=node('th',label);th.scope='col';header.append(th);}
- table.tHead.replaceChildren(header);
- const peak=Array.from(columnCounts.values()).reduce((max,count)=>Math.max(max,count),1);
- const countCell=(count,where,label)=>{
-  const cell=node('td');
-  if(where.length===2&&count)cell.style.backgroundColor='hsl(175 65% '+(96-28*count/peak)+'%)';
-  if(!count){cell.textContent='0';return cell;}
-  const button=node('button',number.format(count));
-  button.type='button';
-  button.setAttribute('aria-label','Filter records: '+label+' · '+number.format(count));
-  button.onclick=()=>selectStaffFilters(where);
-  cell.append(button);
-  return cell;
- };
- table.tBodies[0].replaceChildren(...display.map(row=>{
-  const tr=node('tr'),label=node('th',row.label||'(Blank)');
-  label.scope='row';
-  tr.append(label,...row.counts.map((count,index)=>countCell(count,[[rowKey,row.label],[colKey,keys[index]]],
-   (row.label||'(Blank)')+' / '+(keys[index]||'(Blank)'))),countCell(row.total,[[rowKey,row.label]],row.label||'(Blank)'));
-  return tr;
- }));
- const footer=node('tr'),label=node('th',totals[0]);
- label.scope='row';footer.append(label,...totals.slice(1).map(value=>node('td',number.format(value))));
- table.tFoot.replaceChildren(footer);
- $('pivot-count').textContent=number.format(visible.length)+' matching records. Select a count to filter the records.';
- syncDownload();
-}
 
 function download(blob,name){
  const url=URL.createObjectURL(blob),link=node('a');
@@ -203,10 +144,9 @@ function download(blob,name){
 
 function syncDownload(){
  const scope=$('download-scope').value;
- $('download-data').disabled=exportingSheet||!(scope==='all'?records.length:visible.length);
+ $('download-data').disabled=exportingSheet||!(scope==='all'?records.length:scope==='pivot'?pivotData?.included:visible.length);
 }
 
-$('pivot-rows').onchange=$('pivot-columns').onchange=()=>{mountPivotFilters();renderPivot();};
 $('download-scope').onchange=$('download-format').onchange=syncDownload;
 $('download-data').onclick=async()=>{
  const scope=$('download-scope').value,format=$('download-format').value;
@@ -239,7 +179,7 @@ $('download-data').onclick=async()=>{
    download(new Blob([script],{type:'text/plain;charset=utf-8'}),name+'.R');
   }else if(format==='google'){
    exportingSheet=true;syncDownload();
-   const {url}=await api('exportSheet',scope==='pivot'?{ids:selection.map(row=>row.id),row:$('pivot-rows').value,column:$('pivot-columns').value}:selection.map(row=>row.id));
+   const {url}=await api('exportSheet',scope==='pivot'?{ids:pivotRecords().map(row=>row.id),settings:readPivotSettings()}:selection.map(row=>row.id));
    const link=node('a','Open your exported Google Sheet');link.href=url;link.target='_blank';link.rel='noopener';
    $('export-status').replaceChildren(link);
   }
