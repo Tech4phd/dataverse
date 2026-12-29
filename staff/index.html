@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=14"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=15"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
@@ -38,10 +38,11 @@
    <div class="staff-map-grid">
     <section class="staff-map" aria-labelledby="camp-map-title">
      <div class="section-tools"><h3 id="camp-map-title">Staff by camp</h3>
+      <select id="camp-roster-select" aria-label="Open camp staff list" disabled><option value="">Camp staff list</option></select>
       <div class="zoom-controls" aria-label="Camp map zoom"><button id="camp-in" type="button" aria-label="Zoom in camp map">+</button><button id="camp-out" type="button" aria-label="Zoom out camp map">−</button><button id="camp-reset" type="button" aria-label="Reset camp map">Reset</button></div>
      </div>
      <div class="camp-map-layout">
-      <canvas id="camp-map" width="480" height="400" role="img" aria-label="Map of staff counts by posting camp. The posting location share chart also lists the counts."></canvas>
+      <canvas id="camp-map" width="480" height="400" role="img" aria-label="Map of staff counts by posting camp. Click a camp to view its staff, or use the camp staff list selector."></canvas>
       <div class="map-breakdown" aria-labelledby="posting-share-title">
        <h4 id="posting-share-title">Posting location share</h4>
        <div class="facet-buttons" data-chart-filter="location"></div>
@@ -118,8 +119,25 @@
  <div class="city-roster-scroll"><table class="city-roster"><thead><tr><th scope="col">Name</th><th scope="col">Designation</th></tr></thead><tbody id="city-staff-list"></tbody></table></div>
  <form method="dialog"><button type="submit" autofocus>Close</button></form>
 </dialog>
+<dialog id="camp-staff-dialog" aria-labelledby="camp-staff-title">
+ <div class="camp-staff-header">
+  <h2 id="camp-staff-title"></h2>
+  <div class="staff-metric camp-staff-metric"><strong id="camp-staff-count"></strong><span>Total staff</span></div>
+ </div>
+ <div class="camp-staff-content">
+  <section aria-labelledby="camp-staff-roster-title"><h3 id="camp-staff-roster-title">Staff list</h3>
+   <div class="city-roster-scroll"><table class="city-roster"><thead><tr><th scope="col">Name</th><th scope="col">Designation</th></tr></thead><tbody id="camp-staff-list"></tbody></table>
+    <p id="camp-staff-empty" hidden>No staff are listed for this camp.</p>
+   </div>
+  </section>
+  <section aria-labelledby="camp-staff-bars-title"><h3 id="camp-staff-bars-title">Staff by designation</h3>
+   <ul id="camp-staff-bars" class="camp-staff-bars"></ul>
+  </section>
+ </div>
+ <form method="dialog"><button type="submit" autofocus>Close</button></form>
+</dialog>
 <div id="staff-filter" popover role="dialog" aria-labelledby="facet-title"><form id="facet-form"><h2 id="facet-title"></h2>
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=4"></script><script src="overview.js?v=9"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=11"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=4"></script><script src="overview.js?v=10"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=11"></script></body></html>

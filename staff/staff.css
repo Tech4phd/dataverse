@@ -336,3 +336,22 @@ main:has(#workspace[hidden]) .staff-history{display:none}
  #location-share-ring{justify-items:start;width:max-content}
  #location-share-ring strong{justify-self:center}
 }
+
+#camp-roster-select{margin-inline-start:auto;padding:3px 7px;font-size:.78rem;background:#e3eff6;color:#122d43;color-scheme:light}
+#camp-map{cursor:pointer}
+#camp-map.zoomed{cursor:grab}
+#camp-staff-dialog{width:min(800px,calc(100% - 24px));max-height:88dvh}
+.camp-staff-header{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px}
+.camp-staff-header h2{margin:0;font-size:1.2rem}
+.camp-staff-metric{--accent:#087d74;display:flex;align-items:baseline;gap:7px;padding:5px 8px;background:#e8f4f5;border-color:#b0d7d5;font-size:.8rem;white-space:nowrap}
+.camp-staff-metric strong{margin:0;font-size:1.3rem}
+.camp-staff-content{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.camp-staff-content h3{margin:0 0 5px;font-size:.93rem}
+.camp-staff-bars{display:grid;gap:4px;list-style:none;max-height:58dvh;overflow:auto;margin:0;padding:0}
+.camp-staff-bars li{background:#eef5f9;border-radius:6px;padding:4px 6px;font-size:.78rem}
+.camp-staff-bars .visual-track{height:4px}
+#camp-staff-dialog form{margin-top:10px}
+@media(max-width:520px){
+ .camp-staff-content{grid-template-columns:minmax(0,1fr)}
+ .camp-staff-content :is(.city-roster-scroll,.camp-staff-bars){max-height:31dvh}
+}
