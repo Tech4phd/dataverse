@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=4"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=5"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><h1>Staff Database</h1><p id="status" role="status"></p>
 <form id="connection" class="panel" hidden><label>Staff Records Google Sheet URL<input name="spreadsheet" type="url" required></label><button>Connect Google Sheet</button></form>
@@ -25,7 +25,16 @@
    <section><h3>Posting location share</h3><div id="locations" class="visual-list"></div></section>
    <section id="joining-chart"><h3>Monthly joining</h3><div id="joining-trend" class="visual-list"></div></section>
    <section><h3>Programmes by location</h3><div id="location-programmes" class="visual-list"></div></section>
-   <section class="staff-map"><h3>Staff by camp</h3><div class="map-layout"><canvas id="camp-map" width="780" height="500" role="img" aria-label="Map of staff counts by posting camp. Counts and filters are also available in the location list."></canvas><div id="camp-legend" class="visual-list"></div></div><p id="camp-source" role="status"></p></section>
+   <section class="staff-map"><h3>Staff by camp</h3><div class="map-layout"><canvas id="camp-map" width="780" height="500" role="img" aria-label="Map of staff counts by posting camp. Counts and filters are also available in the location list."></canvas><aside class="camp-side"><div id="camp-legend" class="visual-list"></div>
+    <figure class="city-inset">
+     <figcaption><h4>Cox’s Bazar district</h4></figcaption>
+     <div class="city-map">
+      <img src="cox-bazar-district.png" width="600" height="400" alt="Cox’s Bazar district boundary on the Bay of Bengal">
+      <button id="cox-bazar-pin" type="button" disabled><span aria-hidden="true"></span>Cox’s Bazar city</button>
+     </div>
+     <p id="cox-bazar-count"></p>
+     <small>Sources <a href="https://www.geoboundaries.org/api/current/gbOpen/BGD/ADM2/">BBS/OCHA via geoBoundaries</a> · <a href="https://www.geonames.org/1336134/">GeoNames</a></small>
+    </figure></aside></div><p id="camp-source" role="status"></p></section>
   </div>
  </section>
  <section class="panel"><div class="toolbar"><h2>Staff by category</h2><label>Group by <select id="category"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select></label></div><div id="chart" class="chart"></div></section>
@@ -47,4 +56,4 @@
 <dialog id="detail"><h2 id="dialog-title"></h2><form id="editor"><div id="fields" class="controls"></div>
 <p id="edit-status" role="status"></p><div class="toolbar"><button id="cancel" type="button">Close</button><button id="save">Save to Google Sheet</button></div></form></dialog>
 <dialog id="overview-detail" aria-labelledby="overview-detail-title"><h2 id="overview-detail-title"></h2><div id="overview-detail-list" class="visual-list"></div><form method="dialog"><button>Close</button></form></dialog>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="overview.js?v=1"></script><script src="staff.js?v=4"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="overview.js?v=2"></script><script src="staff.js?v=4"></script></body></html>

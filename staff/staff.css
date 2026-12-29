@@ -75,3 +75,17 @@ select { max-width:100% }
 @media(max-width:650px){.map-layout{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.visual-track i,.location-ring,.staff-stack{animation:none}}
 .staff-stack{overflow-x:auto}
+
+.camp-side{min-width:0;display:grid;gap:14px}
+.city-inset{width:min(100%,17rem);margin:0;padding:10px;border:1px solid #ffffff38;border-radius:12px;background:#10263c}
+.city-map{position:relative}
+.city-map img{display:block;width:100%;height:auto;border-radius:8px}
+.city-map button{position:absolute;top:37.7574%;left:46.612%;transform:translate(-8px,-50%);display:flex;align-items:center;gap:4px;padding:2px 4px 2px 0;background:#0c1c2e;color:#fff;border:0;white-space:nowrap;font-size:.72rem;text-align:left}
+.city-map button:hover:not(:disabled){background:#214d68;color:#fff}
+.city-map button:focus-visible{outline:2px solid white;outline-offset:3px}
+.city-map button:disabled{opacity:1;cursor:default}
+.city-map button span{width:16px;height:16px;flex:none;border:2px solid #fff;border-radius:50%;background:#ffb64b;box-shadow:0 0 0 2px #172f49}
+.city-map button[aria-pressed=true] span{background:#32e6c5}
+.city-inset p{margin:.4rem 0;font-size:.85rem}
+.city-inset small{font-size:.7rem}
+.city-inset a{color:#b6f4ea}

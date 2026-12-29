@@ -99,7 +99,8 @@ function renderStaffOverview(){
  $('joining-chart').hidden=!canEdit;
  if(canEdit)staffBreakdown($('joining-trend'),staffGroups(visible,'joiningMonth').sort((a,b)=>b[0].localeCompare(a[0])),'joiningMonth',visible.length,{months:true});
  renderStaffStacks();
- renderStaffCampMap();
+ const cityLocation=renderStaffCityInset();
+ renderStaffCampMap(cityLocation);
 }
 
 function renderStaffStacks(){
@@ -133,7 +134,25 @@ function renderStaffStacks(){
 }
 
 const staffCampKey=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'');
-function renderStaffCampMap(){
+function renderStaffCityInset(){
+ const isCity=value=>staffCampKey(value)==='coxsbazar';
+ const cityRow=visible.find(row=>isCity(row.location))||records.find(row=>isCity(row.location));
+ const location=cityRow?.location;
+ const count=location?visible.filter(row=>row.location===location).length:0;
+ const pin=$('cox-bazar-pin');
+ pin.disabled=!location;
+ pin.setAttribute('aria-pressed',String(!!location&&columnFilters.get('location')===location));
+ $('cox-bazar-count').textContent=number.format(count)+' matching staff';
+ pin.onclick=()=>{
+  staffDrill([['location',location]]);
+  const table=$('records');
+  table.closest('details').open=true;
+  table.parentElement.focus();
+ };
+ return location;
+}
+
+function renderStaffCampMap(cityLocation){
  const canvas=$('camp-map'),note=$('camp-source'),legend=$('camp-legend');
  if(!staffCampFeatures){
   if(staffCampLoading)return;
@@ -142,7 +161,7 @@ function renderStaffCampMap(){
   fetch('camp-boundaries.geojson').then(response=>{
    if(!response.ok)throw Error('Map unavailable');
    return response.json();
-  }).then(data=>{staffCampFeatures=data;renderStaffCampMap();}).catch(()=>{
+  }).then(data=>{staffCampFeatures=data;renderStaffCampMap(renderStaffCityInset());}).catch(()=>{
    canvas.hidden=true;note.textContent='Map boundaries could not be loaded.';
   });
   return;
@@ -191,7 +210,7 @@ function renderStaffCampMap(){
   if(hit)staffDrill([['location',hit.value]]);
  };
  const mapped=counts.filter(([value])=>matched.has(staffCampKey(value)));
- const other=counts.filter(([value])=>!matched.has(staffCampKey(value)));
+ const other=counts.filter(([value])=>value!==cityLocation&&!matched.has(staffCampKey(value)));
  const mappedList=node('div'),otherList=node('div');
  legend.replaceChildren(node('h4','Mapped postings'),mappedList);
  staffBreakdown(mappedList,mapped,'location',visible.length,{palette:mapped.map(([value])=>postings.get(staffCampKey(value)).color)});
