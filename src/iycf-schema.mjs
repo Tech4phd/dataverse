@@ -54,7 +54,7 @@ export function addIycfRegisters(schema) {
     number('childWeight','Child’s weight (kg)',150),
     number('childMuac','Child’s MUAC (cm)',100),
     select('oedema','Child’s oedema','iycfOedema'),
-    select('childWhz','Child’s nutritional status (WHZ)','iycfNutritionStatus')
+    select('childWhz','Child’s nutritional status (WHZ)','iycfNutritionStatus',{searchable:false})
   ];
   const childMuacStatus = derived('childMuacStatus','Child’s nutritional status from MUAC','childMuac','childMuac');
   const caregiver = [

@@ -614,6 +614,29 @@ function renderField(field, number) {
   } else {
     wrapper.append(field.medicationPicker ? renderMedicationPicker(field, control, label) : control);
   }
+  if (field.id === 'childWhz') {
+    const row = node('div', '', 'whz-result');
+    const score = node('output', '—', 'whz-score');
+    score.id = 'child-whz-score';
+    score.setAttribute('aria-label', 'WHZ score');
+    const measurement = node('select');
+    measurement.id = 'child-whz-measurement';
+    measurement.setAttribute('aria-label', 'How the child was measured');
+    measurement.add(new Option('Select measurement position…', ''));
+    measurement.add(new Option('Lying down (length)', 'length'));
+    measurement.add(new Option('Standing (height)', 'height'));
+    measurement.addEventListener('change', () => {
+      if (saving || submitted || restoringDraft) return;
+      refresh();
+      persistDraft(readForm());
+    });
+    const hint = node('small');
+    hint.id = 'child-whz-note';
+    hint.setAttribute('aria-live', 'polite');
+    control.setAttribute('aria-describedby', 'child-whz-note error-childWhz');
+    row.append(control, score);
+    wrapper.append(row, measurement, hint);
+  }
   const writingTopic = field.writingTopic || clinicalWritingTopic(field);
   if (writingTopic) addWritingAssist(control, writingTopic, wrapper);
   const error = node('small');
@@ -664,7 +687,8 @@ function persistDraft(data) {
   if (!draftKey || !operator || submitted || restoringDraft) return;
   const key = draftKey;
   const location = draftLocation();
-  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient, editRevision: activeEdit?.revision ?? '' });
+  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient, editRevision: activeEdit?.revision ?? '',
+    whzMeasurement: byId('child-whz-measurement')?.value });
   draftWrites = draftWrites.then(async () => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));
@@ -708,6 +732,8 @@ async function restoreDraft() {
       control.value = ['binary', 'tobacco'].includes(field?.options) &&
         Object.hasOwn(legacyResponse, value) ? legacyResponse[value] : value;
     }
+    const measurement = byId('child-whz-measurement');
+    if (measurement && ['length', 'height'].includes(draft.whzMeasurement)) measurement.value = draft.whzMeasurement;
     requestId = draft.requestId;
     linkedPatient = draft.linkedPatient === true && patientIdValid(byId('patientId').value);
     if (linkedPatient) byId('patientId').readOnly = true;
@@ -1018,6 +1044,8 @@ function mountClinicalLocation(location) {
 function readForm() {
   const data = Object.fromEntries(new FormData(form));
   delete data.c1;
+  const whz = byId('childWhz');
+  if (whz?.dataset.whzAuto === 'true') data.childWhz = whz.value;
   for (const field of fieldsFor(active)) if (field.fixed) delete data[field.id];
   if (dobMode === 'age') delete data.dob;
   return { ...data, dobMode };
@@ -1031,6 +1059,40 @@ function displayErrors(errors, all) {
     control.setAttribute('aria-invalid', Boolean(error));
     control.updateMedicationPicker?.(error);
   }
+}
+
+function updateChildWhz(result, data) {
+  const control = byId('childWhz');
+  if (!control) return false;
+  const measurement = byId('child-whz-measurement');
+  const scoreOutput = byId('child-whz-score');
+  const note = byId('child-whz-note');
+  const { values, errors } = result;
+  const canEdit = !activeEdit || activeEdit.direct || activeEdit.approvedFields.includes('childWhz');
+  let score = null;
+  let message = 'Enter age, sex, weight and length or height, then select measurement position and oedema status.';
+  if (!canEdit) {
+    message = 'WHZ status is locked for this edit.';
+  } else if (['+', '++', '+++'].includes(values.oedema)) {
+    message = 'Automatic WHZ is unavailable when oedema is recorded.';
+  } else if (measurement.value && values.oedema === 'No' &&
+      !['c4', 'c5', 'c2', 'dob', 'childWeight', 'childHeight'].some(id => errors[id])) {
+    const age = Number(String(values.c4 || '').split(' ')[0] || NaN);
+    score = childWhz(values.childWeight, values.childHeight, values.c5, age, measurement.value);
+    message = score === null ? 'Check that age, sex and measurements are within the WHO reference range.' :
+      Math.abs(score) > 5 ? 'WHO plausibility flag. Check the measurements before selecting a status.' :
+      score > 3 ? 'Obesity range. The register records this under Overweight.' : 'Status selected from the WHO Z-score.';
+  }
+  const auto = score !== null && Math.abs(score) <= 5;
+  if (auto) control.value = childWhzStatus(score);
+  else if (control.dataset.whzAuto === 'true') control.value = '';
+  control.dataset.whzAuto = String(auto);
+  control.disabled = auto;
+  scoreOutput.value = score === null ? '—' : 'Z ' + score.toFixed(2);
+  if (note.textContent !== message) note.textContent = message;
+  if (data.childWhz === control.value) return false;
+  data.childWhz = control.value;
+  return true;
 }
 
 function refresh(all = false) {
@@ -1070,6 +1132,7 @@ function refresh(all = false) {
     }
     sex.disabled = !options.length;
   }
+  if (updateChildWhz(result, data)) result = checkRecord(active, data, today);
   for (const field of fieldsFor(active).filter(field => field.calculation)) {
     const control = byId(field.id);
     control.value = result.values[field.id] ?? '';
