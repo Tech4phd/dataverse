@@ -34,3 +34,13 @@ select { max-width:100% }
  #records :is(th,td){min-width:8.75rem;max-width:12rem}
  .scroll{max-height:60dvh}
 }
+
+.staff-download{position:relative}
+.staff-download summary{border:1px solid var(--line);border-radius:7px;background:#fff;padding:8px;font-weight:650}
+.download-fields{display:grid;gap:8px;margin-top:5px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:10px;min-width:min(18rem,78vw)}
+#pivot-table{min-width:100%;width:max-content}
+#pivot-table th,#pivot-table td{min-width:7rem;max-width:20rem}
+#pivot-table tfoot th,#pivot-table tfoot td{font-weight:750;background:#eef7fc}
+#pivot-table td button{width:100%;text-align:right;font-variant-numeric:tabular-nums}
+#pivot-table td{text-align:right;font-variant-numeric:tabular-nums}
+.pivot-scroll{max-height:55dvh}

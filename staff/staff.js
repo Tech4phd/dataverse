@@ -6,7 +6,7 @@ const known=['designation','location','award'];
 const number=new Intl.NumberFormat();
 const collate=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
 const filters=$('filters');
-let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], saving=false;
+let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], pivotData, exportingSheet=false, saving=false;
 const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
 const columnFilters=new Map();
 const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
@@ -93,7 +93,8 @@ function render(){
  }));
  $('range').textContent=visible.length?`${start+1}–${Math.min(start+size,visible.length)} of ${visible.length} · Page ${page} of ${pages}`:'No matching records';
  $('prev').disabled=page<=1;$('next').disabled=page>=pages;
- for(const id of ['excel','csv','google','png'])$(id).disabled=!visible.length;
+ $('png').disabled=!visible.length;
+ renderPivot();
 }
 
 function openRecord(row,key){
@@ -147,29 +148,119 @@ $('connection').onsubmit=async event=>{
  catch(error){$('status').textContent=error.message;}
 };
 $('reload').onclick=load;$('enrol').onclick=()=>openRecord();
-filters.oninput=()=>{page=1;render();};filters.onreset=()=>queueMicrotask(()=>{columnFilters.clear();page=1;render();});
+filters.oninput=()=>{page=1;render();};
+filters.onreset=event=>{
+ event.preventDefault();
+ for(const key of ['search',...known])filters.elements[key].value='';
+ columnFilters.clear();page=1;render();
+};
 $('category').onchange=render;$('size').onchange=()=>{page=1;render();};
 $('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
 
-function exportRows(){return visible.map(row=>columns().map(key=>row[key]||''));}
+function renderPivot(){
+ const rowKey=$('pivot-rows').value;
+ const colSelect=$('pivot-columns');
+ for(const option of colSelect.options)option.disabled=option.value===rowKey;
+ if(colSelect.value===rowKey)colSelect.value='';
+ const colKey=colSelect.value;
+ const groups=new Map(), columnCounts=new Map();
+ for(const record of visible){
+  const row=record[rowKey]||'', col=colKey?(record[colKey]||''):'';
+  if(!groups.has(row))groups.set(row,new Map());
+  const group=groups.get(row);
+  group.set(col,(group.get(col)||0)+1);
+  columnCounts.set(col,(columnCounts.get(col)||0)+1);
+ }
+ const keys=colKey?[...columnCounts.keys()].sort(collate.compare):[];
+ const heading=[fields[rowKey],...keys.map(value=>fields[colKey]+': '+(value||'(Blank)')),'Staff count'];
+ const display=[...groups].sort(([left],[right])=>collate.compare(left,right)).map(([label,group])=>{
+  const counts=keys.map(key=>group.get(key)||0);
+  const total=[...group.values()].reduce((sum,count)=>sum+count,0);
+  return {label,counts,total};
+ });
+ const totals=['Grand total',...keys.map(key=>columnCounts.get(key)),visible.length];
+ pivotData={headers:heading,rows:[...display.map(row=>[row.label,...row.counts,row.total]),totals]};
+ const table=$('pivot-table'),header=node('tr');
+ for(const label of heading){const th=node('th',label);th.scope='col';header.append(th);}
+ table.tHead.replaceChildren(header);
+ const countCell=(count,where,label)=>{
+  const cell=node('td');
+  if(!count){cell.textContent='0';return cell;}
+  const button=node('button',number.format(count));
+  button.type='button';
+  button.setAttribute('aria-label','Filter records: '+label+' · '+number.format(count));
+  button.onclick=()=>{
+   for(const [key,value] of where)columnFilters.set(key,value);
+   page=1;render();
+  };
+  cell.append(button);
+  return cell;
+ };
+ table.tBodies[0].replaceChildren(...display.map(row=>{
+  const tr=node('tr'),label=node('th',row.label||'(Blank)');
+  label.scope='row';
+  tr.append(label,...row.counts.map((count,index)=>countCell(count,[[rowKey,row.label],[colKey,keys[index]]],
+   (row.label||'(Blank)')+' / '+(keys[index]||'(Blank)'))),countCell(row.total,[[rowKey,row.label]],row.label||'(Blank)'));
+  return tr;
+ }));
+ const footer=node('tr'),label=node('th',totals[0]);
+ label.scope='row';footer.append(label,...totals.slice(1).map(value=>node('td',number.format(value))));
+ table.tFoot.replaceChildren(footer);
+ $('pivot-count').textContent=number.format(visible.length)+' matching records. Select a count to filter the records.';
+ syncDownload();
+}
+
 function download(blob,name){
  const url=URL.createObjectURL(blob),link=node('a');
  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-$('excel').onclick=()=>downloadSimpleWorkbook(columns().map(key=>fields[key]),exportRows(),'Staff Records','PHD Staff Database.xlsx');
-$('csv').onclick=()=>{
- const quote=value=>'"'+(/^[=+\-@\t\r\n]/.test(value)?"'"+value:value).replaceAll('"','""')+'"';
- const csv=[columns().map(key=>fields[key]),...exportRows()].map(row=>row.map(quote).join(',')).join('\r\n');
- download(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),'PHD Staff Database.csv');
-};
-$('google').onclick=async()=>{
- $('google').disabled=true;
+
+function syncDownload(){
+ const scope=$('download-scope').value,format=$('download-format');
+ format.querySelector('option[value=google]').disabled=scope==='pivot';
+ if(scope==='pivot'&&format.value==='google')format.value='excel';
+ $('download-data').disabled=exportingSheet||!(scope==='all'?records.length:visible.length);
+}
+
+$('pivot-rows').onchange=$('pivot-columns').onchange=renderPivot;
+$('download-scope').onchange=$('download-format').onchange=syncDownload;
+$('download-data').onclick=async()=>{
+ const scope=$('download-scope').value,format=$('download-format').value;
+ const selection=scope==='all'?records:visible;
+ const data=scope==='pivot'?pivotData:{
+  headers:columns().map(key=>fields[key]),rows:selection.map(row=>columns().map(key=>row[key]||''))
+ };
+ const suffix={all:'Full',filtered:'Filtered',pivot:'Pivot'}[scope];
+ const name='PHD Staff Database - '+suffix;
  try{
-  const {url}=await api('exportSheet',visible.map(row=>row.id));
-  const link=node('a','Open your filtered Google Sheet');link.href=url;link.target='_blank';link.rel='noopener';
-  $('status').replaceChildren(link);
+  if(format==='excel'){
+   downloadSimpleWorkbook(data.headers,data.rows,scope==='pivot'?'Pivot Summary':'Staff Records',name+'.xlsx');
+  }else if(format==='csv'){
+   const quote=value=>typeof value==='number'?String(value):
+    '"'+(/^[=+\-@\t\r\n]/.test(value)?"'"+value:value).replaceAll('"','""')+'"';
+   const csv=[data.headers,...data.rows].map(row=>row.map(quote).join(',')).join('\r\n');
+   download(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}),name+'.csv');
+  }else if(format==='python'){
+   // The keys match the arguments to pandas.DataFrame.
+   download(new Blob([JSON.stringify({columns:data.headers,data:data.rows})],{type:'application/json'}),name+'.json');
+  }else if(format==='r'){
+   // Embed escaped literals so the script can be sourced without a separate CSV file.
+   const colNames=data.headers.map(value=>JSON.stringify(value));
+   const vectors=data.headers.map((_,index)=>{
+    const column=data.rows.map(row=>row[index]);
+    return '  c('+column.map(value=>JSON.stringify(value)).join(', ')+')';
+   });
+   const script='staff_data <- setNames(data.frame(\n'+vectors.join(',\n')+
+    ',\n  check.names = FALSE, stringsAsFactors = FALSE\n), c('+colNames.join(', ')+'))\n';
+   download(new Blob([script],{type:'text/plain;charset=utf-8'}),name+'.R');
+  }else if(format==='google'&&scope!=='pivot'){
+   exportingSheet=true;syncDownload();
+   const {url}=await api('exportSheet',selection.map(row=>row.id));
+   const link=node('a','Open your exported Google Sheet');link.href=url;link.target='_blank';link.rel='noopener';
+   $('status').replaceChildren(link);
+  }
  }catch(error){$('status').textContent=error.message;}
- finally{$('google').disabled=false;}
+ finally{exportingSheet=false;syncDownload();}
 };
 $('png').onclick=()=>{
  const canvas=node('canvas');canvas.width=1200;canvas.height=90+chartRows.length*37;
