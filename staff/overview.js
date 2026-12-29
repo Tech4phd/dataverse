@@ -134,20 +134,65 @@ function openCampStaffRoster(name){
  const key=staffCampKey(name);
  const staff=records.filter(row=>staffCampKey(fieldValue(row,'location'))===key);
  const groups=staffGroups(staff,'designation');
+ const selected=new Set();
+ const filter=$('camp-designation-filter'),summary=$('camp-designation-summary');
+ const search=$('camp-designation-search'),options=$('camp-designation-options');
+ const clear=$('camp-designation-clear'),status=$('camp-designation-status');
+ const list=$('camp-staff-list'),chart=$('camp-staff-bars');
  const max=groups.reduce((peak,[,count])=>Math.max(peak,count),1);
  $('camp-staff-title').textContent=name+' staff';
  $('camp-staff-count').textContent=number.format(staff.length);
  $('camp-staff-empty').hidden=staff.length>0;
- renderStaffRoster($('camp-staff-list'),staff);
- $('camp-staff-bars').replaceChildren(...groups.map(([designation,count],index)=>{
-  const entry=node('li'),track=node('span'),fill=node('i');
-  entry.className='visual-row';
-  track.className='visual-track';track.setAttribute('aria-hidden','true');
-  fill.style.width=count/max*100+'%';
-  fill.style.backgroundColor=staffPalette[index%staffPalette.length];
-  track.append(fill);entry.append(node('span',designation||'Unspecified'),node('strong',number.format(count)),track);
-  return entry;
- }));
+ filter.open=false;
+ filter.hidden=!groups.length;
+ search.value='';
+ const choices=groups.map(([designation])=>{
+  const label=node('label'),checkbox=node('input');
+  checkbox.type='checkbox';
+  label.append(checkbox,node('span',designation||'Unspecified'));
+  checkbox.onchange=()=>toggle(designation);
+  return {designation,label,checkbox};
+ });
+ options.replaceChildren(options.querySelector('legend'),...choices.map(choice=>choice.label));
+ search.oninput=()=>{
+  const term=filterText(search.value);
+  for(const choice of choices)choice.label.hidden=!filterText(choice.designation||'Unspecified').includes(term);
+  $('camp-designation-no-options').hidden=choices.some(choice=>!choice.label.hidden);
+ };
+ search.oninput();
+ clear.onclick=()=>{
+  selected.clear();search.value='';search.oninput();renderSelection();
+  filter.querySelector('summary').focus();
+ };
+ function toggle(designation){
+  if(selected.has(designation))selected.delete(designation);else selected.add(designation);
+  renderSelection();
+ }
+ function renderSelection(){
+  const matching=selected.size?staff.filter(row=>selected.has(fieldValue(row,'designation'))):staff;
+  summary.textContent=selected.size?'· '+number.format(selected.size)+' selected':'';
+  clear.hidden=!selected.size;
+  status.textContent=selected.size?number.format(matching.length)+' of '+number.format(staff.length)+' staff shown':'';
+  for(const choice of choices)choice.checkbox.checked=selected.has(choice.designation);
+  renderStaffRoster(list,matching);
+  chart.replaceChildren(...groups.flatMap(([designation,count],index)=>{
+   if(selected.size&&!selected.has(designation))return [];
+   const entry=node('li'),button=node('button'),track=node('span'),fill=node('i');
+   button.className='visual-row';button.type='button';
+   button.setAttribute('aria-pressed',String(selected.has(designation)));
+   track.className='visual-track';track.setAttribute('aria-hidden','true');
+   fill.style.width=count/max*100+'%';
+   fill.style.backgroundColor=staffPalette[index%staffPalette.length];
+   track.append(fill);button.append(node('span',designation||'Unspecified'),node('strong',number.format(count)),track);
+   button.onclick=()=>{
+    toggle(designation);
+    (Array.from(chart.querySelectorAll('button')).find(option=>option.firstChild.textContent===(designation||'Unspecified'))||
+     filter.querySelector('summary')).focus({preventScroll:true});
+   };
+   entry.append(button);return [entry];
+  }));
+ }
+ renderSelection();
  $('camp-staff-dialog').showModal();
 }
 

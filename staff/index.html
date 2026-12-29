@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=15"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=16"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
@@ -124,6 +124,18 @@
   <h2 id="camp-staff-title"></h2>
   <div class="staff-metric camp-staff-metric"><strong id="camp-staff-count"></strong><span>Total staff</span></div>
  </div>
+ <div class="camp-staff-filter-bar">
+  <details id="camp-designation-filter">
+   <summary>Designation filter <span id="camp-designation-summary"></span></summary>
+   <div class="camp-designation-options">
+    <input id="camp-designation-search" type="search" aria-label="Search camp designations" placeholder="Search designations">
+    <fieldset id="camp-designation-options"><legend>Choose one or more designations</legend></fieldset>
+    <p id="camp-designation-no-options" hidden>No matching designations.</p>
+   </div>
+  </details>
+  <button id="camp-designation-clear" type="button" hidden>Clear filter</button>
+  <span id="camp-designation-status" role="status"></span>
+ </div>
  <div class="camp-staff-content">
   <section aria-labelledby="camp-staff-roster-title"><h3 id="camp-staff-roster-title">Staff list</h3>
    <div class="city-roster-scroll"><table class="city-roster"><thead><tr><th scope="col">Name</th><th scope="col">Designation</th></tr></thead><tbody id="camp-staff-list"></tbody></table>
@@ -140,4 +152,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=4"></script><script src="overview.js?v=10"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=11"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=4"></script><script src="overview.js?v=11"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=11"></script></body></html>
