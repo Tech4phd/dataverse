@@ -10,7 +10,6 @@ const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefin
 const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
 const fieldValue=(row,key)=>{
  const value=String(row[key]??'').trim();
- if(key==='joiningMonth')return row.joining?.match(/^\d{4}-\d{2}/)?.[0]||'';
  return key==='location'&&isCoxCity(value)?"Cox's Bazar":value;
 };
 const credentials=()=>JSON.parse(sessionStorage.getItem('phd.dataverse.staff-session')||'null');
@@ -109,7 +108,7 @@ async function load(){
   const result=await api('list');records=result.rows;canEdit=result.canEdit;
   $('workspace').hidden=false;$('enrol').hidden=!canEdit;
   $('connection-panel').hidden=!account.canManageRecords;
-  for(const key of filterValues.keys())if(!columns().includes(key)&&!(canEdit&&key==='joiningMonth'))filterValues.delete(key);
+  for(const key of filterValues.keys())if(!columns().includes(key))filterValues.delete(key);
   updatePivotOptions();mountFilters();render();startStaffNavigation();$('status').textContent='';
  }catch(error){$('workspace').hidden=true;$('connection-panel').hidden=!account.canManageRecords;$('status').textContent=error.message;}
 }

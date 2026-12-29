@@ -107,13 +107,13 @@ main h1{margin:8px 0;font-size:clamp(1.45rem,3vw,2rem)}
 #extra-facets{margin-top:4px}
 #active-filters{flex-basis:100%}
 #active-filters button{background:#e3f1f8}
-.overview{padding:clamp(9px,1.5vw,18px)}
+.overview{padding:clamp(9px,1.5vw,18px);container-type:inline-size}
 .staff-metrics,.overview-grid{gap:8px}
-.staff-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.3rem),1fr))}
+.staff-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
 .staff-metric,.overview-grid>section{min-width:0;padding:9px}
 .staff-metric strong{font-size:1.5rem}
 .staff-metric small{display:block;font-size:.73rem}
-.overview-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));margin-top:8px}
+.overview-grid{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px}
 .overview-grid>section{font-size:.86rem}
 .chart-facets{margin-bottom:6px}
 .visual-list{max-height:12rem}
@@ -292,3 +292,18 @@ main:has(#workspace[hidden]) .staff-history{display:none}
 @keyframes staff-ring-in{from{opacity:.3;transform:rotate(-55deg) scale(.79)}to{opacity:1;transform:none}}
 #pivot-chart-values{margin-top:8px}
 #pivot-chart-values summary{font-size:.83rem;color:#294d66}
+
+@container (max-width:850px){
+ .overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:630px){
+ .staff-metrics{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .staff-metric{grid-column:span 2}
+ .staff-metric:nth-last-child(-n+2){grid-column:span 3}
+}
+@container (max-width:400px){
+ .staff-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-metrics .staff-metric{grid-column:auto}
+ .staff-metrics .staff-metric:last-child{grid-column:1/-1}
+ .overview-grid{grid-template-columns:minmax(0,1fr)}
+}

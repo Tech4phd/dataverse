@@ -67,7 +67,7 @@ function applyStaffView(view){
  try{
   const allowed=new Set(columns()),settings=view.settings;
   const restoreFilters=(target,entries,allow)=>{target.clear();for(const [key,values] of entries)if(allow(key))target.set(key,new Set(values));};
-  restoreFilters(filterValues,view.filters,key=>allowed.has(key)||(canEdit&&key==='joiningMonth'));
+  restoreFilters(filterValues,view.filters,key=>allowed.has(key));
   restoreFilters(pivotFilters,view.pivotFilters,key=>allowed.has(key));
   for(const [target,values] of [[pivotFilterFields,view.filterFields],[pivotSlicerFields,view.slicers],[pivotSlicerMulti,view.slicerMulti]]){
    target.clear();for(const key of values)if(allowed.has(key))target.add(key);

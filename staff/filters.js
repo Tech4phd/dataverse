@@ -1,6 +1,7 @@
 'use strict';
 
 const filterValues=new Map();
+const joiningMonthLabel=new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',timeZone:'UTC'});
 const filterText=value=>String(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const isCoxCity=value=>['coxsbazar','coxbazar','coxsbazartown','coxsbazarcity','ককসবজর'].includes(filterText(value));
 const filterLabel=value=>value||'(Blank)';
@@ -37,7 +38,7 @@ function refreshFilterLabels(){
  const chips=$('active-filters');
  chips.replaceChildren(...[...filterValues].map(([key,values])=>{
   const list=[...values];
-  const button=node('button',(fields[key]||'Joining month')+': '+(list.length>2?list.length+' selected':list.map(filterLabel).join(', ')||'None')+' ×');
+  const button=node('button',fields[key]+': '+(list.length>2?list.length+' selected':list.map(filterLabel).join(', ')||'None')+' ×');
   button.type='button';
   button.title='Clear this filter';
   button.onclick=()=>{filterValues.delete(key);updateFilteredStaff();};
@@ -128,7 +129,6 @@ function openStaffFilter(key,trigger,scope){
   event.preventDefault();
   if(values.every(value=>selection.has(value)))state.delete(key);
   else state.set(key,selection);
-  if(key==='joining'&&!scope)state.delete('joiningMonth');
   dialog.hidePopover();
   if(scope)scope.update();else updateFilteredStaff();
  };

@@ -2,7 +2,6 @@
 
 const staffPalette=['#32e6c5','#a59bff','#ffbf71','#67caff','#ff91b2','#afe47b','#d9a0ff'];
 const staffPercent=new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1});
-const joiningMonthLabel=new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',timeZone:'UTC'});
 let staffCampFeatures, staffCampLoading=false, staffCampPaths=[];
 
 function staffGroups(rows,key){
@@ -14,12 +13,12 @@ function staffGroups(rows,key){
  return [...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
 }
 
-function staffBreakdown(target,groups,key,base,{months=false,showShare=false,palette=staffPalette}={}){
+function staffBreakdown(target,groups,key,base,{showShare=false,palette=staffPalette}={}){
  target.replaceChildren();
  if(!groups.length){target.append(node('p','No matching staff records.'));return;}
  const max=groups.reduce((peak,[,count])=>Math.max(peak,count),1);
  for(const [index,[value,count]] of groups.entries()){
-  const label=months&&value?joiningMonthLabel.format(new Date(value+'-01T00:00:00Z')):value||'Unspecified';
+  const label=value||'Unspecified';
   const button=node('button');
   button.type='button';
   button.className='visual-row';
@@ -50,8 +49,6 @@ function renderStaffOverview(){
  const locationGroups=staffGroups(records,'location').filter(([value])=>value);
  const programmeGroups=staffGroups(records,'award').filter(([value])=>value);
  const designations=staffGroups(records,'designation').filter(([value])=>value);
- const months=canEdit?staffGroups(records,'joiningMonth').filter(([value])=>value).sort((a,b)=>b[0].localeCompare(a[0])):[];
- const [latestMonth,latestCount]=months[0]||[];
  const cards=[
   ['Total records',records.length,'All available staff'],
   ['Matching filters',visible.length,records.length?staffPercent.format(visible.length/records.length)+' of all records':'No records'],
@@ -59,7 +56,6 @@ function renderStaffOverview(){
   ['Total programmes',programmeGroups.length,'View programmes','award',programmeGroups,{showShare:true}],
   ['Total designations',designations.length,'View designations','designation',designations]
  ];
- if(canEdit)cards.push(['Monthly joining',latestCount||0,latestMonth?joiningMonthLabel.format(new Date(latestMonth+'-01T00:00:00Z'))+' · View all months':'No dated records','joiningMonth',months,{months:true}]);
  const metrics=$('staff-metrics');
  const focused=document.activeElement?.dataset.metric;
  metrics.replaceChildren(...cards.map(([title,count,sub,key,groups,options],index)=>{
@@ -88,8 +84,6 @@ function renderStaffOverview(){
   ring.setAttribute('aria-hidden','true');ring.style.background='conic-gradient('+segments.join(',')+')';
   $('locations').prepend(ring);
  }
- $('joining-chart').hidden=!canEdit;
- if(canEdit)staffBreakdown($('joining-trend'),staffGroups(visible,'joiningMonth').sort((a,b)=>b[0].localeCompare(a[0])),'joiningMonth',visible.length,{months:true});
  renderStaffStacks();
  const cityLocation=renderStaffCityInset();
  renderStaffCampMap(cityLocation);
