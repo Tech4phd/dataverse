@@ -230,3 +230,6 @@ body>header img{width:26px}
  #filters [type=search]{max-width:none;flex-basis:100%}
  #filters [type=reset]{margin-inline-start:0}
 }
+.staff-history{display:flex;gap:4px}
+.staff-history button{min-height:34px;padding:5px 8px;font-size:.85rem}
+main:has(#workspace[hidden]) .staff-history{display:none}

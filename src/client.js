@@ -224,6 +224,15 @@ function rememberPage(page, tab, start) {
 
 byId('history-back').addEventListener('click', () => { if (!saving) history.back(); });
 byId('history-forward').addEventListener('click', () => { if (!saving) history.forward(); });
+byId('staff-database').addEventListener('click', event => {
+  if (!event.target.closest('.staff-database-links a') || event.defaultPrevented ||
+      event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const entry = history.state?.dataverse;
+  if (!operator || !entry) return;
+  history.replaceState({ dataverse: { ...entry, externalForward: true } }, '');
+  updateNavigation();
+});
+
 
 function show(section) {
   if (saving) return;
@@ -1457,6 +1466,7 @@ function endSession(message) {
   try {
     sessionStorage.removeItem(staffSessionKey);
     sessionStorage.removeItem(navigationKey);
+    sessionStorage.removeItem('phd.dataverse.staff-navigation');
     sessionStorage.removeItem(photoSessionKey);
     sessionStorage.removeItem('phd.photo-active-session');
   } catch {}

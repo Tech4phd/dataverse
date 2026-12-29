@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=8"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=9"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
+ <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
 
  <button id="enrol" hidden>Staff Database Form</button><button id="reload" type="button">Refresh</button>
  <details class="staff-download" name="staff-action"><summary>Download data</summary>
@@ -77,7 +78,7 @@
    <p id="pivot-chart-note"></p><div id="pivot-chart-legend" class="facet-buttons"></div>
   </details>
  </details>
- <details class="panel" open><summary>Staff records</summary>
+ <details class="panel" id="staff-records-panel" open><summary>Staff records</summary>
   <div class="toolbar"><label>Rows per page <select id="size"><option>20</option><option>50</option><option>100</option></select></label><span id="range" role="status"></span><button type="button" id="clear-pivot-records" hidden>Clear pivot detail</button><button id="prev">Previous</button><button id="next">Next</button></div>
   <div class="scroll" tabindex="0" aria-label="Staff directory table"><table id="records"><thead></thead><tbody></tbody></table></div>
  </details>
@@ -90,4 +91,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=2"></script><script src="overview.js?v=3"></script><script src="pivot-model.js?v=2"></script><script src="pivot.js?v=2"></script><script src="staff.js?v=7"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=2"></script><script src="overview.js?v=3"></script><script src="pivot-model.js?v=2"></script><script src="pivot.js?v=3"></script><script src="navigation.js?v=1"></script><script src="staff.js?v=8"></script></body></html>

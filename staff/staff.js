@@ -80,7 +80,7 @@ function renderRecords(){
  }));
  $('range').textContent=matching.length?`${start+1}–${Math.min(start+size,matching.length)} of ${matching.length} · Page ${page} of ${pages}`:'No matching records. Review the active filters above.';
  $('prev').disabled=page<=1;$('next').disabled=page>=pages;
- refreshFilterLabels();
+ refreshFilterLabels();rememberStaffView();
 }
 
 function openRecord(row,key){
@@ -109,7 +109,7 @@ async function load(){
   $('workspace').hidden=false;$('enrol').hidden=!canEdit;
   $('connection-panel').hidden=!account.canManageRecords;
   for(const key of filterValues.keys())if(!columns().includes(key)&&!(canEdit&&key==='joiningMonth'))filterValues.delete(key);
-  updatePivotOptions();mountFilters();render();$('status').textContent='';
+  updatePivotOptions();mountFilters();render();startStaffNavigation();$('status').textContent='';
  }catch(error){$('workspace').hidden=true;$('connection-panel').hidden=!account.canManageRecords;$('status').textContent=error.message;}
 }
 
@@ -132,8 +132,8 @@ $('connection').onsubmit=async event=>{
  catch(error){$('status').textContent=error.message;}
 };
 $('reload').onclick=load;$('enrol').onclick=()=>openRecord();
-filters.onsubmit=event=>event.preventDefault();
-filters.oninput=()=>{page=1;render();};
+filters.onsubmit=event=>{event.preventDefault();commitStaffView();};
+filters.oninput=()=>{page=1;render();rememberStaffView(250);};
 filters.onreset=event=>{
  event.preventDefault();
  clearStaffFilters();updateFilteredStaff();

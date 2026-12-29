@@ -185,7 +185,7 @@ function renderPivot(){
  $('pivot-chart-series').replaceChildren(new Option('Row totals',''),...model.cols.map(col=>new Option(col.labels.map(filterLabel).join(' / '),col.key)));
  $('pivot-chart-series').value=model.cols.some(col=>col.key===old)?old:'';
  if($('pivot-chart-panel').open)renderPivotChart();
- syncDownload();
+ syncDownload();rememberStaffView();
 }
 
 let pivotChartPage=1;
@@ -296,6 +296,7 @@ function renderPivotChart(){
   if(hit)pivotDrill(groups[hit.index].keys,hit.col!==undefined?model.cols[hit.col].labels:selected<0||stacked?[]:model.cols[selected].labels);
  };
  $('pivot-chart-download').disabled=!groups.length;
+ rememberStaffView();
 }
 
 document.addEventListener('DOMContentLoaded',()=>{
