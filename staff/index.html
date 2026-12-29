@@ -72,12 +72,13 @@
   <details id="pivot-chart-panel" class="pivot-subpanel"><summary>Pivot chart</summary>
    <div class="toolbar pivot-tools"><label>Chart type<select id="pivot-chart-type"><option value="bar">Horizontal bar</option><option value="column">Column</option><option value="stacked">Stacked column</option><option value="line">Line</option><option value="donut">Doughnut</option></select></label>
    <label>Series<select id="pivot-chart-series"></select></label><button type="button" id="pivot-chart-download">Download chart PNG</button></div>
+   <div id="pivot-chart-pages" class="toolbar" hidden aria-label="Pivot chart pages"><button type="button" id="pivot-chart-prev">Previous chart page</button><span id="pivot-chart-range" role="status"></span><button type="button" id="pivot-chart-next">Next chart page</button></div>
    <div id="pivot-chart-plot"><canvas id="pivot-chart" width="960" height="420" role="img" aria-label="Pivot chart. Exact values are available in the pivot table."></canvas></div>
    <p id="pivot-chart-note"></p><div id="pivot-chart-legend" class="facet-buttons"></div>
   </details>
  </details>
  <details class="panel" open><summary>Staff records</summary>
-  <div class="toolbar"><label>Rows per page <select id="size"><option>20</option><option>50</option><option>100</option></select></label><span id="range" role="status"></span><button id="prev">Previous</button><button id="next">Next</button></div>
+  <div class="toolbar"><label>Rows per page <select id="size"><option>20</option><option>50</option><option>100</option></select></label><span id="range" role="status"></span><button type="button" id="clear-pivot-records" hidden>Clear pivot detail</button><button id="prev">Previous</button><button id="next">Next</button></div>
   <div class="scroll" tabindex="0" aria-label="Staff directory table"><table id="records"><thead></thead><tbody></tbody></table></div>
  </details>
 </div>
@@ -89,4 +90,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=2"></script><script src="overview.js?v=3"></script><script src="pivot-model.js?v=1"></script><script src="pivot.js?v=1"></script><script src="staff.js?v=6"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=2"></script><script src="overview.js?v=3"></script><script src="pivot-model.js?v=2"></script><script src="pivot.js?v=2"></script><script src="staff.js?v=7"></script></body></html>

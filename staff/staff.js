@@ -5,7 +5,7 @@ const standard=['id','name','designation','location','award'];
 const number=new Intl.NumberFormat();
 const collate=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
 const filters=$('filters');
-let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], pivotData, exportingSheet=false, saving=false;
+let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], pivotData, pivotRecordIds, exportingSheet=false, saving=false;
 const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
 const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
 const fieldValue=(row,key)=>{
@@ -46,12 +46,22 @@ function render(){
   $('chart').append(button);
  }
  if(!chartRows.length)$('chart').append(node('p','No matching staff records.'));
- const size=Number($('size').value),pages=Math.max(1,Math.ceil(visible.length/size));
+ $('png').disabled=!visible.length;
+ renderPivot();
+ renderRecords();
+}
+
+const displayedRecords=()=>pivotRecordIds?visible.filter(row=>pivotRecordIds.has(row.id)):visible;
+
+function renderRecords(){
+ const matching=displayedRecords();
+ $('clear-pivot-records').hidden=!pivotRecordIds;
+ const size=Number($('size').value),pages=Math.max(1,Math.ceil(matching.length/size));
  page=Math.min(page,pages);
  const start=(page-1)*size, table=$('records'),header=node('tr');
  for(const key of columns())header.append(columnHeader(key));
  table.tHead.replaceChildren(header);
- table.tBodies[0].replaceChildren(...visible.slice(start,start+size).map(row=>{
+ table.tBodies[0].replaceChildren(...matching.slice(start,start+size).map(row=>{
   const tr=node('tr');
   for(const key of columns()){
    const cell=node('td');
@@ -68,10 +78,9 @@ function render(){
   }
   return tr;
  }));
- $('range').textContent=visible.length?`${start+1}–${Math.min(start+size,visible.length)} of ${visible.length} · Page ${page} of ${pages}`:'No matching records. Review the active filters above.';
+ $('range').textContent=matching.length?`${start+1}–${Math.min(start+size,matching.length)} of ${matching.length} · Page ${page} of ${pages}`:'No matching records. Review the active filters above.';
  $('prev').disabled=page<=1;$('next').disabled=page>=pages;
- $('png').disabled=!visible.length;
- renderPivot();refreshFilterLabels();
+ refreshFilterLabels();
 }
 
 function openRecord(row,key){
@@ -123,13 +132,15 @@ $('connection').onsubmit=async event=>{
  catch(error){$('status').textContent=error.message;}
 };
 $('reload').onclick=load;$('enrol').onclick=()=>openRecord();
+filters.onsubmit=event=>event.preventDefault();
 filters.oninput=()=>{page=1;render();};
 filters.onreset=event=>{
  event.preventDefault();
  clearStaffFilters();updateFilteredStaff();
 };
-$('category').onchange=()=>{mountFilters();render();};$('size').onchange=()=>{page=1;render();};
-$('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
+$('category').onchange=()=>{mountFilters();render();};$('size').onchange=()=>{page=1;renderRecords();};
+$('prev').onclick=()=>{page--;renderRecords();};$('next').onclick=()=>{page++;renderRecords();};
+$('clear-pivot-records').onclick=()=>{pivotRecordIds=undefined;page=1;renderRecords();syncDownload();$('records').parentElement.focus();};
 
 $('pivot-export').onclick=()=>{
  $('download-scope').value='pivot';syncDownload();
@@ -144,13 +155,13 @@ function download(blob,name){
 
 function syncDownload(){
  const scope=$('download-scope').value;
- $('download-data').disabled=exportingSheet||!(scope==='all'?records.length:scope==='pivot'?pivotData?.included:visible.length);
+ $('download-data').disabled=exportingSheet||!(scope==='all'?records.length:scope==='pivot'?pivotData?.included:displayedRecords().length);
 }
 
 $('download-scope').onchange=$('download-format').onchange=syncDownload;
 $('download-data').onclick=async()=>{
  const scope=$('download-scope').value,format=$('download-format').value;
- const selection=scope==='all'?records:visible;
+ const selection=scope==='all'?records:displayedRecords();
  const data=scope==='pivot'?pivotData:{
   headers:columns().map(key=>fields[key]),rows:selection.map(row=>columns().map(key=>row[key]||''))
  };

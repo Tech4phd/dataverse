@@ -71,14 +71,12 @@ function pivotRecords(){
 function refreshPivotLayout(){mountPivotFilters();renderPivot();}
 
 function pivotDrill(labels,columnLabels=[]){
- const settings=readPivotSettings();
- const where=[...labels.map((value,i)=>[settings.rows[i],value]),...columnLabels.map((value,i)=>[settings.columns[i],value])];
- for(const [key,values] of pivotFilters){
-  const current=filterValues.get(key);
-  filterValues.set(key,new Set([...values].filter(value=>!current||current.has(value))));
- }
- for(const [key,value] of where)filterValues.set(key,new Set([value]));
- updateFilteredStaff();
+ const {rows,columns,measure,aggregate}=readPivotSettings();
+ const where=[...labels.map((value,i)=>[rows[i],value]),...columnLabels.map((value,i)=>[columns[i],value])];
+ const matches=pivotRecords().filter(record=>where.every(([key,value])=>fieldValue(record,key)===value)&&
+  staffPivotMeasureMatches(aggregate,fieldValue(record,measure)));
+ pivotRecordIds=new Set(matches.map(record=>record.id));
+ page=1;renderRecords();syncDownload();
  const table=$('records');table.closest('details').open=true;table.parentElement.focus();
 }
 
@@ -145,6 +143,8 @@ function renderSlicers(){
 }
 
 function renderPivot(){
+ if(pivotRecordIds){pivotRecordIds=undefined;page=1;renderRecords();}
+ pivotChartPage=1;
  const settings=readPivotSettings(), model=buildStaffPivot(pivotRecords(),settings,fields,fieldValue);
  pivotData=model;
  renderPivotFilters();renderSlicers();
@@ -162,7 +162,7 @@ function renderPivot(){
   for(const [i,value] of [...group.cells,group.total].entries()){
    const cell=node('td'),column=model.cols[i];
    if(column&&value)cell.style.backgroundColor='hsl(174 62% '+(96-16*value/peak)+'%)';
-   const hasRecords=!column||group.present[i];
+   const hasRecords=column?group.counts[i]>0:group.count>0;
    if(hasRecords){
     const button=node('button',display(value));button.type='button';
     button.setAttribute('aria-label','Show records: '+[...group.labels,...(column?.labels||[])].map(filterLabel).join(' / ')+' · '+display(value));
@@ -188,13 +188,24 @@ function renderPivot(){
  syncDownload();
 }
 
+let pivotChartPage=1;
+const pivotChartPageSize=16;
+
 function renderPivotChart(){
  const model=pivotData;
  if(!model)return;
  const canvas=$('pivot-chart'),ctx=canvas.getContext('2d'),type=$('pivot-chart-type').value;
  const series=$('pivot-chart-series').value;
  const selected=type==='stacked'?-1:model.cols.findIndex(col=>col.key===series);
- const groups=model.groups.slice(0,16);
+ const pages=Math.max(1,Math.ceil(model.groups.length/pivotChartPageSize));
+ pivotChartPage=Math.min(pivotChartPage,pages);
+ const start=(pivotChartPage-1)*pivotChartPageSize;
+ const groups=model.groups.slice(start,start+pivotChartPageSize);
+ $('pivot-chart-pages').hidden=pages===1;
+ $('pivot-chart-prev').disabled=pivotChartPage===1;
+ $('pivot-chart-next').disabled=pivotChartPage===pages;
+ $('pivot-chart-range').textContent=groups.length?`${start+1}–${start+groups.length} of ${model.groups.length}`:'';
+
  const colors=['#087b75','#465ad1','#b04972','#a64d16','#226ca5','#6b429d','#517300'];
  const labels=groups.map(group=>group.labels.map(filterLabel).join(' / '));
  const values=groups.map(group=>selected<0?group.total:group.cells[selected]);
@@ -210,12 +221,13 @@ function renderPivotChart(){
  const addButton=(group,index)=>{
   const button=node('button',labels[index]+' · '+number.format(values[index])+(model.percentage?'%':''));
   button.type='button';
+  button.disabled=!(selected<0?group.count:group.counts[selected]);
   button.onclick=()=>pivotDrill(group.keys,selected<0||type==='stacked'?[]:model.cols[selected].labels);
   return button;
  };
  $('pivot-chart-legend').replaceChildren(...groups.map(addButton));
  const note=$('pivot-chart-note');
- note.textContent=groups.length<model.groups.length?'Showing the first 16 pivot rows in the current sort order.':'';
+ note.textContent=pages>1&&type==='donut'?'Slices show the relative values of the categories on this page.':'';
  if(!groups.length){
   ctx.fillText('No matching records',26,42);
  }else if(type==='donut'){
@@ -233,7 +245,7 @@ function renderPivotChart(){
    ctx.fillStyle=colors[index%colors.length];ctx.fill(path);picks.push({path,index});start=end;
   }
  }else if(type==='bar'){
-  const max=Math.max(1,...values);
+  const max=model.groups.reduce((peak,group)=>Math.max(peak,selected<0?group.total:group.cells[selected]),1);
   for(const [index,value] of values.entries()){
    const y=22+index*30,x=315,length=value/max*535;
    ctx.fillStyle='#17354d';ctx.fillText(labels[index],22,y+16,273);
@@ -242,7 +254,8 @@ function renderPivotChart(){
    ctx.fillStyle='#17354d';ctx.fillText(number.format(value)+(model.percentage?'%':''),x+length+7,y+16);
   }
  }else{
-  const max=Math.max(1,...(stacked?groups.map(group=>group.cells.reduce((sum,value)=>sum+value,0)):values));
+  const max=model.groups.reduce((peak,group)=>Math.max(peak,stacked?group.cells.reduce((sum,value)=>sum+value,0):
+   selected<0?group.total:group.cells[selected]),1);
   const origin=h-66,height=h-97,step=(w-95)/groups.length;
   const points=[];
   ctx.strokeStyle='#c7dae3';
@@ -314,6 +327,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   renderPivot();
  };
  $('pivot-chart-panel').ontoggle=()=>{if($('pivot-chart-panel').open)renderPivotChart();};
+ $('pivot-chart-prev').onclick=()=>{pivotChartPage--;renderPivotChart();};
+ $('pivot-chart-next').onclick=()=>{pivotChartPage++;renderPivotChart();};
  $('pivot-chart-type').onchange=$('pivot-chart-series').onchange=renderPivotChart;
- $('pivot-chart-download').onclick=()=>$('pivot-chart').toBlob(blob=>{if(blob)download(blob,'PHD Staff Pivot Chart.png');});
+ $('pivot-chart-download').onclick=()=>{
+  const filename='PHD Staff Pivot Chart'+($('pivot-chart-pages').hidden?'':' - Page '+pivotChartPage)+'.png';
+  $('pivot-chart').toBlob(blob=>{if(blob)download(blob,filename);});
+ };
 });

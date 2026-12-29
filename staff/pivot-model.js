@@ -1,3 +1,7 @@
+function staffPivotMeasureMatches(aggregate,value){
+ return aggregate==='records'||(aggregate==='blank'?value==='':value!=='');
+}
+
 // Used by the Staff Database and its Apps Script Google Sheets export.
 function buildStaffPivot(records, settings, fields, valueOf) {
  const {rows: rowKeys, columns: columnKeys, measure, aggregate, display, sort, limit, valueFilter}=settings;
@@ -9,7 +13,7 @@ function buildStaffPivot(records, settings, fields, valueOf) {
  };
  const bucket=()=>({count:0,distinct:new Set()});
  const tally=(group,value)=>{
-  if(aggregate==='records'||(aggregate==='blank'?value==='':value!==''))group.count++;
+  if(staffPivotMeasureMatches(aggregate,value))group.count++;
   if(aggregate==='distinct'&&value!=='')group.distinct.add(value);
  };
  const count=group=>group?(aggregate==='distinct'?group.distinct.size:group.count):0;
@@ -54,7 +58,8 @@ function buildStaffPivot(records, settings, fields, valueOf) {
   ...cols.map(col=>col.labels.map((label,i)=>fields[columnKeys[i]]+': '+(label||'(Blank)')).join(' / ')),metric];
  const groups=rows.map(row=>({
   labels:row.labels.length?row.labels:['All records'],keys:row.labels,
-  present:cols.map(col=>row.cells.has(col.key)),
+  counts:cols.map(col=>count(row.cells.get(col.key)?.bucket)),
+  count:row.total,
   cells:cols.map(col=>asValue(count(row.cells.get(col.key)?.bucket),row.total,col.total)),
   total:asValue(row.total,row.total,grand)
  }));
