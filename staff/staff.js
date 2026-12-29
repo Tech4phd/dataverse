@@ -2,15 +2,17 @@
 const $=id=>document.getElementById(id);
 const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',joining:'Joining date',mobile:'Mobile',email:'Email'};
 const standard=['id','name','designation','location','award'];
-const known=['designation','location','award'];
 const number=new Intl.NumberFormat();
 const collate=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
 const filters=$('filters');
 let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], pivotData, exportingSheet=false, saving=false;
 const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
-const columnFilters=new Map();
 const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
-const fieldValue=(row,key)=>key==='joiningMonth'?(row.joining?.match(/^\d{4}-\d{2}/)?.[0]||''):(row[key]||'');
+const fieldValue=(row,key)=>{
+ const value=String(row[key]??'').trim();
+ if(key==='joiningMonth')return row.joining?.match(/^\d{4}-\d{2}/)?.[0]||'';
+ return key==='location'&&isCoxCity(value)?"Cox's Bazar":value;
+};
 const credentials=()=>JSON.parse(sessionStorage.getItem('phd.dataverse.staff-session')||'null');
 
 async function api(action,input){
@@ -23,49 +25,24 @@ async function api(action,input){
  return result.data;
 }
 
-function updateOptions(){
- for(const key of known){
-  const select=filters.elements[key],old=select.value;
-  const options=[...new Set(records.map(row=>row[key]).filter(Boolean))].sort(collate.compare);
-  select.replaceChildren(new Option('All',''),...options.map(value=>new Option(value,value)));
-  select.value=options.includes(old)?old:'';
- }
-}
-
 function columnHeader(key){
- const cell=node('th',fields[key]);cell.scope='col';
- const label=node('label');
- const name=node('span',fields[key]);name.className='column-filter-label';
- const select=node('select');select.setAttribute('aria-label','Filter by '+fields[key]);select.dataset.column=key;
- const values=[...new Set(records.map(row=>row[key]||''))].sort(collate.compare);
- select.append(new Option('All categories','all'),...values.map(value=>new Option(value||'Blank','value:'+value)));
- select.value=columnFilters.has(key)?'value:'+columnFilters.get(key):'all';
- select.onchange=()=>{
-  if(select.value==='all')columnFilters.delete(key);
-  else columnFilters.set(key,select.value.slice(6));
-  page=1;render();
-  $('records').querySelector('select[data-column="'+key+'"]').focus({preventScroll:true});
- };
- label.append(name,select);cell.append(label);
- return cell;
+ const cell=node('th');cell.scope='col';cell.append(filterButton(key));return cell;
 }
 
 function render(){
- const selection=Object.fromEntries(new FormData(filters));
- const term=selection.search.toLowerCase().trim();
- visible=records.filter(row=>known.every(key=>!selection[key]||row[key]===selection[key])&&
-  [...columnFilters].every(([key,value])=>fieldValue(row,key)===value)&&
-  (!term||columns().some(key=>String(row[key]||'').toLowerCase().includes(term))));
+ const term=filterText(filters.elements.search.value);
+ visible=records.filter(row=>[...filterValues].every(([key,values])=>values.has(fieldValue(row,key)))&&
+  (!term||columns().some(key=>filterText(row[key]||'').includes(term))));
  renderStaffOverview();
  const key=$('category').value, groups=new Map();
- for(const row of visible){const value=row[key]||'';groups.set(value,(groups.get(value)||0)+1);}
+ for(const row of visible){const value=fieldValue(row,key);groups.set(value,(groups.get(value)||0)+1);}
  chartRows=[...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
  $('chart').replaceChildren();
  for(const [value,count] of chartRows){
   const label=node('span',value||'Unspecified'), track=node('span'),fill=node('i'),button=node('button');
   track.className='bar';track.setAttribute('aria-hidden','true');fill.style.width=count/chartRows[0][1]*100+'%';
   track.append(fill);button.append(label,track,node('strong',number.format(count)));
-  button.onclick=()=>{if(!value)return;filters.elements[key].value=value===selection[key]?'':value;page=1;render();};
+  button.onclick=()=>selectStaffFilters([[key,value]]);
   $('chart').append(button);
  }
  if(!chartRows.length)$('chart').append(node('p','No matching staff records.'));
@@ -91,10 +68,10 @@ function render(){
   }
   return tr;
  }));
- $('range').textContent=visible.length?`${start+1}–${Math.min(start+size,visible.length)} of ${visible.length} · Page ${page} of ${pages}`:'No matching records';
+ $('range').textContent=visible.length?`${start+1}–${Math.min(start+size,visible.length)} of ${visible.length} · Page ${page} of ${pages}`:'No matching records. Review the active filters above.';
  $('prev').disabled=page<=1;$('next').disabled=page>=pages;
  $('png').disabled=!visible.length;
- renderPivot();
+ renderPivot();refreshFilterLabels();
 }
 
 function openRecord(row,key){
@@ -121,12 +98,10 @@ async function load(){
  try{
   const result=await api('list');records=result.rows;canEdit=result.canEdit;
   $('workspace').hidden=false;$('enrol').hidden=!canEdit;
-  $('connection').hidden=!account.canManageRecords;
-  for(const [key,value] of columnFilters){
-   if(!(columns().includes(key)||(canEdit&&key==='joiningMonth'))||!records.some(row=>fieldValue(row,key)===value))columnFilters.delete(key);
-  }
-  updateOptions();updatePivotOptions();render();$('status').textContent='';
- }catch(error){$('workspace').hidden=true;$('connection').hidden=!account.canManageRecords;$('status').textContent=error.message;}
+  $('connection-panel').hidden=!account.canManageRecords;
+  for(const key of filterValues.keys())if(!columns().includes(key)&&!(canEdit&&key==='joiningMonth'))filterValues.delete(key);
+  updatePivotOptions();mountFilters();render();$('status').textContent='';
+ }catch(error){$('workspace').hidden=true;$('connection-panel').hidden=!account.canManageRecords;$('status').textContent=error.message;}
 }
 
 $('editor').onsubmit=async event=>{
@@ -151,10 +126,9 @@ $('reload').onclick=load;$('enrol').onclick=()=>openRecord();
 filters.oninput=()=>{page=1;render();};
 filters.onreset=event=>{
  event.preventDefault();
- for(const key of ['search',...known])filters.elements[key].value='';
- columnFilters.clear();page=1;render();
+ clearStaffFilters();updateFilteredStaff();
 };
-$('category').onchange=render;$('size').onchange=()=>{page=1;render();};
+$('category').onchange=()=>{mountFilters();render();};$('size').onchange=()=>{page=1;render();};
 $('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
 
 function updatePivotOptions(){
@@ -178,7 +152,7 @@ function renderPivot(){
  const colKey=colSelect.value;
  const groups=new Map(), columnCounts=new Map();
  for(const record of visible){
-  const row=record[rowKey]||'', col=colKey?(record[colKey]||''):'';
+  const row=fieldValue(record,rowKey),col=colKey?fieldValue(record,colKey):'';
   if(!groups.has(row))groups.set(row,new Map());
   const group=groups.get(row);
   group.set(col,(group.get(col)||0)+1);
@@ -204,10 +178,7 @@ function renderPivot(){
   const button=node('button',number.format(count));
   button.type='button';
   button.setAttribute('aria-label','Filter records: '+label+' · '+number.format(count));
-  button.onclick=()=>{
-   for(const [key,value] of where)columnFilters.set(key,value);
-   page=1;render();
-  };
+  button.onclick=()=>selectStaffFilters(where);
   cell.append(button);
   return cell;
  };
@@ -231,13 +202,11 @@ function download(blob,name){
 }
 
 function syncDownload(){
- const scope=$('download-scope').value,format=$('download-format');
- format.querySelector('option[value=google]').disabled=scope==='pivot';
- if(scope==='pivot'&&format.value==='google')format.value='excel';
+ const scope=$('download-scope').value;
  $('download-data').disabled=exportingSheet||!(scope==='all'?records.length:visible.length);
 }
 
-$('pivot-rows').onchange=$('pivot-columns').onchange=renderPivot;
+$('pivot-rows').onchange=$('pivot-columns').onchange=()=>{mountPivotFilters();renderPivot();};
 $('download-scope').onchange=$('download-format').onchange=syncDownload;
 $('download-data').onclick=async()=>{
  const scope=$('download-scope').value,format=$('download-format').value;
@@ -268,13 +237,21 @@ $('download-data').onclick=async()=>{
    const script='staff_data <- setNames(data.frame(\n'+vectors.join(',\n')+
     ',\n  check.names = FALSE, stringsAsFactors = FALSE\n), c('+colNames.join(', ')+'))\n';
    download(new Blob([script],{type:'text/plain;charset=utf-8'}),name+'.R');
-  }else if(format==='google'&&scope!=='pivot'){
+  }else if(format==='google'){
    exportingSheet=true;syncDownload();
-   const {url}=await api('exportSheet',selection.map(row=>row.id));
+   const {url}=await api('exportSheet',scope==='pivot'?{ids:selection.map(row=>row.id),row:$('pivot-rows').value,column:$('pivot-columns').value}:selection.map(row=>row.id));
    const link=node('a','Open your exported Google Sheet');link.href=url;link.target='_blank';link.rel='noopener';
-   $('status').replaceChildren(link);
+   $('export-status').replaceChildren(link);
   }
- }catch(error){$('status').textContent=error.message;}
+ }catch(error){
+  $('export-status').textContent=error.message;
+  if(format==='google'&&scope==='pivot'){
+   const fallback=node('button','Download for Google Sheets import');
+   fallback.type='button';
+   fallback.onclick=()=>downloadSimpleWorkbook(data.headers,data.rows,'Pivot Summary',name+'.xlsx');
+   $('export-status').append(' ',fallback);
+  }
+ }
  finally{exportingSheet=false;syncDownload();}
 };
 $('png').onclick=()=>{

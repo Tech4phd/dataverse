@@ -80,10 +80,13 @@ function staffDirectory(token,action,input) {
   if(action==='exportSheet'){
     const email=String(settings.getProperty('STAFF_EXPORT_EMAIL.'+user.userId)||'').trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error(staffDirectoryErrors[7]);
-    if(!Array.isArray(input)||input.length>rows.length)throw new Error('Invalid request.');
-    const filter=new Set(input);
+    const pivot=!Array.isArray(input);
+    const ids=pivot?input?.ids:input;
+    if(!Array.isArray(ids)||ids.length>rows.length)throw new Error('Invalid request.');
+    const filter=new Set(ids);
     const visible=rows.filter(row=>filter.has(row.id));
     if(!visible.length)throw new Error('Invalid request.');
+    if(pivot)return createStaffExportSheet_(email,staffDirectoryPivot_(visible,input.row,input.column,edit),'PHD Staff Database - Pivot');
     const headings=['Staff ID','Name','Designation','Posting Location','Award Name',...(edit?['Joining Date','Mobile No','Email']:[])];
     const values=visible.map(row=>[row.id,row.name,row.designation,row.location,row.award,...(edit?[row.joining,row.mobile,row.email]:[])]);
     return createStaffExportSheet_(email,[headings,...values]);
@@ -91,18 +94,48 @@ function staffDirectory(token,action,input) {
   throw new Error('Invalid request.');
 }
 
-function createStaffExportSheet_(email,rows) {
+function staffDirectoryPivot_(rows,rowKey,columnKey,edit) {
+  const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',
+    ...(edit?{joining:'Joining date',mobile:'Mobile',email:'Email'}:{})};
+  const allowed=key=>Object.prototype.hasOwnProperty.call(fields,key);
+  if(!allowed(rowKey)||(columnKey!==''&&!allowed(columnKey)))throw new Error('Invalid request.');
+  const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const aliases=['coxsbazar','coxbazar','coxsbazartown','coxsbazarcity','ককসবজর'];
+  const value=(row,key)=>{
+    const text=String(row[key]??'').trim();
+    return key==='location'&&aliases.includes(normalize(text))?"Cox's Bazar":text;
+  };
+  const compare=new Intl.Collator('en',{sensitivity:'base',numeric:true}).compare;
+  const groups=new Map(),totals=new Map();
+  for(const row of rows){
+    const left=value(row,rowKey),right=value(row,columnKey);
+    if(!groups.has(left))groups.set(left,new Map());
+    const group=groups.get(left);
+    group.set(right,(group.get(right)||0)+1);
+    totals.set(right,(totals.get(right)||0)+1);
+  }
+  const columns=columnKey?[...totals.keys()].sort(compare):[];
+  const headings=[fields[rowKey],...columns.map(key=>fields[columnKey]+': '+(key||'(Blank)')),'Staff count'];
+  return [headings,...[...groups.keys()].sort(compare).map(key=>{
+    const group=groups.get(key);
+    return [key,...columns.map(column=>group.get(column)||0),[...group.values()].reduce((a,b)=>a+b,0)];
+  }),['Grand total',...columns.map(column=>totals.get(column)),rows.length]];
+}
+
+function createStaffExportSheet_(email,rows,name='PHD Staff Database - Filtered') {
   const base='https://www.googleapis.com/drive/v3/files';
   const headers={Authorization:'Bearer '+ScriptApp.getOAuthToken()};
   const request=(url,body)=>UrlFetchApp.fetch(url,{method:'post',headers,contentType:'application/json',
     muteHttpExceptions:true,payload:JSON.stringify(body)});
-  const created=request(base+'?fields=id',{name:'PHD Staff Database - Filtered',mimeType:'application/vnd.google-apps.spreadsheet'});
+  const created=request(base+'?fields=id',{name,mimeType:'application/vnd.google-apps.spreadsheet'});
   if(created.getResponseCode()>=300)throw new Error(staffDirectoryErrors[8]);
   const {id}=JSON.parse(created.getContentText());
   try{
     const sheet=SpreadsheetApp.openById(id).getSheets()[0];
     if(rows.length>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),rows.length-sheet.getMaxRows());
-    sheet.getRange(1,1,rows.length,rows[0].length).setNumberFormat('@').setValues(rows.map(row=>row.map(value=>/^[=+\-@]/.test(value)?"'"+value:value)));
+    if(rows[0].length>sheet.getMaxColumns())sheet.insertColumnsAfter(sheet.getMaxColumns(),rows[0].length-sheet.getMaxColumns());
+    sheet.getRange(1,1,rows.length,rows[0].length).setNumberFormat('@').setValues(rows.map(row=>row.map(value=>
+      typeof value==='string'&&/^[=+\-@]/.test(value)?"'"+value:value)));
     sheet.setFrozenRows(1);
     SpreadsheetApp.flush();
     const shared=request(base+'/'+encodeURIComponent(id)+'/permissions?sendNotificationEmail=false',{type:'user',role:'writer',emailAddress:email});

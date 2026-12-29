@@ -14,16 +14,6 @@ function staffGroups(rows,key){
  return [...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
 }
 
-function staffDrill(entries){
- for(const [key,value] of entries){
-  if(known.includes(key))filters.elements[key].value='';
-  if(columnFilters.get(key)===value&&entries.length===1)columnFilters.delete(key);
-  else columnFilters.set(key,value);
- }
- page=1;
- render();
-}
-
 function staffBreakdown(target,groups,key,base,{months=false,showShare=false,palette=staffPalette}={}){
  target.replaceChildren();
  if(!groups.length){target.append(node('p','No matching staff records.'));return;}
@@ -33,7 +23,7 @@ function staffBreakdown(target,groups,key,base,{months=false,showShare=false,pal
   const button=node('button');
   button.type='button';
   button.className='visual-row';
-  button.setAttribute('aria-pressed',String(columnFilters.get(key)===value));
+  button.setAttribute('aria-pressed',String(filterValues.get(key)?.has(value)===true));
   button.append(node('span',label),node('strong',number.format(count)+(showShare&&base?' · '+staffPercent.format(count/base):'')));
   const track=node('span'),fill=node('i');
   track.className='visual-track';track.setAttribute('aria-hidden','true');
@@ -41,7 +31,7 @@ function staffBreakdown(target,groups,key,base,{months=false,showShare=false,pal
   track.append(fill);button.append(track);
   button.onclick=()=>{
    if($('overview-detail').open)$('overview-detail').close();
-   staffDrill([[key,value]]);
+   selectStaffFilters([[key,value]]);
    $('records').closest('details').open=true;
    $('records').parentElement.focus({preventScroll:true});
   };
@@ -120,7 +110,7 @@ function renderStaffStacks(){
    part.type='button';part.style.flexGrow=size;part.style.background=staffPalette[i%staffPalette.length];
    part.title=(location||'Unspecified location')+' / '+(programme||'Unspecified programme')+' · '+size;
    part.setAttribute('aria-label',part.title);
-   part.onclick=()=>staffDrill([['location',location],['award',programme]]);
+   part.onclick=()=>selectStaffFilters([['location',location],['award',programme]]);
    track.append(part);
   }
   target.append(block);
@@ -135,16 +125,18 @@ function renderStaffStacks(){
 
 const staffCampKey=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'');
 function renderStaffCityInset(){
- const isCity=value=>staffCampKey(value)==='coxsbazar';
- const cityRow=visible.find(row=>isCity(row.location))||records.find(row=>isCity(row.location));
- const location=cityRow?.location;
- const count=location?visible.filter(row=>row.location===location).length:0;
+ const location="Cox's Bazar";
+ const available=records.filter(row=>isCoxCity(row.location)).length;
+ const count=visible.filter(row=>isCoxCity(row.location)).length;
  const pin=$('cox-bazar-pin');
- pin.disabled=!location;
- pin.setAttribute('aria-pressed',String(!!location&&columnFilters.get('location')===location));
- $('cox-bazar-count').textContent=number.format(count)+' matching staff';
+ pin.disabled=!available;
+ pin.setAttribute('aria-pressed',String(filterValues.get('location')?.has(location)===true));
+ $('cox-bazar-count').textContent=number.format(count)+' matching staff'+(count!==available?' · '+number.format(available)+' total':'');
  pin.onclick=()=>{
-  staffDrill([['location',location]]);
+  const alreadyOnlyCity=filterValues.size===1&&filterValues.get('location')?.size===1&&filterValues.get('location').has(location)&&!filters.elements.search.value;
+  clearStaffFilters();
+  if(!alreadyOnlyCity)filterValues.set('location',new Set([location]));
+  updateFilteredStaff();
   const table=$('records');
   table.closest('details').open=true;
   table.parentElement.focus();
@@ -176,11 +168,13 @@ function renderStaffCampMap(cityLocation){
   posting.labels.push(value);posting.count+=count;postings.set(key,posting);
  }
  const polygons=feature=>feature.geometry.type==='Polygon'?[feature.geometry.coordinates]:feature.geometry.coordinates;
- const extent=features.flatMap(feature=>polygons(feature).flat(2));
+ const activeFeatures=features.filter(feature=>postings.has(staffCampKey(feature.properties.name)));
+ const extent=(activeFeatures.length?activeFeatures:features).flatMap(feature=>polygons(feature).flat(2));
  const [west,south,east,north]=extent.reduce(([w,s,e,n],[x,y])=>[Math.min(w,x),Math.min(s,y),Math.max(e,x),Math.max(n,y)],[Infinity,Infinity,-Infinity,-Infinity]);
  const longitudeScale=Math.cos((south+north)/2*Math.PI/180);
- const scale=Math.min((canvas.width-56)/((east-west)*longitudeScale),(canvas.height-56)/(north-south));
- const project=([x,y])=>[canvas.width/2+(x-(east+west)/2)*longitudeScale*scale,canvas.height/2-(y-(north+south)/2)*scale];
+ const scale=campViewport.zoom*Math.min((canvas.width-90)/(Math.max(east-west,.025)*longitudeScale),(canvas.height-60)/Math.max(north-south,.035));
+ canvas.classList.toggle('zoomed',campViewport.zoom>1);
+ const project=([x,y])=>[canvas.width*(.5+campViewport.x)+(x-(east+west)/2)*longitudeScale*scale,canvas.height*(.5+campViewport.y)-(y-(north+south)/2)*scale];
  const matched=new Set(),labels=[];
  staffCampPaths=[];
  context.clearRect(0,0,canvas.width,canvas.height);
@@ -192,22 +186,23 @@ function renderStaffCampMap(cityLocation){
   }
   context.fillStyle=posting?.color||'#24435a';context.fill(path,'evenodd');
   context.strokeStyle='#809ab4';context.stroke(path);
-  if(!posting)continue;
-  matched.add(key);
-  if(posting.labels.length===1)staffCampPaths.push({path,value:posting.labels[0]});
+   if(!posting&&campViewport.zoom<2)continue;
+  if(posting)matched.add(key);
+  if(posting?.labels.length===1)staffCampPaths.push({path,value:posting.labels[0]});
   const outline=polygons(feature)[0][0].map(project);
   const [x,y]=outline.reduce(([sumX,sumY],[px,py])=>[sumX+px/outline.length,sumY+py/outline.length],[0,0]);
-  labels.push([name+' · '+number.format(posting.count),x,y]);
+  if(x>0&&x<canvas.width&&y>0&&y<canvas.height)labels.push([posting?name+' · '+number.format(posting.count):name,x,y]);
  }
  context.font='bold 15px system-ui';context.textAlign='center';context.lineWidth=4;
  for(const [text,x,y] of labels){
   context.strokeStyle='#0e2336';context.strokeText(text,x,y);context.fillStyle='#fff';context.fillText(text,x,y);
  }
  canvas.onclick=event=>{
+  if(campViewport.skipClick)return;
   const box=canvas.getBoundingClientRect();
   const x=(event.clientX-box.left)*canvas.width/box.width,y=(event.clientY-box.top)*canvas.height/box.height;
   const hit=staffCampPaths.find(({path})=>context.isPointInPath(path,x,y,'evenodd'));
-  if(hit)staffDrill([['location',hit.value]]);
+  if(hit)selectStaffFilters([['location',hit.value]]);
  };
  const mapped=counts.filter(([value])=>matched.has(staffCampKey(value)));
  const other=counts.filter(([value])=>value!==cityLocation&&!matched.has(staffCampKey(value)));
@@ -220,3 +215,47 @@ function renderStaffCampMap(cityLocation){
  }
  note.textContent='Map Studio · '+metadata.source;
 }
+
+const campViewport={zoom:1,x:0,y:0,drag:null,skipClick:false};
+let cityZoom=1;
+
+function changeCampZoom(factor){
+ campViewport.zoom=factor?Math.min(12,Math.max(1,campViewport.zoom*factor)):1;
+ if(campViewport.zoom===1)campViewport.x=campViewport.y=0;
+ renderStaffCampMap(renderStaffCityInset());
+}
+function changeCityZoom(factor){
+ cityZoom=factor?Math.min(4,Math.max(1,cityZoom*factor)):1;
+ document.querySelector('.city-map img').style.transform='scale('+cityZoom+')';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const canvas=$('camp-map');
+ for(const [prefix,change] of [['camp',changeCampZoom],['city',changeCityZoom]]){
+  for(const [action,factor] of [['in',1.4],['out',1/1.4],['reset',0]])$(prefix+'-'+action).onclick=()=>change(factor);
+ }
+ canvas.onpointerdown=event=>{
+  if(campViewport.zoom===1||event.button!==0)return;
+  campViewport.drag={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+  canvas.setPointerCapture(event.pointerId);
+ };
+ canvas.onpointermove=event=>{
+  const drag=campViewport.drag;
+  if(!drag||drag.id!==event.pointerId)return;
+  const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+  const limit=campViewport.zoom*.5;
+  const clamp=value=>Math.max(-limit,Math.min(limit,value));
+  campViewport.x=clamp(campViewport.x+dx/canvas.clientWidth);
+  campViewport.y=clamp(campViewport.y+dy/canvas.clientHeight);
+  Object.assign(drag,{x:event.clientX,y:event.clientY,moved:true});
+  renderStaffCampMap(renderStaffCityInset());
+ };
+ const finish=()=>{
+  if(campViewport.drag?.moved){
+   campViewport.skipClick=true;
+   setTimeout(()=>{campViewport.skipClick=false;},0);
+  }
+  campViewport.drag=null;
+ };
+ canvas.onpointerup=canvas.onpointercancel=finish;
+});

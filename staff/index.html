@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=5"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=6"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><h1>Staff Database</h1><p id="status" role="status"></p>
-<form id="connection" class="panel" hidden><label>Staff Records Google Sheet URL<input name="spreadsheet" type="url" required></label><button>Connect Google Sheet</button></form>
+<details id="connection-panel" class="connection-panel" hidden><summary>Google Sheet connection</summary><form id="connection" class="panel"><label>Staff Records Google Sheet URL<input name="spreadsheet" type="url" required></label><button>Connect Google Sheet</button></form></details>
 <div id="workspace" hidden>
  <div class="toolbar"><button id="enrol" hidden>Staff Database Form</button><button id="reload">Refresh</button>
  <details class="staff-download"><summary>Download data</summary>
@@ -12,38 +12,47 @@
    <label>Format<select id="download-format"><option value="excel">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option><option value="r">R data script (.R)</option><option value="python">Python / pandas (.json)</option><option value="google">Google Sheets</option></select></label>
    <button type="button" id="download-data">Download</button>
   </div>
- </details><button id="png">Download chart PNG</button></div>
- <details class="panel" open><summary>Filters</summary><form id="filters" class="controls">
-  <label>Search records<input type="search" name="search"></label><label>Designation<select name="designation"></select></label>
-  <label>Posting location<select name="location"></select></label><label>Award / programme<select name="award"></select></label>
-  <button type="reset">Clear filters</button></form></details>
+ </details></div>
+ <div id="export-status" role="status"></div>
+ <form id="filters" class="panel filter-bar" aria-label="Dashboard filters">
+  <input type="search" name="search" aria-label="Search records" placeholder="Search staff">
+  <div id="main-facets" class="facet-buttons"></div>
+  <details><summary>More filters</summary><div id="extra-facets" class="facet-buttons"></div></details>
+  <button type="reset">Clear filters</button>
+  <div id="active-filters" class="facet-buttons" hidden></div>
+ </form>
  <section class="overview panel" aria-labelledby="overview-title">
   <h2 id="overview-title">Workforce overview</h2>
   <div id="staff-metrics" class="staff-metrics"></div>
   <div class="overview-grid">
-   <section><h3>Programme distribution</h3><p id="programme-base"></p><div id="programmes" class="visual-list"></div></section>
-   <section><h3>Posting location share</h3><div id="locations" class="visual-list"></div></section>
-   <section id="joining-chart"><h3>Monthly joining</h3><div id="joining-trend" class="visual-list"></div></section>
-   <section><h3>Programmes by location</h3><div id="location-programmes" class="visual-list"></div></section>
-   <section class="staff-map"><h3>Staff by camp</h3><div class="map-layout"><canvas id="camp-map" width="780" height="500" role="img" aria-label="Map of staff counts by posting camp. Counts and filters are also available in the location list."></canvas><aside class="camp-side"><div id="camp-legend" class="visual-list"></div>
+   <section><h3>Programme distribution</h3><div class="facet-buttons chart-facets" data-chart-filter="award"></div><p id="programme-base"></p><div id="programmes" class="visual-list"></div></section>
+   <section><h3>Posting location share</h3><div class="facet-buttons chart-facets" data-chart-filter="location"></div><div id="locations" class="visual-list"></div></section>
+   <section id="joining-chart"><h3>Monthly joining</h3><div class="facet-buttons chart-facets" data-chart-filter="joining"></div><div id="joining-trend" class="visual-list"></div></section>
+   <section><h3>Programmes by location</h3><div class="facet-buttons chart-facets" data-chart-filter="location award"></div><div id="location-programmes" class="visual-list"></div></section>
+   <section class="category-card"><h3>Staff by category</h3>
+    <div class="section-tools"><select id="category" aria-label="Group chart by"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select><div id="chart-facets" class="facet-buttons"></div><button type="button" id="png">Chart PNG</button></div>
+    <div id="chart" class="chart"></div>
+   </section>
+   <section class="staff-map"><div class="section-tools"><h3>Staff by camp</h3><div class="facet-buttons" data-chart-filter="location"></div></div><div class="map-layout"><div class="camp-view"><div class="zoom-controls" aria-label="Camp map zoom"><button id="camp-in" type="button" aria-label="Zoom in camp map">+</button><button id="camp-out" type="button" aria-label="Zoom out camp map">−</button><button id="camp-reset" type="button" aria-label="Reset camp map">Reset</button></div><canvas id="camp-map" width="780" height="500" role="img" aria-label="Map of staff counts by posting camp. Counts and filters are also available in the location list."></canvas></div><aside class="camp-side"><div id="camp-legend" class="visual-list"></div>
     <figure class="city-inset">
      <figcaption><h4>Cox’s Bazar district</h4></figcaption>
+     <div class="zoom-controls city-zoom" aria-label="City map zoom"><button id="city-in" type="button" aria-label="Zoom in city map">+</button><button id="city-out" type="button" aria-label="Zoom out city map">−</button><button id="city-reset" type="button" aria-label="Reset city map">Reset</button></div>
      <div class="city-map">
       <img src="cox-bazar-district.png" width="600" height="400" alt="Cox’s Bazar district boundary on the Bay of Bengal">
-      <button id="cox-bazar-pin" type="button" disabled><span aria-hidden="true"></span>Cox’s Bazar city</button>
+      <button id="cox-bazar-pin" title="Show all Cox’s Bazar postings and clear other filters" type="button" disabled><span aria-hidden="true"></span>Cox’s Bazar city</button>
      </div>
      <p id="cox-bazar-count"></p>
      <small>Sources <a href="https://www.geoboundaries.org/api/current/gbOpen/BGD/ADM2/">BBS/OCHA via geoBoundaries</a> · <a href="https://www.geonames.org/1336134/">GeoNames</a></small>
     </figure></aside></div><p id="camp-source" role="status"></p></section>
   </div>
  </section>
- <section class="panel"><div class="toolbar"><h2>Staff by category</h2><label>Group by <select id="category"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select></label></div><div id="chart" class="chart"></div></section>
+
  <details class="panel" id="pivot-panel" open><summary>Pivot summary</summary>
   <div class="toolbar">
    <label>Rows <select id="pivot-rows"></select></label>
    <label>Columns <select id="pivot-columns"></select></label>
+   <div id="pivot-facets" class="facet-buttons"></div><button type="button" id="pivot-export">Export pivot</button>
   </div>
-  <button type="button" id="pivot-export">Export pivot</button>
   <p id="pivot-count" role="status"></p>
   <div class="scroll pivot-scroll" tabindex="0" aria-label="Pivot summary"><table id="pivot-table"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
  </details>
@@ -56,4 +65,8 @@
 <dialog id="detail"><h2 id="dialog-title"></h2><form id="editor"><div id="fields" class="controls"></div>
 <p id="edit-status" role="status"></p><div class="toolbar"><button id="cancel" type="button">Close</button><button id="save">Save to Google Sheet</button></div></form></dialog>
 <dialog id="overview-detail" aria-labelledby="overview-detail-title"><h2 id="overview-detail-title"></h2><div id="overview-detail-list" class="visual-list"></div><form method="dialog"><button>Close</button></form></dialog>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="overview.js?v=2"></script><script src="staff.js?v=4"></script></body></html>
+<div id="staff-filter" popover role="dialog" aria-labelledby="facet-title"><form id="facet-form"><h2 id="facet-title"></h2>
+<input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
+<label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
+<div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=1"></script><script src="overview.js?v=3"></script><script src="staff.js?v=5"></script></body></html>
