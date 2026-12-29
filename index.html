@@ -309,7 +309,12 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   @keyframes register-branch-in{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
 }
 #workspace-navigation{position:sticky;top:8px;z-index:5;width:max-content;margin-top:8px}
-.hero h1 .hero-motto{font-size:.72em}
+.hero-copy{container-type:inline-size}
+.hero h1{letter-spacing:.005em;line-height:1.08}
+.hero h1 .hero-motto{
+  display:block;margin-top:.5em;font-size:min(4.15cqi,28px);
+  font-weight:700;letter-spacing:.02em;line-height:1.25;white-space:nowrap
+}
 </style>
 </head>
 <body>
@@ -327,7 +332,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 <video id="hero-video" data-wide="media/clinic-at-golden-hour" data-portrait="media/clinic-at-golden-hour-mobile" muted loop playsinline preload="none" tabindex="-1"></video>
 </div>
 <section class="hero">
-<div class="hero-copy"><div class="eyebrow">Health information system</div><h1>Dataverse - <br><span class="hero-motto">Where Health Data Meets Decision Science.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p></div>
+<div class="hero-copy"><div class="eyebrow">Health information system</div><h1>Dataverse <span class="hero-motto">Where Health Data Meets Decision Science.</span></h1><p>Capture consultations, referrals and follow-up care in one workspace with validation as you type.</p></div>
 <section class="login" aria-labelledby="login-title">
 <img class="login-logo" src="media/dataverse-icon.png" width="66" height="66" alt="">
 <h2 id="login-title" tabindex="-1">Staff sign-in</h2><p id="login-description">Sign in with your PHD Dataverse account.</p>
