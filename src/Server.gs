@@ -28,6 +28,7 @@ function doPost(event) {
         break;
       case 'clinicalConnector': data = clinicalConnector(args[0], args[1], args[2]); break;
       case 'staffSheetConnector': data = staffSheetConnector(args[0], args[1]); break;
+      case 'staffDirectory': data=staffDirectory(args[0],args[1],args[2]); break;
       case 'formsAdmin': data = formsAdmin(args[0], args[1], args[2]); break;
       case 'customForm': {
         const row=invitedCustomForm_(args[0]);
@@ -54,7 +55,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',

@@ -1,0 +1,115 @@
+const staffDirectoryHeaders = ['Staff ID','Name','Designation','Joining Date','Posting Location','Award Name','Mobile No','Email'];
+const staffDirectoryErrors = [
+  'Connect the Staff Records Google Sheet in the Staff Database workspace.',
+  'The Staff Records tab must use the cleaned directory headers.',
+  'Only HR and Dataverse administrators can edit staff records.',
+  'This staff record changed. Reload it and try again.',
+  'Enter the staff name, designation and posting location.',
+  'Enter a valid joining date, mobile number and email.',
+  'That mobile number or email already belongs to another staff record.',
+  'Google Sheets export needs a verified export email configured by an administrator.',
+  'Google Sheets export could not be created or shared.'
+];
+
+function staffDirectorySheet_(id) {
+  if (!id) throw new Error(staffDirectoryErrors[0]);
+  const sheet=connectorOpen_(id).getSheetByName('Staff Records');
+  const headers=sheet?.getRange(1,1,1,staffDirectoryHeaders.length).getDisplayValues()[0];
+  if(!headers || !staffDirectoryHeaders.every((header,index)=>headers[index]===header)) {
+    throw new Error(staffDirectoryErrors[1]);
+  }
+  return sheet;
+}
+
+function staffDirectoryRows_(sheet) {
+  const count=sheet.getLastRow()-1;
+  return count>0?sheet.getRange(2,1,count,staffDirectoryHeaders.length).getDisplayValues():[];
+}
+
+function staffDirectoryVisible_(row, privateAccess) {
+  return {id:row[0],name:row[1],designation:row[2],location:row[4],award:row[5],
+    ...(privateAccess?{joining:row[3],mobile:row[6],email:row[7],revision:digest_(JSON.stringify(row))}:{})};
+}
+
+function validateStaffDirectory_(input) {
+  const text=key=>String(input?.[key]??'').trim().replace(/\s+/g,' ');
+  const columns=['name','designation','joining','location','award','mobile','email'].map(text);
+  if(!columns[0]||!columns[1]||!columns[3]||columns.some(value=>value.length>300))throw new Error(staffDirectoryErrors[4]);
+  const [,,date,,,mobile,email]=columns;
+  if((date&&!validDate(date))||
+     mobile.split(';').some(value=>value.trim()&&!/^\+?[0-9 ()-]{7,25}$/.test(value.trim()))||
+     email.split(';').some(value=>value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())))throw new Error(staffDirectoryErrors[5]);
+  return columns;
+}
+
+function staffDirectory(token,action,input) {
+  const user=operator_(token,'','staff-directory');
+  const edit=user.admin||user.role==='hr';
+  const settings=PropertiesService.getScriptProperties();
+  const key='STAFF_DIRECTORY_SPREADSHEET_ID';
+  if(action==='connect'){
+    if(!user.admin)throw new Error(staffDirectoryErrors[2]);
+    const id=connectorSpreadsheetId_(input);
+    staffDirectorySheet_(id);
+    settings.setProperty(key,id);
+    return {connected:true};
+  }
+  const sheet=staffDirectorySheet_(settings.getProperty(key));
+  if(action==='save'){
+    if(!edit)throw new Error(staffDirectoryErrors[2]);
+    const fields=validateStaffDirectory_(input);
+    return locked_(()=>{
+      const active=staffDirectorySheet_(settings.getProperty(key));
+      const rows=staffDirectoryRows_(active);
+      const index=input.id?rows.findIndex(row=>row[0]===input.id):-1;
+      if(input.id&&(index<0||digest_(JSON.stringify(rows[index]))!==input.revision))throw new Error(staffDirectoryErrors[3]);
+      const contacts=value=>value.toLowerCase().split(';').map(item=>item.trim()).filter(Boolean);
+      const phones=fields[5]!==rows[index]?.[6]?contacts(fields[5]).map(value=>value.replace(/[^\d]/g,'').replace(/^880/,'0')):[];
+      const emails=fields[6]!==rows[index]?.[7]?contacts(fields[6]):[];
+      if(rows.some((row,i)=>i!==index&&(contacts(row[6]).some(value=>phones.includes(value.replace(/[^\d]/g,'').replace(/^880/,'0')))||
+          contacts(row[7]).some(value=>emails.includes(value)))))throw new Error(staffDirectoryErrors[6]);
+      const id=input.id||'PHD-S-'+Utilities.getUuid();
+      const line=index<0?active.getLastRow()+1:index+2;
+      if(line>active.getMaxRows())active.insertRowsAfter(active.getMaxRows(),1);
+      writeRow_(active,line,[id,...fields]);
+      return {id};
+    });
+  }
+  const rows=staffDirectoryRows_(sheet).filter(row=>row[0]&&row[1]).map(row=>staffDirectoryVisible_(row,edit));
+  if(action==='list')return {rows,canEdit:edit,canConnect:user.admin};
+  if(action==='exportSheet'){
+    const email=String(settings.getProperty('STAFF_EXPORT_EMAIL.'+user.userId)||'').trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error(staffDirectoryErrors[7]);
+    if(!Array.isArray(input)||input.length>rows.length)throw new Error('Invalid request.');
+    const filter=new Set(input);
+    const visible=rows.filter(row=>filter.has(row.id));
+    if(!visible.length)throw new Error('Invalid request.');
+    const headings=['Staff ID','Name','Designation','Posting Location','Award Name',...(edit?['Joining Date','Mobile No','Email']:[])];
+    const values=visible.map(row=>[row.id,row.name,row.designation,row.location,row.award,...(edit?[row.joining,row.mobile,row.email]:[])]);
+    return createStaffExportSheet_(email,[headings,...values]);
+  }
+  throw new Error('Invalid request.');
+}
+
+function createStaffExportSheet_(email,rows) {
+  const base='https://www.googleapis.com/drive/v3/files';
+  const headers={Authorization:'Bearer '+ScriptApp.getOAuthToken()};
+  const request=(url,body)=>UrlFetchApp.fetch(url,{method:'post',headers,contentType:'application/json',
+    muteHttpExceptions:true,payload:JSON.stringify(body)});
+  const created=request(base+'?fields=id',{name:'PHD Staff Database - Filtered',mimeType:'application/vnd.google-apps.spreadsheet'});
+  if(created.getResponseCode()>=300)throw new Error(staffDirectoryErrors[8]);
+  const {id}=JSON.parse(created.getContentText());
+  try{
+    const sheet=SpreadsheetApp.openById(id).getSheets()[0];
+    if(rows.length>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),rows.length-sheet.getMaxRows());
+    sheet.getRange(1,1,rows.length,rows[0].length).setNumberFormat('@').setValues(rows.map(row=>row.map(value=>/^[=+\-@]/.test(value)?"'"+value:value)));
+    sheet.setFrozenRows(1);
+    SpreadsheetApp.flush();
+    const shared=request(base+'/'+encodeURIComponent(id)+'/permissions?sendNotificationEmail=false',{type:'user',role:'writer',emailAddress:email});
+    if(shared.getResponseCode()>=300)throw new Error(staffDirectoryErrors[8]);
+    return {url:'https://docs.google.com/spreadsheets/d/'+id+'/edit'};
+  }catch{
+    try{UrlFetchApp.fetch(base+'/'+encodeURIComponent(id),{method:'delete',headers,muteHttpExceptions:true});}catch{}
+    throw new Error(staffDirectoryErrors[8]);
+  }
+}

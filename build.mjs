@@ -54,7 +54,7 @@ const pageSource = 'const dataverseHtml = [\n' +
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('src/StaffDirectory.gs'), read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
 
 // The staff contact form uses a separate Apps Script project and spreadsheet.
 write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'), read('src/SheetConnector.gs'),

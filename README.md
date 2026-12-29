@@ -121,3 +121,10 @@ For existing forms, open Administration → Form Creator → Import existing for
 In the published form editor, changing the Google Sheet URL copies the response tab and its existing rows to the new spreadsheet. Future responses use that copy. Changing only the tab name renames the existing tab. Updating the expiry keeps the current shared URL.
 
 The responses dashboard supports category charts, per-column filters, pagination, and editing answer cells in the connected spreadsheet. Download Excel exports matching form answers using the form title as the filename. System-generated response IDs and submission timestamps stay in the admin dashboard.
+
+
+### Staff Database
+
+Deploy the main Dataverse Apps Script manifest and code, then open Staff Database as an administrator and connect the Google Sheet containing the `Staff Records` tab with the cleaned directory headers. The deployment account needs Editor access. Signed-in Dataverse users can view and export the directory. Assign the `hr` role in Account Creator for staff enrolment, editing and access to joining dates and contact information. Administrators and project coordinators also have those rights.
+
+For native Google Sheets exports, set `STAFF_EXPORT_EMAIL.<Dataverse user ID>` to that user's verified Google email in Script Properties. Dataverse creates a separate restricted spreadsheet with only the filtered, role-visible rows and grants access to that email. The added `drive.file` scope requires authorization when deploying the updated main Apps Script.

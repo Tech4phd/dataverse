@@ -15,6 +15,7 @@ function account_(userId) {
 }
 
 function rolePermissions_(name) {
+  if (name === 'hr') return {};
   if (hasFullAccess_(name)) return Object.fromEntries(schema.registers.map(register => [
     register.tab, { read: 'all', write: true }
   ]));
@@ -73,7 +74,7 @@ function login(userId, password) {
     throw new Error('Staff access has not been configured.');
   }
   const permissions = rolePermissions_(account.role);
-  if (!Object.values(permissions).some(rule => rule.write || rule.read !== 'none')) return null;
+  if (account.role !== 'hr' && !Object.values(permissions).some(rule => rule.write || rule.read !== 'none')) return null;
   const entropy = Utilities.getUuid() + Utilities.getUuid() + Date.now();
   const token = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(entropy, secret)).replace(/=+$/, '');
   const expires = Date.now() + sessionSeconds * 1000;
@@ -113,7 +114,8 @@ function operator_(token, tab, action) {
   if ((mode === 'issuer' && isIycfRegister && action !== 'iycf-ticket') ||
       (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
-  const allowed = action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
+  const allowed = action === 'staff-directory' ? !session.iycfBridge :
+    action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
     action === 'admin-edit' ? admin :
     action === 'edit-review' ? reviewer :
     action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
@@ -124,7 +126,7 @@ function operator_(token, tab, action) {
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId && !session.iycfBridge) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, spreadsheetId, readScope: permission?.read, permissions, admin, reviewer, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
+  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, admin, reviewer, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
 }
 
 function logout(token) {
@@ -149,6 +151,7 @@ function manageableRoles_() {
   const roles = new Map([
     ['project-coordinator', 'Project Coordinator (full access)'],
     ['admin', 'Administrator (full access)'],
+    ['hr', 'HR (staff records)'],
     ['assistant-officer-mis', 'Assistant Officer MIS'],
     ['officer-mis', 'Officer MIS'],
     ['program-team', 'Program Team']
@@ -158,7 +161,7 @@ function manageableRoles_() {
     if (match && !roles.has(match[1])) roles.set(match[1], match[1]);
   }
   return Array.from(roles, ([value, label]) => ({ value, label })).filter(({ value }) =>
-    Object.values(rolePermissions_(value)).some(rule => rule.write || rule.read !== 'none'));
+    value==='hr'||Object.values(rolePermissions_(value)).some(rule => rule.write || rule.read !== 'none'));
 }
 
 function accountCreatorRoles(token) {

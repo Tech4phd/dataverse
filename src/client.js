@@ -1490,6 +1490,8 @@ function endSession(message) {
   byId('account-creator').close();
   byId('sheet-connector').close();
   byId('staff-database').hidden = true;
+  byId('staff-enrol-link').hidden = true;
+  trainingLink.hidden = true;
   byId('form-creator-launcher').hidden = true;
   byId('staff-database').open = false;
   byId('photo-admin-status').hidden = true;
@@ -1633,7 +1635,9 @@ function activateStaffSession(session) {
   byId('register-link').hidden = false;
   const admin = adminWorkflowReady && session.canManageRecords === true;
   byId('photo-admin').hidden = !admin;
-  byId('staff-database').hidden = session.canManageRecords !== true;
+  byId('staff-database').hidden = false;
+  byId('staff-enrol-link').hidden = !(session.canManageRecords || session.role==='hr');
+  trainingLink.hidden = !session.canManageRecords;
   byId('form-creator-launcher').hidden = session.canManageRecords !== true;
   byId('open-sheet-connector').hidden = session.canManageRecords !== true;
   byId('open-account-creator').hidden = session.canManageRecords !== true;
