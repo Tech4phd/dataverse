@@ -80,24 +80,127 @@ function submitCustomForm_(token,requestId,input) {
     const row=invitedCustomForm_(token);
     const definition=JSON.parse(row[1]);
     const answers=validateFormAnswers(definition,input);
-    const headers=customFormHeaders_(definition);
-    let sheet;
-    try {
-      const book=SpreadsheetApp.openById(row[2]);
-      sheet=book.getSheets().find(item=>item.getSheetId()===Number(row[3]));
-      const actual=sheet?.getRange(1,1,1,headers.length).getDisplayValues()[0];
-      if (!actual || !headers.every((header,i)=>header===actual[i])) throw new Error();
-    } catch { throw new Error(formStorageError); }
+    const {sheet, ids} = customResponseSheet_(row, definition);
     const id='FR-'+requestId.toUpperCase();
     const lastRow=sheet.getLastRow();
     if (lastRow>1 && sheet.getRange(2,1,lastRow-1,1).createTextFinder(id).matchEntireCell(true).findNext()) return {id};
-    const values=definition.fields.filter(field=>field.type!=='section').map(field=>{
-      const value=answers[field.id];
-      return Array.isArray(value) ? JSON.stringify(value) : value || '';
+    const values=ids.map(fieldId=>{
+      const value=answers[fieldId];
+      return Array.isArray(value) ? (value.length ? JSON.stringify(value) : '') : value || '';
     });
     if(lastRow>=sheet.getMaxRows())sheet.insertRowsAfter(lastRow,1);
     writeRow_(sheet,lastRow+1,[id,new Date().toISOString(),...values]);
     return {id};
+  });
+}
+
+const formEditConflictError = 'This form changed while you were editing. Open it again before saving.';
+const formQuestionIdError = 'A retired question ID cannot be reused. Add the question as a new item.';
+
+function customFormEntry_(id) {
+  const catalog = customFormsSheet_();
+  const rows = catalog?.getDataRange().getDisplayValues() || [];
+  const index = rows.findIndex((row, i) => i > 0 && row[0] === id);
+  if (index < 1) throw new Error(formExpiredError);
+  return { catalog, index, row: rows[index] };
+}
+
+function customResponseSheet_(row, definition) {
+  try {
+    const sheet = SpreadsheetApp.openById(row[2]).getSheets().find(item => item.getSheetId() === Number(row[3]));
+    if (!sheet || sheet.getLastColumn() < 2) throw new Error();
+    const [idHeader, dateHeader, ...headers] = sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+    const ids = headers.map(header => /^([a-z][a-z0-9_-]{0,39}) · /.exec(header)?.[1]);
+    if (idHeader !== 'Response ID' || dateHeader !== 'Submitted at' || ids.some(id => !id) ||
+        new Set(ids).size !== ids.length || definition.fields.some(field => field.type !== 'section' && !ids.includes(field.id))) {
+      throw new Error();
+    }
+    return {sheet, ids};
+  } catch {
+    throw new Error(formStorageError);
+  }
+}
+
+function getCustomFormEditor_(id) {
+  const {row} = customFormEntry_(id);
+  const definition = JSON.parse(row[1]);
+  const {ids} = customResponseSheet_(row, definition);
+  return {definition, reservedIds: ids, revision: invitationDigest_(row[1])};
+}
+
+function updateCustomForm_(id, revision, input) {
+  const definition = normalizeFormDefinition(input);
+  const serialized = JSON.stringify(definition);
+  if (serialized.length > 45000) throw new Error(formSetupError);
+  return locked_(() => {
+    const {catalog,index,row} = customFormEntry_(id);
+    if (revision !== invitationDigest_(row[1])) throw new Error(formEditConflictError);
+    const previous = JSON.parse(row[1]);
+    const {sheet,ids} = customResponseSheet_(row,previous);
+    const activeIds = new Set(previous.fields.filter(field => field.type !== 'section').map(field => field.id));
+    const questions = definition.fields.filter(field => field.type !== 'section');
+    if (questions.some(field => ids.includes(field.id) && !activeIds.has(field.id))) throw new Error(formQuestionIdError);
+    const additions = questions.filter(field => !ids.includes(field.id)).map(field => field.id + ' · ' + field.label);
+    if (additions.length) {
+      const column = ids.length + 3;
+      const required = column + additions.length - 1;
+      if (required > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), required - sheet.getMaxColumns());
+      sheet.getRange(1,column,1,additions.length).setNumberFormat('@').setValues([additions]);
+    }
+    catalog.getRange(index+1,2).setNumberFormat('@').setValue(serialized);
+    SpreadsheetApp.flush();
+    return {id, revision: invitationDigest_(serialized)};
+  });
+}
+
+function customFormDashboard_(id) {
+  return locked_(() => {
+    const {row} = customFormEntry_(id);
+    const definition = JSON.parse(row[1]);
+    const {sheet,ids} = customResponseSheet_(row, definition);
+    const rows = Math.max(0,sheet.getLastRow()-1);
+    const validIds = rows ? sheet.getRange(2,1,rows,1).getDisplayValues() : [];
+    const responseRows = validIds.flatMap(([value], index) => /^FR-/i.test(value) ? [index+2] : []);
+    const count = responseRows.length;
+    const start = responseRows[Math.max(0,count-5000)];
+    const responses = start ? sheet.getRange(start,1,rows-start+2,ids.length+2).getDisplayValues()
+      .filter(values => /^FR-/i.test(values[0])) : [];
+    const days = new Map();
+    for (const values of responses) {
+      const date = Date.parse(values[1]);
+      if (!Number.isFinite(date)) continue;
+      const day = Utilities.formatDate(new Date(date),'Asia/Dhaka','yyyy-MM-dd');
+      days.set(day,(days.get(day)||0)+1);
+    }
+    const questions = definition.fields.filter(field => field.type !== 'section').map(field => {
+      const index = ids.indexOf(field.id)+2;
+      const values = responses.map(response => response[index]).filter(value => value && (field.type !== 'multiple' || value !== '[]'));
+      const result = {label:field.label, answered:values.length};
+      if (field.options?.length || field.type === 'checkbox') {
+        const options = field.type === 'checkbox' ? ['Yes','No'] : field.options;
+        const counts = new Map(options.map(option => [option,0]));
+        let previousChoices = 0;
+        for (const value of values) {
+          let answers = [value];
+          if (field.type === 'multiple') {
+            try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) answers = parsed; } catch {}
+          }
+          for (const option of new Set(answers)) {
+            if (counts.has(option)) counts.set(option,counts.get(option)+1);
+            else previousChoices++;
+          }
+        }
+        result.counts = [...counts];
+        if (previousChoices) result.counts.push(['Previous choices',previousChoices]);
+      } else if (field.type === 'number') {
+        const numbers = values.map(Number).filter(Number.isFinite);
+        if (numbers.length) result.numeric = {min:Math.min(...numbers), max:Math.max(...numbers),
+          mean:numbers.reduce((sum,value)=>sum+value,0)/numbers.length};
+      }
+      return result;
+    });
+    return {title:definition.title, total:count, analyzed:responses.length, limited:count>responses.length,
+      days:[...days].sort(([a],[b])=>a.localeCompare(b)), questions};
   });
 }
 

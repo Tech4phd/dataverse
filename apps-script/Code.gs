@@ -4475,7 +4475,7 @@ const dataverseHtml = [
   "  url.searchParams.set('navigation', '2');",
   "  if (formCreator) url.searchParams.set('view', 'forms');",
   "  trainingActions = formCreator",
-  "    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm']",
+  "    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard']",
   "    : ['workspace', 'createInvitation', 'createTraining', 'review'];",
   "  const title = formCreator ? 'Form Creator' : 'PHD Training Database';",
   "  byId('training-dialog-title').textContent = title;",
@@ -5611,19 +5611,22 @@ function doPost(event) {
 
 function trainingGateway(token, action, args) {
   const admin = operator_(token, '', 'admin-edit');
-  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm', 'trainingSheetConnector'].includes(action) || !Array.isArray(args)) {
+  if (!['workspace', 'createInvitation', 'createTraining', 'review', 'listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard', 'trainingSheetConnector'].includes(action) || !Array.isArray(args)) {
     return { ok: false, error: 'Invalid training request.' };
   }
   const secret = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_SECRET');
-  if (!trainingGatewayUrl || !/^[a-f0-9]{64}$/.test(secret || '')) {
+  const endpoint = PropertiesService.getScriptProperties().getProperty('TRAINING_GATEWAY_URL') || trainingGatewayUrl;
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint || '') || !/^[a-f0-9]{64}$/.test(secret || '')) {
     return { ok: false, error: 'Training integration is not configured in Dataverse.' };
   }
   try {
-    const response = UrlFetchApp.fetch(trainingGatewayUrl, {
+    const response = UrlFetchApp.fetch(endpoint, {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       payload: JSON.stringify({ action: 'dataverseGateway', args: [action, args], gateway: { secret, userId: admin.userId } })
     });
-    const result = JSON.parse(response.getContentText());
+    const body = response.getContentText();
+    if (!/^\s*\{/.test(body)) return {ok:false,error:'Training Tracker returned a sign-in or deployment page. Check the web app URL and access settings.'};
+    const result = JSON.parse(body);
     if (typeof result?.ok === 'boolean') return result;
   } catch {
     // The request contains a server credential.

@@ -2813,7 +2813,7 @@ function openTrainingWorkspace(formCreator) {
   url.searchParams.set('navigation', '2');
   if (formCreator) url.searchParams.set('view', 'forms');
   trainingActions = formCreator
-    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm']
+    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard']
     : ['workspace', 'createInvitation', 'createTraining', 'review'];
   const title = formCreator ? 'Form Creator' : 'PHD Training Database';
   byId('training-dialog-title').textContent = title;

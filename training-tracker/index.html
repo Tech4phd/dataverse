@@ -172,26 +172,42 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <canvas id="inviteQr" aria-label="Training invitation QR code"></canvas></div></section>
 <section id="formCreator" class="panel narrow" hidden>
 <h1>Form Creator</h1>
+<div class="custom-form-tools">
+ <label>Published form<select name="formId" id="publishedCustomForm" form="renewCustomForm" required><option value="">Select a form</option></select></label>
+ <div class="invite-tools">
+  <button type="button" id="reloadCustomForms">Reload forms</button>
+  <button type="button" id="editCustomForm" disabled>Edit form</button>
+  <button type="button" id="openCustomDashboard" disabled>Responses dashboard</button>
+  <button type="button" id="newCustomForm">New form</button>
+ </div>
+ <p id="customCatalogStatus" role="status"></p>
+</div>
+<section id="customDashboard" hidden aria-labelledby="customDashboardTitle">
+ <h2 id="customDashboardTitle">Responses dashboard</h2>
+ <div id="customDashboardContent" aria-live="polite"></div>
+</section>
+<div id="customFormBuilder">
+<h2 id="customFormEditorTitle">New form</h2>
 <form id="createCustomForm">
  <label>Form title<input name="title" maxlength="120" required></label>
  <label>Description<textarea name="description" maxlength="1000"></textarea></label>
  <div id="customQuestions" class="custom-questions"></div>
  <div class="invite-tools"><button type="button" id="addCustomQuestion">Add question</button><button type="button" id="previewCustomForm">Preview</button></div>
- <fieldset class="custom-question"><legend>Google Sheet connection</legend>
+ <fieldset id="customFormDestination" class="custom-question"><legend>Google Sheet connection</legend>
   <p>Use a separate spreadsheet that the Training Tracker deployer can edit. Publishing creates a new tab for responses.</p>
   <label>Google Sheet URL or ID<input name="spreadsheet" required maxlength="500"></label>
   <label>New response tab name<input name="tab" required maxlength="100"></label>
  </fieldset>
- <fieldset><legend>Link and QR expiry</legend><div class="grid">
+ <fieldset id="customFormInitialExpiry"><legend>Link and QR expiry</legend><div class="grid">
   <label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
   <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
  </div></fieldset>
- <button type="submit" class="primary">Publish and generate link</button>
+ <button type="submit" class="primary" id="saveCustomForm">Publish and generate link</button>
 </form>
 <hr>
 <form id="renewCustomForm">
  <h2>Generate a new link for a published form</h2>
- <label>Published form<select name="formId" id="publishedCustomForm" required><option value="">Select a form</option></select></label>
+
  <div class="grid"><label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
  <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label></div>
  <button>Replace link and QR</button>
@@ -201,6 +217,7 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
  <label>Form URL<input id="customFormUrl" readonly></label>
  <div class="invite-tools"><a id="openCustomLink" target="_blank" rel="noopener noreferrer">Open form</a><button type="button" id="copyCustomLink">Copy URL</button><a id="downloadCustomQr" download="form-invitation.png">Download QR PNG</a></div>
  <canvas id="customQr" aria-label="Form QR code"></canvas>
+</div>
 </div>
 </section>
 <section id="customResponse" class="panel narrow" hidden>
@@ -318,7 +335,7 @@ async function api(action,...args){
   if(['publishCustomForm','renewCustomForm'].includes(action))throw Error('Open Form Creator from the signed-in Dataverse gateway to publish.');
   return demo(action,args);
  }
- if(['workspace','createInvitation','createTraining','review','listCustomForms','publishCustomForm','renewCustomForm'].includes(action)){
+ if(['workspace','createInvitation','createTraining','review','listCustomForms','publishCustomForm','renewCustomForm','getCustomFormEditor','updateCustomForm','customFormDashboard'].includes(action)){
   if(!gatewayFrame)throw Error('Open PHD Training Database from the main Dataverse gateway.');
   return gatewayRequest(action,args);
  }
@@ -892,9 +909,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 (async()=>{
  if(formCreatorWorkspace){
   document.title='Form Creator · PHD Dataverse';
-  await listCustomLinks();
   addCustomQuestion();
   show('formCreator');
+  await refreshCustomCatalog();
   return;
  }
  el('environment').textContent=live?'Training registration and monitoring':'Interactive design preview · sample data';
@@ -970,4 +987,4 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <script src="form-appearance.js"></script>
-<script src="form-creator.js?v=2"></script></body></html>
+<script src="form-creator.js?v=3"></script></body></html>

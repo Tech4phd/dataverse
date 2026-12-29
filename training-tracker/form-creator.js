@@ -17,11 +17,11 @@ function customInput(type,name,value='') {
  return input;
 }
 
-function addCustomQuestion() {
+function addCustomQuestion(field) {
  const list=el('customQuestions');
  if(list.children.length>=40){notify('A form can contain up to 40 questions and section headings.',true);return;}
  const card=component('fieldset',null,'custom-question');
- card.dataset.id='q'+(++nextCustomQuestion);
+ card.dataset.id=field?.id ?? 'q'+(++nextCustomQuestion);
  const label=customInput('text','label'),type=component('select'),help=customInput('text','help');
  const required=customInput('checkbox','required'),writing=customInput('checkbox','writing');
  const choices=component('textarea'),min=customInput('number','min'),max=customInput('number','max');
@@ -56,9 +56,18 @@ function addCustomQuestion() {
  source.addEventListener('change',refreshCustomRules);
  label.addEventListener('input',refreshCustomRules);
  choices.addEventListener('input',refreshCustomRules);
+ if(field){
+  label.value=field.label;type.value=field.type;help.value=field.help||'';
+  required.checked=field.required;writing.checked=field.writing;
+  choices.value=(field.options||[]).join('\n');min.value=field.min??'';max.value=field.max??'';
+ }
  list.append(card);
  type.dispatchEvent(new Event('change'));
- label.focus();
+ if(field?.rule){
+  source.value=field.rule.source;operator.value=field.rule.operator;
+  refreshCustomRules();expected.value=field.rule.value;
+ }
+ if(!field)label.focus();
 }
 
 function customQuestionCards() { return Array.from(el('customQuestions').children); }
@@ -101,7 +110,11 @@ function readCustomDefinition() {
 async function listCustomLinks() {
  const items=await api('listCustomForms');
  const list=el('publishedCustomForm');
+ const selected=list.value;
  list.replaceChildren(new Option('Select a form',''),...items.map(item=>new Option(item.title,item.id)));
+ list.value=items.some(item=>item.id===selected)?selected:'';
+ syncCustomFormButtons();
+ return items;
 }
 
 function displayCustomLink(invite) {
@@ -299,7 +312,96 @@ function renderCustomQuestions(definition,target,token) {
  return update;
 }
 
-el('addCustomQuestion').onclick=addCustomQuestion;
+let editingCustomForm;
+
+function syncCustomFormButtons() {
+ const available=Boolean(el('publishedCustomForm').value);
+ for(const id of ['editCustomForm','openCustomDashboard','renewCustomForm']){
+  const control=id==='renewCustomForm'?el(id).querySelector('button'):el(id);
+  control.disabled=!available;
+ }
+}
+
+async function refreshCustomCatalog() {
+ const status=el('customCatalogStatus');
+ status.textContent='Loading published forms…';
+ try {
+  const items=await listCustomLinks();
+  status.textContent=items.length?'':'No published forms yet.';
+ } catch (error) {
+  status.textContent=error.message+' Select Reload forms to retry.';
+ }
+}
+
+function showCustomBuilder(edit) {
+ editingCustomForm=edit;
+ const form=el('createCustomForm');
+ form.reset();
+ el('customQuestions').replaceChildren();
+ el('customLinkResult').hidden=true;
+ el('customFormEditorTitle').textContent=edit?'Edit published form':'New form';
+ el('saveCustomForm').textContent=edit?'Save form changes':'Publish and generate link';
+ for(const id of ['customFormDestination','customFormInitialExpiry']){
+  el(id).hidden=Boolean(edit);
+  el(id).disabled=Boolean(edit);
+ }
+ el('customFormBuilder').hidden=false;
+ el('customDashboard').hidden=true;
+ el('formCreator').classList.add('narrow');
+ nextCustomQuestion=edit?Math.max(0,...[...edit.reservedIds,...edit.definition.fields.map(field=>field.id)].map(id=>Number(id.slice(1)))):0;
+ if(edit){
+  form.elements.title.value=edit.definition.title;
+  form.elements.description.value=edit.definition.description;
+  for(const field of edit.definition.fields)addCustomQuestion(field);
+ }else addCustomQuestion();
+}
+
+function renderCustomDashboard(data) {
+ const target=el('customDashboardContent');
+ const summary=data.limited?data.analyzed+' recent responses analyzed · '+data.total+' total responses':
+  data.analyzed+' response'+(data.analyzed===1?'':'s');
+ target.replaceChildren(component('p',summary));
+ el('customDashboardTitle').textContent=data.title+' · Responses';
+ if(!data.analyzed)return;
+ target.append(chart('Responses by date (Bangladesh time)',data.days.slice(-30)));
+ for(const question of data.questions){
+  const card=question.counts?chart(question.label,question.counts):component('section',null,'panel');
+  if(!question.counts)card.append(component('h3',question.label));
+  card.append(component('p',question.answered+' of '+data.analyzed+' answered'));
+  if(question.numeric){
+   const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+   card.append(component('p','Min '+format.format(question.numeric.min)+' · Average '+format.format(question.numeric.mean)+' · Max '+format.format(question.numeric.max)));
+  }
+  target.append(card);
+ }
+}
+
+el('publishedCustomForm').onchange=()=>{
+ syncCustomFormButtons();
+ if(!el('customDashboard').hidden){
+  el('customDashboardTitle').textContent='Responses dashboard';
+  el('customDashboardContent').replaceChildren();
+  if(el('publishedCustomForm').value)el('openCustomDashboard').click();
+ }
+};
+el('reloadCustomForms').onclick=refreshCustomCatalog;
+el('newCustomForm').onclick=()=>showCustomBuilder();
+el('editCustomForm').onclick=()=>run(el('editCustomForm'),async()=>{
+ const id=el('publishedCustomForm').value;
+ const edit=await api('getCustomFormEditor',id);
+ if(el('publishedCustomForm').value===id)showCustomBuilder({id,...edit});
+});
+el('openCustomDashboard').onclick=()=>run(el('openCustomDashboard'),async()=>{
+ const id=el('publishedCustomForm').value;
+ const data=await api('customFormDashboard',id);
+ if(el('publishedCustomForm').value!==id)return;
+ el('customFormBuilder').hidden=true;
+ el('customDashboard').hidden=false;
+ el('formCreator').classList.remove('narrow');
+ renderCustomDashboard(data);
+});
+syncCustomFormButtons();
+el('addCustomQuestion').onclick=()=>addCustomQuestion();
 el('previewCustomForm').onclick=()=>run(el('previewCustomForm'),async()=>{
  const definition=readCustomDefinition();
  el('customPreviewTitle').textContent=definition.title;
@@ -310,13 +412,22 @@ el('createCustomForm').onsubmit=event=>{
  event.preventDefault();
  const form=event.currentTarget;
  run(form.querySelector('[type=submit]'),async()=>{
+  if(editingCustomForm){
+   const edit=editingCustomForm;
+   const saved=await api('updateCustomForm',edit.id,edit.revision,readCustomDefinition());
+   if(editingCustomForm!==edit)return;
+   edit.revision=saved.revision;
+   notify('Form changes saved. The current shared link still uses this form.');
+   await refreshCustomCatalog();
+   return;
+  }
   const config=Object.fromEntries(new FormData(form));
   const spreadsheetId=config.spreadsheet.trim().match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?:[/?#]|$)/)?.[1]||config.spreadsheet.trim();
   const result=await api('publishCustomForm',{...readCustomDefinition(),spreadsheetId,
    tab:config.tab,amount:config.amount,unit:config.unit});
   displayCustomLink(result);
   el('customFormUrl').focus();
-  try {await listCustomLinks();el('publishedCustomForm').value=result.id;}
+  try {await listCustomLinks();el('publishedCustomForm').value=result.id;syncCustomFormButtons();}
   catch {notify('Form published. Reopen Form Creator to reload the published forms list.');}
  });
 };

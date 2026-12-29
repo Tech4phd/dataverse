@@ -111,3 +111,9 @@ Sign in as a Dataverse administrator and open **Google Sheet connections** above
 Clinical lookups and edits use the connected register, while edit requests and audit history stay in the original workbook. The Training Dashboard uses the connected Training Register. Training setup, invitations, attachments index and review history stay in the Training Tracker workbook.
 
 Update the existing main Dataverse and IYCF-E deployments with `apps-script/Code.gs`, the Training Tracker deployment with `training-apps-script/Code.gs`, and the Staff Contact deployment with `mch-staff-apps-script/Code.gs`. For the Staff Contact connection, set the same new private random 64-character lowercase hexadecimal value as `MCH_SHEET_GATEWAY_SECRET` in Script Properties on the main Dataverse and Staff Contact projects. Preserve the existing deployment URLs and other Script Properties.
+
+### Published forms and the responses dashboard
+
+Deploy the updated main Dataverse and Training Tracker Apps Script code to their existing web app URLs. Both projects use the matching `TRAINING_GATEWAY_SECRET` Script Property. The Dataverse project can set `TRAINING_GATEWAY_URL` to the Training Tracker `/exec` URL if the URL in the build differs. Check the Training Tracker web app's execution identity and access settings if Dataverse reports a sign-in page. Its deployer needs access to each form's response spreadsheet.
+
+In Form Creator, select a published form to edit its definition or open its responses dashboard. Edits keep the same link and response tab. New questions get new columns. Existing columns retain their original sheet headers and responses. Dashboard charts summarize published questions and group submissions by Bangladesh date. For sheets with more than 5,000 responses, the charts summarize the most recent 5,000 and show the total response count.

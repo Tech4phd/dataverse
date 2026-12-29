@@ -76,7 +76,7 @@ function doPost(event) {
     reply = {ok:true, data};
   } catch (error) {
     const messages = [...sheetConnectorErrors,
-      'Invalid request.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
+      'Invalid request.', formSetupError, formAnswerError, formDestinationError, formExpiredError, formStorageError, formEditConflictError, formQuestionIdError, 'Training integration is not configured in Training Tracker.', 'Organizer access required.',
       'Training Tracker has not been initialized.', 'Training link was not found.',
       'This invitation has expired or been replaced. Ask the organizer for a new link.',
       'Enter a valid Staff or Volunteer ID.', 'Participant ID does not match the selected category.', 'Confirm your details before submitting.',
@@ -111,6 +111,9 @@ function dataverseGateway_(gateway, action, args) {
     case 'createInvitation': return createInvitation_(args[0], gateway.userId, args[1]);
     case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));
     case 'publishCustomForm': return publishCustomForm_(args[0],gateway.userId);
+    case 'getCustomFormEditor': return getCustomFormEditor_(args[0]);
+    case 'updateCustomForm': return updateCustomForm_(args[0],args[1],args[2]);
+    case 'customFormDashboard': return customFormDashboard_(args[0]);
     case 'renewCustomForm': return renewCustomForm_(args[0],args[1],args[2]);
     case 'createTraining': return createTraining_(args[0]);
     case 'review': return review_(args[0], args[1], args[2], gateway.userId);
