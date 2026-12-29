@@ -6,8 +6,9 @@ const known=['designation','location','award'];
 const number=new Intl.NumberFormat();
 const collate=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
 const filters=$('filters');
-let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, chartRows=[], saving=false;
+let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], saving=false;
 const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
+const columnFilters=new Map();
 const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
 const credentials=()=>JSON.parse(sessionStorage.getItem('phd.dataverse.staff-session')||'null');
 
@@ -30,10 +31,29 @@ function updateOptions(){
  }
 }
 
+function columnHeader(key){
+ const cell=node('th',fields[key]);cell.scope='col';
+ const label=node('label');
+ const name=node('span',fields[key]);name.className='column-filter-label';
+ const select=node('select');select.setAttribute('aria-label','Filter by '+fields[key]);select.dataset.column=key;
+ const values=[...new Set(records.map(row=>row[key]||''))].sort(collate.compare);
+ select.append(new Option('All categories','all'),...values.map(value=>new Option(value||'Blank','value:'+value)));
+ select.value=columnFilters.has(key)?'value:'+columnFilters.get(key):'all';
+ select.onchange=()=>{
+  if(select.value==='all')columnFilters.delete(key);
+  else columnFilters.set(key,select.value.slice(6));
+  page=1;render();
+  $('records').querySelector('select[data-column="'+key+'"]').focus({preventScroll:true});
+ };
+ label.append(name,select);cell.append(label);
+ return cell;
+}
+
 function render(){
  const selection=Object.fromEntries(new FormData(filters));
  const term=selection.search.toLowerCase().trim();
  visible=records.filter(row=>known.every(key=>!selection[key]||row[key]===selection[key])&&
+  [...columnFilters].every(([key,value])=>(row[key]||'')===value)&&
   (!term||columns().some(key=>String(row[key]||'').toLowerCase().includes(term))));
  $('total').textContent=number.format(records.length);$('matching').textContent=number.format(visible.length);
  $('roles').textContent=number.format(new Set(visible.map(row=>row.designation).filter(Boolean)).size);
@@ -52,14 +72,21 @@ function render(){
  const size=Number($('size').value),pages=Math.max(1,Math.ceil(visible.length/size));
  page=Math.min(page,pages);
  const start=(page-1)*size, table=$('records'),header=node('tr');
- for(const key of columns()){const cell=node('th',fields[key]);cell.scope='col';header.append(cell);}
+ for(const key of columns())header.append(columnHeader(key));
  table.tHead.replaceChildren(header);
  table.tBodies[0].replaceChildren(...visible.slice(start,start+size).map(row=>{
   const tr=node('tr');
   for(const key of columns()){
    const cell=node('td');
-   if(key==='name'){const button=node('button',row[key]);button.onclick=()=>openRecord(row);cell.append(button);}
-   else cell.textContent=row[key]||'—';
+   if(canEdit&&key!=='id'){
+    const button=node('button',row[key]||'—');
+    button.type='button';button.className='editable-cell';
+    button.setAttribute('aria-label','Edit '+fields[key]+' for '+row.name);
+    button.onclick=()=>openRecord(row,key);cell.append(button);
+   }else if(key==='name'){
+    const button=node('button',row[key]);button.type='button';
+    button.onclick=()=>openRecord(row);cell.append(button);
+   }else cell.textContent=row[key]||'—';
    tr.append(cell);
   }
   return tr;
@@ -69,12 +96,13 @@ function render(){
  for(const id of ['excel','csv','google','png'])$(id).disabled=!visible.length;
 }
 
-function openRecord(row){
+function openRecord(row,key){
  editing=row;
- $('dialog-title').textContent=row?.name||'Enroll staff member';
+ editingField=key;
+ $('dialog-title').textContent=key?'Edit '+fields[key]+' · '+row.name:row?.name||'Enroll staff member';
  $('edit-status').textContent='';
  $('fields').replaceChildren();
- for(const key of columns().filter(key=>key!=='id'||row)){
+ for(const key of editingField?[editingField]:columns().filter(key=>key!=='id'||row)){
   const label=node('label',fields[key]),input=node('input');
   input.name=key;input.value=row?.[key]||'';input.maxLength=300;
   if(key==='joining')input.type='date';
@@ -84,6 +112,7 @@ function openRecord(row){
  }
  $('save').hidden=!canEdit;
  $('detail').showModal();
+ if(editingField)$('fields').querySelector('input')?.focus();
 }
 
 async function load(){
@@ -92,6 +121,9 @@ async function load(){
   const result=await api('list');records=result.rows;canEdit=result.canEdit;
   $('workspace').hidden=false;$('enrol').hidden=!canEdit;
   $('connection').hidden=!account.canManageRecords;
+  for(const [key,value] of columnFilters){
+   if(!columns().includes(key)||!records.some(row=>(row[key]||'')===value))columnFilters.delete(key);
+  }
   updateOptions();render();$('status').textContent='';
  }catch(error){$('workspace').hidden=true;$('connection').hidden=!account.canManageRecords;$('status').textContent=error.message;}
 }
@@ -102,7 +134,7 @@ $('editor').onsubmit=async event=>{
  saving=true;$('save').disabled=true;$('cancel').disabled=true;
  $('edit-status').textContent='Saving…';
  try{
-  await api('save',{...Object.fromEntries(new FormData(event.currentTarget)),id:editing?.id,revision:editing?.revision});
+  await api('save',{...editing,...Object.fromEntries(new FormData(event.currentTarget)),id:editing?.id,revision:editing?.revision});
   $('detail').close();await load();if(!$('status').textContent)$('status').textContent='Staff record saved.';
  }catch(error){$('edit-status').textContent=error.message;}
  finally{saving=false;$('save').disabled=false;$('cancel').disabled=false;}
@@ -115,7 +147,7 @@ $('connection').onsubmit=async event=>{
  catch(error){$('status').textContent=error.message;}
 };
 $('reload').onclick=load;$('enrol').onclick=()=>openRecord();
-filters.oninput=()=>{page=1;render();};filters.onreset=()=>queueMicrotask(()=>{page=1;render();});
+filters.oninput=()=>{page=1;render();};filters.onreset=()=>queueMicrotask(()=>{columnFilters.clear();page=1;render();});
 $('category').onchange=render;$('size').onchange=()=>{page=1;render();};
 $('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
 
