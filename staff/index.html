@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=11"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=12"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
@@ -30,23 +30,48 @@
   <div id="staff-metrics" class="staff-metrics"></div>
   <div class="overview-grid">
    <section><h3>Programme distribution</h3><div class="facet-buttons chart-facets" data-chart-filter="award"></div><p id="programme-base"></p><div id="programmes" class="visual-list"></div></section>
-   <section><h3>Posting location share</h3><div class="facet-buttons chart-facets" data-chart-filter="location"></div><div id="locations" class="visual-list"></div></section>
    <section><h3>Programmes by location</h3><div class="facet-buttons chart-facets" data-chart-filter="location award"></div><div id="location-programmes" class="visual-list"></div></section>
    <section class="category-card"><h3>Staff by category</h3>
     <div class="section-tools"><select id="category" aria-label="Group chart by"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select><div id="chart-facets" class="facet-buttons"></div><button type="button" id="png">Chart PNG</button></div>
     <div id="chart" class="chart"></div>
    </section>
-   <section class="staff-map"><div class="section-tools"><h3>Staff by camp</h3><div class="facet-buttons" data-chart-filter="location"></div></div><div class="map-layout"><div class="camp-view"><div class="zoom-controls" aria-label="Camp map zoom"><button id="camp-in" type="button" aria-label="Zoom in camp map">+</button><button id="camp-out" type="button" aria-label="Zoom out camp map">−</button><button id="camp-reset" type="button" aria-label="Reset camp map">Reset</button></div><canvas id="camp-map" width="780" height="500" role="img" aria-label="Map of staff counts by posting camp. Counts and filters are also available in the location list."></canvas></div><aside class="camp-side"><div id="camp-legend" class="visual-list"></div>
-    <figure class="city-inset">
-     <figcaption><h4>Cox’s Bazar district</h4></figcaption>
-     <div class="zoom-controls city-zoom" aria-label="City map zoom"><button id="city-in" type="button" aria-label="Zoom in city map">+</button><button id="city-out" type="button" aria-label="Zoom out city map">−</button><button id="city-reset" type="button" aria-label="Reset city map">Reset</button></div>
-     <div class="city-map">
-      <img src="cox-bazar-district.png" width="600" height="400" alt="Cox’s Bazar district boundary on the Bay of Bengal">
-      <button id="cox-bazar-pin" title="Show all Cox’s Bazar postings and clear other filters" type="button" disabled><span aria-hidden="true"></span>Cox’s Bazar city</button>
+   <div class="staff-map-grid">
+    <section class="staff-map" aria-labelledby="camp-map-title">
+     <div class="section-tools"><h3 id="camp-map-title">Staff by camp</h3>
+      <div class="zoom-controls" aria-label="Camp map zoom"><button id="camp-in" type="button" aria-label="Zoom in camp map">+</button><button id="camp-out" type="button" aria-label="Zoom out camp map">−</button><button id="camp-reset" type="button" aria-label="Reset camp map">Reset</button></div>
      </div>
-     <p id="cox-bazar-count"></p>
-     <small>Sources <a href="https://www.geoboundaries.org/api/current/gbOpen/BGD/ADM2/">BBS/OCHA via geoBoundaries</a> · <a href="https://www.geonames.org/1336134/">GeoNames</a></small>
-    </figure></aside></div><p id="camp-source" role="status"></p></section>
+     <div class="camp-map-layout">
+      <canvas id="camp-map" width="480" height="400" role="img" aria-label="Map of staff counts by posting camp. The posting location share chart also lists the counts."></canvas>
+      <div class="map-breakdown" aria-labelledby="posting-share-title">
+       <h4 id="posting-share-title">Posting location share</h4>
+       <div class="facet-buttons" data-chart-filter="location"></div>
+       <div id="location-share-ring"></div>
+       <div id="locations" class="visual-list"></div>
+      </div>
+     </div>
+     <p id="camp-source" role="status"></p>
+    </section>
+    <section class="staff-map" aria-labelledby="city-map-title">
+     <div class="section-tools"><h3 id="city-map-title">Cox’s Bazar district</h3>
+      <div class="zoom-controls" aria-label="City map zoom"><button id="city-in" type="button" aria-label="Zoom in city map">+</button><button id="city-out" type="button" aria-label="Zoom out city map">−</button><button id="city-reset" type="button" aria-label="Reset city map">Reset</button></div>
+     </div>
+     <div class="city-map-layout">
+      <figure class="city-inset">
+       <div class="city-map">
+        <img src="cox-bazar-district.png" width="600" height="400" alt="Cox’s Bazar district boundary on the Bay of Bengal">
+        <button id="cox-bazar-pin" title="Show all Cox’s Bazar postings and clear other filters" type="button" disabled><span aria-hidden="true"></span>Cox’s Bazar city</button>
+       </div>
+       <figcaption id="cox-bazar-count"></figcaption>
+      </figure>
+      <div class="map-breakdown" aria-labelledby="city-designation-title">
+       <h4 id="city-designation-title">Staff by designation</h4>
+       <div class="facet-buttons" data-chart-filter="designation"></div>
+       <div id="city-designations" class="visual-list"></div>
+      </div>
+     </div>
+     <p class="city-source">Sources <a href="https://www.geoboundaries.org/api/current/gbOpen/BGD/ADM2/">BBS/OCHA via geoBoundaries</a> · <a href="https://www.geonames.org/1336134/">GeoNames</a></p>
+    </section>
+   </div>
   </div>
  </section>
 
@@ -90,4 +115,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=3"></script><script src="overview.js?v=5"></script><script src="pivot-model.js?v=2"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=4"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=10"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=3"></script><script src="overview.js?v=6"></script><script src="pivot-model.js?v=2"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=4"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=10"></script></body></html>

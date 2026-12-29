@@ -13,7 +13,7 @@ function staffGroups(rows,key){
  return [...groups].sort((a,b)=>b[1]-a[1]||collate.compare(a[0],b[0]));
 }
 
-function staffBreakdown(target,groups,key,base,{showShare=false,palette=staffPalette}={}){
+function staffBreakdown(target,groups,key,base,{showShare=false,shareScale=false,palette=staffPalette,select}={}){
  target.replaceChildren();
  if(!groups.length){target.append(node('p','No matching staff records.'));return;}
  const max=groups.reduce((peak,[,count])=>Math.max(peak,count),1);
@@ -27,11 +27,11 @@ function staffBreakdown(target,groups,key,base,{showShare=false,palette=staffPal
   button.append(node('span',label),node('strong',number.format(count)+(showShare&&base?' · '+staffPercent.format(count/base):'')));
   const track=node('span'),fill=node('i');
   track.className='visual-track';track.setAttribute('aria-hidden','true');
-  fill.style.width=count/max*100+'%';fill.style.background=palette[index%palette.length];
+  fill.style.width=count/(shareScale&&base?base:max)*100+'%';fill.style.background=palette[index%palette.length];
   track.append(fill);button.append(track);
   button.onclick=()=>{
    if($('overview-detail').open)$('overview-detail').close();
-   selectStaffFilters([[key,value]]);
+   if(select)select(value);else selectStaffFilters([[key,value]]);
    $('records').closest('details').open=true;
    $('records').parentElement.focus({preventScroll:true});
   };
@@ -73,7 +73,9 @@ function renderStaffOverview(){
  $('programme-base').textContent=number.format(visible.length)+' matching records';
  staffBreakdown($('programmes'),staffGroups(visible,'award'),'award',visible.length,{showShare:true});
  const locationShares=staffGroups(visible,'location');
- staffBreakdown($('locations'),locationShares,'location',visible.length,{showShare:true});
+ staffBreakdown($('locations'),locationShares,'location',visible.length,{showShare:true,shareScale:true});
+ const ringHost=$('location-share-ring');
+ ringHost.replaceChildren();
  if(visible.length){
   let position=0;
   const segments=locationShares.map(([,count],index)=>{
@@ -81,12 +83,13 @@ function renderStaffOverview(){
    return staffPalette[index%staffPalette.length]+' '+start+'% '+position+'%';
   });
   const ring=node('div');ring.className='location-ring';
-  ring.setAttribute('aria-hidden','true');ring.style.background='conic-gradient('+segments.join(',')+')';
-  $('locations').prepend(ring);
+  ring.style.background='conic-gradient('+segments.join(',')+')';
+  ringHost.append(ring,node('strong',number.format(visible.length)));
+  ringHost.setAttribute('aria-hidden','true');
  }
  renderStaffStacks();
- const cityLocation=renderStaffCityInset();
- renderStaffCampMap(cityLocation);
+ renderStaffCityInset();
+ renderStaffCampMap();
 }
 
 function renderStaffStacks(){
@@ -123,7 +126,11 @@ const staffCampKey=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'');
 function renderStaffCityInset(){
  const location="Cox's Bazar";
  const available=records.filter(row=>isCoxCity(row.location)).length;
- const count=visible.filter(row=>isCoxCity(row.location)).length;
+ const cityStaff=visible.filter(row=>isCoxCity(row.location));
+ const count=cityStaff.length;
+ staffBreakdown($('city-designations'),staffGroups(cityStaff,'designation'),'designation',count,{
+  showShare:true,shareScale:true,select:value=>selectStaffFilters([['location',location],['designation',value]])
+ });
  const pin=$('cox-bazar-pin');
  pin.disabled=!available;
  pin.setAttribute('aria-pressed',String(filterValues.get('location')?.has(location)===true));
@@ -137,11 +144,10 @@ function renderStaffCityInset(){
   table.closest('details').open=true;
   table.parentElement.focus();
  };
- return location;
 }
 
-function renderStaffCampMap(cityLocation,mapOnly=false){
- const canvas=$('camp-map'),note=$('camp-source'),legend=$('camp-legend');
+function renderStaffCampMap(){
+ const canvas=$('camp-map'),note=$('camp-source');
  if(!staffCampFeatures){
   if(staffCampLoading)return;
   staffCampLoading=true;
@@ -149,7 +155,7 @@ function renderStaffCampMap(cityLocation,mapOnly=false){
   fetch('camp-boundaries.geojson').then(response=>{
    if(!response.ok)throw Error('Map unavailable');
    return response.json();
-  }).then(data=>{staffCampFeatures=data;renderStaffCampMap(renderStaffCityInset());}).catch(()=>{
+  }).then(data=>{staffCampFeatures=data;renderStaffCampMap();}).catch(()=>{
    canvas.hidden=true;note.textContent='Map boundaries could not be loaded.';
   });
   return;
@@ -171,7 +177,7 @@ function renderStaffCampMap(cityLocation,mapOnly=false){
  const scale=campViewport.zoom*Math.min((canvas.width-90)/(Math.max(east-west,.025)*longitudeScale),(canvas.height-60)/Math.max(north-south,.035));
  canvas.classList.toggle('zoomed',campViewport.zoom>1);
  const project=([x,y])=>[canvas.width*(.5+campViewport.x)+(x-(east+west)/2)*longitudeScale*scale,canvas.height*(.5+campViewport.y)-(y-(north+south)/2)*scale];
- const matched=new Set(),labels=[];
+ const labels=[];
  staffCampPaths=[];
  context.clearRect(0,0,canvas.width,canvas.height);
  for(const feature of features){
@@ -183,7 +189,6 @@ function renderStaffCampMap(cityLocation,mapOnly=false){
   context.fillStyle=posting?.color||'#24435a';context.fill(path,'evenodd');
   context.strokeStyle='#809ab4';context.stroke(path);
    if(!posting&&campViewport.zoom<2)continue;
-  if(posting)matched.add(key);
   if(posting?.labels.length===1)staffCampPaths.push({path,value:posting.labels[0]});
   const outline=polygons(feature)[0][0].map(project);
   const [x,y]=outline.reduce(([sumX,sumY],[px,py])=>[sumX+px/outline.length,sumY+py/outline.length],[0,0]);
@@ -200,17 +205,10 @@ function renderStaffCampMap(cityLocation,mapOnly=false){
   const hit=staffCampPaths.find(({path})=>context.isPointInPath(path,x,y,'evenodd'));
   if(hit)selectStaffFilters([['location',hit.value]]);
  };
- if(mapOnly)return;
- const mapped=counts.filter(([value])=>matched.has(staffCampKey(value)));
- const other=counts.filter(([value])=>value!==cityLocation&&!matched.has(staffCampKey(value)));
- const mappedList=node('div'),otherList=node('div');
- legend.replaceChildren(node('h4','Mapped postings'),mappedList);
- staffBreakdown(mappedList,mapped,'location',visible.length,{palette:mapped.map(([value])=>postings.get(staffCampKey(value)).color)});
- if(other.length){
-  legend.append(node('h4','Other postings'),otherList);
-  staffBreakdown(otherList,other,'location',visible.length);
+ if(!note.dataset.sourceLoaded){
+  note.textContent='Map Studio · '+metadata.source;
+  note.dataset.sourceLoaded='true';
  }
- note.textContent='Map Studio · '+metadata.source;
 }
 
 const campViewport={zoom:1,x:0,y:0,drag:null,skipClick:false};
@@ -225,7 +223,7 @@ function changeCampZoom(factor){
  if(!staffCampFeatures||staffReducedMotion.matches){
   campViewport.zoom=target;
   if(target===1)campViewport.x=campViewport.y=0;
-  renderStaffCampMap(renderStaffCityInset());return;
+  renderStaffCampMap();return;
  }
  let first;
  const frame=time=>{
@@ -233,7 +231,7 @@ function changeCampZoom(factor){
   const progress=Math.min(1,(time-first)/320),eased=chartEase(progress);
   campViewport.zoom=start+(target-start)*eased;
   if(target===1){campViewport.x=x*(1-eased);campViewport.y=y*(1-eased);}
-  renderStaffCampMap(undefined,true);
+  renderStaffCampMap();
   if(progress<1)campZoomFrame=requestAnimationFrame(frame);
  };
  campZoomFrame=requestAnimationFrame(frame);
@@ -263,7 +261,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   campViewport.x=clamp(campViewport.x+dx/canvas.clientWidth);
   campViewport.y=clamp(campViewport.y+dy/canvas.clientHeight);
   Object.assign(drag,{x:event.clientX,y:event.clientY,moved:true});
-  renderStaffCampMap(undefined,true);
+  renderStaffCampMap();
  };
  const finish=()=>{
   if(campViewport.drag?.moved){
