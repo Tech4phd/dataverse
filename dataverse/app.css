@@ -423,6 +423,13 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 #next-receipt .saved-next-note{display:block;font-size:.9rem;color:#d7ffec}
 #next-receipt .saved-detail{display:block;font-size:.86rem;line-height:1.5;color:#c1e8d5}
 #submission-title{color:#a8ffd2}
+#save-error-banner{display:grid;gap:6px;margin:0 0 12px;padding:14px 16px;background:#3c2029;color:#ffedef;border:1px solid #ef7884;border-left:5px solid #ff8c98;border-radius:12px;overflow-wrap:anywhere;scroll-margin-top:12px}
+#save-error-banner .save-error-heading{display:block;font-size:clamp(1.1rem,2vw,1.35rem);line-height:1.3;color:#ffc0c7}
+#save-error-banner .save-error-detail{display:block;font-size:.9rem;line-height:1.5}
+#save-error-banner .save-error-next{display:block;font-size:.86rem;color:#ffd5d9}
+#save-error-banner[data-uncertain=true]{background:#3c2e17;border-color:#e9b85d;color:#fff2d9}
+#save-error-banner[data-uncertain=true] .save-error-heading{color:#ffdb91}
+#save-error-banner[data-uncertain=true] .save-error-next{color:#ffe7ba}
 #bulk-panel,#clinical-dashboard{padding:clamp(10px,2vw,18px);background:linear-gradient(150deg,#123748,#0b2638 58%);border-color:#305464}
 #bulk-panel p,#clinical-dashboard p{font-size:.9rem;line-height:1.48;margin:7px 0 12px}
 #bulk-panel h3,#clinical-dashboard h2{margin:0}

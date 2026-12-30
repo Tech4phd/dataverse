@@ -2514,24 +2514,48 @@ byId('clear').addEventListener('click', async () => {
   if (session === operator && register === active) renderRegister(register, false);
 });
 
+function clearClinicalSaveFeedback() {
+  for (const id of ['next-receipt','save-error-banner']) {
+    byId(id).hidden=true;
+    byId(id).replaceChildren();
+  }
+}
+
+function showClinicalSaveError(message, uncertain=false, nextMessage='Correct the issue and try again. Your form has not been cleared.') {
+  clearClinicalSaveFeedback();
+  const banner=byId('save-error-banner');
+  banner.dataset.uncertain=String(uncertain);
+  const heading=uncertain?'⚠ Save not confirmed':'✕ Record not saved';
+  banner.hidden=false;
+  banner.replaceChildren(
+    node('strong',heading,'save-error-heading'),
+    node('span',message,'save-error-detail'),
+    node('span',nextMessage,'save-error-next')
+  );
+  banner.scrollIntoView({block:'nearest'});
+}
+
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (saving || submitted || restoringDraft || backendVersion < 3 || !byId('bulk-panel').hidden) return;
   const result = refresh(true);
   const firstError = Object.keys(result.errors)[0];
   if (firstError) {
-    (byId(firstError + '-choices') ?? byId(firstError))?.focus();
+    showClinicalSaveError('Please correct the highlighted required or invalid fields before submitting.');
+    (byId(firstError + '-choices') ?? byId(firstError))?.focus({preventScroll:true});
     return;
   }
-  if (!operator?.permissions[active.tab]?.write) return;
+  if (!operator?.permissions[active.tab]?.write) {
+    showClinicalSaveError('You do not have permission to save to this register.',false,'Contact your administrator. Your form has not been cleared.');
+    return;
+  }
   const session = operator;
   const data = readForm();
   const next = event.submitter === byId('save-next') && !activeEdit;
   if (!activeEdit && result.warnings.length && !confirm(result.warnings.join('\n')+'\nHave you checked these values against the original record?')) return;
   const location = draftLocation();
-  // Do not leave the previous patient's confirmation visible while saving another.
-  byId('next-receipt').hidden = true;
-  byId('next-receipt').replaceChildren();
+  // Never show the previous patient's confirmation while another save is pending.
+  clearClinicalSaveFeedback();
   persistDraft(data);
   saving = true;
   form.querySelectorAll('fieldset, button').forEach(control => control.disabled = true);
@@ -2565,12 +2589,15 @@ form.addEventListener('submit', event => {
     complete();
     if (response.errors) {
       displayErrors(response.errors, true);
-      byId(Object.keys(response.errors)[0])?.focus();
-      byId('save-status').textContent = [...Object.values(response.errors),...(response.warnings || [])].join(' ');
+      const message=[...Object.values(response.errors),...(response.warnings || [])].join(' ') || 'The server rejected this entry.';
+      byId('save-status').textContent = message;
+      showClinicalSaveError(message);
+      byId(Object.keys(response.errors)[0])?.focus({preventScroll:true});
       return;
     }
     if (response.error) {
       byId('save-status').textContent = response.error;
+      showClinicalSaveError(response.error);
       return;
     }
     if (response.ok !== true || (!editing && !response.patientId) || !response.serial) throw new Error('Unconfirmed submission.');
@@ -2617,6 +2644,7 @@ form.addEventListener('submit', event => {
     complete();
     if (!handleExpired(error)) {
       byId('save-status').textContent = error.message+' Saving could not be confirmed. Retry with this form to keep the same receipt.';
+      showClinicalSaveError('The server did not confirm this save.',true,'Do not create a new entry or clear the form. Retry this same form to check the receipt and avoid a duplicate.');
     }
   });
 });
@@ -2837,8 +2865,7 @@ function endSession(message) {
   lastBatchTiming='';
   byId('entry-timing-summary').textContent='';
   byId('entry-timing').hidden=true;
-  byId('next-receipt').textContent='';
-  byId('next-receipt').hidden=true;
+  clearClinicalSaveFeedback();
   byId('edits-dialog').close();
   byId('edit-requests-list').replaceChildren();
   byId('edit-request-form').reset();
@@ -4006,8 +4033,7 @@ function entryMode(bulk) {
   byId('entry-layout').hidden=bulk;
   byId('patient-lookup').hidden=bulk || !patientWorkflowReady;
   if (!bulk) return;
-  byId('next-receipt').hidden=true;
-  byId('next-receipt').replaceChildren();
+  clearClinicalSaveFeedback();
   if (!batch) {
     batch={session:operator,register:active,columns:entryColumns(active),rows:[],filter:'all',location:draftLocation()+':bulk'};
     loadBatch(batch);
@@ -4032,8 +4058,7 @@ function renderEntryTools(register,permission,edit) {
   byId('single-tab').setAttribute('aria-pressed','true');
   bulkControl('tab').setAttribute('aria-pressed','false');
   byId('entry-template').href=new URL(register.template,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
-  byId('next-receipt').hidden=true;
-  byId('next-receipt').textContent='';
+  clearClinicalSaveFeedback();
   byId('save-next').hidden=Boolean(edit);
   byId('save-next').disabled=backendVersion<3;
 }

@@ -55,8 +55,7 @@ function entryMode(bulk) {
   byId('entry-layout').hidden=bulk;
   byId('patient-lookup').hidden=bulk || !patientWorkflowReady;
   if (!bulk) return;
-  byId('next-receipt').hidden=true;
-  byId('next-receipt').replaceChildren();
+  clearClinicalSaveFeedback();
   if (!batch) {
     batch={session:operator,register:active,columns:entryColumns(active),rows:[],filter:'all',location:draftLocation()+':bulk'};
     loadBatch(batch);
@@ -81,8 +80,7 @@ function renderEntryTools(register,permission,edit) {
   byId('single-tab').setAttribute('aria-pressed','true');
   bulkControl('tab').setAttribute('aria-pressed','false');
   byId('entry-template').href=new URL(register.template,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
-  byId('next-receipt').hidden=true;
-  byId('next-receipt').textContent='';
+  clearClinicalSaveFeedback();
   byId('save-next').hidden=Boolean(edit);
   byId('save-next').disabled=backendVersion<3;
 }
