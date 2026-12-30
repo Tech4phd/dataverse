@@ -1,5 +1,38 @@
 <section id="workspace" hidden aria-labelledby="form-title">
 <div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
+<div id="entry-tools" class="entry-bar" hidden>
+  <div class="entry-tabs" role="group" aria-label="Entry method">
+    <button type="button" id="single-tab" aria-pressed="true">Single Entry</button>
+    <button type="button" id="bulk-tab" aria-pressed="false">Bulk Entry</button>
+  </div>
+  <a class="button" id="entry-template" download><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download Excel Template</a>
+</div>
+<details id="entry-timing" hidden><summary>Session performance</summary>
+<p id="entry-timing-summary"></p></details>
+<section id="bulk-panel" class="panel" hidden aria-label="Bulk Entry">
+ <div class="bulk-top"><h3>Paste from Excel</h3><span class="muted" id="bulk-draft"></span></div>
+ <div id="bulk-input">
+  <p>Copy the Entry sheet from A1, including the header and all columns. Paste up to 500 visits. Check the Instructions sheet for field rules.</p>
+  <p class="muted" id="bulk-legacy" hidden>Preview only. An administrator must update Apps Script before bulk submission.</p>
+  <textarea id="bulk-paste" aria-label="Paste Excel rows" spellcheck="false" autocomplete="off" placeholder="Paste your Excel selection here (Ctrl + V)"></textarea>
+ </div>
+ <div id="bulk-filters" class="entry-stats" hidden></div>
+ <div id="bulk-actions" class="actions">
+  <button class="button primary" id="bulk-validate" type="button">Validate &amp; preview</button>
+  <button class="button primary" id="bulk-submit" type="button" hidden>Submit ready rows</button>
+  <button class="button" id="bulk-reset" type="button">Clear batch</button>
+ </div>
+ <p id="bulk-message" role="status"></p>
+ <div id="bulk-preview" class="entry-scroll" tabindex="0" hidden></div>
+</section>
+<dialog class="panel records-dialog" id="bulk-editor" aria-labelledby="bulk-editor-title">
+ <form id="bulk-edit-form" novalidate>
+  <div class="records-dialog-header"><h2 id="bulk-editor-title">Correct row</h2><button class="button" type="button" id="bulk-cancel">Close</button></div>
+  <p class="notice" id="bulk-edit-message"></p>
+  <div class="fields" id="bulk-fields"></div>
+  <div class="actions"><button class="button primary" type="submit">Apply &amp; recheck</button><button class="button" type="button" id="bulk-remove">Exclude row</button></div>
+ </form>
+</dialog>
 <section class="panel" id="patient-lookup" hidden aria-labelledby="lookup-title">
 <h2 id="lookup-title">Patient Lookup</h2>
 <form id="patient-lookup-form" class="actions">
@@ -9,7 +42,7 @@
 </form>
 <p id="lookup-status" role="status"></p><ul id="lookup-results"></ul>
 </section>
-<div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Submit to Server</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
+<div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="next-receipt" role="status" hidden></p><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Submit to Server</button><button class="button" id="save-next" type="submit">Save &amp; Next</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
 <aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
 <button type="button" class="button" id="open-records" hidden>View saved records</button>
 <dialog class="panel records-dialog" id="record-dialog" aria-labelledby="records-title">
@@ -36,4 +69,23 @@
  <li>Choose the clinician and registrar where known. The system records the signed-in submitter and calculates the reporting age band.</li>
 </ul>
 <p class="muted">Source: Emergency Register, Day and Night Shift, June 2026 onward. Use the approved clinical protocols for care decisions.</p>
+</dialog>
+
+<dialog class="panel records-dialog" id="clinical-dashboard" aria-labelledby="dashboard-title">
+ <div class="records-dialog-header"><div><p class="eyebrow">Clinical registers</p><h2 id="dashboard-title">Visits &amp; data quality</h2></div><form method="dialog"><button class="button">Close</button></form></div>
+ <form id="quality-filters" class="actions">
+  <label class="field">From<input id="report-from" type="date" required></label>
+  <label class="field">To<input id="report-to" type="date" required></label>
+  <label class="field">Register<select id="report-tab"></select></label>
+  <label class="field">Group by<select id="report-interval"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
+  <button class="button primary" type="submit">Refresh</button>
+  <button class="button" type="button" id="quality-export" disabled>Download CSV</button>
+ </form>
+ <p role="status" id="quality-message"></p>
+ <div id="quality-report"></div>
+ <details><summary>How to read this report</summary>
+  <p>Visits use the service date. Unique patients are counted once across the selected registers by Patient ID. New and follow-up counts use the recorded consultation type. Missing covers incomplete IDs, names and dates. Flags are warnings on saved visits.</p>
+  <p>Pending includes checked bulk rows without a confirmed receipt, by last check date. Initial error % counts bulk rows with validation errors or identity conflicts on their first check in the selected period. Rechecking the same row does not add another attempt. Unchecked drafts stay on the entry device. Weeks start Monday.</p>
+  <button class="button" id="quality-rebuild" type="button" hidden>Rebuild patient index</button>
+ </details>
 </dialog>

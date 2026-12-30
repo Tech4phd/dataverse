@@ -31,6 +31,7 @@ function clinicalConnector(token,tab,value) {
     const data=config.getDataRange().getDisplayValues();
     const existing=data.findIndex((row,index)=>index>0&&row[0]===tab);
     connectorCopy_(source,target,tab,sheet=>ensureRegisterHeaders_(sheet,register));
+    clearEntryIndex_();
     config.getRange(existing>0?existing+1:config.getLastRow()+1,1,1,2).setNumberFormat('@').setValues([[tab,id]]);
     SpreadsheetApp.flush();
     return {spreadsheetId:id};

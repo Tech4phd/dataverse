@@ -65,6 +65,12 @@ Manage accounts separately from clinical rows through Apps Script Project Settin
 
 Replace the project's `Code.gs` with the current generated file and save. Go to **Deploy → Manage deployments**, edit the existing web app, choose **New version**, and deploy. The existing `/exec` URL stays the same. Reopen it and verify that the staff sign-in form loads.
 
+## Clinical entry and quality dashboard
+
+See the [clinical entry and rollout guide](CLINICAL-ENTRY.md) for setup, workbook access and validation checks. All 14 Excel templates and the combined ZIP are built with the application. The main deployment coordinates all new visits, including IYCF-E. Update both existing deployments together after running the access and header check.
+
+Run `node build.mjs` then `node tests/clinical-entry.mjs`. Run `node tests/clinical-browser.cjs` with Playwright installed and Chromium available at `/usr/bin/chromium` or the path in `CHROMIUM`. The tests use in-memory spreadsheets and intercepted browser requests.
+
 ## Data quality and model
 
 - The forms map 191 workbook columns. Age includes explicit years/months when the source allows both. Blank fields remain blank and no historical rows are imported.
@@ -77,7 +83,7 @@ Replace the project's `Code.gs` with the current generated file and save. Go to 
 ## Patient IDs, age, and drafts
 
 - Leave **Patient ID** blank for a new patient. The submission receipt displays the generated ID, with `PHD-` followed by ten uppercase letters and digits. Older IDs remain valid. Reuse the patient ID on later visits, including in other registers. Reviewers see matching visits as they type three or more letters or digits of a Patient ID, across registers they may read. Older API deployments support live lookup once a complete ID is entered. Visits already in Sheets stay intact and are searchable by patient ID once one is assigned to them.
-- Enter a reported date of birth to calculate completed years or months as of today in Dhaka. When entering a whole-number age instead, the app estimates the birth date and marks it as estimated in Sheets.
+- Enter a reported date of birth to calculate completed years or months as of the service date in Dhaka. When entering a whole-number age instead, the app estimates the birth date and marks it as estimated in Sheets.
 - Incomplete forms are encrypted using the staff password and saved by user and register in the current browser. Use the same browser and password to resume. Clearing browser storage or changing the password affects access to those drafts. A successful submission removes the draft. Select **Clear Form** to start another record.
 - Existing register headers stay in their original order. The server appends new columns when a register next receives a submission. The website supports sign-in, viewing and drafts with API version 2. Submitting the updated fields requires API version 3. Update the existing Apps Script deployment using the generated `apps-script/Code.gs`. The OPD tab places new BP readings in the original BP column and appends a separate MUAC (mm) column. Older combined readings stay in their cells.
 

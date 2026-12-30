@@ -235,7 +235,7 @@ function operator_(token, tab, action) {
     throw new Error('Access denied for this register.');
   }
   const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
-  if ((mode === 'issuer' && isIycfRegister && action !== 'iycf-ticket') ||
+  if ((mode === 'issuer' && isIycfRegister && !['iycf-ticket','clinical-write'].includes(action)) ||
       (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
   const allowed = action === 'profile' ? !session.iycfBridge :
@@ -248,7 +248,7 @@ function operator_(token, tab, action) {
     action === 'edit-review' ? reviewer :
     action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
     action === 'search' ? Object.values(permissions).some(rule => rule.read !== 'none') :
-    permission && (action === 'write' ? permission.write : permission.read !== 'none');
+    permission && (['write','clinical-write'].includes(action) ? permission.write : permission.read !== 'none');
   if (!allowed) {
     throw new Error('Access denied for this register.');
   }

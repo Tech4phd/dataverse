@@ -561,7 +561,7 @@ function saveApprovedEdit(token, id, input, revision) {
         if (!Object.prototype.hasOwnProperty.call(input, field) && original[field]) result.values[field] = original[field];
       }
     }
-    Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id });
+    Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id, entrySignature: original.entrySignature });
     const currentFields = direct ? null : sheet.getRange(number, 6, 1, fields.length);
     const preserved = currentFields?.getValues()[0];
     const formulas = currentFields?.getFormulas()[0];
@@ -583,8 +583,13 @@ function saveApprovedEdit(token, id, input, revision) {
     }
     const changedFields = direct ? new Set(fields.map(field => field.id)) : updated;
     writeEditHistory_(queue, request, fields, original, result.values, changedFields);
-    sheet.getRange(number, 4, 1, update.length).setValues([update]);
-    SpreadsheetApp.flush();
+    clinicalEditRevision_(books,register,true);
+    try {
+      sheet.getRange(number, 4, 1, update.length).setValues([update]);
+      SpreadsheetApp.flush();
+    } finally {
+      if (register.department==='iycf') clinicalEditRevision_(books,register,false);
+    }
     markEditApplied_(queue, request.number);
     return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
   } finally {

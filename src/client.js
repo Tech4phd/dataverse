@@ -14,6 +14,7 @@ let communityIdentifiersReady = appsScriptFrame;
 let holdingNumberReady = appsScriptFrame;
 let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
+let clinicalEntryReady = appsScriptFrame;
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
 let iycfUrl = iycfDeploymentUrl;
@@ -62,7 +63,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout(30000)
+    signal: AbortSignal.timeout(['clinicalBatch','clinicalQuality'].includes(action) ? 90000 : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -777,6 +778,7 @@ async function renderRegister(register, restore = true, edit = null) {
   if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;
   active = register;
   activeEdit = edit;
+  renderEntryTools(register,permission,edit);
   linkedPatient = false;
   requestId = crypto.randomUUID();
   submitted = false;
@@ -1077,6 +1079,7 @@ function readForm() {
   const data = Object.fromEntries(new FormData(form));
   delete data.c1;
   const whz = byId('childWhz');
+  if (whz && clinicalEntryReady && !activeEdit) data.measurementPosition = byId('child-whz-measurement').value;
   if (whz?.dataset.whzAuto === 'true') data.childWhz = whz.value;
   for (const field of fieldsFor(active)) if (field.fixed) delete data[field.id];
   if (dobMode === 'age') delete data.dob;
@@ -1143,7 +1146,15 @@ function refresh(all = false) {
     disability.closest('.field').hidden = disability.disabled;
   }
   const data = readForm();
-  let result = checkRecord(active, data, today);
+  const evaluate = () => {
+    if (activeEdit) return checkRecord(active,data,today);
+    const checked = entryCheck(active,data,today,false);
+    if (!clinicalEntryReady && checked.visit.kind==='follow' && !checked.values.patientId) {
+      checked.errors.patientId='Link the earlier visit using Patient Lookup.';
+    }
+    return checked;
+  };
+  let result = evaluate();
   const sexField = fieldsFor(active).find(field => field.options === 'sex');
   const sex = byId(sexField.id);
   const ageValue = result.errors[active.ageField] || result.errors.dob
@@ -1158,13 +1169,13 @@ function refresh(all = false) {
       if (options.some(option => option.value === selected)) sex.value = selected;
       else if (selected) {
         data[sexField.id] = '';
-        result = checkRecord(active, data, today);
+        result = evaluate();
         touched.add(sexField.id);
       }
     }
     sex.disabled = !options.length;
   }
-  if (updateChildWhz(result, data)) result = checkRecord(active, data, today);
+  if (updateChildWhz(result, data)) result = evaluate();
   for (const field of fieldsFor(active).filter(field => field.calculation)) {
     const control = byId(field.id);
     control.value = result.values[field.id] ?? '';
@@ -1250,7 +1261,7 @@ byId('clear').addEventListener('click', async () => {
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  if (saving || submitted || restoringDraft || backendVersion < 3) return;
+  if (saving || submitted || restoringDraft || backendVersion < 3 || !byId('bulk-panel').hidden) return;
   const result = refresh(true);
   const firstError = Object.keys(result.errors)[0];
   if (firstError) {
@@ -1260,6 +1271,8 @@ form.addEventListener('submit', event => {
   if (!operator?.permissions[active.tab]?.write) return;
   const session = operator;
   const data = readForm();
+  const next = event.submitter === byId('save-next') && !activeEdit;
+  if (!activeEdit && result.warnings.length && !confirm(result.warnings.join('\n')+'\nHave you checked these values against the original record?')) return;
   const location = draftLocation();
   persistDraft(data);
   saving = true;
@@ -1277,15 +1290,25 @@ form.addEventListener('submit', event => {
     if (!Object.hasOwn(data, 'dob')) data.dob = '';
   }
   const patch = editing && !editing.direct ? Object.fromEntries(Object.entries(data).filter(([key]) => scope.has(key))) : data;
+  let start=performance.now();
+  const send = (distinct=false) => {
+    start=performance.now();
+    return callBackend('saveRecord',session.token,active.tab,data,requestId,{confirm:!!result.warnings.length,distinct});
+  };
   const save = editing ? callRegisterBackend(active.tab, 'saveApprovedEdit', session, editing.id, patch, editing.revision ?? '') :
-    callRegisterBackend(active.tab, 'saveRecord', session, active.tab, data, requestId);
-  save.then(response => {
+    !clinicalEntryReady ? callRegisterBackend(active.tab, 'saveRecord', session, active.tab, data, requestId) :
+      send().then(response=>{
+        if (session===operator && response.state==='duplicate' &&
+            confirm('Possible duplicate for this patient and date. Confirm that this is a separate visit?')) return send(true);
+        return response;
+      });
+  save.then(async response => {
     if (operator !== session) return;
     complete();
     if (response.errors) {
       displayErrors(response.errors, true);
       byId(Object.keys(response.errors)[0])?.focus();
-      byId('save-status').textContent = Object.values(response.errors).join(' ');
+      byId('save-status').textContent = [...Object.values(response.errors),...(response.warnings || [])].join(' ');
       return;
     }
     if (response.error) {
@@ -1294,12 +1317,29 @@ form.addEventListener('submit', event => {
     }
     if (response.ok !== true || (!editing && !response.patientId) || !response.serial) throw new Error('Unconfirmed submission.');
     submitted = true;
+    if (!editing) recordSaveTime(performance.now()-start);
     removeDraft(location);
     byId('c1').value = response.serial;
     byId('patientId').value = response.patientId;
     form.querySelectorAll('fieldset').forEach(fieldset => fieldset.disabled = true);
-    byId('save').disabled = true;
+    byId('save-next').disabled = byId('save').disabled = true;
     lastSubmission = { tab: active.tab, receipt: response.id };
+    if (next) {
+      const elapsed=((performance.now()-start)/1000).toFixed(1);
+      const register=active;
+      await renderRegister(register,false);
+      if (operator!==session || register!==active) return;
+      // Only carry shift-level details. Never copy a patient's address, ID, or clinical answers.
+      for (const f of fieldsFor(register)) {
+        if ((f.options==='registrar' || f.label==='Clinical site') && !f.fixed && data[f.id]) byId(f.id).value=data[f.id];
+      }
+      refresh();
+      const receipt=byId('next-receipt');
+      receipt.textContent='Saved in '+elapsed+' s · '+response.patientId+' · Serial '+response.serial+' · Receipt '+response.id;
+      receipt.hidden=false;
+      byId(register.serviceDateField)?.focus();
+      return;
+    }
     byId('save-status').textContent = editing ? 'Changes saved.' : 'Submitted successfully. Select Clear Form to start a new record.';
     if (editing) byId('clear').textContent = 'Close edit';
     byId('submission-title').textContent = editing ? 'Changes saved' : 'Submitted successfully';
@@ -1312,7 +1352,7 @@ form.addEventListener('submit', event => {
     if (operator !== session) return;
     complete();
     if (!handleExpired(error)) {
-      byId('save-status').textContent = 'Saving could not be confirmed. Retry this submission or contact your PHD administrator.';
+      byId('save-status').textContent = error.message+' Saving could not be confirmed. Retry with this form to keep the same receipt.';
     }
   });
 });
@@ -1527,6 +1567,13 @@ function endSession(message) {
   active = null;
   activeEdit = null;
   lastSubmission = null;
+  clearBatchView();
+  clearClinicalQuality();
+  saveSamples.length=0;
+  lastBatchTiming='';
+  byId('entry-timing-summary').textContent='';
+  byId('entry-timing').hidden=true;
+  byId('next-receipt').textContent='';
   byId('edits-dialog').close();
   byId('edit-requests-list').replaceChildren();
   byId('edit-request-form').reset();
@@ -1586,6 +1633,7 @@ else {
   }).then(status => {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
+    clinicalEntryReady = status.clinicalEntry === true;
     campHierarchyReady = status.campHierarchy === true;
     separatedLocationsReady = status.separatedClinicalLocations === true;
     refugeeUpazilaReady = status.refugeeUpazila === true;
@@ -1715,6 +1763,7 @@ function activateStaffSession(session) {
   byId('register-description').textContent = hr ? 'Staff Database and Form Creator' : admin ? 'Enter, view, or edit records in these registers.' :
     'Select a register to open its form.';
   byId('review-edits').hidden = hr || !patientWorkflowReady || session.canReviewEdits !== true;
+  byId('open-quality').hidden = hr || !Object.values(session.permissions).some(rule=>['own','all'].includes(rule.read));
   renderRegisterSections(session);
   updateNavigation();
 }

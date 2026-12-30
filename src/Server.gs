@@ -12,7 +12,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, clinicalEntry: true, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'accountCreatorRoles': data = accountCreatorRoles(args[0], args[1]); break;
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
@@ -42,7 +42,9 @@ function doPost(event) {
       case 'trainingGateway': data = trainingGateway(args[0], args[1], args[2]); break;
       case 'photoAdminTicket': data = photoAdminTicket(args[0]); break;
       case 'logout': logout(args[0]); data = null; break;
-      case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3]); break;
+      case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3], args[4]); break;
+      case 'clinicalBatch': data = clinicalBatch(args[0], args[1], args[2], args[3]); break;
+      case 'clinicalQuality': data = clinicalQuality(args[0], args[1]); break;
       case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
       case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2]); break;
       case 'lookupPatient': data = lookupPatient(args[0], args[1], args[2], args[3]); break;
@@ -57,7 +59,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -258,57 +260,6 @@ function requiredRegisterBook_(books, register) {
   return book;
 }
 
-function saveRecord(token, tab, input, requestId) {
-  const operator = operator_(token, tab, 'write');
-  const register = schema.registers.find(item => item.tab === tab);
-  if (!register || typeof requestId !== 'string' || !/^[\da-f-]{36}$/i.test(requestId)) {
-    throw new Error('Invalid register or submission ID.');
-  }
-  const today = Utilities.formatDate(new Date(), 'Asia/Dhaka', 'yyyy-MM-dd');
-  const result = checkRecord(register, input, today);
-  if (Object.keys(result.errors).length) return { errors: result.errors };
-  const fields = sheetFields_(register);
-  const headers = headers_(register);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const books = clinicalBooks_(operator);
-    const workbook = requiredRegisterBook_(books, register);
-    const sheet = workbook.getSheetByName(tab) || workbook.insertSheet(tab);
-    ensureRegisterHeaders_(sheet, register);
-    const count = sheet.getLastRow() - 1;
-    if (count > 0) {
-      const prior = sheet.getRange(2, 1, count, 1).createTextFinder(requestId)
-        .matchCase(true).matchEntireCell(true).findNext();
-      if (prior) {
-        const row = sheet.getRange(prior.getRow(), 1, 1, headers.length).getValues()[0];
-        if (row[2] !== operator.userId) throw new Error('Invalid submission ID.');
-        return { ok: true, id: requestId, serial: row[5], patientId: row[headers.indexOf('Patient ID')] };
-      }
-    }
-    const suppliedId = result.values.patientId;
-    if (suppliedId && !patientIdExists_(books, suppliedId)) {
-      return { errors: { patientId: 'Patient ID was not found. Check an earlier receipt or leave blank for a new patient.' } };
-    }
-
-    const conflict = patientIdentifierConflict_(books, register, result.values, suppliedId);
-    if (conflict) return { errors: conflict };
-    const patientId = suppliedId || createPatientId_(books);
-    const previous = count ? sheet.getRange(2, 6, count, 1).getValues() : [];
-    const highest = previous.reduce((max, [value]) =>
-      Number.isSafeInteger(Number(value)) ? Math.max(max, Number(value)) : max, 0);
-    const serial = highest + 1;
-    if (!Number.isSafeInteger(serial)) throw new Error('Register serial limit reached.');
-    Object.assign(result.values, { c1: serial, patientId });
-    sheet.appendRow([requestId, new Date(), operator.userId, sheetText_(result.warnings.join(' | ')), String(serial),
-      ...fields.map(field => sheetText_(result.values[field.id]))]);
-    SpreadsheetApp.flush();
-    return { ok: true, id: requestId, serial, patientId };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
 function ensureRegisterHeaders_(sheet, register) {
   const fields = sheetFields_(register);
   const headers = headers_(register);
@@ -333,7 +284,7 @@ function sheetFields_(register) {
   const fields = fieldsFor(register);
   const original = fields.filter(field => /^c\d+$/.test(field.id));
   const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac' && !field.locationExtension && !field.identityExtension && !['campBlock', 'campSubBlock'].includes(field.id));
-  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id)), ...fields.filter(field => field.locationExtension), ...fields.filter(field => field.identityExtension)];
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id)), ...fields.filter(field => field.locationExtension), ...fields.filter(field => field.identityExtension), {id:'entrySignature',label:'Entry fingerprint'}];
 }
 
 function headers_(register) {
@@ -351,14 +302,7 @@ function verifyHeaders_(sheet, headers, register) {
   }
 }
 
-function patientIdExists_(books, patientId) {
-  return schema.registers.some(register => {
-    const sheet = registerBook_(books, register)?.getSheetByName(register.tab);
-    return sheet && patientRows_(sheet, register, patientId).length > 0;
-  });
-}
-
-function createPatientId_(books) {
+function createPatientId_(patients) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   for (let attempt = 0; attempt < 10; attempt++) {
     const bytes = Utilities.getUuid().replace(/-/g, '').match(/../g);
@@ -368,7 +312,7 @@ function createPatientId_(books) {
       .slice(0, 10).map(byte => alphabet[byte % alphabet.length]).join('');
     if (suffix.length !== 10 || !/[A-Z]/.test(suffix) || !/[0-9]/.test(suffix)) continue;
     const patientId = 'PHD-' + suffix;
-    if (!patientIdExists_(books, patientId)) return patientId;
+    if (!patients.has(patientId)) return patientId;
   }
   throw new Error('Could not assign a unique Patient ID.');
 }

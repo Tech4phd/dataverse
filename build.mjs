@@ -1,3 +1,4 @@
+import { clinicalTemplates } from './scripts/clinical-templates.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addIycfRegisters } from './src/iycf-schema.mjs';
@@ -8,8 +9,19 @@ const write = (path, content) => writeFileSync(new URL(path, import.meta.url), c
 const registerSchema = JSON.parse(read('src/schema.json'));
 addIycfRegisters(registerSchema);
 addEmergencyRegisters(registerSchema);
+for (const register of registerSchema.registers) {
+  const fields = register.groups.flatMap(group=>group.fields);
+  register.serviceDateField ??= fields.find(f=>f.type==='date' && f.required).id;
+  for (const f of fields) {
+    if (f.label === 'Temp') f.displayLabel = 'Temperature (°C)';
+    if (['RR','Respiratory Rate'].includes(f.label)) f.displayLabel = 'Respiratory rate (breaths/min)';
+    if (['PR','Pulse Rate'].includes(f.label)) f.displayLabel = 'Pulse rate (beats/min)';
+    if (f.label === 'BP' || f.displayLabel === 'BP') f.displayLabel = 'Blood pressure (mmHg)';
+  }
+}
+const validation = read('src/validation.js') + '\n' + read('src/clinical-entry.js');
+clinicalTemplates(registerSchema, validation);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
-const validation = read('src/validation.js');
 const deployment = JSON.parse(read('deployment.json'));
 const mchSheetGatewayUrl = JSON.parse(read('mch-staff/deployment.json')).appsScriptUrl;
 const deploymentUrl = process.env.PHD_DEPLOYMENT_URL || deployment.appsScriptUrl;
@@ -34,7 +46,7 @@ const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JS
 const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-assist.js') + '\n' + read('src/writing-spelling.js');
 const writingStyles = read('src/writing-assist.css');
 const whz = 'const whoWhzReference = ' + read('src/who-whz.json').trim() + ';';
-const client = [photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/account-creator.js')].join('\n');
+const client = [photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/account-creator.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js')].join('\n');
 const views = ['landing', 'administration', 'clinical-workspace', 'edit-requests', 'coding-guide'];
 const template = read('src/Index.html');
 const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles);
@@ -87,7 +99,7 @@ const pageSource = 'const dataverseHtml = [\n' +
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('staff/pivot-model.js'), read('src/StaffDirectory.gs'), read('src/Server.gs'), read('src/Workflows.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('staff/pivot-model.js'), read('src/StaffDirectory.gs'), read('src/Server.gs'), read('src/Workflows.gs'), whz, read('src/child-whz.js'), read('src/ClinicalIndex.gs'), read('src/ClinicalQuality.gs')].join('\n'));
 
 // The staff contact form uses a separate Apps Script project and spreadsheet.
 write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'), read('src/SheetConnector.gs'),
