@@ -1341,9 +1341,11 @@ const trainingScreens = ['home', 'dashboard', 'invitations', 'setup'];
 function sendTrainingNavigation() {
   const entry = history.state?.dataverse;
   if (!trainingDialog.open || entry?.page !== 'training') return;
+  if (entry.tab !== 'dashboard') delete trainingDialog.dataset.dashboardToolbar;
   trainingFrame.contentWindow.postMessage({
     channel: 'phd-training-navigation',
     screen: entry.tab || 'home',
+    compactToolbar: true,
     canBack: entry.position > 0,
     canForward: entry.position < furthestPage
   }, trainingOrigin);
@@ -1367,6 +1369,7 @@ function openTrainingWorkspace(formCreator) {
     ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard', 'importCustomForms']
     : ['workspace', 'createInvitation', 'createTraining', 'review'];
   if (formCreator && operator.role === 'hr') trainingActions = trainingActions.filter(action => action !== 'importCustomForms');
+  delete trainingDialog.dataset.dashboardToolbar;
   const title = formCreator ? 'Form Creator' : 'PHD Training Database';
   byId('training-dialog-title').textContent = title;
   trainingFrame.title = title;
@@ -1441,6 +1444,14 @@ window.addEventListener('message', async event => {
   if (request?.channel === 'phd-training-navigation') {
     const entry = history.state?.dataverse;
     if (entry?.page !== 'training') return;
+    if (entry.tab === 'dashboard' && request.close === true) {
+      trainingDialog.close();
+      return;
+    }
+    if (entry.tab === 'dashboard' && request.toolbarReady === true) {
+      trainingDialog.dataset.dashboardToolbar = 'ready';
+      return;
+    }
     if (trainingScreens.includes(request.screen)) rememberPage('training', request.screen, entry.start);
     else if (request.direction === -1 && entry.position > 0) history.back();
     else if (request.direction === 1 && entry.position < furthestPage) history.forward();

@@ -81,3 +81,10 @@ body:has(#dashboard:not([hidden])) main{padding:9px 12px}
 @media(max-width:949px){
  .dashboard-filters .filter-details:not([open]){margin-top:6px}
 }
+
+.dashboard-head h1{display:flex;align-items:center;gap:7px}
+.dashboard-head h1 img{border-radius:5px;flex:none}
+@media(min-width:900px){
+ .dashboard-head>div:first-child{display:flex;align-items:center;gap:10px}
+ .dashboard-head h1{margin:0}
+}
