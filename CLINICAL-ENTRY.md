@@ -90,3 +90,29 @@ WHZ remains manually selectable when the WHO calculation cannot be applied;
 review plausibility flags and oedema status. These previews do not alter the
 existing export columns or encrypted vault format; the server recalculates
 derived fields when accepting the bulk row.
+
+
+### Pregnancy timing and clinical calculations
+
+For IYCF pregnant women, enter the clinically recorded EDD and service date.
+The system calculates completed gestational weeks and remaining days using the
+40-week reference. If only completed weeks are entered, it displays the
+approximate six-day-wide EDD range rather than inventing a clinical due date;
+the precise EDD remains blank until a recorded value is available. A
+conflicting bulk row is flagged for review. Reporting month is derived from the
+service date without manual input. See the NHS's [due-date guidance](https://www.nhs.uk/best-start-in-life/pregnancy/preparing-for-labour-and-birth/overdue-have-you-gone-past-your-due-date/).
+
+CVD risk percentages require the approved risk model and all model inputs
+(e.g. smoking, systolic BP, BMI for WHO non-lab; diabetes and cholesterol for
+WHO lab). The programme selected WHO South Asia 2019; the corresponding published numeric
+chart lookup is implemented with complete, verified clinical input requirements. Prescribed Hep-C
+regimen length and actual follow-up dates are not inferred from elapsed time.
+
+
+### WHO South Asia 2019 risk chart (OPD, NCD, Hep-C, Emergency day/night)
+
+Source: [WHO South Asia 2019 lab and non-lab risk charts](https://www.who.int/docs/default-source/cardiovascular-diseases/south-asia.pdf), pages 1–2. The 2,100 published cells are read in the original age-band, systolic BP, sex/smoking, diabetes and cholesterol/BMI order. No interpolation or extrapolation. This is estimated 10-year first-event risk, not treatment advice.
+
+Select lab, non-lab, or both in NCD; OPD supports its non-lab field; Hep-C and Emergency use a single selected chart. Use recorded male/female sex, age 40–74, verified BP in mmHg (systolic/diastolic), current smoking (not inferred from smokeless tobacco), and confirm absence of established CVD. Lab additionally needs diagnosed diabetes and measured total cholesterol in mmol/L; non-lab needs measured weight and height, no BMI rounding before chart categorization. Incomplete or ineligible records do not produce a risk score; choose Not assessed if unavailable. A previously clinician-recorded percentage remains source-recorded, never a WHO-computed value.
+
+New CVD inputs append to existing sheet headers after Entry fingerprint, preserving earlier column positions. Previous offline workbook/vault header prefixes remain readable; no historical data is recalculated or overwritten automatically. Deploy the new server before submitting WHO chart inputs. The system rejects conflicting manually pasted chart values and independently recalculates every result server-side. Clinical leads should verify this data-entry support against the programme's protocol before routine use.

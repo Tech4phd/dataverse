@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {randomUUID} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 const c=fs.readFileSync('src/clinical-entry.js','utf8'), b=fs.readFileSync('src/bulk-entry.js','utf8');
-const source=c.slice(c.indexOf('function differentIdentity('),c.indexOf('function entryCheck('))+b.slice(b.indexOf('function excelSelection('),b.indexOf('const clinicalToday'))+b.slice(b.indexOf('function entryChunks('),b.indexOf('async function runBatch('));
+const source=c.slice(c.indexOf('function compatibleEntryHeaders('),c.indexOf('function clinicalKey('))+c.slice(c.indexOf('function differentIdentity('),c.indexOf('function entryCheck('))+b.slice(b.indexOf('function excelSelection('),b.indexOf('const clinicalToday'))+b.slice(b.indexOf('function entryChunks('),b.indexOf('async function runBatch('));
 const sandbox={crypto:{randomUUID},clinicalKey:x=>String(x).toLowerCase().trim()};
 vm.createContext(sandbox);vm.runInContext(source,sandbox);
 const {excelSelection,entryChunks,entryPayload,visitMatchIndex,batchRelationships,sameVisit}=sandbox;

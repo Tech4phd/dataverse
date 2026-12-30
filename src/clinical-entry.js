@@ -19,6 +19,11 @@ function entryColumns(register) {
     field.label + (field.required ? ' *' : field.when ? ' †' : '') + ' [' + field.id + ']'}));
 }
 
+// A previous exact header is accepted only when the missing suffix contains new
+// CVD input fields. Do not silently remap arbitrary or reordered columns.
+function compatibleEntryHeaders(headers,columns){
+ return Array.isArray(headers)&&headers.length>0&&headers.length<=columns.length&&headers.every((h,i)=>h===columns[i].header)&&columns.slice(headers.length).every(f=>f.cvdExtension);
+}
 function clinicalKey(value) {
   return String(value ?? '').trim().replace(/\s+/g,' ').toLowerCase();
 }
@@ -142,10 +147,22 @@ function entryCheck(register, input, today, bulk, columns) {
         errors[field.id] = field.when ? 'Check the parent answer or clear this inactive field.' :
           'Check the community and identification type or clear this field.';
       }
-      if (field.when && input[field.when] !== conditionalValue(field)) errors[field.id] = 'Clear this field or correct the related answer.';
+      if (field.when && !(field.cvdOutput&&whoRiskMode(input.cvdMethod)) && input[field.when] !== conditionalValue(field)) errors[field.id] = 'Clear this field or correct the related answer.';
       if (field.id === age && values.dobSource === 'Reported' && Number(raw) !== parseFloat(values[age])) {
         errors[age] = 'Age disagrees with date of birth. Check the unit or leave age blank.';
       }
+    }
+    if(whoRiskMode(input.cvdMethod)){
+      for(const f of fieldsFor(register).filter(f=>f.cvdOutput)){
+        const raw=String(input[f.id]??'').trim();
+        if(raw&&(!/^\d+(\.\d+)?$/.test(raw)||values[f.id]===''||Number(raw)!==values[f.id]))
+          errors[f.id]='Risk value differs from WHO South Asia 2019 chart. Clear the value to calculate automatically.';
+      }
+    }
+    if(register.tab==='IYCF - Pregnant Women'&&input.expectedDelivery&&String(input.pregnancyWeeks??'').trim()&&
+      !errors.expectedDelivery&&!errors[register.serviceDateField]&&validDate(values[register.serviceDateField])&&
+      (!/^\d+$/.test(String(input.pregnancyWeeks).trim())||Number(input.pregnancyWeeks)!==values.pregnancyWeeks)){
+      errors.pregnancyWeeks='Gestational age disagrees with the recorded EDD and service date. Verify the record or leave weeks blank to calculate.';
     }
     if (['OPD','NCD'].includes(register.tab) && input.c14 && input.c13 !== 'Yes' && input.c14 !== 'Not applicable') {
       errors.c14 = 'Check the disability answer.';

@@ -2,12 +2,12 @@
 function excelSelection(text,columns) {
   if (!text.trim()) throw new Error('Paste the Excel header and data rows.');
   const entries=[];
-  let line=1, row=[], value='', quoted=false, closed=false;
+  let line=1, row=[], value='', quoted=false, closed=false, inputWidth=columns.length;
   const aliases=columns.map(f=>new Map((f.options||[]).flatMap(o=>[[clinicalKey(o.label),o.value],[clinicalKey(o.value),o.value]])));
   function add(cells) {
-    if (line===1) { if(cells.length!==columns.length || columns.some((f,i)=>cells[i]!==f.header)) throw new Error('Header mismatch. Use this register’s latest template and include the entire header row from A1.'); }
+    if (line===1) { if(!compatibleEntryHeaders(cells,columns)) throw new Error('Header mismatch. Use this register’s latest template and include the entire header row from A1.'); inputWidth=cells.length; }
     else if(cells.some(Boolean)) {
-      if (cells.length!==columns.length) throw new Error('Excel row '+line+' has missing columns. Include the blank cells at the end.');
+      if (cells.length!==inputWidth) throw new Error('Excel row '+line+' has missing columns. Include the blank cells at the end.');
       const data={};
       columns.forEach((f,j)=>{
         let raw=cells[j]; if(!raw)return;
@@ -90,6 +90,7 @@ function renderEntryTools(register,permission,edit) {
   byId('save-next').disabled=Boolean(edit)||backendVersion<3;
 }
 
+byId('offline-template').onclick=e=>{const url=new URL(e.currentTarget.href);url.searchParams.set('download',Date.now());e.currentTarget.href=url.href;};
 byId('single-tab').onclick=()=>entryMode(false);
 bulkControl('tab').onclick=()=>entryMode(true);
 
@@ -175,7 +176,7 @@ async function loadBatch(b) {
     if(raw) {
       const manifest=await decodeBulk(draftKey,b.location,raw);
       if(!Number.isSafeInteger(manifest.total)||manifest.total<0)throw new Error('Invalid manifest.');
-      if(JSON.stringify(manifest.headers)!==JSON.stringify(b.columns.map(c=>c.header)))throw new Error('Template changed.');
+      if(!compatibleEntryHeaders(manifest.headers,b.columns))throw new Error('Template changed.');
       const rows=[];
       for(let page=0;page<Math.ceil(manifest.total/BULK_PAGE);page++) {
         if(b!==batch)return;
@@ -194,7 +195,7 @@ async function loadBatch(b) {
       saved=JSON.parse(new TextDecoder().decode(bytes));
     }
     if(b!==batch)return;
-    if(JSON.stringify(saved.headers)!==JSON.stringify(b.columns.map(c=>c.header))||!Array.isArray(saved.rows))throw new Error('Template changed.');
+    if(!compatibleEntryHeaders(saved.headers,b.columns)||!Array.isArray(saved.rows))throw new Error('Template changed.');
     b.rows=saved.rows;bulkIndex(b);
     if(b.positions.size!==b.rows.length)throw new Error('Invalid receipt list.');
     // Previously reviewed rows remain reviewable; server rechecks ready rows at commit. Any uncertain receipt must be verified first.
@@ -379,6 +380,9 @@ async function runBatch(mode) {
   let sent=false;
   try {
     if(!b.rows.length){b.rows=excelSelection(bulkControl('paste').value,b.columns);bulkIndex(b);b.dirty=true;bulkControl('paste').value='';}
+    if(!cvdChartReady&&b.rows.some(r=>!isFinished(r)&&b.columns.some(f=>f.cvdExtension&&r.data[f.id]))){
+      await storeBatch(b);message.textContent='WHO South Asia 2019 inputs require the updated Apps Script. Deploy it, then reload and resume this encrypted batch.';renderBatch(b);return;
+    }
     if(commit && b.rows.some(r=>['uncertain','unchecked'].includes(r.state)))return;
     const pending=b.rows.filter(r=>!isFinished(r));
     const resume=!commit&&b.resume&&!b.dirty;

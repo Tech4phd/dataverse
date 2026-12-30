@@ -13,7 +13,7 @@ const base='https://tech4phd.github.io/dataverse/';
  const day='Emergency Day Shift';
  const register=schema.registers.find(r=>r.tab===day);
  const calls=[],errors=[];
- const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,
+ const status={version:3,clinicalEntry:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,
    communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const session={role:'admin',userId:'demo',token:'admin',expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
  let loseResponse=false, rejectSingle=false;
@@ -187,6 +187,14 @@ const base='https://tech4phd.github.io/dataverse/';
    });
    assert.equal(all.length,14);
    for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
+   // WHO risk calculations in the actual online NCD entry interface.
+   await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.tab==='NCD'),false));
+   await get('c2').fill('2025-05-01');await get('c4').fill('60');await get('c5').selectOption('Male');await get('c15').fill('160/90');
+   await get('cvdMethod').selectOption('WHO South Asia 2019 both');
+   await get('cvdEstablished').selectOption('No');await get('cvdSmoking').selectOption('Yes');
+   await get('c43').fill('81');await get('c44').fill('180');await get('cvdDiabetes').selectOption('Yes');await get('cvdCholesterol').fill('6');
+   assert.equal(await get('c27').inputValue(),'35');assert.equal(await get('c28').inputValue(),'21');assert.ok(await get('c27').evaluate(e=>e.readOnly));
+   await get('cvdEstablished').selectOption('Yes');assert.equal(await get('c27').inputValue(),'');assert.equal(await get('c28').inputValue(),'');
    // The existing edit flow retains its distinct Save changes control.
    await page.evaluate(async()=>renderRegister(schema.registers[0],false,{direct:true,values:{},id:'test-edit'}));
    assert.ok(await get('save').isVisible());
@@ -200,6 +208,19 @@ const base='https://tech4phd.github.io/dataverse/';
    if (!await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).isVisible()) await page.getByText('IYCF-E',{exact:true}).click();
    await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).click();
    await get('form-title').getByText(iycf.title,{exact:true}).waitFor();
+   if(iycf.tab==='IYCF - Pregnant Women'){
+     await get('c2').fill('2025-05-01');
+     assert.equal(await get('reportingMonth').inputValue(),'2025-05');
+     assert.ok(await get('reportingMonth').evaluate(e=>e.readOnly));
+     await get('pregnancyWeeks').fill('20');
+     assert.match(await get('pregnancy-timing-note').textContent(),/2025-09-12 to 2025-09-18/);
+     await get('expectedDelivery').fill('2025-09-16');
+     assert.equal(await get('pregnancyWeeks').inputValue(),'20');
+     assert.ok(await get('pregnancyWeeks').evaluate(e=>e.readOnly));
+     assert.match(await get('pregnancy-timing-note').textContent(),/20 weeks 2 days/);
+     await get('c2').fill('2025-05-08');assert.equal(await get('pregnancyWeeks').inputValue(),'21');
+     await get('expectedDelivery').fill('');assert.equal(await get('pregnancyWeeks').inputValue(),'');
+   }
    await page.reload({waitUntil:'domcontentloaded'});
    await get('form-title').getByText(iycf.title,{exact:true}).waitFor();
    assert.equal(await get('workspace').isVisible(),true);

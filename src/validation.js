@@ -31,6 +31,25 @@ function birthFromAge(age, today, unit) {
   return target.toISOString().slice(0, 10);
 }
 
+// A clinician-recorded EDD is the 40-week reference date. Completed weeks
+// alone do not establish the exact day of gestation or a confirmed EDD.
+function pregnancyTiming(serviceDate, recordedEdd, completedWeeks) {
+  if (!validDate(serviceDate)) return null;
+  const dayMs=86400000, start=Date.parse(serviceDate+'T00:00:00Z');
+  const iso=t=>new Date(t).toISOString().slice(0,10);
+  if (recordedEdd) {
+    if (!validDate(recordedEdd)) return null;
+    const days=280+(start-Date.parse(recordedEdd+'T00:00:00Z'))/dayMs;
+    if (days<0||days>=43*7) return {invalid:true};
+    return {weeks:Math.floor(days/7),days:days%7};
+  }
+  const raw=String(completedWeeks??'').trim();
+  if(!/^\d+$/.test(raw)||Number(raw)>42)return null;
+  const remaining=280-Number(raw)*7;
+  // With whole weeks alone the gestational day is unknown (0–6).
+  return {earliest:iso(start+(remaining-6)*dayMs),latest:iso(start+remaining*dayMs)};
+}
+
 function patientIdValid(value) {
   return typeof value === 'string' && /^PHD-(?:[A-Z0-9]{10}|[A-F0-9]{32})$/.test(value);
 }
@@ -225,7 +244,13 @@ function checkRecord(register, input, today) {
       if (months < 60 && !values.c19) warnings.push('Review the weight entry for this under-five patient.');
     }
   }
-  if (register.tab === 'NCD' && values.c43 > 0 && values.c44 > 0) {
+  if (register.tab==='IYCF - Pregnant Women' && values.expectedDelivery &&
+      !errors.expectedDelivery && !errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
+    const timing=pregnancyTiming(values[register.serviceDateField],values.expectedDelivery);
+    if(timing?.invalid)errors.expectedDelivery='The recorded due date implies gestational age outside the register’s 0–42 completed weeks. Verify the clinical record.';
+    else if(timing){values.pregnancyWeeks=timing.weeks;delete errors.pregnancyWeeks;}
+  }
+  if (register.tab === 'NCD' && !errors.c43 && !errors.c44 && values.c43 > 0 && values.c44 > 0) {
     values.c45 = Math.round(values.c43 / (values.c44 / 100) ** 2 * 10) / 10;
   }
   if (register.department === 'emergency') {
@@ -238,12 +263,25 @@ function checkRecord(register, input, today) {
     if (values.c4 && !errors.c4) {
       const months = Number(age) * (unit === 'years' ? 12 : 1);
       if (months < 60 && !values.c19) warnings.push('Review the weight entry for this under-five patient.');
-      if (months <= 480 && values.emergencyCvdRisk !== '' && !errors.emergencyCvdRisk) {
-        errors.emergencyCvdRisk = 'The register records CVD risk only for patients over 40 years.';
+      if (months < 480 && values.emergencyCvdRisk !== '' && !errors.emergencyCvdRisk) {
+        errors.emergencyCvdRisk = 'The register records CVD risk only for patients age 40 years or older.';
       }
     }
     const codes = ['c25','c26','c27','c28'].map(id=>values[id]).filter(code=>code&&code!=='Not Applicable');
     if (new Set(codes).size < codes.length) warnings.push('One or more disease codes repeat.');
+  }
+  const cvd=whoRiskAssessment(register,values,errors);
+  if(cvd){
+    for(const id of cvd.outputs){values[id]='';delete errors[id];}
+    if(Object.keys(cvd.issues).length)Object.assign(errors,cvd.issues);
+    else Object.assign(values,cvd.scores);
+    if(Object.prototype.hasOwnProperty.call(values,'cvdChoice')||fieldsFor(register).some(f=>f.id==='cvdChoice')){
+      values.cvdChoice=cvd.nonlab?'Yes':'Not Applicable';
+    }
+  } else if(values.cvdMethod==='Not assessed'){
+    const ids=whoRiskFields(register);
+    if(ids)for(const id of [ids.lab,ids.nonlab,ids.single].filter(Boolean)){values[id]='';delete errors[id];}
+    if(fieldsFor(register).some(f=>f.id==='cvdChoice'))values.cvdChoice='Not Applicable';
   }
   if (register.tab === 'Hep-C') {
     let previous = values.c2;
@@ -255,8 +293,11 @@ function checkRecord(register, input, today) {
     }
   }
   if (register.serviceDateField) {
-    if (!values.reportingMonth && !errors.reportingMonth && validDate(values[register.serviceDateField])) {
-      values.reportingMonth = values[register.serviceDateField].slice(0, 7);
+    if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
+      if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {
+        values.reportingMonth=values[register.serviceDateField].slice(0,7);
+        delete errors.reportingMonth;
+      }
     }
     applyRegisterCalculations(register, values, errors, validDob, serviceDate);
   }

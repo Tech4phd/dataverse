@@ -30,7 +30,14 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
       }
       if(fields.some(f=>f.id==='ageInMonthsAndDays')){await expect('ageInMonthsAndDays',n+' months 0 days');}
       if(fields.some(f=>f.id==='reportingMonth'))await expect('reportingMonth','2025-05');
-      if(fields.some(f=>f.id==='beneficiaryAgeCategory')){await expect('beneficiaryAgeCategory','20-50Y');await expect('c5','Female');}
+      if(fields.some(f=>f.id==='beneficiaryAgeCategory')){
+        await expect('beneficiaryAgeCategory','20-50Y');await expect('c5','Female');
+        await fill('pregnancyWeeks',20);assert.match(await page.locator('#pregnancy-timing-note').textContent(),/2025-09-12 to 2025-09-18/);await expect('expectedDelivery','');
+        await fill('expectedDelivery','2025-09-16');await expect('pregnancyWeeks',20);assert.match(await page.locator('#pregnancy-timing-note').textContent(),/20 weeks 2 days/);assert.equal(await el('pregnancyWeeks').getAttribute('readonly'),'');
+        await fill(r.serviceDateField,'2025-05-08');await expect('pregnancyWeeks',21);await expect('reportingMonth','2025-05');
+        await fill('expectedDelivery','');await expect('pregnancyWeeks','');assert.equal(await el('pregnancyWeeks').getAttribute('readonly'),null);
+        await fill(r.serviceDateField,service);
+      }
       if(r.department==='emergency')await expect('emergencyAgeBand','20–50 years');
       if(r.tab==='NCD'){await fill('c43',72);await fill('c44',180);await expect('c45','22.2');await fill('c44',0);await expect('c45','');}
       if(fields.some(f=>f.id==='caregiverAgeCategory')){await fill('caregiverAge',25);await expect('caregiverAgeCategory','20-50Y');await expect('caregiverGender','Female');}
@@ -56,6 +63,19 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
         await fill('dob','1995-04-15');await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Record saved locally successfully'));
         await page.getByRole('button',{name:'Edit',exact:true}).click();await expect('dob','1995-04-15');assert.match(await page.locator('#dob-hint').textContent(),/Reported date/);
         const actualPromise=page.waitForEvent('download');await page.locator('#download').click();const actual=await actualPromise, out2=path.join(dir,'actual.xlsx');await actual.saveAs(out2);const xml2=fflate.strFromU8(fflate.unzipSync(fs.readFileSync(out2))['xl/worksheets/sheet1.xml']);assert(xml2.match(new RegExp('<c r="'+letter(idx)+'2"')),'Reported DOB should export');
+      }
+      if(['OPD','NCD','Hep-C','Emergency Day Shift','Emergency Night Shift'].includes(r.tab)){
+        await page.locator('#clear').click();await fill(r.serviceDateField,service);if(!age.ageUnit)await el(age.id+'unit').selectOption('years');await fill(age.id,60);await fill('c5','Male');
+        const bp=r.tab==='Hep-C'?'c13':'c15';
+        await fill(bp,'160/90');
+        const mode=r.tab==='NCD'?'WHO South Asia 2019 both':'WHO South Asia 2019 non-lab';
+        await fill('cvdMethod',mode);await fill('cvdEstablished','No');await fill('cvdSmoking','Yes');
+        await fill(r.tab==='NCD'?'c43':'cvdWeightKg','81');await fill(r.tab==='NCD'?'c44':'cvdHeightCm','180');
+        const output=r.tab==='OPD'?'c29':r.tab==='NCD'?'c28':r.tab==='Hep-C'?'c20':'emergencyCvdRisk';
+        if(r.tab==='NCD'){await fill('cvdDiabetes','Yes');await fill('cvdCholesterol','6');await expect('c27','35');}
+        await expect(output,'21');assert.equal(await el(output).getAttribute('readonly'),'');assert.match(await page.locator('#cvd-chart-note').textContent(),/21%/);
+        await fill('cvdEstablished','Yes');await expect(output,'');assert.match(await page.locator('#cvd-chart-note').textContent(),/established CVD/);
+        await fill('cvdMethod','Not assessed');await expect(output,'');
       }
       console.log('PASS',r.tab);
     }

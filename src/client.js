@@ -16,6 +16,7 @@ let holdingNumberReady = appsScriptFrame;
 let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
 let clinicalEntryReady = appsScriptFrame;
+let cvdChartReady = appsScriptFrame;
 let centralClinical = false;
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
@@ -606,6 +607,7 @@ function renderField(field, number) {
       control.value = field.fixed;
       control.readOnly = true;
     }
+    if (field.id==='reportingMonth') control.readOnly=true;
     if (field.type === 'serial') {
       control.readOnly = true;
       control.placeholder = 'Assigned on submission';
@@ -668,6 +670,14 @@ function renderField(field, number) {
     const hint = node('small');
     hint.id = 'dob-hint';
     wrapper.append(hint);
+  }
+  if(field.id==='cvdMethod'){
+    const hint=node('small','Select the assessment method. WHO percentages are calculated, not entered.');
+    hint.id='cvd-chart-note';hint.setAttribute('aria-live','polite');wrapper.append(hint);
+  }
+  if(field.id==='expectedDelivery'){
+    const hint=node('small','Enter the clinically recorded EDD. Completed weeks alone can only estimate a due-date range.');
+    hint.id='pregnancy-timing-note';hint.setAttribute('aria-live','polite');wrapper.append(hint);
   }
   if (field.calculation === 'ageInMonthsAndDays') {
     const hint = node('small', 'Completed months and remaining days from the actual date of birth to the date of service.');
@@ -1080,7 +1090,10 @@ function mountClinicalLocation(location) {
 
 function readForm() {
   const data = Object.fromEntries(new FormData(form));
+  // Old servers must never receive a WHO result without the supporting new fields.
+  if(!cvdChartReady&&!data.cvdMethod)for(const field of fieldsFor(active))if(field.cvdExtension)delete data[field.id];
   delete data.c1;
+  delete data.reportingMonth; // Always derived from date of service.
   const whz = byId('childWhz');
   if (whz && clinicalEntryReady && !activeEdit) data.measurementPosition = byId('child-whz-measurement').value;
   if (whz?.dataset.whzAuto === 'true') data.childWhz = whz.value;
@@ -1136,6 +1149,18 @@ function updateChildWhz(result, data) {
 function refresh(all = false) {
   syncClinicalCamp();
   syncClinicalIdentity();
+  const cvdMethod=byId('cvdMethod'), cvdMode=cvdMethod?.value||'', cvdAuto=whoRiskMode(cvdMode);
+  if(cvdMethod){
+    const choice=byId('cvdChoice');
+    if(choice&&cvdAuto)choice.value=cvdMode.endsWith(' non-lab')||cvdMode.endsWith(' both')?'Yes':'Not Applicable';
+    if(choice&&cvdMode==='Not assessed')choice.value='Not Applicable';
+    if(choice)choice.disabled=cvdAuto||cvdMode==='Not assessed';
+    for(const field of fieldsFor(active).filter(f=>f.cvdExtension&&f.id!=='cvdMethod')){
+      const control=byId(field.id);
+      const applicable=cvdAuto&&(!['cvdDiabetes','cvdCholesterol'].includes(field.id)||!cvdMode.endsWith(' non-lab'))&&(!['cvdWeightKg','cvdHeightCm'].includes(field.id)||!cvdMode.endsWith(' lab'));
+      control.closest('.field').hidden=!applicable;control.disabled=!applicable;
+    }
+  }
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Dhaka' }).format(new Date());
   for (const field of fieldsFor(active)) {
     if (!field.when) continue;
@@ -1148,6 +1173,8 @@ function refresh(all = false) {
     disability.disabled = byId('c13').value !== 'Yes';
     disability.closest('.field').hidden = disability.disabled;
   }
+  const gestation=byId('pregnancyWeeks'), edd=byId('expectedDelivery');
+  if(gestation?.dataset.eddAuto==='true'&&!edd?.value)gestation.value='';
   const data = readForm();
   const evaluate = () => {
     if (activeEdit) return checkRecord(active,data,today);
@@ -1179,6 +1206,37 @@ function refresh(all = false) {
     sex.disabled = !options.length;
   }
   if (updateChildWhz(result, data)) result = evaluate();
+  if(cvdMethod){
+    const risk=whoRiskAssessment(active,result.values,result.errors);
+    for(const f of fieldsFor(active).filter(f=>f.cvdOutput)){
+      const control=byId(f.id);
+      if(cvdAuto||cvdMode==='Not assessed')control.value=result.values[f.id]??'';
+      else if(control.dataset.cvdAuto==='true')control.value='';
+      control.readOnly=cvdMode!=='Recorded clinical assessment';
+      control.dataset.cvdAuto=String(cvdAuto);
+    }
+    const scoreText=risk&&!Object.keys(risk.issues).length?Object.entries(risk.scores).map(([id,score])=>(id==='c27'||risk.lab&&!risk.nonlab?'Lab':'Non-lab')+': '+score+'%').join(' · '):'';
+    byId('cvd-chart-note').textContent=!cvdChartReady?'The updated Apps Script must be deployed before submitting WHO chart inputs.':risk?(scoreText?'WHO South Asia 2019 estimated 10-year risk: '+scoreText+(risk.nonlab&&risk.bmi?' · BMI '+risk.bmi.toFixed(1):''):Object.values(risk.issues).join(' ')):'Select WHO chart for automatic calculation or record an existing clinician assessment.';
+  }
+
+  if (gestation && edd) {
+    const date=data[active.serviceDateField], validService=validDate(date)&&!result.errors[active.serviceDateField];
+    const timing=pregnancyTiming(date,edd.value,gestation.value);
+    const canEdit=!activeEdit||activeEdit.direct||activeEdit.approvedFields.includes('pregnancyWeeks');
+    const auto=Boolean(validService&&edd.value&&timing&&!timing.invalid&&!result.errors.expectedDelivery);
+    if(canEdit){
+      if(auto)gestation.value=result.values.pregnancyWeeks;
+      else if(gestation.dataset.eddAuto==='true')gestation.value='';
+      gestation.readOnly=auto;gestation.dataset.eddAuto=String(auto);
+    }
+    byId('pregnancy-timing-note').textContent=!validService?'Enter date of service to calculate gestation.':auto?
+      'Gestational age from recorded EDD: '+timing.weeks+' weeks '+timing.days+' days.':
+      timing?.invalid?'Verify the recorded due date and service date.':
+      !edd.value&&timing?'Approximate EDD range from completed weeks: '+timing.earliest+' to '+timing.latest+'. Enter the clinically recorded EDD if available.':
+      'Enter the clinically recorded EDD. Completed weeks alone can only estimate a due-date range.';
+  }
+  if(byId('reportingMonth'))byId('reportingMonth').value=result.values.reportingMonth??'';
+
   for (const field of fieldsFor(active).filter(field => field.calculation)) {
     const control = byId(field.id);
     control.value = result.values[field.id] ?? '';
@@ -1286,6 +1344,7 @@ function showClinicalSaveError(message, uncertain=false, nextMessage='Correct th
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (saving || submitted || restoringDraft || backendVersion < 3 || !byId('bulk-panel').hidden) return;
+  if(!cvdChartReady&&byId('cvdMethod')?.value){showClinicalSaveError('Deploy the updated Apps Script before submitting WHO chart inputs.');return;}
   const result = refresh(true);
   const firstError = Object.keys(result.errors)[0];
   if (firstError) {
@@ -1687,6 +1746,7 @@ else {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
     clinicalEntryReady = status.clinicalEntry === true;
+    cvdChartReady = status.cvdChart2019 === true;
     centralClinical = status.centralClinical === true;
     campHierarchyReady = status.campHierarchy === true;
     separatedLocationsReady = status.separatedClinicalLocations === true;

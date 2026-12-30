@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id), R=offlineRegister, F=offlineFields;
 const loc=R.clinicalLocation, ident=R.clinicalIdentity, controls=new Map(), records=[], index=new Map();
-let editing=-1, changed=false, formDirty=false, refreshing=false, dobMode='age', whzAuto=false;
+let editing=-1, changed=false, formDirty=false, refreshing=false, dobMode='age', whzAuto=false, pregnancyAuto=false;
 const fieldById=new Map(F.map(f=>[f.id,f]));
 const fullFields=fieldsFor(R), groups=new Map(R.groups.flatMap(g=>g.fields.map(f=>[f.id,g.title])));
 const age=fieldById.get(R.ageField), service=R.serviceDateField;
@@ -59,6 +59,8 @@ for(const f of displayFields){
     const useAge=make('button','Use age instead','secondary');useAge.type='button';useAge.id='use-age';useAge.hidden=true;useAge.addEventListener('click',()=>{dobMode='age';formDirty=true;refresh();controls.get(age.id).input.focus();});box.append(useAge);
   }
   if(f.id===age.id){const hint=make('small','Completed age at service (or today if no service date).');hint.id='age-hint';box.append(hint);}
+  if(f.id==='cvdMethod'){const hint=make('small','WHO chart calculations appear automatically after verified measurements.');hint.id='cvd-chart-note';hint.setAttribute('aria-live','polite');box.append(hint);}
+  if(f.id==='expectedDelivery'){const hint=make('small','Enter the clinically recorded EDD. Completed weeks alone can only estimate a due-date range.');hint.id='pregnancy-timing-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.id==='childWhz'){const hint=make('small','Enter age, sex, weight, length/height, measurement position and oedema.');hint.id='child-whz-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.derivedOnly){const hint=make('small',f.calculation==='ageInMonthsAndDays'?'Exact age requires a reported date of birth and service date.':'Calculated automatically from verified source fields.');box.append(hint);}
   if(f.type==='patientId')box.append(make('small','Blank for a new patient; use the previous receipt for a known patient.'));
@@ -111,6 +113,10 @@ function refresh(){
   const ageValue=ageInput.value;
   $('use-age').hidden=dobMode!=='reported';
   $('age-hint').textContent=dobMode==='reported'?'Automatically calculated from reported date of birth.':'Enter completed '+(unit||'years or months')+' at service (or today if no service date).';
+  const cvdMode=val('cvdMethod'), cvdAuto=whoRiskMode(cvdMode);
+  const choice=controls.get('cvdChoice')?.input;
+  if(choice&&cvdAuto)choice.value=cvdMode.endsWith(' non-lab')||cvdMode.endsWith(' both')?'Yes':'Not Applicable';
+  if(choice&&cvdMode==='Not assessed')choice.value='Not Applicable';
   const h=loc.host,r=loc.refugee;
   for(const [id,control] of controls){
     const {f,input,box,dl}=control;
@@ -124,7 +130,8 @@ function refresh(){
     if(id===ident.birthRegistration&&val(ident.hostType)!=='Birth registration')active=false;
     if(f.when&&val(f.when)!==conditionalValue(f))active=false;
     if(['OPD','NCD'].includes(R.tab)&&id==='c14'&&val('c13')!=='Yes')active=false;
-    if(R.department==='emergency'&&id==='emergencyCvdRisk'&&ageValue!==''&&Number(ageValue)*(unit==='years'?12:1)<=480)active=false;
+    if(R.department==='emergency'&&id==='emergencyCvdRisk'&&ageValue!==''&&Number(ageValue)*(unit==='years'?12:1)<480)active=false;
+    if(f.cvdExtension&&id!=='cvdMethod')active=cvdAuto&&(!['cvdDiabetes','cvdCholesterol'].includes(id)||!cvdMode.endsWith(' non-lab'))&&(!['cvdWeightKg','cvdHeightCm'].includes(id)||!cvdMode.endsWith(' lab'));
     box.hidden=!active;input.disabled=!active;
     if(!active&&input.value)input.value='';
     if(f.type==='age'){input.max=unit==='months'&&!f.ageUnit?1500:f.max??125;}
@@ -141,7 +148,10 @@ function refresh(){
       else if(f.options?.length)setList(dl,f.options);
     }
   }
+  if(pregnancyAuto&&!val('expectedDelivery'))controls.get('pregnancyWeeks').input.value='';
   const result=checkRecord(R,values(),current);
+  updateOfflinePregnancy(result);
+  updateOfflineCvd(result,cvdMode);
   if(dobMode==='age'){
     dobInput.value=result.values.dobSource==='Estimated from age'?result.values.dob:'';
     $('dob-hint').textContent=dobInput.value?'Estimated from age, not a reported birth date. Only age is exported; the server recalculates this estimate.':'Enter a reported date of birth or completed age.';
@@ -152,6 +162,33 @@ function refresh(){
   }
   updateOfflineWhz(result);
   refreshing=false;
+}
+function updateOfflineCvd(result,mode){
+  if(!controls.has('cvdMethod'))return;
+  const auto=whoRiskMode(mode),risk=whoRiskAssessment(R,result.values,result.errors);
+  for(const {f,input} of controls.values()){
+    if(!f.cvdOutput)continue;
+    if(auto||mode==='Not assessed')input.value=result.values[f.id]??'';
+    else if(input.dataset.cvdAuto==='true')input.value='';
+    input.readOnly=mode!=='Recorded clinical assessment';input.dataset.cvdAuto=String(auto);
+  }
+  const choice=controls.get('cvdChoice')?.input;if(choice)choice.disabled=auto||mode==='Not assessed';
+  const scoreText=risk&&!Object.keys(risk.issues).length?Object.entries(risk.scores).map(([id,score])=>(id==='c27'||risk.lab&&!risk.nonlab?'Lab':'Non-lab')+': '+score+'%').join(' · '):'';
+  $('cvd-chart-note').textContent=risk?(scoreText?'WHO South Asia 2019 estimated 10-year risk: '+scoreText+(risk.nonlab&&risk.bmi?' · BMI '+risk.bmi.toFixed(1):''):Object.values(risk.issues).join(' ')):'Select WHO chart for automatic calculation or record an existing clinician assessment.';
+}
+function updateOfflinePregnancy(result){
+  const c=controls.get('pregnancyWeeks');if(!c)return;
+  const day=val(service),edd=val('expectedDelivery');
+  const timing=pregnancyTiming(day,edd,c.input.value);
+  const validService=validDate(day)&&!result.errors[service], auto=Boolean(validService&&edd&&timing&&!timing.invalid&&!result.errors.expectedDelivery);
+  if(auto)c.input.value=result.values.pregnancyWeeks;
+  else if(pregnancyAuto)c.input.value='';
+  c.input.readOnly=auto;pregnancyAuto=auto;
+  $('pregnancy-timing-note').textContent=!validService?'Enter date of service to calculate gestation.':auto?
+    'Gestational age from recorded EDD: '+timing.weeks+' weeks '+timing.days+' days.':
+    timing?.invalid?'Verify the recorded due date and service date.':
+    !edd&&timing?'Approximate EDD range from completed weeks: '+timing.earliest+' to '+timing.latest+'. Enter the clinically recorded EDD if available.':
+    'Enter the clinically recorded EDD. Completed weeks alone can only estimate a due-date range.';
 }
 function updateOfflineWhz(result){
   const c=controls.get('childWhz');if(!c)return;
@@ -198,7 +235,7 @@ function relationships(check){
   }
   return {conflict,duplicate};
 }
-function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
+function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;pregnancyAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
 function render(){
   $('count').textContent=records.length.toLocaleString()+' local record'+(records.length===1?'':'s')+(changed?' • Excel backup recommended':'');
   for(const id of ['download','copy','tsv'])$(id).disabled=!records.length;
@@ -286,7 +323,7 @@ function fromWorkbook(bytes){
   const sheetData=tags(doc,'sheetData')[0];if(!sheetData)throw Error('Worksheet has no data.');
   const sheetRows=tags(sheetData,'row');if(!sheetRows.length)throw Error('Worksheet has no header.');
   const headers=tags(sheetRows[0],'c').map(inline);
-  if(headers.length!==F.length||headers.some((h,i)=>h!==F[i].header))throw Error('This workbook belongs to another register or template version.');
+  if(!compatibleEntryHeaders(headers,F))throw Error('This workbook belongs to another register or template version.');
   const byCol=new Map(F.map((f,i)=>[lastColumn(i),f]));const incoming=[];
   for(const row of sheetRows.slice(1)){
     const raw=Object.fromEntries(F.map(f=>[f.id,'']));
@@ -341,12 +378,12 @@ async function initializeVault(){
     if(await requestResult(store.get('config'))){tx.abort();await done.catch(()=>{});throw Error('Another tab created this register. Reopen this HTML.');}
     config={id:'config',salt,verifier,header:vaultHeader,revision:0};store.add(config);await done;vaultKey=key;
   }else{
-    if(config.header!==vaultHeader)throw Error('This offline file version does not match the stored register columns. Open the previous version to export a backup.');
+    if(!compatibleEntryHeaders(config.header.split('\u001f'),F))throw Error('This offline file version does not match the stored register columns. Open the previous version to export a backup.');
     let error='';for(;;){const pass=await passphrasePanel(false,error);const key=await deriveVaultKey(pass,config.salt);try{if(await decryptVault(config.verifier,vaultScope+'|verifier',key)!=='PHD offline vault verified')throw Error();vaultKey=key;break;}catch(e){error='Incorrect passphrase, or local storage is damaged. Try again.';}}
   }
   const tx=transaction(['meta','rows']),done=completed(tx),freshP=requestResult(tx.objectStore('meta').get('config')),rowsP=requestResult(tx.objectStore('rows').getAll());
   const [fresh,encrypted]=await Promise.all([freshP,rowsP]);await done;
-  if(!fresh||fresh.header!==vaultHeader)throw Error('Register storage changed. Reopen this file.');
+  if(!fresh||!compatibleEntryHeaders(fresh.header.split('\u001f'),F))throw Error('Register storage changed. Reopen this file.');
   vaultRevision=fresh.revision;encrypted.sort((a,b)=>a.order-b.order||a.uid.localeCompare(b.uid));
   const decoded=[];
   for(let i=0;i<encrypted.length;i+=256){const chunk=await Promise.all(encrypted.slice(i,i+256).map(async item=>{const raw=await decryptVault(item,vaultScope+'|'+item.uid+'|'+item.order);const check=entryCheck(R,raw,today(),true);return {uid:item.uid,order:item.order,raw,visit:check.visit};}));decoded.push(...chunk);}
@@ -363,7 +400,7 @@ async function commitVault({puts=[],deletes=[],replace=false}={}){
     const config=await requestResult(meta.get('config'));
     if(!config||config.revision!==vaultRevision){tx.abort();await done.catch(()=>{});freezeVault('Another tab modified this register. Your stale tab was locked to prevent data loss. Reopen it.');throw Error('Concurrent change detected.');}
     if(replace)rows.clear();for(const uid of deletes)rows.delete(uid);for(const rec of payload)rows.put(rec);
-    config.revision++;meta.put(config);await done;vaultRevision=config.revision;
+    config.revision++;config.header=vaultHeader;meta.put(config);await done;vaultRevision=config.revision;
   }finally{vaultWorking=false;}
 }
 $('lock').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;if(formDirty&&!confirm('Discard the current unsaved form and lock the app?'))return;formDirty=false;location.reload();});

@@ -16,7 +16,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, clinicalEntry: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'accountCreatorRoles': data = accountCreatorRoles(args[0], args[1]); break;
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
@@ -300,8 +300,8 @@ function ensureRegisterHeaders_(sheet, register) {
 function sheetFields_(register) {
   const fields = fieldsFor(register);
   const original = fields.filter(field => /^c\d+$/.test(field.id));
-  const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac' && !field.locationExtension && !field.identityExtension && !['campBlock', 'campSubBlock'].includes(field.id));
-  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id)), ...fields.filter(field => field.locationExtension), ...fields.filter(field => field.identityExtension), {id:'entrySignature',label:'Entry fingerprint'}];
+  const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac' && !field.locationExtension && !field.identityExtension && !field.cvdExtension && !['campBlock', 'campSubBlock'].includes(field.id));
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id)), ...fields.filter(field => field.locationExtension), ...fields.filter(field => field.identityExtension), {id:'entrySignature',label:'Entry fingerprint'}, ...fields.filter(field=>field.cvdExtension)];
 }
 
 function headers_(register) {

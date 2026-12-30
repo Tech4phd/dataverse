@@ -63,7 +63,7 @@ export function fixture() {
     digest_:s=>createHash('sha256').update(s).digest('hex'),
     whoWhzReference:JSON.parse(read('src/who-whz.json'))
   });
-  for(const file of ['validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
+  for(const file of ['who-cvd-south-asia.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
     vm.runInContext(read('src/'+file),context,{filename:file});
   return {api:context,permissions,sheets,sheetOwners,ops,cache,props};
 }

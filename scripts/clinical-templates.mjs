@@ -83,6 +83,7 @@ function workbook(register,fields) {
     ['Privacy','Use an approved secure device; do not share or upload templates containing patient data to unapproved services. Follow clinical retention policy.'],
     ['Automatic','Serial, new Patient ID, receipt, submission time, submitter, fixed and calculated fields are assigned by Dataverse; do not enter formulas.'],
     ['Follow-up','Link earlier visits via the Patient ID or verified individual identifier; review duplicates and mismatches.'],
+    ...(fields.some(f=>f.id==='cvdMethod')?[['WHO CVD','Choose WHO South Asia 2019 chart and record the required clinical inputs. Use age 40–74, known sex, verified systolic/diastolic BP, current smoking, no established CVD, and BMI source measurements or diagnosed diabetes and total cholesterol (mmol/L). Leave the risk percentage blank; Dataverse computes it.']]:[]),
     ['Important','Spreadsheet paste can bypass validation rules; Dataverse checks every field, conditional rule and duplicate again before accepting records.']
   ];
   let priority=0;

@@ -3,12 +3,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addIycfRegisters } from './src/iycf-schema.mjs';
 import { addEmergencyRegisters } from './src/emergency-schema.mjs';
+import { addCvdInputs } from './src/cvd-schema.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const write = (path, content) => writeFileSync(new URL(path, import.meta.url), content);
 const registerSchema = JSON.parse(read('src/schema.json'));
 addIycfRegisters(registerSchema);
 addEmergencyRegisters(registerSchema);
+addCvdInputs(registerSchema);
 for (const register of registerSchema.registers) {
   const fields = register.groups.flatMap(group=>group.fields);
   register.serviceDateField ??= fields.find(f=>f.type==='date' && f.required).id;
@@ -19,7 +21,7 @@ for (const register of registerSchema.registers) {
     if (f.label === 'BP' || f.displayLabel === 'BP') f.displayLabel = 'Blood pressure (mmHg)';
   }
 }
-const validation = read('src/validation.js') + '\n' + read('src/clinical-entry.js');
+const validation = read('src/who-cvd-south-asia.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
 clinicalTemplates(registerSchema, validation);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const deployment = JSON.parse(read('deployment.json'));
