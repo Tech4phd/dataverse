@@ -37,6 +37,97 @@ function rolePermissions_(name) {
   return permissions;
 }
 
+const assignableTools_ = {
+  staff:'Staff Database', staffEdit:'Staff enrollment and editing', forms:'Form Creator',
+  training:'Training Database, invitations and attendance', photo:'Photo Archive',
+  review:'Review clinical edit requests'
+};
+
+function toolPermissions_(role) {
+  if (hasFullAccess_(role)) return Object.keys(assignableTools_);
+  if (role === 'hr') return ['staff','staffEdit','forms'];
+  const config = propertyJson_('ROLE.' + role);
+  if (!Array.isArray(config?.tools)) return role.startsWith('custom-') ? [] : ['staff'];
+  return config.tools.filter(tool => Object.prototype.hasOwnProperty.call(assignableTools_, tool));
+}
+
+function hasRoleAccess_(role) {
+  return role === 'hr' || (role.startsWith('custom-') && toolPermissions_(role).length > 0) ||
+    Object.values(rolePermissions_(role)).some(rule => rule.write || rule.read !== 'none');
+}
+
+function roleCreator(token, input) {
+  operator_(token, '', 'admin-edit');
+  const settings = PropertiesService.getScriptProperties();
+  if (input == null) return {
+    tools:assignableTools_,
+    registers:schema.registers.map(({tab,title}) => ({tab,title})),
+    roles:settings.getKeys().filter(key => key.startsWith('ROLE.custom-')).sort().map(key => {
+      const role = propertyJson_(key);
+      return { id:key.slice(12), label:role.label, tools:role.tools, registers:role.registers };
+    })
+  };
+  const id = typeof input.id === 'string' ? input.id.trim().toLowerCase() : '';
+  const label = typeof input.label === 'string' ? input.label.trim() : '';
+  if (!/^[a-z][a-z0-9-]{1,31}$/.test(id) || !label || label.length > 80 ||
+      !Array.isArray(input.tools) || input.tools.some(tool => !Object.prototype.hasOwnProperty.call(assignableTools_, tool)) ||
+      !Array.isArray(input.registers)) throw new Error(accountCreatorErrors[6]);
+  const registers = Object.create(null);
+  for (const item of input.registers) {
+    if (!schema.registers.some(register => register.tab === item?.tab) || !['none','own','all'].includes(item.read) ||
+        typeof item.write !== 'boolean') throw new Error(accountCreatorErrors[6]);
+    if (item.read !== 'none' || item.write) registers[item.tab] = {read:item.read,write:item.write};
+  }
+  const tools = [...new Set(input.tools)];
+  if (tools.includes('staffEdit') && !tools.includes('staff')) throw new Error(accountCreatorErrors[10]);
+  if (!tools.length && !Object.keys(registers).length && input.update!==true) throw new Error(accountCreatorErrors[2]);
+  if (tools.includes('review') && !schema.registers.some(register=>register.department!=='iycf'&&registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
+  const key = 'ROLE.custom-' + id;
+  return locked_(() => {
+    operator_(token, '', 'admin-edit');
+    const previous = propertyJson_(key);
+    if (Boolean(previous) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
+    settings.setProperty(key, JSON.stringify({label,tools,registers}));
+    return {id,label,tools,registers};
+  });
+}
+
+function accountProfile_(profile) {
+  const result = {};
+  for (const [key, max] of Object.entries({fullName:160,email:254,phone:30,designation:120,station:160,supervisorName:160,supervisorPhone:30})) {
+    const value = typeof profile?.[key] === 'string' ? profile[key].trim() : '';
+    if (value.length > max || (!key.startsWith('supervisor') && !value)) throw new Error(accountCreatorErrors[5]);
+    result[key] = value;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.email) ||
+      [result.phone,result.supervisorPhone].some(value=>value&&(!/^\+?[0-9 ().-]+$/.test(value)||value.replace(/\D/g,'').length<7))) {
+    throw new Error(accountCreatorErrors[5]);
+  }
+  return result;
+}
+
+function myProfile(token, input) {
+  const actor = operator_(token, '', 'profile');
+  const key = 'USER.' + actor.userId;
+  if (input == null) {
+    const profile = account_(actor.userId).profile || {};
+    return {userId:actor.userId, ...profile};
+  }
+  const profile = accountProfile_(input);
+  const photo = input.photo ?? '';
+  if (typeof photo !== 'string' || photo.length > 6000 ||
+      (photo && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))) {
+    throw new Error(accountCreatorErrors[9]);
+  }
+  if (photo) profile.photo = photo;
+  return locked_(() => {
+    operator_(token, '', 'profile');
+    const account=account_(actor.userId);
+    PropertiesService.getScriptProperties().setProperty(key, JSON.stringify({...account,profile}));
+    return {userId:actor.userId, ...profile};
+  });
+}
+
 function digest_(value) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value));
 }
@@ -74,15 +165,16 @@ function login(userId, password) {
     throw new Error('Staff access has not been configured.');
   }
   const permissions = rolePermissions_(account.role);
-  if (account.role !== 'hr' && !Object.values(permissions).some(rule => rule.write || rule.read !== 'none')) return null;
+  if (!hasRoleAccess_(account.role)) return null;
   const entropy = Utilities.getUuid() + Utilities.getUuid() + Date.now();
   const token = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(entropy, secret)).replace(/=+$/, '');
   const expires = Date.now() + sessionSeconds * 1000;
   CacheService.getScriptCache().put('session:' + digest_(token), JSON.stringify({
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
-  return { token, userId, role: account.role, permissions, expires,
-    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (hasFullAccess_(account.role) || canReviewEdits_(userId)) };
+  const tools = toolPermissions_(account.role);
+  return { token, userId, role: account.role, permissions, tools, expires,
+    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!account.role.startsWith('custom-') && canReviewEdits_(userId))) };
 }
 
 function operator_(token, tab, action) {
@@ -94,7 +186,7 @@ function operator_(token, tab, action) {
   if (session.expires <= Date.now()) throw new Error('Sign in again.');
   const mode = settings.getProperty('IYCF_BRIDGE_ROLE');
   if (mode === 'receiver' && !session.iycfBridge) throw new Error('Sign in again.');
-  let permissions, admin, reviewer;
+  let permissions, admin, reviewer, tools=[];
   if (session.iycfBridge) {
     const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
     if (mode !== 'receiver' || !secret || session.iycfBridge !== digest_(secret)) throw new Error('Sign in again.');
@@ -108,18 +200,22 @@ function operator_(token, tab, action) {
         session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
     permissions = rolePermissions_(account.role);
     admin = hasFullAccess_(account.role);
-    reviewer = admin || canReviewEdits_(session.userId);
+    tools = toolPermissions_(account.role);
+    reviewer = tools.includes('review') || (!account.role.startsWith('custom-') && canReviewEdits_(session.userId));
   }
-  if (session.role === 'hr' && !['staff-directory', 'form-creator'].includes(action)) {
+  if (session.role === 'hr' && !['staff-directory', 'form-creator', 'profile'].includes(action)) {
     throw new Error('Access denied for this register.');
   }
   const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
   if ((mode === 'issuer' && isIycfRegister && action !== 'iycf-ticket') ||
       (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
-  const allowed = action === 'staff-directory' ? !session.iycfBridge :
+  const allowed = action === 'profile' ? !session.iycfBridge :
+    action === 'staff-directory' ? tools.includes('staff') :
+    action === 'training-tool' ? tools.includes('training') :
+    action === 'photo-tool' ? tools.includes('photo') :
     action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
-    action === 'form-creator' ? !session.iycfBridge && (admin || session.role === 'hr') :
+    action === 'form-creator' ? tools.includes('forms') :
     action === 'admin-edit' ? admin :
     action === 'edit-review' ? reviewer :
     action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
@@ -130,7 +226,7 @@ function operator_(token, tab, action) {
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId && !session.iycfBridge) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, admin, reviewer, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
+  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
 }
 
 function logout(token) {
@@ -142,9 +238,15 @@ function logout(token) {
 const accountCreatorErrors = [
   'Access denied for this register.',
   'Use a valid Dataverse User ID with 3–64 characters.',
-  'Choose a role with access to at least one register.',
+  'Choose access to at least one tool or register.',
   'Use a password with at least 12 characters and no more than 72 UTF-8 bytes.',
-  'That User ID is already registered.'
+  'That User ID is already registered.',
+  'Enter valid profile details, including name, email, contact number, designation and work station.',
+  'Enter a valid role name and choose supported permissions.',
+  'Edit review requires full read access to at least one general clinical register.',
+  'That role ID already exists or is unavailable.',
+  'Choose a valid profile photo.',
+  'Enable Staff Database before allowing staff enrollment and editing.'
 ];
 
 function hasFullAccess_(role) {
@@ -162,15 +264,16 @@ function manageableRoles_() {
   ]);
   for (const key of PropertiesService.getScriptProperties().getKeys()) {
     const match = /^ROLE\.([a-z][a-z0-9_-]{0,39})$/.exec(key);
-    if (match && !roles.has(match[1])) roles.set(match[1], match[1]);
+    if (match && !roles.has(match[1])) roles.set(match[1], propertyJson_(key)?.label || match[1]);
   }
   return Array.from(roles, ([value, label]) => ({ value, label })).filter(({ value }) =>
-    value==='hr'||Object.values(rolePermissions_(value)).some(rule => rule.write || rule.read !== 'none'));
+    hasRoleAccess_(value));
 }
 
-function accountCreatorRoles(token) {
+function accountCreatorRoles(token, profileSupport) {
   operator_(token, '', 'admin-edit');
-  return manageableRoles_();
+  const roles=manageableRoles_();
+  return profileSupport===true ? {roles,profiles:true} : roles;
 }
 
 function createDataverseAccount(token, input) {
@@ -180,6 +283,7 @@ function createDataverseAccount(token, input) {
     throw new Error(accountCreatorErrors[1]);
   }
   const { role, password } = input || {};
+  const profile = accountProfile_(input?.profile);
   if (!manageableRoles_().some(item => item.value === role)) throw new Error(accountCreatorErrors[2]);
   if (typeof password !== 'string' || password.length > 72 || Array.from(password).length < 12 ||
       !password.trim() || globalThis.bcrypt.truncates(password)) throw new Error(accountCreatorErrors[3]);
@@ -196,7 +300,7 @@ function createDataverseAccount(token, input) {
   try {
     operator_(token, '', 'admin-edit');
     if (settings.getProperty(key) !== null) throw new Error(accountCreatorErrors[4]);
-    settings.setProperty(key, JSON.stringify({ enabled:true, role, hash, createdBy:actor.userId, createdAt:new Date().toISOString() }));
+    settings.setProperty(key, JSON.stringify({ enabled:true, role, hash, profile, createdBy:actor.userId, createdAt:new Date().toISOString() }));
     return { userId, role };
   } finally {
     lock.releaseLock();

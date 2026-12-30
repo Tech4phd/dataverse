@@ -13,7 +13,9 @@ function doPost(event) {
     let data;
     switch (action) {
       case 'status': data = { version: 3, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
-      case 'accountCreatorRoles': data = accountCreatorRoles(args[0]); break;
+      case 'accountCreatorRoles': data = accountCreatorRoles(args[0], args[1]); break;
+      case 'myProfile': data = myProfile(args[0], args[1]); break;
+      case 'roleCreator': data = roleCreator(args[0], args[1]); break;
       case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1]); break;
       case 'login': data = login(args[0], args[1]); break;
       case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
@@ -66,7 +68,7 @@ function doPost(event) {
 }
 
 function trainingGateway(token, action, args) {
-  const admin = operator_(token, '', 'admin-edit');
+  const admin = operator_(token, '', action==='trainingSheetConnector'?'admin-edit':'training-tool');
   if (!['workspace', 'createInvitation', 'createTraining', 'review', 'trainingSheetConnector'].includes(action) || !Array.isArray(args)) {
     return { ok: false, error: 'Invalid training request.' };
   }
@@ -114,7 +116,7 @@ function trainingGateway(token, action, args) {
 }
 
 function photoAdminTicket(token) {
-  const admin = operator_(token, '', 'admin-edit');
+  const admin = operator_(token, '', 'photo-tool');
   const rawSession = CacheService.getScriptCache().get('session:' + digest_(token));
   if (!rawSession) throw new Error('Sign in again.');
   const secret = PropertiesService.getScriptProperties().getProperty('PHOTO_ADMIN_BRIDGE_SECRET');
@@ -140,7 +142,7 @@ function iycfAccessTicket(token) {
   if (!Object.keys(permissions).length) throw new Error('Access denied for this register.');
   const ticket = { audience:'phd-dataverse-iycf', user:operator.userId, nonce:Utilities.getUuid(),
     expires:Math.min(operator.expires, Date.now() + 45000), parentExpires:operator.expires,
-    permissions, admin:operator.admin, reviewer:operator.reviewer };
+    permissions, admin:operator.admin, reviewer:operator.reviewer && !operator.role?.startsWith('custom-') };
   const payload = Utilities.base64EncodeWebSafe(JSON.stringify(ticket)).replace(/=+$/, '');
   const signature = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
   return payload + '.' + signature;

@@ -348,7 +348,8 @@ function renderRegisterSections(session) {
     details.append(summary);
     if (section.sections) {
       const children = node('div', '', 'register-subsections');
-      children.append(...section.sections.map(renderSection));
+      children.append(...section.sections.map(renderSection).filter(Boolean));
+      if (session.role.startsWith('custom-') && !children.childElementCount) return null;
       details.append(children);
       return details;
     }
@@ -400,6 +401,7 @@ function renderRegisterSections(session) {
       card.style.setProperty('--branch-order', cards.childElementCount);
       cards.append(card);
     }
+    if (session.role.startsWith('custom-') && !cards.childElementCount) return null;
     if (section.myEditRequests && patientWorkflowReady && !(adminWorkflowReady && session.canManageRecords === true) &&
         tabs.some(tab => session.permissions[tab]?.write)) {
       const actions = node('div', '', 'actions register-section-empty');
@@ -414,7 +416,7 @@ function renderRegisterSections(session) {
     if (section.department === 'iycf' && cards.childElementCount) {
       const actions = node('div', '', 'actions register-section-empty');
       for (const [visible, review, label] of [
-        [session.canReviewEdits === true, true, 'Review IYCF-E edit requests'],
+        [session.canReviewEdits === true && !session.role.startsWith('custom-'), true, 'Review IYCF-E edit requests'],
         [session.canManageRecords !== true && tabs.some(tab => session.permissions[tab]?.write), false, 'My IYCF-E edit requests']
       ]) {
         if (!visible) continue;
@@ -430,7 +432,7 @@ function renderRegisterSections(session) {
     else summary.append(node('span', tabs.length ? 'No forms available to your account' : 'No forms yet', 'register-empty-label'));
     return details;
   }
-  byId('cards').replaceChildren(...registerSections.map(renderSection));
+  byId('cards').replaceChildren(...registerSections.map(renderSection).filter(Boolean));
   byId('register-collection').open = false;
 }
 
@@ -1351,8 +1353,14 @@ function sendTrainingNavigation() {
   }, trainingOrigin);
 }
 
+function staffToolAvailable(session, tool) {
+  if (Array.isArray(session?.tools)) return session.tools.includes(tool);
+  return Boolean(session && (session.canManageRecords || tool==='staff' ||
+    (session.role==='hr' && ['staffEdit','forms'].includes(tool))));
+}
+
 function canOpenStaffWorkspace(formCreator) {
-  return operator?.canManageRecords === true || (formCreator && operator?.role === 'hr');
+  return staffToolAvailable(operator, formCreator?'forms':'training');
 }
 
 function openTrainingWorkspace(formCreator) {
@@ -1365,11 +1373,11 @@ function openTrainingWorkspace(formCreator) {
     url.searchParams.set('navigation', '2');
     url.searchParams.set('toolbar', '1');
   }
-  if (formCreator && operator.role === 'hr') url.searchParams.set('legacyImport', '0');
+  if (formCreator && !operator.canManageRecords) url.searchParams.set('legacyImport', '0');
   trainingActions = formCreator
     ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard', 'importCustomForms']
     : ['workspace', 'createInvitation', 'createTraining', 'review'];
-  if (formCreator && operator.role === 'hr') trainingActions = trainingActions.filter(action => action !== 'importCustomForms');
+  if (formCreator && !operator.canManageRecords) trainingActions = trainingActions.filter(action => action !== 'importCustomForms');
   delete trainingDialog.dataset.dashboardToolbar;
   const title = formCreator ? 'Form Creator' : 'PHD Training Database';
   byId('training-dialog-title').textContent = title;
@@ -1387,7 +1395,7 @@ function openTrainingWorkspace(formCreator) {
 }
 
 trainingLink.addEventListener('click', event => {
-  if (!operator?.canManageRecords) return;
+  if (!canOpenStaffWorkspace(false)) return;
   event.preventDefault();
   openTrainingWorkspace(false);
 });
@@ -1434,7 +1442,7 @@ async function restorePage(entry) {
 
 window.addEventListener('popstate', event => {
   if (!operator) return;
-  for (const id of ['record-dialog', 'submission-dialog', 'edits-dialog', 'account-creator', 'sheet-connector']) byId(id).close();
+  for (const id of ['record-dialog', 'submission-dialog', 'edits-dialog', 'account-creator', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
   restorePage(event.state?.dataverse ?? { page: 'landing' });
 });
 window.addEventListener('message', async event => {
@@ -1516,6 +1524,9 @@ function endSession(message) {
   byId('open-sheet-connector').hidden = true;
   byId('open-account-creator').hidden = true;
   byId('account-creator').close();
+  byId('role-creator').close();
+  byId('open-role-creator').hidden=true;
+  clearMyProfile();
   byId('sheet-connector').close();
   byId('staff-database').hidden = true;
   byId('register-collection').hidden = false;
@@ -1588,7 +1599,7 @@ function enterPhotoWorkspace(session, sessionExpires = Date.now() + 1800000) {
 }
 
 byId('photo-admin').addEventListener('click', async () => {
-  if (!operator?.canManageRecords) return;
+  if (!staffToolAvailable(operator,'photo')) return;
   const active = operator, button = byId('photo-admin'), status = byId('photo-admin-status');
   status.hidden = false;
   status.textContent = 'Opening photo administration…';
@@ -1666,16 +1677,19 @@ function activateStaffSession(session) {
   byId('register-link').hidden = false;
   const hr = session.role === 'hr';
   const admin = adminWorkflowReady && session.canManageRecords === true;
-  byId('photo-admin').hidden = !admin;
-  byId('staff-database').hidden = false;
-  byId('staff-enrol-link').hidden = !(session.canManageRecords || session.role==='hr');
-  trainingLink.hidden = !session.canManageRecords;
+  byId('photo-admin').hidden = !adminWorkflowReady || !staffToolAvailable(session,'photo');
+  byId('staff-database').hidden = !staffToolAvailable(session,'staff');
+  byId('staff-enrol-link').hidden = !staffToolAvailable(session,'staffEdit');
+  trainingLink.hidden = !staffToolAvailable(session,'training');
   byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);
-  byId('register-collection').hidden = hr;
+  const custom=session.role.startsWith('custom-');
+  byId('register-collection').hidden = hr || (custom && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));
   byId('guide-link').hidden = hr;
   byId('guide-section-link').hidden = hr;
   byId('open-sheet-connector').hidden = session.canManageRecords !== true;
   byId('open-account-creator').hidden = session.canManageRecords !== true;
+  byId('open-role-creator').hidden = session.canManageRecords !== true;
+  loadMyProfile(session);
   byId('register-heading').textContent = hr ? 'HR workspace' : admin ? 'Administration' : 'Clinical registers';
   byId('register-description').textContent = hr ? 'Staff Database and Form Creator' : admin ? 'Enter, view, or edit records in these registers.' :
     'Select a register to open its form.';

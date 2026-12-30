@@ -84,7 +84,7 @@ function writeStaffDirectoryChanges_(sheet,line,fields,changed){
 
 function staffDirectory(token,action,input) {
   const user=operator_(token,'','staff-directory');
-  const edit=user.admin||user.role==='hr';
+  const edit=user.admin||user.role==='hr'||user.tools?.includes('staffEdit');
   const canRemove=['admin','hr'].includes(user.role);
   const settings=PropertiesService.getScriptProperties();
   const key='STAFF_DIRECTORY_SPREADSHEET_ID';
