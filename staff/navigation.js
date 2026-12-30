@@ -32,7 +32,11 @@ function startStaffNavigation(){
  try{
   const cached=JSON.parse(sessionStorage.getItem(staffHistoryKey)||'null');
   if(entry&&cached?.id===entry.id&&cached.expires===account.expires&&cached.views[entry.position]){
-   staffTrail=cached;staffPosition=entry.position;applyStaffView(cached.views[staffPosition]);
+   staffTrail=cached;staffPosition=entry.position;
+   const view=cached.views[staffPosition];
+   view.panels=dataPanels.map(()=>false);
+   applyStaffView(view);
+   persistStaffNavigation();
    updateStaffNavigation();return true;
   }
  }catch{}
