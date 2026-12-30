@@ -6385,8 +6385,8 @@ function buildStaffPivot(records, settings, fields, valueOf) {
   footer,rowWidth,percentage,metric,matched:records.length,included:included.length,eligible:eligible.length};
 }
 
-const staffDirectoryFieldNames=['name','designation','joining','location','award','mobile','email'];
-const staffDirectoryHeaders = ['Staff ID','Name','Designation','Joining Date','Posting Location','Award Name','Mobile No','Email'];
+const staffDirectoryFieldNames=['name','designation','joining','location','award','mobile','email','status','resignation'];
+const staffDirectoryHeaders = ['Staff ID','Name','Designation','Joining Date','Posting Location','Award Name','Mobile No','Email','Staff Status','Resignation Date'];
 const staffDirectoryErrors = [
   'Connect the Staff Records Google Sheet in the Staff Database workspace.',
   'The Staff Records tab must use the cleaned directory headers.',
@@ -6397,14 +6397,17 @@ const staffDirectoryErrors = [
   'That mobile number or email already belongs to another staff record.',
   'Google Sheets export needs a verified export email configured by an administrator.',
   'Google Sheets export could not be created or shared.',
-  'The staff record could not be saved to Google Sheets. Check the deployment account’s edit access and sheet protections.'
+  'The staff record could not be saved to Google Sheets. Check the deployment account’s edit access and sheet protections.',
+  'Choose Current or Passed. If provided, the resignation date must be valid, on or after the joining date, and for Passed staff only.',
+  'Only HR and Admin can remove staff records.',
+  'The staff record could not be removed from Google Sheets. Check edit access and sheet protections.'
 ];
 
 function staffDirectorySheet_(id) {
   if (!id) throw new Error(staffDirectoryErrors[0]);
   const sheet=connectorOpen_(id).getSheetByName('Staff Records');
-  const headers=sheet?.getRange(1,1,1,staffDirectoryHeaders.length).getDisplayValues()[0];
-  if(!headers || !staffDirectoryHeaders.every((header,index)=>headers[index]===header)) {
+  const headers=sheet?.getRange(1,1,1,Math.min(sheet.getMaxColumns(),staffDirectoryHeaders.length)).getDisplayValues()[0];
+  if(!headers || !staffDirectoryHeaders.every((header,index)=>headers[index]===header||index>=8&&!headers[index])) {
     throw new Error(staffDirectoryErrors[1]);
   }
   return sheet;
@@ -6412,12 +6415,22 @@ function staffDirectorySheet_(id) {
 
 function staffDirectoryRows_(sheet) {
   const count=sheet.getLastRow()-1;
-  return count>0?sheet.getRange(2,1,count,staffDirectoryHeaders.length).getDisplayValues():[];
+  if(count<=0)return [];
+  const width=Math.min(sheet.getMaxColumns(),staffDirectoryHeaders.length);
+  return sheet.getRange(2,1,count,width).getDisplayValues()
+    .map(row=>staffDirectoryHeaders.map((_,index)=>row[index]??''));
+}
+
+function ensureStaffEmploymentColumns_(sheet){
+  const width=staffDirectoryHeaders.length,existing=sheet.getMaxColumns();
+  if(existing<width)sheet.insertColumnsAfter(existing,width-existing);
+  const headers=sheet.getRange(1,9,1,2);
+  if(headers.getDisplayValues()[0].some(value=>!value))headers.setValues([staffDirectoryHeaders.slice(8)]);
 }
 
 function staffDirectoryVisible_(row, privateAccess) {
-  return {id:row[0],name:row[1],designation:row[2],location:row[4],award:row[5],
-    ...(privateAccess?{joining:row[3],mobile:row[6],email:row[7],revision:digest_(JSON.stringify(row))}:{})};
+  return {id:row[0],name:row[1],designation:row[2],location:row[4],award:row[5],status:row[8]||'Current',
+    ...(privateAccess?{joining:row[3],mobile:row[6],email:row[7],resignation:row[9],revision:digest_(JSON.stringify(row))}:{})};
 }
 
 function validateStaffDirectory_(input,previous) {
@@ -6425,6 +6438,7 @@ function validateStaffDirectory_(input,previous) {
     if(previous&&!Object.prototype.hasOwnProperty.call(input,key))return previous[index+1];
     return String(input[key]??'').trim().replace(/\s+/g,' ');
   });
+  if(!previous)fields[7]=fields[7]||'Current';
   const changed=fields.map((value,index)=>previous?.[index+1]!==value);
   if(!fields[0]||!fields[1]||!fields[3]||fields.some((value,index)=>changed[index]&&value.length>300))
     throw new Error(staffDirectoryErrors[4]);
@@ -6433,6 +6447,10 @@ function validateStaffDirectory_(input,previous) {
      (changed[5]&&mobile.split(';').some(value=>value.trim()&&!/^\+?[0-9 ()-]{7,25}$/.test(value.trim())))||
      (changed[6]&&email.split(';').some(value=>value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()))))
     throw new Error(staffDirectoryErrors[5]);
+  const [, ,joining,,,,,status,resignation]=fields;
+  if((changed[7]||changed[8]||changed[2])&&(!['Current','Passed'].includes(status||'Current')||
+     (resignation&&(!validDate(resignation)||status!=='Passed'||(validDate(joining)&&resignation<joining)))))
+    throw new Error(staffDirectoryErrors[10]);
   return {fields,changed};
 }
 
@@ -6454,6 +6472,7 @@ function writeStaffDirectoryChanges_(sheet,line,fields,changed){
 function staffDirectory(token,action,input) {
   const user=operator_(token,'','staff-directory');
   const edit=user.admin||user.role==='hr';
+  const canRemove=['admin','hr'].includes(user.role);
   const settings=PropertiesService.getScriptProperties();
   const key='STAFF_DIRECTORY_SPREADSHEET_ID';
   if(action==='connect'){
@@ -6462,6 +6481,19 @@ function staffDirectory(token,action,input) {
     staffDirectorySheet_(id);
     settings.setProperty(key,id);
     return {connected:true};
+  }
+  if(action==='remove'){
+    if(!canRemove)throw new Error(staffDirectoryErrors[11]);
+    if(typeof input?.id!=='string'||!input.id||typeof input.revision!=='string')throw new Error('Invalid request.');
+    return locked_(()=>{
+      const active=staffDirectorySheet_(settings.getProperty(key));
+      const rows=staffDirectoryRows_(active);
+      const index=rows.findIndex(row=>row[0]===input.id);
+      if(index<0||digest_(JSON.stringify(rows[index]))!==input.revision)throw new Error(staffDirectoryErrors[3]);
+      try{active.deleteRow(index+2);SpreadsheetApp.flush();}
+      catch{throw new Error(staffDirectoryErrors[12]);}
+      return {id:input.id};
+    });
   }
   const sheet=staffDirectorySheet_(settings.getProperty(key));
   if(action==='save'){
@@ -6483,6 +6515,7 @@ function staffDirectory(token,action,input) {
       const id=input.id||'PHD-S-'+Utilities.getUuid();
       const line=index<0?active.getLastRow()+1:index+2;
       try{
+        ensureStaffEmploymentColumns_(active);
         if(line>active.getMaxRows())active.insertRowsAfter(active.getMaxRows(),1);
         if(previous)writeStaffDirectoryChanges_(active,line,fields,changed);
         else writeRow_(active,line,[id,...fields]);
@@ -6496,7 +6529,7 @@ function staffDirectory(token,action,input) {
     });
   }
   const rows=staffDirectoryRows_(sheet).filter(row=>row[0]&&row[1]).map(row=>staffDirectoryVisible_(row,edit));
-  if(action==='list')return {rows,canEdit:edit,canConnect:user.admin};
+  if(action==='list')return {rows,canEdit:edit,canConnect:user.admin,employmentFields:true,canRemove};
   if(action==='exportSheet'){
     const email=String(settings.getProperty('STAFF_EXPORT_EMAIL.'+user.userId)||'').trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error(staffDirectoryErrors[7]);
@@ -6507,16 +6540,16 @@ function staffDirectory(token,action,input) {
     const visible=rows.filter(row=>filter.has(row.id)).sort(compareStaffRecords);
     if(!visible.length)throw new Error('Invalid request.');
     if(pivot)return createStaffExportSheet_(email,staffDirectoryPivot_(visible,input,edit),'PHD Staff Database - Pivot');
-    const headings=['Staff ID','Name','Designation','Posting Location','Award Name',...(edit?['Joining Date','Mobile No','Email']:[])];
-    const values=visible.map(row=>[row.id,row.name,row.designation,row.location,row.award,...(edit?[row.joining,row.mobile,row.email]:[])]);
+    const headings=['Staff ID','Name','Designation','Posting Location','Award Name','Staff Status',...(edit?['Joining Date','Mobile No','Email','Resignation Date']:[])];
+    const values=visible.map(row=>[row.id,row.name,row.designation,row.location,row.award,row.status,...(edit?[row.joining,row.mobile,row.email,row.resignation]:[])]);
     return createStaffExportSheet_(email,[headings,...values]);
   }
   throw new Error('Invalid request.');
 }
 
 function staffDirectoryPivot_(rows,input,edit) {
-  const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',
-    ...(edit?{joining:'Joining date',mobile:'Mobile',email:'Email'}:{})};
+  const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',status:'Staff Status',
+    ...(edit?{joining:'Joining date',mobile:'Mobile',email:'Email',resignation:'Resignation date'}:{})};
   const settings=input.settings??{rows:[input.row],columns:input.column?[input.column]:[],measure:'id',
     aggregate:'records',display:'count',sort:'az',limit:0};
   const allowed=key=>typeof key==='string'&&Object.prototype.hasOwnProperty.call(fields,key);

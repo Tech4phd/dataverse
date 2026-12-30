@@ -1,14 +1,14 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',joining:'Joining date',mobile:'Mobile',email:'Email'};
+const fields={id:'Staff ID',name:'Name',designation:'Designation',location:'Posting location',award:'Award / programme',joining:'Joining date',mobile:'Mobile',email:'Email',status:'Staff Status',resignation:'Resignation date'};
 const standard=['id','name','designation','location','award'];
 const number=new Intl.NumberFormat();
 const collate=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
 const filters=$('filters');
 const staffUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('phd-staff-directory'):null;
-let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], pivotData, pivotRecordIds, exportingSheet=false, saving=false;
+let account, endpoint, records=[], visible=[], page=1, canEdit=false, employmentFields=false, canRemove=false, editing, editingField, chartRows=[], pivotData, pivotRecordIds, exportingSheet=false, saving=false;
 const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
-const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
+const columns=()=>[...standard,...(employmentFields?['status']:[]),...(canEdit?['joining','mobile','email',...(employmentFields?['resignation']:[])]:[])];
 const fieldValue=(row,key)=>{
  const value=String(row[key]??'').trim();
  return key==='location'&&isCoxCity(value)?"Cox's Bazar":value;
@@ -140,27 +140,39 @@ function openRecord(row,key){
  $('dialog-title').textContent=key?'Edit '+fields[key]+' · '+row.name:row?.name||'Enroll staff member';
  $('edit-status').textContent='';
  $('fields').replaceChildren();
- for(const key of editingField?[editingField]:columns().filter(key=>key!=='id'||row)){
+ const editFields=editingField
+  ? (['status','resignation'].includes(editingField)?['status','resignation']:[editingField])
+  : columns().filter(key=>key!=='id'||row);
+ for(const key of editFields){
+  if(key==='status'&&canEdit){
+   const label=node('label',fields[key]),select=node('select');
+   select.name=key;
+   select.append(new Option('Current','Current'),new Option('Passed','Passed'));
+   select.value=row?.status||'Current';
+   label.append(select);$('fields').append(label);continue;
+  }
   if(canEdit&&staffChoiceFields.has(key)){
    $('fields').append(staffChoiceField(key,row?.[key]||''));
    continue;
   }
   const label=node('label',fields[key]),input=node('input');
   input.name=key;input.value=row?.[key]||'';input.maxLength=300;
-  if(key==='joining')input.type='date';
+  if(key==='joining'||key==='resignation')input.type='date';
   input.required=['name','designation','location'].includes(key);
   input.readOnly=!canEdit||key==='id';
   label.append(input);$('fields').append(label);
  }
  $('save').hidden=!canEdit;
+ $('remove-staff').hidden=!row||!canRemove;
  $('detail').showModal();
- if(editingField)$('fields').querySelector('input')?.focus();
+ if(editingField)$('fields').querySelector('[name="'+editingField+'"]')?.focus();
 }
 
 async function load(){
  $('status').textContent='Loading staff records…';
  try{
   const result=await api('list');records=[...result.rows].sort(compareStaffRecords);canEdit=result.canEdit;
+  employmentFields=result.employmentFields===true;canRemove=result.canRemove===true;
   $('workspace').hidden=false;$('enrol').hidden=!canEdit;
   $('connection-panel').hidden=!account.canManageRecords;
   for(const key of filterValues.keys())if(!columns().includes(key))filterValues.delete(key);
@@ -185,6 +197,28 @@ $('editor').onsubmit=async event=>{
   staffUpdates?.postMessage('saved');
  }catch(error){$('edit-status').textContent=error.message;}
  finally{saving=false;$('save').disabled=false;$('cancel').disabled=false;}
+};
+$('remove-staff').onclick=()=>{
+ if(!canRemove||!editing||saving)return;
+ $('remove-staff-message').textContent='Permanently remove '+editing.name+' from the Staff Database?';
+ $('remove-staff-status').textContent='';
+ $('remove-staff-confirmation').showModal();
+};
+$('remove-staff-confirmation').oncancel=event=>{if(saving)event.preventDefault();};
+$('remove-staff-cancel').onclick=()=>$('remove-staff-confirmation').close();
+$('remove-staff-form').onsubmit=async event=>{
+ event.preventDefault();
+ if(!canRemove||!editing||saving)return;
+ const target=editing;
+ saving=true;$('remove-staff-submit').disabled=true;$('remove-staff-cancel').disabled=true;
+ try{
+  await api('remove',{id:target.id,revision:target.revision});
+  $('remove-staff-confirmation').close();$('detail').close();
+  records=records.filter(row=>row.id!==target.id);
+  render();$('status').textContent='Staff record removed.';
+  staffUpdates?.postMessage('saved');
+ }catch(error){$('remove-staff-status').textContent=error.message;}
+ finally{saving=false;$('remove-staff-submit').disabled=false;$('remove-staff-cancel').disabled=false;}
 };
 if(staffUpdates)staffUpdates.onmessage=event=>{
  const session=credentials();

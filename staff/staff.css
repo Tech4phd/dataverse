@@ -401,3 +401,8 @@ main:has(#workspace[hidden]) .staff-history{display:none}
  #detail button:enabled,#staff-form-enter{transition:background-color .18s,border-color .18s,box-shadow .18s,transform .18s}
  #detail button:enabled:active,#staff-form-enter:enabled:active{transform:scale(.97)}
 }
+
+#remove-staff{margin-inline-start:auto}
+button.staff-danger{background:#a12334;color:#fff;border-color:#c54352}
+button.staff-danger:enabled:is(:hover,:active){background:#81182a;color:#fff;border-color:#ef8893}
+#remove-staff-status:empty{display:none}

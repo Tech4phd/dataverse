@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=22"><link rel="stylesheet" href="../media/form-entry.css"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=23"><link rel="stylesheet" href="../media/form-entry.css"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
@@ -119,7 +119,16 @@
  </div>
 </dialog>
 <dialog id="detail" aria-labelledby="dialog-title"><div id="staff-form-brand" class="form-entry-brand" hidden><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></div><h2 id="dialog-title"></h2><form id="editor"><div id="fields" class="controls"></div>
-<p id="edit-status" role="status"></p><div class="toolbar"><button id="cancel" type="button">Close</button><button id="save">Save</button></div></form></dialog>
+<p id="edit-status" role="status"></p><div class="toolbar"><button id="cancel" type="button">Close</button><button id="save">Save</button><button id="remove-staff" class="staff-danger" type="button" hidden>Remove record</button></div></form></dialog>
+<dialog id="remove-staff-confirmation" aria-labelledby="remove-staff-title">
+ <h2 id="remove-staff-title">Remove staff record</h2>
+ <p id="remove-staff-message"></p>
+ <p id="remove-staff-status" role="alert"></p>
+ <form id="remove-staff-form" class="toolbar">
+  <button id="remove-staff-cancel" type="button" autofocus>Cancel</button>
+  <button id="remove-staff-submit" class="staff-danger" type="submit">Remove record</button>
+ </form>
+</dialog>
 <dialog id="overview-detail" aria-labelledby="overview-detail-title"><h2 id="overview-detail-title"></h2><div id="overview-detail-list" class="visual-list"></div><form method="dialog"><button>Close</button></form></dialog>
 <dialog id="city-staff-dialog" aria-labelledby="city-staff-title">
  <h2 id="city-staff-title">Cox’s Bazar Program Staff</h2>
@@ -159,4 +168,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=5"></script><script src="overview.js?v=14"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="../media/choice-search.js?v=1"></script><script src="../media/form-entry.js?v=2"></script><script src="staff.js?v=14"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=5"></script><script src="overview.js?v=14"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="../media/choice-search.js?v=1"></script><script src="../media/form-entry.js?v=2"></script><script src="staff.js?v=15"></script></body></html>
