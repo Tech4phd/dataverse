@@ -10,10 +10,21 @@
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
  <div class="gate-panel gate-panel-left" aria-hidden="true"></div><div class="gate-panel gate-panel-right" aria-hidden="true"></div>
  <div class="form-entry-content">
-  <button id="enterParticipantForm" class="form-entry-button" type="button" autofocus>Open form</button>
+  <button id="enterParticipantForm" class="form-entry-button" type="button" disabled autofocus>Loading form…</button>
   <span class="form-entry-brand"><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></span>
  </div>
 </dialog>
+<script>
+if (new URLSearchParams(location.hash.slice(1)).get('form')) {
+  const gate = document.getElementById('participantEntrance');
+  if (typeof gate.showModal === 'function') {
+    gate.addEventListener('cancel', event => {
+      if (document.getElementById('enterParticipantForm').disabled) event.preventDefault();
+    });
+    gate.showModal();
+  }
+}
+</script>
 <div class="custom-scenery" id="customScenery" aria-hidden="true" hidden>
  <picture><source media="(max-width: 600px)" srcset="../media/clinic-at-golden-hour-mobile.webp"><img src="../media/clinic-at-golden-hour.webp" alt="" loading="lazy"></picture>
  <video id="customBackgroundVideo" muted loop playsinline preload="none"></video>
@@ -130,7 +141,7 @@
 </section>
 </main>
 <dialog id="customFormPreview" aria-label="Form preview"><form method="dialog"><button>Close preview</button></form><div class="form-entry-brand"><span>Powered by</span> <img src="../media/dataverse-icon.png" width="28" height="28" alt=""> <span>PHD Dataverse</span></div><h2 id="customPreviewTitle"></h2><div id="customPreviewQuestions" class="custom-questions"></div></dialog>
-<script src="../media/form-entry.js"></script>
+<script src="../media/form-entry.js?v=2"></script>
 <script src="../media/vendor/qrcode.js"></script>
 <script src="../src/writing-grammar.js"></script>
 <script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script>
@@ -139,10 +150,10 @@
 <script src="form-schema.js"></script>
 <script src="../media/vendor/fflate.js"></script>
 <script src="../media/simple-workbook.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 <script src="../media/directory-search.js"></script>
 <script src="form-appearance.js"></script>
 <script src="forms-dashboard.js"></script>
 <script src="../media/choice-search.js?v=1"></script>
-<script src="form-creator.js?v=3"></script>
+<script src="form-creator.js?v=4"></script>
 </body></html>

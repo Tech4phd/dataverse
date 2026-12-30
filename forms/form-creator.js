@@ -402,10 +402,8 @@ el('copyCustomLink').onclick=()=>run(el('copyCustomLink'),async()=>{
 });
 
 async function openCustomResponse(token) {
- show('customResponse');
  const form=el('customResponseForm');
  form.hidden=true;el('customReceipt').hidden=true;
- el('customResponseTitle').textContent='Open form';
  el('customResponseDescription').hidden=true;
  const result=await api('customForm',token);
  if(new URLSearchParams(location.hash.slice(1)).get('form')!==token)return;
@@ -415,7 +413,9 @@ async function openCustomResponse(token) {
  el('customResponseDescription').hidden=!definition.description;
  const read=renderCustomQuestions(definition,el('customResponseQuestions'),token);
  const requestId=crypto.randomUUID();
+ show('customResponse');
  form.hidden=false;
+ el('enterParticipantForm').disabled=false;
  showParticipantEntrance(definition.title,el('customResponseTitle'),el('customResponseDescription'));
  form.onsubmit=event=>{
   event.preventDefault();

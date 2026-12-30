@@ -80,5 +80,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
   show('formCreator');
   addCustomQuestion();
   await refreshCustomCatalog();
- }catch(error){notify(error.message,true);}
+ }catch(error){
+  updateFormAppearance(false);
+  el('customResponse').hidden=true;
+  notify(error.message,true);
+ }
 });

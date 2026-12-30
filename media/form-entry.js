@@ -7,7 +7,7 @@ function formEntrance(gate,button,onEnter,{escapeToEnter=true}={}) {
     if(gate.open)gate.close();
   }
   function accept(){
-    if(gate.classList.contains('opening'))return;
+    if(button.disabled||gate.classList.contains('opening'))return;
     gate.classList.add('opening');
     const finish=()=>{dismiss();onEnter(reduced);};
     if(reduced.matches)finish();
