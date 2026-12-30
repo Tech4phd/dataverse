@@ -396,7 +396,7 @@ main:has(#workspace[hidden]) .staff-history{display:none}
  background:#1558b3;color:#fff;border-color:#92d6ff
 }
 #detail #save{border-color:#9ee3dd}
-#detail #save:enabled:is(:hover,:active){background:#8cebdc;color:#082b38;border-color:#c0fff6}
+#detail #save:enabled:is(:hover,:active){background:#52dc7a;color:#082719;border-color:#a1f5b8}
 @media(prefers-reduced-motion:no-preference){
  #detail button:enabled,#staff-form-enter{transition:background-color .18s,border-color .18s,box-shadow .18s,transform .18s}
  #detail button:enabled:active,#staff-form-enter:enabled:active{transform:scale(.97)}
