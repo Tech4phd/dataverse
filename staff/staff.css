@@ -329,11 +329,16 @@ main:has(#workspace[hidden]) .staff-history{display:none}
 #city-designations .visual-track{height:3px}
 .staff-map :is(#camp-source,.city-source){font-size:.72rem;margin:5px 1px 0;overflow-wrap:anywhere}
 @container (max-width:1020px){.staff-map-grid{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:520px){
+ .city-map-layout{grid-template-columns:minmax(0,1fr)}
+ .city-inset{width:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+ .city-map{width:100%;container-type:normal}
+ .city-map-scene{position:relative;width:100%;inset:auto;translate:none}
+}
 @container (max-width:420px){
- .camp-map-layout,.city-map-layout{grid-template-columns:minmax(0,1fr)}
+ .camp-map-layout{grid-template-columns:minmax(0,1fr)}
  #camp-map{max-width:260px}
  .map-breakdown .visual-list{max-height:13rem}
- .city-inset{width:100%}
  #location-share-ring{justify-items:start;width:max-content}
  #location-share-ring strong{justify-self:center}
 }
