@@ -1,6 +1,6 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v3';
+const entryIndexVersion_ = 'clinical-index-v4';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',
@@ -27,7 +27,7 @@ function clinicalEditRevision_(books, register, busy) {
 function entryEpoch_(books) {
   const remote = books.iycf.getSheetByName(entryEpochTab_)?.getRange(1,1).getValue() || '';
   if (String(remote).startsWith('editing:') && Date.now()-Number(remote.split(':')[1])<420000) throw new Error(entryErrors_[2]);
-  return [entryIndexVersion_, books.general.getId(), PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
+  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
 }
 
 function indexCacheRead_(key) {
@@ -152,7 +152,7 @@ function matchEntry_(item,index) {
   if (visit.patient && !index.byPatient.has(visit.patient)) {
     return entryReview_('conflict',{patientId:'Patient ID not found. Check the previous receipt.'});
   }
-  visit.patient ||= matches[0]?.patient || '';
+  if (!visit.patient) visit.patient = matches[0]?.patient || '';
   const history = index.byPatient.get(visit.patient) || [];
   if (matches.concat(history).some(v=>differentIdentity(visit,v))) {
     return entryReview_('conflict',{patientId:'Identifier, name, reported birth date or sex differs from earlier records. Check Patient Lookup.'});
@@ -305,7 +305,7 @@ function saveRecord(token,tab,input,requestId,confirmation) {
 function checkClinicalSetup_() {
   const settings=PropertiesService.getScriptProperties();
   const receiver=settings.getProperty('IYCF_BRIDGE_ROLE')==='receiver';
-  const books=clinicalBooks_({spreadsheetId:settings.getProperty('SPREADSHEET_ID'),iycfBridge:receiver});
+  const books=clinicalBooks_({spreadsheetId:settings.getProperty('SPREADSHEET_ID'),iycfBridge:receiver,stagedIycf:!receiver && Boolean(settings.getProperty('IYCF_SPREADSHEET_ID'))});
   const checked=[];
   for (const register of schema.registers) {
     if (receiver && register.department!=='iycf') continue;

@@ -63,7 +63,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -211,11 +211,24 @@ const emergencyWorkbookId = '1Pku1dGUDFHpjvXIA_GAdFEsjnPoSO5vZ1YySiIZBiw4';
 const emergencyWorkbookError = 'The Emergency Unit Google Sheet is unavailable. Give the Dataverse deployment account Editor access.';
 
 const iycfWorkbookId = '1Clfw_q2xCfT05IhCZxZWgGzU76okS8MuYzx0lUZTZWI';
+const iycfConfigurationError = 'Configure IYCF_SPREADSHEET_ID with the new IYCF workbook ID in the main Apps Script project.';
+
+function selectedIycfWorkbookId_(operator) {
+  // The legacy receiver stays on the legacy workbook until the verified cutover.
+  // The new workbook ID lives only in the main project's private Script Properties.
+  if (operator.iycfBridge || (!operator.stagedIycf && !centralClinicalEnabled_())) return iycfWorkbookId;
+  const id = PropertiesService.getScriptProperties().getProperty('IYCF_SPREADSHEET_ID');
+  if (!id || !/^[A-Za-z0-9_-]{20,}$/.test(id) || [iycfWorkbookId, emergencyWorkbookId, operator.spreadsheetId].includes(id)) {
+    throw new Error(iycfConfigurationError);
+  }
+  return id;
+}
 
 function clinicalBooks_(operator) {
+  const selectedIycf = selectedIycfWorkbookId_(operator);
   let general = null;
   try {
-    if (operator.spreadsheetId && !(operator.iycfBridge && operator.spreadsheetId === iycfWorkbookId)) {
+    if (operator.spreadsheetId && !(operator.iycfBridge && operator.spreadsheetId === selectedIycf)) {
       general = SpreadsheetApp.openById(operator.spreadsheetId);
     }
   } catch (error) {
@@ -223,7 +236,7 @@ function clinicalBooks_(operator) {
   }
   let iycf = null;
   try {
-    iycf = operator.spreadsheetId === iycfWorkbookId && general ? general : SpreadsheetApp.openById(iycfWorkbookId);
+    iycf = operator.spreadsheetId === selectedIycf && general ? general : SpreadsheetApp.openById(selectedIycf);
   } catch (error) {
     // The general registers remain available if the IYCF workbook has not been shared.
   }

@@ -42,7 +42,7 @@ export function fixture() {
   const permissions=Object.fromEntries(schema.registers.map(r=>[r.tab,{write:true,read:'all'}]));
   const accounts={admin:{userId:'demo',admin:true,permissions},writer:{userId:'writer',permissions:{OPD:{write:true,read:'own'}}},
     reader:{userId:'reader',permissions:{OPD:{write:false,read:'all'}}}};
-  const context=vm.createContext({schema,Date,console:{info(){}},clinicalConnectionsTab_:'Dataverse Sheet Connections',
+  const context=vm.createContext({schema,Date,console:{info(){}},clinicalConnectionsTab_:'Dataverse Sheet Connections',centralClinicalEnabled_:()=>props.get('CLINICAL_CENTRALIZED')==='true',
     operator_:(token,tab,action)=>{
       const user=accounts[token];
       if (!user || action==='clinical-write' && !user.permissions[tab]?.write) throw Error('Access denied');
@@ -65,7 +65,7 @@ export function fixture() {
   });
   for(const file of ['validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
     vm.runInContext(read('src/'+file),context,{filename:file});
-  return {api:context,permissions,sheets,sheetOwners,ops,cache};
+  return {api:context,permissions,sheets,sheetOwners,ops,cache,props};
 }
 
 export function sample(register,n=1) {

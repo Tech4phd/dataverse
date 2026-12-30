@@ -109,3 +109,23 @@ assert.equal(last[table[0].indexOf('Progress ID / NID / Birth Certificate')],'00
 assert.equal(last[table[0].indexOf('Shift')],'Day Shift');
 assert.equal(last[table[0].indexOf('Reporting age band')],'20–50 years');
 console.log('PASS conditional referral, date checks, first-pass reporting, cross-register ID, leading zeros and calculated fields.');
+
+// A fresh IYCF workbook must receive all five IYCF forms while the other
+// workbooks retain their original destinations and the matching index is fresh.
+const migration=fixture();
+const newIycf='test_new_iycf_workbook_0123456789';
+const oldBooks=migration.api.clinicalBooks_({spreadsheetId:'general'});
+const oldEpoch=migration.api.entryEpoch_(oldBooks);
+migration.props.set('IYCF_SPREADSHEET_ID',newIycf);
+assert.notEqual(migration.api.clinicalBooks_({spreadsheetId:'general'}).iycf.getId(),newIycf);
+migration.props.set('CLINICAL_CENTRALIZED','true');
+const migratedBooks=migration.api.clinicalBooks_({spreadsheetId:'general'});
+assert.equal(migratedBooks.iycf.getId(),newIycf);
+assert.notEqual(migration.api.entryEpoch_(migratedBooks),oldEpoch);
+for(const [i,r] of schema.registers.entries()) {
+  const visit=migration.api.saveRecord('admin',r.tab,sample(r,9000+i),randomUUID());
+  assert.ok(visit.ok,r.tab+JSON.stringify(visit));
+  if(r.department==='iycf') assert.equal(migration.sheetOwners.get(r.tab),newIycf);
+  else assert.notEqual(migration.sheetOwners.get(r.tab),newIycf);
+}
+console.log('PASS all five IYCF forms route to the new workbook; all other registers retain their destinations.');
