@@ -48,7 +48,35 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 }
 #submissionDialog{width:min(94vw,420px)}
 #submissionDialog form{justify-items:end}
-body:has(#dashboard:not([hidden])) main{max-width:none}
+body:has(#dashboard:not([hidden])) main{max-width:1480px;padding-block:16px}
+#dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.dashboard-head h1{margin-bottom:4px}
+.dashboard-head p{margin:0;font-size:.85rem}
+.dashboard-close{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--navy);font-weight:650;text-decoration:none}
+.dashboard-close:is(:hover,:focus-visible){background:#e1f2f8;border-color:#70a5bd}
+.dashboard-close:focus-visible{outline:3px solid #17a494;outline-offset:2px}
+.dashboard-filters{padding:12px}
+.dashboard-filters .filters>label{flex:1 1 135px;min-width:0}
+.dashboard-filters input[type=search]{min-width:0}
+.dashboard-overview{padding:14px;border-radius:14px;color:#f4fbff;background:linear-gradient(125deg,#164d52,#132c47 58%,#39346b)}
+.dashboard-overview>h2{margin-bottom:8px}
+.dashboard-overview .metrics{margin:0 0 10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px}
+.dashboard-overview .metric{min-width:0;padding:8px 10px;border-color:#ffffff44;border-top:2px solid var(--metric-accent,#72e9d3);color:inherit;background:#ffffff15;box-shadow:none;font-size:.85rem}
+.dashboard-overview .metric:nth-child(3n+2){--metric-accent:#c5b9ff}
+.dashboard-overview .metric:nth-child(3n){--metric-accent:#ffca8c}
+.dashboard-overview .metric strong{color:var(--metric-accent,#72e9d3)}
+.dashboard-overview button.metric:is(:hover,[aria-pressed=true]){background:#ffffff30;border-color:var(--metric-accent,#72e9d3)}
+.dashboard-overview .training-overview,.dashboard-overview .charts{margin:0;gap:10px}
+.dashboard-overview .charts{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}
+.dashboard-overview .panel{min-width:0;padding:12px;color:var(--navy);background:#f7fbfe}
+.dashboard-overview .panel h2{font-size:1.1rem;margin-bottom:6px}
+.dashboard-overview .panel p{margin-bottom:8px}
+.dashboard-overview .training-list{max-height:18rem}
+#dashboard .history{margin-bottom:0}
+#dashboard .tablewrap{max-height:52vh}
+#dashboard table{min-width:600px}
+#dashboard th{position:sticky;top:0;z-index:1;background:#e6f1f7}
+#dashboard .tablewrap:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .dashboard-head{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
 .dashboard-actions{display:flex;gap:8px;flex-wrap:wrap}
 .filters{margin-bottom:10px}
@@ -103,17 +131,19 @@ body:has(#dashboard:not([hidden])) main{max-width:none}
 <section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
 <section id="dashboard" hidden>
 <div class="dashboard-head"><div><h1>Training dashboard</h1><p id="updated"></p></div>
-<div class="dashboard-actions"><button id="clearFilters" type="button">Clear filters</button><button id="downloadParticipants" type="button" class="primary">Download Excel</button></div></div>
-<div class="filters"><label>Training title<select id="titleFilter"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Designation<select id="designationFilter"></select></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant or form number<input id="search" type="search"></label></div>
+<div class="dashboard-actions"><button id="refreshDashboard" type="button">Refresh</button><button id="clearFilters" type="button">Clear filters</button><button id="downloadParticipants" type="button" class="primary">Download Excel</button><a class="dashboard-close" href="../" target="_top" aria-label="Close training dashboard">Close</a></div></div>
+<section class="panel dashboard-filters" aria-label="Training filters"><div class="filters"><label>Training title<select id="titleFilter"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Designation<select id="designationFilter"></select></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><label>Participant or form number<input id="search" type="search"></label></div>
 <details class="filter-details"><summary>More filters</summary><div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Gender<select id="genderFilter"><option value="">All</option><option>Male</option><option>Female</option><option>GDP</option><option value="unrecorded">Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label></div></details>
+</section>
+<section class="dashboard-overview" aria-labelledby="trainingOverviewTitle"><h2 id="trainingOverviewTitle">Training overview</h2>
 <div class="metrics" id="metrics"></div>
 <div class="training-overview">
  <section class="panel"><h2>Participants by training</h2><p>Select a batch to see attendance by designation.</p><div class="training-list" id="trainingList"></div></section>
  <section class="panel designation-breakdown"><h2>Attendance by designation</h2><p id="trainingSelection"></p><div id="designationBreakdown"></div></section>
 </div>
-<div class="charts" id="charts"></div>
-<div class="panel history"><h2>Training history by participant</h2><div class="tablewrap"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
-<div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
+<div class="charts" id="charts"></div></section>
+<div class="panel history"><h2>Training history by participant</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Training history by participant"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
+<div class="panel"><h2>Training records</h2><p id="recordCount"></p><div class="tablewrap" tabindex="0" role="region" aria-label="Training records"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></div></section>
 <section id="participant" class="opd-entry" hidden aria-labelledby="trainingTitle">
 <div class="opd-entry-head"><button type="button" id="trainingBack">← Training Tracker</button><h1 id="trainingTitle" tabindex="-1">Training Form</h1><p>Confirm your training and participant details.</p></div>
 <form id="findTraining"><fieldset><legend>Training invitation</legend><label><span><b class="field-number">1.</b> Training invitation link</span><input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></fieldset></form>
@@ -442,9 +472,15 @@ function dashboard(){
  const cards=[['Training batches',matchingEvents.length,''],['Forms submitted',rows.length,''],['Verification pending',rows.filter(pending).length,'pending'],
   ['Attendance records',present.length,'present'],['Unique attendees',history.size,'unique'],['Attendance pending',rows.filter(missing).length,'missing'],
   ['Attendance share',rows.length?percent(present.length,rows.length)+'%':'—','present']];
- el('metrics').replaceChildren(...cards.map(([label,count,key])=>{
-  const button=component('button',label,'metric');button.append(component('strong',count));button.setAttribute('aria-pressed',String(Boolean(key)&&key===metricFilter));
-  button.onclick=()=>{metricFilter=metricFilter===key?'':key;dashboard();};return button;
+ el('metrics').replaceChildren(...cards.map(([label,count,key],index)=>{
+  const card=component(key?'button':'div',label,'metric');card.append(component('strong',count));
+  if(key){
+   card.type='button';
+   card.setAttribute('aria-pressed',String(key===metricFilter));
+   card.onclick=()=>{metricFilter=metricFilter===key?'':key;dashboard();
+    el('metrics').children[index].focus();};
+  }
+  return card;
  }));
  const months=distinct(matchingEvents.map(e=>e.start.slice(0,7)));
  const statuses=['Present','Partial','Absent','Not recorded'];
@@ -463,8 +499,8 @@ function dashboard(){
   return tr;
  }));
  const visible=metricFilter==='pending'?rows.filter(pending):metricFilter==='missing'?rows.filter(missing):metricFilter==='present'?present:metricFilter==='unique'?Array.from(history.values(),entry=>entry.person):rows;
- el('downloadParticipants').disabled=!rows.length;
- el('downloadParticipants').onclick=()=>downloadParticipants(rows,events);
+ el('downloadParticipants').disabled=!visible.length;
+ el('downloadParticipants').onclick=()=>downloadParticipants(visible,events);
  el('recordCount').textContent=visible.length+' matching records';
  el('records').replaceChildren(...visible.map(r=>{const tr=component('tr');
   for(const item of [r.form,r.topic,r.name+' · '+r.type,r.verification,r.attendance])tr.append(component('td',item));
@@ -652,6 +688,7 @@ setInterval(()=>{
  }
 },1000);
 for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
+el('refreshDashboard').onclick=event=>run(event.currentTarget,refresh);
 el('clearFilters').onclick=()=>{
  for(const field of document.querySelectorAll('.filters input,.filters select'))field.value='';
  metricFilter='';dashboard();
