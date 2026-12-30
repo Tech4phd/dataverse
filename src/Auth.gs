@@ -82,7 +82,7 @@ function login(userId, password) {
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
   return { token, userId, role: account.role, permissions, expires,
-    canManageRecords: hasFullAccess_(account.role), canReviewEdits: hasFullAccess_(account.role) || canReviewEdits_(userId) };
+    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (hasFullAccess_(account.role) || canReviewEdits_(userId)) };
 }
 
 function operator_(token, tab, action) {
@@ -110,12 +110,16 @@ function operator_(token, tab, action) {
     admin = hasFullAccess_(account.role);
     reviewer = admin || canReviewEdits_(session.userId);
   }
+  if (session.role === 'hr' && !['staff-directory', 'form-creator'].includes(action)) {
+    throw new Error('Access denied for this register.');
+  }
   const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
   if ((mode === 'issuer' && isIycfRegister && action !== 'iycf-ticket') ||
       (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
   const allowed = action === 'staff-directory' ? !session.iycfBridge :
     action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
+    action === 'form-creator' ? !session.iycfBridge && (admin || session.role === 'hr') :
     action === 'admin-edit' ? admin :
     action === 'edit-review' ? reviewer :
     action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :

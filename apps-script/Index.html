@@ -2768,7 +2768,7 @@ function openLanding(event) {
 let beforeGuide = 'landing';
 function openGuide(event) {
   event.preventDefault();
-  if (saving) return;
+  if (saving || operator?.role === 'hr') return;
   beforeGuide = currentSection;
   show('guide');
 }
@@ -2815,8 +2815,12 @@ function sendTrainingNavigation() {
   }, trainingOrigin);
 }
 
+function canOpenStaffWorkspace(formCreator) {
+  return operator?.canManageRecords === true || (formCreator && operator?.role === 'hr');
+}
+
 function openTrainingWorkspace(formCreator) {
-  if (!operator?.canManageRecords) return;
+  if (!canOpenStaffWorkspace(formCreator)) return;
   const url = formCreator
     ? new URL('https://tech4phd.github.io/dataverse/forms/?workspace=admin')
     : new URL(trainingLink.href);
@@ -2824,9 +2828,11 @@ function openTrainingWorkspace(formCreator) {
     url.searchParams.set('gateway', '1');
     url.searchParams.set('navigation', '2');
   }
+  if (formCreator && operator.role === 'hr') url.searchParams.set('legacyImport', '0');
   trainingActions = formCreator
     ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard', 'importCustomForms']
     : ['workspace', 'createInvitation', 'createTraining', 'review'];
+  if (formCreator && operator.role === 'hr') trainingActions = trainingActions.filter(action => action !== 'importCustomForms');
   const title = formCreator ? 'Form Creator' : 'PHD Training Database';
   byId('training-dialog-title').textContent = title;
   trainingFrame.title = title;
@@ -2863,7 +2869,7 @@ async function restorePage(entry) {
   applyingHistory = true;
   try {
     if (entry.page === 'training' || entry.page === 'forms') {
-      if (!operator.canManageRecords) { goToRegisters(); return; }
+      if (!canOpenStaffWorkspace(entry.page === 'forms')) { goToRegisters(); return; }
       openTrainingWorkspace(entry.page === 'forms');
       return;
     }
@@ -2878,7 +2884,7 @@ async function restorePage(entry) {
       if (iycfTabs.has(register.tab)) await getIycfSession(operator);
       if (active !== register) await renderRegister(register);
       else show('workspace');
-    } else if (entry.page === 'guide') show('guide');
+    } else if (entry.page === 'guide' && operator.role !== 'hr') show('guide');
     else goToRegisters();
   } catch (error) {
     if (!handleExpired(error)) goToRegisters();
@@ -2895,8 +2901,9 @@ window.addEventListener('popstate', event => {
 });
 window.addEventListener('message', async event => {
   const request = event.data;
+  const forms = history.state?.dataverse?.page === 'forms';
   if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||
-      !operator?.canManageRecords) return;
+      !canOpenStaffWorkspace(forms)) return;
   if (request?.channel === 'phd-training-navigation') {
     const entry = history.state?.dataverse;
     if (entry?.page !== 'training') return;
@@ -2906,7 +2913,6 @@ window.addEventListener('message', async event => {
     sendTrainingNavigation();
     return;
   }
-  const forms = history.state?.dataverse?.page === 'forms';
   const channel = forms ? 'phd-forms' : 'phd-training';
   if (request?.channel !== channel+'-request' || typeof request.id !== 'string' ||
       !trainingActions.includes(request.action) || !Array.isArray(request.args)) return;
@@ -2966,6 +2972,9 @@ function endSession(message) {
   byId('account-creator').close();
   byId('sheet-connector').close();
   byId('staff-database').hidden = true;
+  byId('register-collection').hidden = false;
+  byId('guide-link').hidden = false;
+  byId('guide-section-link').hidden = false;
   byId('staff-enrol-link').hidden = true;
   trainingLink.hidden = true;
   byId('form-creator-launcher').hidden = true;
@@ -3109,18 +3118,22 @@ function activateStaffSession(session) {
   byId('logout').hidden = false;
   byId('registers').hidden = false;
   byId('register-link').hidden = false;
+  const hr = session.role === 'hr';
   const admin = adminWorkflowReady && session.canManageRecords === true;
   byId('photo-admin').hidden = !admin;
   byId('staff-database').hidden = false;
   byId('staff-enrol-link').hidden = !(session.canManageRecords || session.role==='hr');
   trainingLink.hidden = !session.canManageRecords;
-  byId('form-creator-launcher').hidden = session.canManageRecords !== true;
+  byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);
+  byId('register-collection').hidden = hr;
+  byId('guide-link').hidden = hr;
+  byId('guide-section-link').hidden = hr;
   byId('open-sheet-connector').hidden = session.canManageRecords !== true;
   byId('open-account-creator').hidden = session.canManageRecords !== true;
-  byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';
-  byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :
+  byId('register-heading').textContent = hr ? 'HR workspace' : admin ? 'Administration' : 'Clinical registers';
+  byId('register-description').textContent = hr ? 'Staff Database and Form Creator' : admin ? 'Enter, view, or edit records in these registers.' :
     'Select a register to open its form.';
-  byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;
+  byId('review-edits').hidden = hr || !patientWorkflowReady || session.canReviewEdits !== true;
   renderRegisterSections(session);
   updateNavigation();
 }
@@ -3190,7 +3203,7 @@ staffLoginForm.addEventListener('submit', event => {
     activateStaffSession(session);
     rememberPage('landing');
     goToRegisters();
-    byId('register-collection').querySelector('summary').focus({ preventScroll: true });
+    byId(session.role === 'hr' ? 'staff-database' : 'register-collection').querySelector('summary').focus({ preventScroll: true });
   }).catch(() => {
     byId('login').disabled = false;
     byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';

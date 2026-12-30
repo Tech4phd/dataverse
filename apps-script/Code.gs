@@ -1545,7 +1545,7 @@ function login(userId, password) {
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
   return { token, userId, role: account.role, permissions, expires,
-    canManageRecords: hasFullAccess_(account.role), canReviewEdits: hasFullAccess_(account.role) || canReviewEdits_(userId) };
+    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (hasFullAccess_(account.role) || canReviewEdits_(userId)) };
 }
 
 function operator_(token, tab, action) {
@@ -1573,12 +1573,16 @@ function operator_(token, tab, action) {
     admin = hasFullAccess_(account.role);
     reviewer = admin || canReviewEdits_(session.userId);
   }
+  if (session.role === 'hr' && !['staff-directory', 'form-creator'].includes(action)) {
+    throw new Error('Access denied for this register.');
+  }
   const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
   if ((mode === 'issuer' && isIycfRegister && action !== 'iycf-ticket') ||
       (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
   const allowed = action === 'staff-directory' ? !session.iycfBridge :
     action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
+    action === 'form-creator' ? !session.iycfBridge && (admin || session.role === 'hr') :
     action === 'admin-edit' ? admin :
     action === 'edit-review' ? reviewer :
     action === 'edit-own' ? Object.values(permissions).some(rule => rule.write) :
@@ -4433,7 +4437,7 @@ const dataverseHtml = [
   "let beforeGuide = 'landing';",
   "function openGuide(event) {",
   "  event.preventDefault();",
-  "  if (saving) return;",
+  "  if (saving || operator?.role === 'hr') return;",
   "  beforeGuide = currentSection;",
   "  show('guide');",
   "}",
@@ -4480,8 +4484,12 @@ const dataverseHtml = [
   "  }, trainingOrigin);",
   "}",
   "",
+  "function canOpenStaffWorkspace(formCreator) {",
+  "  return operator?.canManageRecords === true || (formCreator && operator?.role === 'hr');",
+  "}",
+  "",
   "function openTrainingWorkspace(formCreator) {",
-  "  if (!operator?.canManageRecords) return;",
+  "  if (!canOpenStaffWorkspace(formCreator)) return;",
   "  const url = formCreator",
   "    ? new URL('https://tech4phd.github.io/dataverse/forms/?workspace=admin')",
   "    : new URL(trainingLink.href);",
@@ -4489,9 +4497,11 @@ const dataverseHtml = [
   "    url.searchParams.set('gateway', '1');",
   "    url.searchParams.set('navigation', '2');",
   "  }",
+  "  if (formCreator && operator.role === 'hr') url.searchParams.set('legacyImport', '0');",
   "  trainingActions = formCreator",
   "    ? ['listCustomForms', 'publishCustomForm', 'renewCustomForm', 'getCustomFormEditor', 'updateCustomForm', 'customFormDashboard', 'importCustomForms']",
   "    : ['workspace', 'createInvitation', 'createTraining', 'review'];",
+  "  if (formCreator && operator.role === 'hr') trainingActions = trainingActions.filter(action => action !== 'importCustomForms');",
   "  const title = formCreator ? 'Form Creator' : 'PHD Training Database';",
   "  byId('training-dialog-title').textContent = title;",
   "  trainingFrame.title = title;",
@@ -4528,7 +4538,7 @@ const dataverseHtml = [
   "  applyingHistory = true;",
   "  try {",
   "    if (entry.page === 'training' || entry.page === 'forms') {",
-  "      if (!operator.canManageRecords) { goToRegisters(); return; }",
+  "      if (!canOpenStaffWorkspace(entry.page === 'forms')) { goToRegisters(); return; }",
   "      openTrainingWorkspace(entry.page === 'forms');",
   "      return;",
   "    }",
@@ -4543,7 +4553,7 @@ const dataverseHtml = [
   "      if (iycfTabs.has(register.tab)) await getIycfSession(operator);",
   "      if (active !== register) await renderRegister(register);",
   "      else show('workspace');",
-  "    } else if (entry.page === 'guide') show('guide');",
+  "    } else if (entry.page === 'guide' && operator.role !== 'hr') show('guide');",
   "    else goToRegisters();",
   "  } catch (error) {",
   "    if (!handleExpired(error)) goToRegisters();",
@@ -4560,8 +4570,9 @@ const dataverseHtml = [
   "});",
   "window.addEventListener('message', async event => {",
   "  const request = event.data;",
+  "  const forms = history.state?.dataverse?.page === 'forms';",
   "  if (event.origin !== trainingOrigin || event.source !== trainingFrame.contentWindow || !trainingDialog.open ||",
-  "      !operator?.canManageRecords) return;",
+  "      !canOpenStaffWorkspace(forms)) return;",
   "  if (request?.channel === 'phd-training-navigation') {",
   "    const entry = history.state?.dataverse;",
   "    if (entry?.page !== 'training') return;",
@@ -4571,7 +4582,6 @@ const dataverseHtml = [
   "    sendTrainingNavigation();",
   "    return;",
   "  }",
-  "  const forms = history.state?.dataverse?.page === 'forms';",
   "  const channel = forms ? 'phd-forms' : 'phd-training';",
   "  if (request?.channel !== channel+'-request' || typeof request.id !== 'string' ||",
   "      !trainingActions.includes(request.action) || !Array.isArray(request.args)) return;",
@@ -4631,6 +4641,9 @@ const dataverseHtml = [
   "  byId('account-creator').close();",
   "  byId('sheet-connector').close();",
   "  byId('staff-database').hidden = true;",
+  "  byId('register-collection').hidden = false;",
+  "  byId('guide-link').hidden = false;",
+  "  byId('guide-section-link').hidden = false;",
   "  byId('staff-enrol-link').hidden = true;",
   "  trainingLink.hidden = true;",
   "  byId('form-creator-launcher').hidden = true;",
@@ -4774,18 +4787,22 @@ const dataverseHtml = [
   "  byId('logout').hidden = false;",
   "  byId('registers').hidden = false;",
   "  byId('register-link').hidden = false;",
+  "  const hr = session.role === 'hr';",
   "  const admin = adminWorkflowReady && session.canManageRecords === true;",
   "  byId('photo-admin').hidden = !admin;",
   "  byId('staff-database').hidden = false;",
   "  byId('staff-enrol-link').hidden = !(session.canManageRecords || session.role==='hr');",
   "  trainingLink.hidden = !session.canManageRecords;",
-  "  byId('form-creator-launcher').hidden = session.canManageRecords !== true;",
+  "  byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);",
+  "  byId('register-collection').hidden = hr;",
+  "  byId('guide-link').hidden = hr;",
+  "  byId('guide-section-link').hidden = hr;",
   "  byId('open-sheet-connector').hidden = session.canManageRecords !== true;",
   "  byId('open-account-creator').hidden = session.canManageRecords !== true;",
-  "  byId('register-heading').textContent = admin ? 'Administration' : 'Clinical registers';",
-  "  byId('register-description').textContent = admin ? 'Enter, view, or edit records in these registers.' :",
+  "  byId('register-heading').textContent = hr ? 'HR workspace' : admin ? 'Administration' : 'Clinical registers';",
+  "  byId('register-description').textContent = hr ? 'Staff Database and Form Creator' : admin ? 'Enter, view, or edit records in these registers.' :",
   "    'Select a register to open its form.';",
-  "  byId('review-edits').hidden = !patientWorkflowReady || session.canReviewEdits !== true;",
+  "  byId('review-edits').hidden = hr || !patientWorkflowReady || session.canReviewEdits !== true;",
   "  renderRegisterSections(session);",
   "  updateNavigation();",
   "}",
@@ -4855,7 +4872,7 @@ const dataverseHtml = [
   "    activateStaffSession(session);",
   "    rememberPage('landing');",
   "    goToRegisters();",
-  "    byId('register-collection').querySelector('summary').focus({ preventScroll: true });",
+  "    byId(session.role === 'hr' ? 'staff-database' : 'register-collection').querySelector('summary').focus({ preventScroll: true });",
   "  }).catch(() => {",
   "    byId('login').disabled = false;",
   "    byId('login-status').textContent = 'Sign-in is unavailable. Try again or contact your PHD administrator.';",
@@ -6212,7 +6229,7 @@ function importLegacyForms_(value) {
 }
 
 function formsAdmin(token,action,args) {
-  const admin=operator_(token,'','admin-edit');
+  const admin=operator_(token,'',action==='importCustomForms'?'admin-edit':'form-creator');
   if(!Array.isArray(args))throw new Error('Invalid request.');
   switch(action){
     case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));

@@ -486,7 +486,7 @@ function importLegacyForms_(value) {
 }
 
 function formsAdmin(token,action,args) {
-  const admin=operator_(token,'','admin-edit');
+  const admin=operator_(token,'',action==='importCustomForms'?'admin-edit':'form-creator');
   if(!Array.isArray(args))throw new Error('Invalid request.');
   switch(action){
     case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));

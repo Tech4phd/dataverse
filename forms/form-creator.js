@@ -475,6 +475,7 @@ async function openCustomResponse(token) {
  };
 }
 
+el('importLegacyForms').hidden=new URLSearchParams(location.search).get('legacyImport')==='0';
 el('importLegacyForms').onsubmit=event=>{
  event.preventDefault();
  const form=event.currentTarget;
