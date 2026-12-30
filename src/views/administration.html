@@ -1,0 +1,48 @@
+<dialog id="account-creator" class="panel records-dialog" aria-labelledby="account-creator-title">
+<div class="records-dialog-header"><h2 id="account-creator-title">Account Creator</h2><form method="dialog"><button class="button">Close</button></form></div>
+<form id="account-creator-form">
+<label class="field"><span id="account-role-label">Role</span><select id="account-role" aria-labelledby="account-role-label" required></select></label>
+<label class="field">User ID<input id="account-user-id" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="64" required></label>
+<label class="field">Password<input id="account-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+<div class="identity-fields"><label class="field">Full name<input name="fullName" type="text" autocomplete="name" maxlength="160" required></label><label class="field">Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="field">Contact number<input name="phone" type="tel" autocomplete="tel" maxlength="30" required></label><label class="field">Designation<input name="designation" type="text" autocomplete="organization-title" maxlength="120" required></label><label class="field">Work station<input name="station" type="text" autocomplete="off" maxlength="160" required></label><label class="field">Supervisor name (optional)<input name="supervisorName" type="text" autocomplete="off" maxlength="160"></label><label class="field">Supervisor contact number (optional)<input name="supervisorPhone" type="tel" autocomplete="off" maxlength="30"></label></div>
+<button type="submit" class="button primary">Create account</button>
+<p id="account-creator-status" role="status"></p>
+</form>
+</dialog>
+<dialog id="role-creator" class="panel records-dialog" aria-labelledby="role-creator-title">
+<div class="records-dialog-header"><h2 id="role-creator-title">Role Creator</h2><form method="dialog"><button class="button">Close</button></form></div>
+<form id="role-creator-form">
+<div class="identity-fields">
+<label class="field">Role to edit<select id="role-existing"><option value="">New role</option></select></label>
+<label class="field">Role name<input name="label" required maxlength="80"></label>
+<label class="field">Role ID<input name="id" required pattern="[a-z][a-z0-9\-]{1,31}" maxlength="32"></label>
+</div>
+<fieldset><legend>Dataverse tools</legend><div id="role-tools" class="identity-fields"></div></fieldset>
+<fieldset><legend>Clinical registers</legend><div id="role-registers" class="role-registers"></div></fieldset>
+<p class="muted">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Delegated edit review applies to general clinical registers.</p>
+<button type="submit" class="button primary">Save role</button>
+<p id="role-creator-status" role="status"></p>
+</form></dialog>
+<dialog id="my-profile" class="panel records-dialog" aria-labelledby="my-profile-title">
+<div class="records-dialog-header"><h2 id="my-profile-title">My Profile</h2><form method="dialog"><button class="button">Close</button></form></div>
+<form id="my-profile-form">
+<label class="field">User ID<input id="my-profile-user" readonly></label>
+<div class="identity-fields"><label class="field">Full name<input name="fullName" type="text" autocomplete="name" maxlength="160" required></label><label class="field">Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="field">Contact number<input name="phone" type="tel" autocomplete="tel" maxlength="30" required></label><label class="field">Designation<input name="designation" type="text" autocomplete="organization-title" maxlength="120" required></label><label class="field">Work station<input name="station" type="text" autocomplete="off" maxlength="160" required></label><label class="field">Supervisor name (optional)<input name="supervisorName" type="text" autocomplete="off" maxlength="160"></label><label class="field">Supervisor contact number (optional)<input name="supervisorPhone" type="tel" autocomplete="off" maxlength="30"></label></div>
+<div class="actions"><label class="field">Profile photo<input type="file" id="profile-photo" accept="image/*"></label><button type="button" class="button" id="remove-profile-photo">Remove photo</button></div>
+<button type="submit" class="button primary">Save profile</button>
+<p id="my-profile-status" role="status"></p>
+</form></dialog>
+<dialog id="sheet-connector" class="panel records-dialog" aria-labelledby="sheet-connector-title">
+<div class="records-dialog-header"><h2 id="sheet-connector-title">Google Sheet connections</h2><form method="dialog"><button class="button">Close</button></form></div>
+<form id="sheet-connector-form">
+<label class="field">Form<select id="sheet-connector-form-name" required></select></label>
+<label class="field">New Google Sheet URL or ID<input id="sheet-connector-url" maxlength="500" required></label>
+<p class="muted">Use a restricted spreadsheet with Editor access for the deployment account. Connecting copies the existing response tab and sends future submissions to the new file.</p>
+<button type="submit" class="button primary">Copy and connect</button>
+<p id="sheet-connector-status" role="status"></p>
+</form>
+</dialog>
+<dialog id="training-dialog" aria-labelledby="training-dialog-title">
+<div class="training-dialog-head"><strong id="training-dialog-title">PHD Training Database</strong><form method="dialog"><button class="button" autofocus>Close</button></form></div>
+<iframe id="training-frame" title="PHD Training Database"></iframe>
+</dialog>

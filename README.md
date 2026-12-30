@@ -6,6 +6,9 @@ A clinical register application for Partners in Health and Development. It inclu
 
 Run `node build.mjs` with Node 22, then serve this directory with `python -m http.server 8000` and open `http://localhost:8000`. The Dataverse website hosts the staff login and register workspace. It sends sign-in and register requests over HTTPS to the configured Apps Script web app. Session tokens stay in page memory.
 
+The Pages entry point is the generated root `index.html`. Edit its shell in `src/Index.html`, the shared styles in `src/dataverse.css`, and the separate landing, administration, clinical workspace, edit requests and coding guide templates in `src/views/`. The build publishes the views, stylesheet and browser script under `dataverse/`. The static bootstrap loads the views before starting the browser script, so use an HTTP server for local development. Apps Script continues to receive an embedded page in its generated `Code.gs`. Static views contain UI markup, and Apps Script controls access to data and actions.
+
+
 Edit `src/schema.json` for fields and options, `src/validation.js` for shared checks, and `src/Index.html` and `src/client.js` for the interface. Run the build after changes. Generated files in `apps-script/` are ready to copy into Apps Script.
 
 ## Deploy for PHD staff

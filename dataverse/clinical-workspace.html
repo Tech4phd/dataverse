@@ -1,0 +1,27 @@
+<section id="workspace" hidden aria-labelledby="form-title">
+<div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
+<section class="panel" id="patient-lookup" hidden aria-labelledby="lookup-title">
+<h2 id="lookup-title">Patient Lookup</h2>
+<form id="patient-lookup-form" class="actions">
+<label class="field">Search by<select id="lookup-method"><option value="patientId">Unique Patient ID</option><option value="progress">Progress ID / NID / Birth Registration Number</option><option value="fcn">FCN</option></select></label>
+<label class="field">Identifier<input id="lookup-value" required maxlength="80" autocomplete="off"></label>
+<button class="button" id="lookup-submit" type="submit">Find patient</button>
+</form>
+<p id="lookup-status" role="status"></p><ul id="lookup-results"></ul>
+</section>
+<div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Submit to Server</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
+<aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
+<button type="button" class="button" id="open-records" hidden>View saved records</button>
+<dialog class="panel records-dialog" id="record-dialog" aria-labelledby="records-title">
+<div class="records-dialog-header"><h2 id="records-title">Saved records</h2><form method="dialog"><button class="button" autofocus>Close</button></form></div>
+<form id="patient-search-form" class="actions"><label class="field">Find visits by Patient ID<input id="patient-search" type="search" placeholder="Type a Patient ID…" maxlength="36" autocomplete="off"></label><button class="button" type="submit">Search</button></form>
+<p id="records-status" role="status"></p>
+<div class="records-list" id="records-list"></div><button type="button" class="button" id="load-records">Load records</button>
+</dialog>
+</section>
+<dialog class="panel records-dialog submission-dialog" id="submission-dialog" aria-labelledby="submission-title">
+<h2 id="submission-title">Submitted successfully</h2>
+<dl><dt>Patient ID</dt><dd id="submission-id"></dd><dt>Register serial</dt><dd id="submission-serial"></dd><dt>Receipt</dt><dd id="submission-receipt"></dd></dl>
+<p id="submission-next">Select Clear Form when you’re ready to enter another record.</p>
+<form method="dialog"><button class="button primary" autofocus>Done</button></form>
+</dialog>

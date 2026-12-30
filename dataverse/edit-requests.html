@@ -1,0 +1,16 @@
+<dialog class="panel records-dialog" id="edits-dialog" aria-labelledby="edit-title">
+<div class="records-dialog-header"><h2 id="edit-title">Edit requests</h2><form method="dialog"><button class="button" autofocus>Close</button></form></div>
+<form id="edit-request-form" class="edit-request-form" hidden>
+<label class="field">Name<input id="edit-editor-name" required maxlength="120" autocomplete="name"></label>
+<label class="field">Email<input id="edit-editor-email" type="email" required maxlength="254" autocomplete="email"></label>
+<label class="field">Contact number<input id="edit-editor-phone" type="tel" required maxlength="31" autocomplete="tel"></label>
+<label class="field">Register<select id="edit-register" required></select></label>
+<label class="field">Submission receipt<input id="edit-receipt" required maxlength="36" autocomplete="off"></label>
+<label class="field">Why does this record need editing?<textarea id="edit-reason" required maxlength="500"></textarea></label>
+<fieldset class="panel"><legend>Fields you want to edit</legend><div class="edit-field-options" id="edit-field-options"></div></fieldset>
+<button class="button primary" id="edit-request-submit" type="submit">Request approval</button>
+</form>
+<p id="edit-action-status" role="status"></p><p id="edit-list-status" role="status"></p>
+<div id="edit-requests-list"></div>
+<div class="actions"><button type="button" class="button" id="edit-refresh">Refresh requests</button><button type="button" class="button" id="edit-more" hidden>Older requests</button></div>
+</dialog>

@@ -27,8 +27,8 @@ jobs:
       - name: Stage Dataverse Pages
         run: |
           mkdir -p dist/src
-          cp -r index.html deployment.json media mch-staff photo-archive training-tracker forms staff dist/
-          cp src/writing-assist.css src/writing-grammar.js src/writing-assist.js src/writing-spelling.js dist/src/
+          cp -r index.html deployment.json dataverse media mch-staff photo-archive training-tracker forms staff dist/
+          cp src/clinical-registers-logo.png src/staff-database-logo.png src/writing-assist.css src/writing-grammar.js src/writing-assist.js src/writing-spelling.js dist/src/
           test -s dist/training-tracker/index.html
           test -s dist/forms/index.html
           test -s dist/deployment.json

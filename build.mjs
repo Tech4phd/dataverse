@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addIycfRegisters } from './src/iycf-schema.mjs';
 
@@ -32,19 +33,49 @@ const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-
 const writingStyles = read('src/writing-assist.css');
 const whz = 'const whoWhzReference = ' + read('src/who-whz.json').trim() + ';';
 const client = [photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/account-creator.js')].join('\n');
-const clinicalLogo = 'data:image/png;base64,' + readFileSync(new URL('src/clinical-registers-logo.png', import.meta.url)).toString('base64');
-const staffLogo = 'data:image/png;base64,' + readFileSync(new URL('src/staff-database-logo.png', import.meta.url)).toString('base64');
-const template = read('src/Index.html')
+const views = ['landing', 'administration', 'clinical-workspace', 'edit-requests', 'coding-guide'];
+const template = read('src/Index.html');
+const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles);
+const application = (url, mediaPath) => [schema, validation,
+  'const deploymentUrl = ' + JSON.stringify(url) + ';',
+  'const iycfDeploymentUrl = ' + JSON.stringify(iycfDeploymentUrl) + ';',
+  writingAssist.replace('/* ENGLISH DICTIONARY URL */', mediaPath + 'english-words-v1.txt'), client].join('\n');
+const logoData = file => 'data:image/png;base64,' + readFileSync(new URL(file, import.meta.url)).toString('base64');
+const renderView = (view, mediaPath, clinicalLogo, staffLogo) => read('src/views/' + view + '.html')
+  .replaceAll('/* HERO MEDIA */', mediaPath)
   .replace('/* TRAINING PREVIEW VISIBILITY */', trainingDeploymentUrl ? 'hidden' : '')
-  .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo).replace('/* STAFF DATABASE LOGO */', staffLogo).replace('/* WRITING STYLES */', writingStyles);
-const renderPage = (url, mediaPath) => template.replaceAll('/* HERO MEDIA */', mediaPath)
-  .replace('/* APPLICATION */', () => [schema, validation,
-    'const deploymentUrl = ' + JSON.stringify(url) + ';',
-    'const iycfDeploymentUrl = ' + JSON.stringify(iycfDeploymentUrl) + ';',
-    writingAssist.replace('/* ENGLISH DICTIONARY URL */', mediaPath + 'english-words-v1.txt'), client].join('\n'));
-write('index.html', renderPage(deploymentUrl, 'media/'));
+  .replace('/* CLINICAL REGISTERS LOGO */', clinicalLogo)
+  .replace('/* STAFF DATABASE LOGO */', staffLogo);
+const versioned = (path, content) => path + '?v=' + createHash('sha256').update(content).digest('hex').slice(0, 16);
+function writePagesAsset(path, content) {
+  write(path, content);
+  return versioned(path, content);
+}
 
-const appsScriptPage = renderPage('', 'https://tech4phd.github.io/dataverse/media/');
+const styleUrl = writePagesAsset('dataverse/app.css', stylesheet);
+const applicationUrl = writePagesAsset('dataverse/app.js', application(deploymentUrl, 'media/'));
+let pages = template.replaceAll('/* HERO MEDIA */', 'media/')
+  .replace('<!-- DATAVERSE STYLES -->', '<link rel="stylesheet" href="' + styleUrl + '">');
+for (const view of views) {
+  const markup = renderView(view, 'media/', 'src/clinical-registers-logo.png', 'src/staff-database-logo.png');
+  const url = writePagesAsset('dataverse/' + view + '.html', markup);
+  pages = pages.replace('<!-- DATAVERSE VIEW: ' + view + ' -->', '<template data-view="' + url + '"></template>');
+}
+const bootstrapUrl = versioned('dataverse/bootstrap.js', read('dataverse/bootstrap.js'));
+pages = pages.replace('<!-- DATAVERSE APPLICATION -->',
+  '<script defer src="' + bootstrapUrl + '" data-application="' + applicationUrl + '"></script>')
+  .replace('<div class="shell">', '<p id="dataverse-loading" class="shell" role="status">Loading Dataverse…</p>\n' +
+    '<noscript>Enable JavaScript to use Dataverse.</noscript>\n<div class="shell" id="dataverse-shell" inert>');
+write('index.html', pages);
+
+const appsMedia = 'https://tech4phd.github.io/dataverse/media/';
+let appsScriptPage = template.replaceAll('/* HERO MEDIA */', appsMedia)
+  .replace('<!-- DATAVERSE STYLES -->', () => '<style>\n' + stylesheet + '</style>')
+  .replace('<!-- DATAVERSE APPLICATION -->', () => '<script>\n' + application('', appsMedia) + '\n</script>');
+for (const view of views) {
+  appsScriptPage = appsScriptPage.replace('<!-- DATAVERSE VIEW: ' + view + ' -->', () =>
+    renderView(view, appsMedia, logoData('src/clinical-registers-logo.png'), logoData('src/staff-database-logo.png')).trimEnd());
+}
 write('apps-script/Index.html', appsScriptPage);
 // Embed the page so a deployment requires only Code.gs and the manifest.
 const pageSource = 'const dataverseHtml = [\n' +
