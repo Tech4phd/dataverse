@@ -67,6 +67,7 @@ function renderRecords(){
   const tr=node('tr');tr.style.setProperty('--motion-order',Math.min(index,10));
   for(const key of columns()){
    const cell=node('td');
+   if(key==='status')cell.dataset.staffStatus=row.status;
    if(key==='id'){
     const button=node('button',row.id);
     button.type='button';button.className='editable-cell';
@@ -162,6 +163,7 @@ function openRecord(row,key){
   }
   const label=node('label',fields[key]),input=node('input');
   input.name=key;input.value=row?.[key]||'';input.maxLength=300;
+  if(key==='status')input.dataset.staffStatus=input.value;
   if(key==='joining'||key==='resignation')input.type='date';
   input.required=['name','designation','location'].includes(key);
   input.readOnly=!canEdit||key==='id';

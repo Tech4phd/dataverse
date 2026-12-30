@@ -406,3 +406,11 @@ main:has(#workspace[hidden]) .staff-history{display:none}
 button.staff-danger{background:#a12334;color:#fff;border-color:#c54352}
 button.staff-danger:enabled:is(:hover,:active){background:#81182a;color:#fff;border-color:#ef8893}
 #remove-staff-status:empty{display:none}
+
+#records [data-staff-status="Current"]{color:#146238;background:#e8f7ed}
+#records [data-staff-status="Passed"]{color:#a52236;background:#ffedf0}
+#records [data-staff-status] .editable-cell{color:inherit}
+#detail #fields :is([data-staff-status="Current"],select[name="status"]:has(option[value="Current"]:checked)),
+#detail select[name="status"] option[value="Current"]{color:#a8f2bd;background:#143d30}
+#detail #fields :is([data-staff-status="Passed"],select[name="status"]:has(option[value="Passed"]:checked)),
+#detail select[name="status"] option[value="Passed"]{color:#ffc1c9;background:#502633}
