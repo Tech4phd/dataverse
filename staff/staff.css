@@ -367,3 +367,21 @@ main:has(#workspace[hidden]) .staff-history{display:none}
 
 .staff-roster-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .staff-roster-download-note{flex-basis:100%;color:#415a70;font-size:.78rem}
+
+#detail{background:linear-gradient(145deg,#0e3551,#082844);color:#f0f9ff;border-color:#5c889f;box-shadow:0 20px 50px #06162490}
+#detail h2{margin:4px 0 12px}
+#detail #fields{align-items:start;gap:12px}
+#detail #fields label{color:#a8f5ff;font-size:.86rem;font-weight:650}
+#detail #fields :is(input:not([type=hidden]),select){width:100%;min-width:0;background:#092742;color:#fff;border-color:#ffffff65;color-scheme:dark}
+.staff-choice-field{display:grid;gap:6px;min-width:0}
+#detail .search-status{color:#dce9f4}
+#detail .search-matches{display:grid;gap:4px;max-height:9rem;overflow:auto;padding:2px}
+#detail .search-matches button{background:#123f68;color:#fff;border-color:#ffffff55;text-align:left;overflow-wrap:anywhere;font-size:.82rem}
+#detail .search-matches button:hover{background:#1558b3;border-color:#70aeff}
+#detail #edit-status:not(:empty){color:#ffe1ad}
+#detail #save{background:#c5f3f0;color:#102c43}
+@media(prefers-reduced-motion:no-preference){
+ #detail .search-matches:not([hidden]),#detail .staff-choice-field label:not([hidden]):has(input[type=text]){
+  animation:staff-row-in .22s var(--staff-ease) both
+ }
+}

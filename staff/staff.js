@@ -85,6 +85,46 @@ function renderRecords(){
  refreshFilterLabels();rememberStaffView();
 }
 
+const staffChoiceFields=new Set(['designation','location','award']);
+
+function staffChoiceField(key,current){
+ const title=fields[key],required=key!=='award';
+ const values=new Set(records.map(row=>fieldValue(row,key)).filter(Boolean));
+ if(current)values.add(current);
+ const sorted=[...values].sort(key==='designation'?compareStaffDesignations:collate.compare);
+ const options=sorted.map((label,index)=>({label,value:String(index)}));
+ const row=node('div'),label=node('label','Search '+title.toLowerCase()),search=node('input');
+ const selectLabel=node('label',title+(required?' (required)':''));
+ const status=node('small'),results=node('div'),select=node('select');
+ const otherLabel=node('label','Enter new '+title.toLowerCase()),other=node('input'),value=node('input');
+ row.className='staff-choice-field';
+ search.type='search';search.autocomplete='off';search.placeholder='Type to search';
+ search.spellcheck=false;
+ label.append(search);
+ status.className='search-status';status.setAttribute('role','status');
+ results.className='search-matches';results.setAttribute('role','group');
+ results.setAttribute('aria-label','Suggestions for '+title);
+ select.required=required;
+ select.append(new Option('Select '+title.toLowerCase(),''),...options.map(option=>new Option(option.label,option.value)),new Option('Other','other'));
+ select.value=options.find(option=>option.label===current)?.value??'';
+ selectLabel.append(select);
+ other.type='text';other.maxLength=300;otherLabel.append(other);
+ value.type='hidden';value.name=key;
+ const sync=()=>{
+  const custom=select.value==='other';
+  otherLabel.hidden=!custom;other.disabled=!custom;other.required=custom;
+  value.value=custom?other.value.trim():select.value?options[Number(select.value)].label:'';
+  other.setCustomValidity(custom&&!value.value?'Enter a value.':'');
+ };
+ select.addEventListener('input',sync);
+ select.addEventListener('change',()=>{sync();if(select.value==='other')other.focus();});
+ other.addEventListener('input',sync);
+ connectChoiceSearch({search,select,status,results,options,consumeEnter:true});
+ sync();
+ row.append(label,status,results,selectLabel,otherLabel,value);
+ return row;
+}
+
 function openRecord(row,key){
  editing=row;
  editingField=key;
@@ -92,6 +132,10 @@ function openRecord(row,key){
  $('edit-status').textContent='';
  $('fields').replaceChildren();
  for(const key of editingField?[editingField]:columns().filter(key=>key!=='id'||row)){
+  if(canEdit&&staffChoiceFields.has(key)){
+   $('fields').append(staffChoiceField(key,row?.[key]||''));
+   continue;
+  }
   const label=node('label',fields[key]),input=node('input');
   input.name=key;input.value=row?.[key]||'';input.maxLength=300;
   if(key==='joining')input.type='date';
