@@ -32,7 +32,7 @@ export function addEmergencyRegisters(schema) {
         group('Complaint, examination and measurements',[
           {...fields.get('c20'),required:true},
           ...pick('historyChoice','c21'),
-          note('physicalExam','Physical examination'),
+          note('physicalExam','Physical examination',{writingTopic:'findings'}),
           ...pick('c22','c15','muac','c16','c17','c18','c19'),
           {id:'emergencyCvdRisk',label:'Recorded CVD risk (%)',type:'number',min:0,max:100}
         ]),
