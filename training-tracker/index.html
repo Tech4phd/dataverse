@@ -81,8 +81,8 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 
 <main><p id="message" class="status" role="status" hidden></p>
 <section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
-<button type="button" class="launch" id="openDashboard"><span><strong>Explore the Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
-<button type="button" class="launch" id="openInvitations"><span><strong>Generate a Training Attendance Link</strong><small>Copy a shareable URL or download its QR code.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
+<button type="button" class="launch" id="openDashboard" disabled><span><strong>Explore the Dashboard</strong><small>View training activity, participation, and attendance.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
+<button type="button" class="launch" id="openInvitations" disabled><span><strong>Generate a Training Attendance Link</strong><small>Copy a shareable URL or download its QR code.</small></span><span class="launch-arrow" aria-hidden="true">→</span></button>
 </div></section>
 <section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
 <section id="dashboard" aria-labelledby="trainingDashboardTitle" hidden>
@@ -812,7 +812,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   endpoint=config.trainingAppsScriptUrl;
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||'')) throw Error('Training Tracker API is not configured.');
  }
- if(!live||gatewayFrame)await refresh();
+ if(!live||gatewayFrame){
+  notify('Loading training workspace…');
+  await refresh();
+  notify('');
+ }
  else state={role:'participant',trainings:[],records:[]};
  const allowed=['home'];
  for(const key of allowed){
@@ -847,8 +851,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
  }
  if(state.role!=='participant'){const button=component('button','Refresh data');button.className='training-nav-refresh';button.onclick=()=>run(button,refresh);el('nav').append(button);}
- el('openDashboard').onclick=()=>visit('dashboard');
- el('openInvitations').onclick=()=>visit('invitations');
+ for(const [id,screen] of [['openDashboard','dashboard'],['openInvitations','invitations']]){
+  const button=el(id);
+  button.onclick=()=>visit(screen);
+  button.disabled=false;
+ }
  el('newTraining').onclick=()=>visit('setup');
  el('trainingBack').onclick=()=>visit('home');
  window.addEventListener('hashchange',()=>{
