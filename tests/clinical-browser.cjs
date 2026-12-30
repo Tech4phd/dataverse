@@ -185,7 +185,7 @@ const base='https://tech4phd.github.io/dataverse/';
      }
      return tests;
    });
-   assert.equal(all.length,14);
+   assert.equal(all.length,19);
    for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
    // WHO risk calculations in the actual online NCD entry interface.
    await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.tab==='NCD'),false));
@@ -195,6 +195,18 @@ const base='https://tech4phd.github.io/dataverse/';
    await get('c43').fill('81');await get('c44').fill('180');await get('cvdDiabetes').selectOption('Yes');await get('cvdCholesterol').fill('6');
    assert.equal(await get('c27').inputValue(),'35');assert.equal(await get('c28').inputValue(),'21');assert.ok(await get('c27').evaluate(e=>e.readOnly));
    await get('cvdEstablished').selectOption('Yes');assert.equal(await get('c27').inputValue(),'');assert.equal(await get('c28').inputValue(),'');
+   // Open the actual IPD branch and test conditional calculations in the online form.
+   await page.evaluate(()=>goToRegisters());
+   if(!await get('register-collection').evaluate(el=>el.open))await get('register-collection').locator('> summary').click();
+   if(!await page.getByRole('button',{name:/IPD Admission Register/}).isVisible())await page.locator('summary').filter({has:page.getByText('IPD',{exact:true})}).click();
+   await page.getByRole('button',{name:/IPD Admission Register/}).click();
+   await get('form-title').getByText('IPD Admission Register',{exact:true}).waitFor();
+   await get('c2').fill('2025-05-01');await get('c4').fill('30');await get('c5').selectOption('Male');
+   assert.equal(await get('ipdAgeCategory').inputValue(),'20-50Y');assert.equal(await get('ipdAge18Plus').inputValue(),'1');
+   await get('ipdExitRecorded').selectOption('Yes');await get('ipdExitDate').fill('2025-05-03');await get('ipdExitReason').selectOption('Discharged');
+   assert.equal(await get('ipdLengthStay').inputValue(),'2');assert.ok(await get('ipdLengthStay').evaluate(e=>e.readOnly));
+   await get('ipdExitRecorded').selectOption('No');assert.equal(await get('ipdExitDate').isVisible(),false);
+   assert.equal(await get('ipdLengthStay').inputValue(),'');
    // The existing edit flow retains its distinct Save changes control.
    await page.evaluate(async()=>renderRegister(schema.registers[0],false,{direct:true,values:{},id:'test-edit'}));
    assert.ok(await get('save').isVisible());

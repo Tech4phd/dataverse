@@ -84,6 +84,7 @@ function workbook(register,fields) {
     ['Automatic','Serial, new Patient ID, receipt, submission time, submitter, fixed and calculated fields are assigned by Dataverse; do not enter formulas.'],
     ['Follow-up','Link earlier visits via the Patient ID or verified individual identifier; review duplicates and mismatches.'],
     ...(fields.some(f=>f.id==='cvdMethod')?[['WHO CVD','Choose WHO South Asia 2019 chart and record the required clinical inputs. Use age 40–74, known sex, verified systolic/diastolic BP, current smoking, no established CVD, and BMI source measurements or diagnosed diabetes and total cholesterol (mmol/L). Leave the risk percentage blank; Dataverse computes it.']]:[]),
+    ...(register.department==='ipd'?[['IPD linkage','Enter the actual admission serial from the saved IPD Register receipt for inpatient referral out and ECG. Verify identity; the server checks admission and exit chronology.'],['IPD calculations','Length of stay is calendar-day difference; observation duration is exact minutes from recorded local dates/times. Leave calculated fields to Dataverse. Record measured units explicitly.']]:[]),
     ['Important','Spreadsheet paste can bypass validation rules; Dataverse checks every field, conditional rule and duplicate again before accepting records.']
   ];
   let priority=0;
@@ -120,6 +121,7 @@ function workbook(register,fields) {
     else if(f.type==='date'){
       type='date';f1='DATE(1900,1,1)';f2=f.past?'TODAY()':'DATE(9999,12,31)';hint='Enter a valid date in YYYY-MM-DD format.';
       if(f.id==='dob'&&service)f2='IF(ISNUMBER('+service+'),MIN(TODAY(),'+service+'),TODAY())';
+      if(register.department==='ipd'&&['ipdExitDate','ipdObservationOutDate'].includes(f.id)&&service)f1='IF(ISNUMBER('+service+'),'+service+',DATE(1900,1,1))';
       if(register.department==='emergency'&&f.id==='emergencyFollowUpDate'&&service)f1='IF(ISNUMBER('+service+'),'+service+',DATE(1900,1,1))';
       if(register.tab==='Hep-C'&&/^c(?:2[5-9]|3[0-2])$/.test(f.id)){const previous=[service,...Array.from({length:Number(f.id.slice(1))-25},(_,j)=>get('c'+(j+25)))].filter(Boolean);if(previous.length)f1='MAX(DATE(1900,1,1),'+previous.join(',')+')';}
       extra.push('AND('+x+'<>"",OR(NOT(ISNUMBER('+x+')),'+x+'<'+f1+','+x+'>'+f2+'))');

@@ -57,6 +57,20 @@ byId('patient-lookup-form').addEventListener('submit', async event => {
         persistDraft(readForm());
         results.replaceChildren();
         status.textContent = 'Patient linked. Review the details and enter information for this visit.';
+        if(register.department==='ipd'&&register.ipdKind!=='admission'&&byId('ipdAdmissionRef')){
+          if(match.ipdAdmissions?.length){
+            status.textContent='Patient linked. Choose the correct admission episode if applicable.';
+            for(const episode of match.ipdAdmissions){
+              const item=node('li'),select=node('button','IPD #'+episode.serial+' · '+episode.date+' · '+(episode.exit?'Exit '+episode.exit:'No exit recorded'),'button');
+              select.type='button';select.onclick=()=>{
+                if(session!==operator||active!==register||byId('patientId').value!==match.id)return;
+                byId('ipdAdmissionRef').value=episode.serial;refresh();persistDraft(readForm());
+                results.replaceChildren();status.textContent='Patient and admission episode linked. Date and identity will be verified at submission.';
+              };item.append(select);results.append(item);
+            }
+          }else status.textContent='Patient linked. Enter the admission serial from the verified receipt if this visit belongs to IPD.';
+        }
+
       });
       row.append(use);
       results.append(row);

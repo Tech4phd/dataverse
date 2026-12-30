@@ -5,7 +5,7 @@ from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 root=Path(__file__).resolve().parents[1]/'dataverse/templates'
 files=sorted(root.glob('*.xlsx'))
-assert len(files)==14
+assert len(files)==19
 with ZipFile(root/'clinical-templates.zip') as bundle:
     assert bundle.testzip() is None
     assert sorted(bundle.namelist())==sorted(p.name for p in files)
@@ -35,5 +35,5 @@ with ZipFile(root/'clinical-templates.zip') as bundle:
             if d.type=='time': assert style=='hh:mm'
             if d.type=='textLength' or d.type=='custom': assert style=='@'
         assert any(d.type=='list' for d in e.data_validations.dataValidation)
-print('PASS all 14 complete blank macro-free templates, full-row validation ranges, mirrored form inputs, exact copy formulas, styles and archive integrity')
+print('PASS all 19 complete blank macro-free templates, full-row validation ranges, mirrored form inputs, exact copy formulas, styles and archive integrity')
 

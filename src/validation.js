@@ -87,6 +87,11 @@ function applyRegisterCalculations(register, values, errors, dobValid, serviceDa
     if (!field.calculation || field.derivedFrom.some(id => errors[id] || values[id] === '' || values[id] == null)) continue;
     const input = values[field.derivedFrom[0]];
     const number = parseFloat(input);
+    if(field.calculation.startsWith('ipd')){
+      const output=ipdCalculate(field,values,errors,dobValid,serviceDate);
+      if(output!==undefined)values[field.id]=output;
+      continue;
+    }
     switch (field.calculation) {
       case 'emergencyAgeBand': {
         const months = number * (String(input).endsWith(' years') ? 12 : 1);
@@ -292,6 +297,7 @@ function checkRecord(register, input, today) {
       previous = values[id];
     }
   }
+  ipdRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

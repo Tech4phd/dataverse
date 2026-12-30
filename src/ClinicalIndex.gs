@@ -1,6 +1,6 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v5';
+const entryIndexVersion_ = 'clinical-index-v6-ipd';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',
@@ -28,7 +28,7 @@ function clinicalEditRevision_(books, register, busy) {
 function entryEpoch_(books) {
   const remote = books.iycf.getSheetByName(entryEpochTab_)?.getRange(1,1).getValue() || '';
   if (String(remote).startsWith('editing:') && Date.now()-Number(remote.split(':')[1])<420000) throw new Error(entryErrors_[2]);
-  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
+  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
 }
 
 // Bound key length and remove superseded projections. Thousands of small
@@ -122,11 +122,13 @@ function readEntryTable_(register, source) {
 
 function entryIndex_(books, target) {
   if (!books.general || !books.iycf || !books.emergency) throw new Error(entryErrors_[0]);
+  if((books.ipdConfigured||target?.department==='ipd')&&!books.ipd)throw new Error(ipdConfigurationError_);
   const epoch = entryEpoch_(books);
   const snapshot = indexCacheRead_(epoch) || {built:Date.now(),tables:{}};
   let changed = false;
   let destination;
   for (const register of schema.registers) {
+    if(register.department==='ipd'&&!books.ipd)continue;
     const table = snapshot.tables[register.tab];
     if (table && register !== target) continue;
     const source = entrySource_(books,register);
@@ -152,7 +154,7 @@ function entryIndex_(books, target) {
       receipts.set(v.receipt,{tab,visit:v});
     }
   }
-  return {epoch,snapshot,destination,byKey,byPatient,byDate,receipts};
+  return {epoch,snapshot,destination,byKey,byPatient,byDate,receipts,ipd:target?.department==='ipd'?ipdIndex_(snapshot):null};
 }
 
 function clinicalOperator_(token,tab) {
@@ -188,6 +190,56 @@ function matchEntry_(item,index) {
   return null;
 }
 
+// Rebuild from authoritative admission rows; serials stay stable through edits
+// and the existing sheet connector. Do not expose linked patient details to callers.
+function ipdIndex_(snapshot){
+ const serials=new Map(), byPatient=new Map(), byKey=new Map(), byDemographics=new Map(), linked=new Map(), referralForms=new Map();
+ const add=(map,k,v)=>{if(!k)return;if(!map.has(k))map.set(k,[]);map.get(k).push(v);};
+ const person=v=>v.name&&v.sex&&v.dob?JSON.stringify([v.name,v.sex,v.dob]):'';
+ const put=v=>{add(serials,String(v.serial||''),v);add(byPatient,v.patient,v);add(byKey,v.key,v);add(byDemographics,person(v),v);};
+ for(const v of snapshot.tables['IPD Register']?.visits||[])put(v);
+ for(const [tab,table] of Object.entries(snapshot.tables))if(tab!=='IPD Register')
+   for(const v of table.visits){if(v.ipdAdmissionRef)add(linked,v.ipdAdmissionRef,{...v,tab});if(v.ipdReferralKey)add(referralForms,v.ipdReferralKey,v);}
+ return {serials,byPatient,byKey,byDemographics,person,linked,put,referralForms,putReferral:v=>add(referralForms,v.ipdReferralKey,v)};
+}
+function ipdOverlap_(ipd,visit,excludeReceipt){
+ const candidates=new Set([...(ipd.byPatient.get(visit.patient)||[]),...(ipd.byKey.get(visit.key)||[])]);
+ return [...candidates].some(v=>v.receipt!==excludeReceipt&&ipdEpisodesOverlap(v,visit));
+}
+function ipdTimelineWarnings_(ipd,visit){
+ const known=new Set([...(ipd.byPatient.get(visit.patient)||[]),...(ipd.byKey.get(visit.key)||[])]);
+ if([...known].some(v=>ipdSameDayBoundary(v,visit)))return ['A same-day end and new admission have incomplete times. Verify that these are separate, non-overlapping stays.'];
+ const possible=ipd.byDemographics.get(ipd.person(visit))||[];
+ if(possible.some(v=>!known.has(v)&&ipdEpisodesOverlap(v,visit)))return ['An overlapping admission has the same reported name, sex and DOB. Verify the Patient ID; do not merge solely on demographics.'];
+ return [];
+}
+function ipdLinkEntry_(register,item,index){
+ if(register.department!=='ipd'||!item.visit.ipdAdmissionRef)return null;
+ const matches=index.ipd.serials.get(item.visit.ipdAdmissionRef)||[];
+ if(matches.length!==1)return entryReview_('conflict',{ipdAdmissionRef:'IPD admission serial is unavailable or ambiguous. Check the saved admission receipt.'});
+ const admission=matches[0],msg=ipdReferenceIssue(register,item.visit,admission);
+ if(msg)return entryReview_('conflict',{ipdAdmissionRef:msg});
+ item.visit.patient=admission.patient;
+ return null;
+}
+function ipdEditRelations_(books,register,values,receipt,serial){
+ if(register.department!=='ipd')return null;
+ const index=entryIndex_(books,register),ipd=index.ipd,visit={...visitSummary(register,values),receipt,serial};
+ if(register.ipdKind==='admission'){
+   if(ipdOverlap_(ipd,visit,receipt))return {c2:'This admission overlaps another recorded admission. Resolve its dates or enter the earlier exit first.'};
+   for(const existing of ipd.linked.get(String(serial))||[]){
+     const other=schema.registers.find(r=>r.tab===existing.tab);
+     if(other&&ipdReferenceIssue(other,existing,visit))return {ipdExitDate:'This change conflicts with an existing linked referral, observation or ECG. Resolve the linked encounter first.'};
+   }
+ }else if(visit.ipdAdmissionRef){
+   const matches=ipd.serials.get(visit.ipdAdmissionRef)||[];
+   if(matches.length!==1)return {ipdAdmissionRef:'Referenced admission is unavailable or ambiguous.'};
+   const msg=ipdReferenceIssue(register,visit,matches[0]);
+   if(msg)return {ipdAdmissionRef:msg};
+ }
+ return null;
+}
+
 function prepareEntries_(register,items,index,commit) {
   const pending = [];
   for (const item of items) {
@@ -200,7 +252,7 @@ function prepareEntries_(register,items,index,commit) {
       continue;
     }
     if (Object.keys(item.errors).length) { item.result = entryReview_('error',item.errors,item.warnings); continue; }
-    item.result = matchEntry_(item,index);
+    item.result = ipdLinkEntry_(register,item,index) || matchEntry_(item,index);
     if (!item.result) pending.push(item);
   }
   // A known patient may present an identifier for the first time. Don't
@@ -242,6 +294,12 @@ function prepareEntries_(register,items,index,commit) {
       item.result = entryReview_('error',{patientId:'Follow-up needs a verified earlier visit. Submit or link that visit first.'});
       continue;
     }
+    if(register.ipdKind==='admission'&&ipdOverlap_(index.ipd,visit,null)){
+      item.result=entryReview_('conflict',{c2:'This admission overlaps an earlier or pending admission. Verify and record the earlier discharge before creating another admission.'});
+      continue;
+    }
+    if(register.ipdKind==='admission')item.warnings.push(...ipdTimelineWarnings_(index.ipd,visit));
+    if(visit.ipdReferralKey&&index.ipd.referralForms.has(visit.ipdReferralKey))item.warnings.push('The same referral form number, date and facility already occur in this register. Verify the source before accepting a distinct referral.');
     const duplicate = duplicates.has(item) || existsEarlier(visit);
     if (duplicate && !item.distinct) {
       item.result = entryReview_('duplicate',{record:'Possible repeat visit on the same date. Check the time and previous record.'});
@@ -259,6 +317,8 @@ function prepareEntries_(register,items,index,commit) {
     if (visit.key && !sibling) assigned.set(visit.key,visit);
     item.result = {state:'ready',warnings:item.warnings,link:history.length?'Existing patient':sibling?'Same batch':'New patient'};
     ready.push(item);
+    if(register.ipdKind==='admission')index.ipd.put(visit);
+    if(visit.ipdReferralKey)index.ipd.putReferral(visit);
   }
   return ready;
 }

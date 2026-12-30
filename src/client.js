@@ -258,7 +258,7 @@ const registerSections = [
     { title: 'IYCF-E', department: 'iycf', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
     { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
   ] },
-  { title: 'IPD', description: 'Inpatient admissions, ward care and discharge.' },
+  { title: 'IPD', department: 'ipd', myEditRequests: true, description: 'Inpatient admission, referral, observation, ECG and discharge.' },
   { title: 'Emergency Unit', department: 'emergency', myEditRequests: true, description: 'Triage, urgent treatment and emergency referrals.' },
   { title: 'SCANU', description: 'Special Care Newborn Unit for newborn monitoring and care.' },
   { title: 'OT', description: 'Operation theatre procedures and perioperative care.' },
@@ -1175,6 +1175,10 @@ function refresh(all = false) {
   }
   const gestation=byId('pregnancyWeeks'), edd=byId('expectedDelivery');
   if(gestation?.dataset.eddAuto==='true'&&!edd?.value)gestation.value='';
+  const dateOfService=byId(active.serviceDateField)?.value;
+  for(const id of ['ipdExitDate','ipdObservationOutDate']){
+    const field=byId(id);if(field)field.min=validDate(dateOfService)?dateOfService:'';
+  }
   const data = readForm();
   const evaluate = () => {
     if (activeEdit) return checkRecord(active,data,today);

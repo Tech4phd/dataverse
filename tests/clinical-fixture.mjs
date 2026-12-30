@@ -38,7 +38,7 @@ export function fixture() {
       return range;
     }
   }
-  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map();
+  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map([['IPD_SPREADSHEET_ID','ipd_test_workbook_0123456789']]);
   const permissions=Object.fromEntries(schema.registers.map(r=>[r.tab,{write:true,read:'all'}]));
   const accounts={admin:{userId:'demo',admin:true,permissions},writer:{userId:'writer',permissions:{OPD:{write:true,read:'own'}}},
     reader:{userId:'reader',permissions:{OPD:{write:false,read:'all'}}}};
@@ -63,7 +63,7 @@ export function fixture() {
     digest_:s=>createHash('sha256').update(s).digest('hex'),
     whoWhzReference:JSON.parse(read('src/who-whz.json'))
   });
-  for(const file of ['who-cvd-south-asia.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
+  for(const file of ['who-cvd-south-asia.js','ipd-validation.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
     vm.runInContext(read('src/'+file),context,{filename:file});
   return {api:context,permissions,sheets,sheetOwners,ops,cache,props};
 }
@@ -73,6 +73,8 @@ export function sample(register,n=1) {
   for (const field of register.groups.flatMap(g=>g.fields)) {
     if (!field.required || field.when) continue;
     if (field.type==='date') data[field.id]='2025-05-01';
+    else if (field.type==='time') data[field.id]='09:30';
+    else if (field.type==='number') data[field.id]=String(Math.max(field.min??0,1));
     else if (field.type==='age') {
       data[field.id]=field.ageUnit==='months'?String(field.min||1):'30';
       if (!field.ageUnit) data[field.id+'unit']='years';
@@ -80,6 +82,8 @@ export function sample(register,n=1) {
     else if (field.type==='select') data[field.id]=schema.options[field.options][0].value;
     else data[field.id]='Demo '+n;
   }
+  if(register.ipdKind==='referral-in'||register.ipdKind==='referral-out')data.ipdMissingFormReason='Synthetic case: form unavailable';
+  if(register.ipdKind==='ecg')data.ipdEcgDepartment='OPD';
   data[register.clinicalLocation.community]='RC';
   data[register.clinicalIdentity.progress]='DEMO-'+String(n).padStart(7,'0');
   return data;

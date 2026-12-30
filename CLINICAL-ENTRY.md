@@ -116,3 +116,46 @@ Source: [WHO South Asia 2019 lab and non-lab risk charts](https://www.who.int/do
 Select lab, non-lab, or both in NCD; OPD supports its non-lab field; Hep-C and Emergency use a single selected chart. Use recorded male/female sex, age 40–74, verified BP in mmHg (systolic/diastolic), current smoking (not inferred from smokeless tobacco), and confirm absence of established CVD. Lab additionally needs diagnosed diabetes and measured total cholesterol in mmol/L; non-lab needs measured weight and height, no BMI rounding before chart categorization. Incomplete or ineligible records do not produce a risk score; choose Not assessed if unavailable. A previously clinician-recorded percentage remains source-recorded, never a WHO-computed value.
 
 New CVD inputs append to existing sheet headers after Entry fingerprint, preserving earlier column positions. Previous offline workbook/vault header prefixes remain readable; no historical data is recalculated or overwritten automatically. Deploy the new server before submitting WHO chart inputs. The system rejects conflicting manually pasted chart values and independently recalculates every result server-side. Clinical leads should verify this data-entry support against the programme's protocol before routine use.
+
+## IPD clinical registers
+
+Five active source workbook registers are now available in the IPD branch:
+IPD Admission Register (tab `IPD Register`), IPD Referral In, IPD Referral Out,
+IPD Observation and ECG. The hidden, special-purpose legacy New Arrival sheet
+is not enabled as a new live register. This is a schema-only implementation:
+no patient records, source workbook, or confidential personal values are
+included in the repository or templates.
+
+All five use the existing patient identity, official location choices, role
+permissions, encrypted offline app, native XLSX template, bulk validation,
+receipts, reporting and approved-edit workflow. IPD is routed exclusively to the dedicated workbook configured by the private
+`IPD_SPREADSHEET_ID` Script Property. It never falls back to the general OPD or
+IYCF workbook. The private deployment copy initializes the property only after
+opening the authorized IPD workbook. Administrators may manage connections through
+the existing access-controlled Google Sheet connections feature.
+
+Admission age bands and binary New/Revisit, refugee/host, and child/disability
+indicators are calculated. Exact age requires reported DOB. Hb and MUAC
+require the original measurement unit; MUAC is normalized to mm, without
+inventing a clinical classification. For admissions, enter actual admission
+and discharge dates/times and exit status. LOS means calendar-date difference
+(same-day stay = 0 calendar days); an ongoing stay has no final LOS. Record
+a referral reason and destination when referred; do not enter inactive outcome
+fields. Observation duration is completed elapsed minutes, including overnight
+intervals. Exit or observation end must not precede its start.
+
+The saved admission's serial is the episode reference. IPD-origin referral-out
+and IPD ECG require it. Observation and referral-in can link an admission where
+applicable; a referral-in may precede admission. Patient Lookup offers readable
+admission episodes for explicit selection. The server validates the registered
+patient identity, chronological episode bounds, and overlapping inpatient
+admissions, and prevents changes that conflict with linked events. Same-day
+boundaries without times or possible demographic matches require review rather
+than guessing. Offline validation checks each row and overlapping local stays;
+cross-register links are verified online. Complete discharge in the existing
+approved-edit workflow. Tests use only synthetic records.
+
+The five IPD register types preserve the original documented columns and
+split combined times/dates and outcome fields to make validation precise.
+Clinical interpretations, actual diagnoses, measured test results and clinical
+outcomes remain source-recorded; no fabricated clinical values are generated.

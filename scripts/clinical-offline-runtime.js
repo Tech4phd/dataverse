@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id), R=offlineRegister, F=offlineFields;
-const loc=R.clinicalLocation, ident=R.clinicalIdentity, controls=new Map(), records=[], index=new Map();
+const loc=R.clinicalLocation, ident=R.clinicalIdentity, controls=new Map(), records=[], index=new Map(), referralIndex=new Map();
 let editing=-1, changed=false, formDirty=false, refreshing=false, dobMode='age', whzAuto=false, pregnancyAuto=false;
 const fieldById=new Map(F.map(f=>[f.id,f]));
 const fullFields=fieldsFor(R), groups=new Map(R.groups.flatMap(g=>g.fields.map(f=>[f.id,g.title])));
@@ -64,6 +64,7 @@ for(const f of displayFields){
   if(f.id==='childWhz'){const hint=make('small','Enter age, sex, weight, length/height, measurement position and oedema.');hint.id='child-whz-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.derivedOnly){const hint=make('small',f.calculation==='ageInMonthsAndDays'?'Exact age requires a reported date of birth and service date.':'Calculated automatically from verified source fields.');box.append(hint);}
   if(f.type==='patientId')box.append(make('small','Blank for a new patient; use the previous receipt for a known patient.'));
+  if(R.department==='ipd'&&f.hint)box.append(make('small',f.hint));
   if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
   grid.append(box);controls.set(f.id,{f,input,box,err,dl});
   const topic=f.writingTopic||clinicalWritingTopic(f);if(topic)addWritingAssist(input,topic,box);
@@ -136,7 +137,7 @@ function refresh(){
     if(!active&&input.value)input.value='';
     if(f.type==='age'){input.max=unit==='months'&&!f.ageUnit?1500:f.max??125;}
     if(id==='dob'&&validDate(day))input.max=day<today()?day:today();
-    if(id==='emergencyFollowUpDate'&&validDate(day))input.min=day;
+    if(['ipdExitDate','ipdObservationOutDate','emergencyFollowUpDate'].includes(id)&&validDate(day))input.min=day;
     if(dl){
       if(sourceField(id)?.options==='sex'){
         const options=sexOptions(ageValue,unit);
@@ -224,16 +225,18 @@ function showErrors(errors){
   focus?.focus();focus?.scrollIntoView({block:'center'});
 }
 function identityKeys(v){return unique([v.key,v.patient,v.name&&'name:'+v.name+'|'+v.date]);}
-function addIndex(record){for(const k of identityKeys(record.visit)){if(!index.has(k))index.set(k,new Set());index.get(k).add(record);}}
-function rebuildIndex(){index.clear();for(const rec of records)addIndex(rec);}
+function addIndex(record){for(const k of identityKeys(record.visit)){if(!index.has(k))index.set(k,new Set());index.get(k).add(record);}const key=record.visit.ipdReferralKey;if(key){if(!referralIndex.has(key))referralIndex.set(key,new Set());referralIndex.get(key).add(record);}}
+function rebuildIndex(){index.clear();referralIndex.clear();for(const rec of records)addIndex(rec);}
 function relationships(check){
-  let conflict=false,duplicate=false;const ignored=records[editing];
+  let conflict=false,duplicate=false,overlap=false,boundary=false;const ignored=records[editing];
   for(const k of identityKeys(check.visit))for(const rec of index.get(k)||[]){
     if(rec===ignored)continue;
+    if(R.ipdKind==='admission'&&!k.startsWith('name:')){if(ipdEpisodesOverlap(check.visit,rec.visit))overlap=true;else if(ipdSameDayBoundary(check.visit,rec.visit))boundary=true;}
     if(!k.startsWith('name:')&&differentIdentity(check.visit,rec.visit))conflict=true;
     else if(sameVisit(check.visit,rec.visit))duplicate=true;
   }
-  return {conflict,duplicate};
+  const referralDuplicate=check.visit.ipdReferralKey&&[...(referralIndex.get(check.visit.ipdReferralKey)||[])].some(r=>r!==ignored);
+  return {conflict,duplicate,overlap,boundary,referralDuplicate};
 }
 function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;pregnancyAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
 function render(){
@@ -251,10 +254,11 @@ function editRecord(i){if(!vaultReady||vaultWorking)return;if(formDirty&&!confir
 async function removeRecord(i){if(!vaultReady||vaultWorking)return;if(!confirm('Remove local row '+(i+1)+' from this dataset?'))return;busy(true);try{await commitVault({deletes:[records[i].uid]});records.splice(i,1);if(editing===i)resetForm();else if(editing>i)editing--;rebuildIndex();changed=true;render();setStatus('Local row removed from encrypted storage. Download an updated backup.');}catch(e){setStatus('Row was not removed: '+e.message,'error');}finally{if(vaultReady)busy(false);}}
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();if(!vaultReady||vaultWorking)return;if(editing<0&&records.length>=1048575){setStatus('Excel worksheet is full (1,048,575 records). Download a backup before removing old rows.','error');return;}
-  const raw=values(), check=currentCheck(raw), {conflict,duplicate}=relationships(check);
+  const raw=values(), check=currentCheck(raw), {conflict,duplicate,overlap,boundary,referralDuplicate}=relationships(check);
+  if(overlap)check.errors.c2='This admission overlaps another saved local admission. Record the earlier exit before creating a new admission.';
   if(conflict)check.errors.patientId='Conflicting identity against another local row. Review the patient identifier and details.';
   if(Object.keys(check.errors).length){showErrors(check.errors);return;}
-  const warnings=[...check.warnings];if(duplicate)warnings.push('A possible duplicate visit already exists in this local dataset. Verify the source.');
+  const warnings=[...check.warnings];if(referralDuplicate)warnings.push('Verify repeated referral form number, date and facility against the local dataset.');if(boundary)warnings.push('Verify separate stays: same-day exit and admission times are incomplete.');if(duplicate)warnings.push('A possible duplicate visit already exists in this local dataset. Verify the source.');
   if(warnings.length&&!confirm('Review warnings before saving locally:\n\n'+warnings.join('\n')+'\n\nSave this record locally anyway?')){setStatus('Review the record. Nothing was saved.','warning');return;}
   const rec=assignRecord(raw,check.visit,records[editing]);busy(true);
   try{

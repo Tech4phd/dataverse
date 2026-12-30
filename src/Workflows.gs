@@ -143,6 +143,12 @@ function patientMatches_(books, method, value, readable = null) {
       }
       const time = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
       const previous = patients.get(record.values.patientId);
+      const ipdAdmissions=previous?.ipdAdmissions||[];
+      if(register.ipdKind==='admission'&&Number.isSafeInteger(Number(record.values.c1))){
+        const iso=v=>v instanceof Date?Utilities.formatDate(v,'Asia/Dhaka','yyyy-MM-dd'):String(v||'');
+        const date=iso(record.values[register.serviceDateField]),exit=iso(record.values.ipdExitDate);
+        if(validDate(date))ipdAdmissions.push({serial:String(record.values.c1),date,exit:validDate(exit)?exit:''});
+      }
       const identity = patientIdentity_(register, record.values, location?.mode);
       const identityByMode = previous?.identityByMode || {};
       if (identity && (!identityByMode[identity.mode] || time >= identityByMode[identity.mode].time)) {
@@ -161,7 +167,7 @@ function patientMatches_(books, method, value, readable = null) {
           for (const [key, value] of Object.entries(previous.details)) if (!details[key]) details[key] = value;
         }
         patients.set(record.values.patientId, { id: record.values.patientId, time, details,
-          location: location || previous?.location, locationTime: location ? time : previous?.locationTime, identityByMode });
+          location: location || previous?.location, locationTime: location ? time : previous?.locationTime, identityByMode, ipdAdmissions });
       }
     }
   }
@@ -186,7 +192,7 @@ function lookupPatient(token, tab, method, value) {
   if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
   const target = schema.registers.find(register => register.tab === tab);
   const mapped = patientFields_(target);
-  const matches = Array.from(patients.values(), ({ id, details, location, identityByMode }) => {
+  const matches = Array.from(patients.values(), ({ id, details, location, identityByMode, ipdAdmissions }) => {
     const data = { patientId: id };
     for (const [key, targetId] of Object.entries(mapped)) {
       if (details[key]) data[targetId] = details[key];
@@ -194,7 +200,8 @@ function lookupPatient(token, tab, method, value) {
     copyPatientLocation_(target, location, data);
     copyPatientIdentity_(target, identityByMode[location?.mode]?.identity, location?.mode, data);
     if (details.dob) data.dob = details.dob;
-    return { id, name: details.name || '', dob: details.dob || '', data };
+    return { id, name: details.name || '', dob: details.dob || '', data,
+      ...(target.department==='ipd'&&target.ipdKind!=='admission'?{ipdAdmissions:(ipdAdmissions||[]).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.serial)-Number(a.serial)).slice(0,20)}:{}) };
   });
   return { matches, unlinked };
 }
@@ -291,7 +298,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 
 function editWorkbooks_(books) {
   const workbooks = books.editScope === 'iycf' ? [books.iycf] :
-    books.editScope === 'general' ? [books.general, books.emergency] : [books.general, books.iycf, books.emergency];
+    books.editScope === 'general' ? [books.general, books.emergency, books.ipd] : [books.general, books.iycf, books.emergency, books.ipd];
   return [...new Set(workbooks.filter(Boolean))];
 }
 
@@ -549,8 +556,10 @@ function saveApprovedEdit(token, id, input, revision) {
     const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation.community];
     const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(books, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
     if (conflict) return { errors: conflict };
-    ensureRegisterHeaders_(sheet, register);
     const serial = sheet.getRange(number, 6).getValue();
+    const ipdConflict=ipdEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt,serial);
+    if(ipdConflict)return {errors:ipdConflict};
+    ensureRegisterHeaders_(sheet, register);
     const serialKey = sheet.getRange(number, 5).getValue();
     const identity = register.clinicalIdentity;
     const community = register.clinicalLocation.community;

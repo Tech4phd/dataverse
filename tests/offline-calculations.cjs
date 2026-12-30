@@ -77,8 +77,32 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
         await fill('cvdEstablished','Yes');await expect(output,'');assert.match(await page.locator('#cvd-chart-note').textContent(),/established CVD/);
         await fill('cvdMethod','Not assessed');await expect(output,'');
       }
+      if(r.department==='ipd'){
+        await page.locator('#clear').click();
+        const synthetic=sample(r,4321);
+        await page.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const e=document.getElementById('field-'+id);if(e)e.value=value;}document.querySelector('#field-'+Object.keys(raw)[0]).dispatchEvent(new Event('input',{bubbles:true}));},synthetic);
+        if(r.ipdKind==='admission'){
+          await expect('ipdAgeCategory','20-50Y');await expect('ipdAge18Plus','1');await expect('ipdNewFlag','1');
+          await fill('ipdMuacValue','12.5');await fill('ipdMuacUnit','cm');await expect('ipdMuacMm','125');
+          await fill('ipdExitRecorded','Yes');await fill('ipdExitDate','2025-05-03');await fill('ipdExitReason','Discharged');await expect('ipdLengthStay','2');
+          await fill('ipdExitRecorded','No');await expect('ipdLengthStay','');
+          await fill('ipdExitRecorded','Yes');await fill('ipdExitDate','2025-05-03');await fill('ipdExitReason','Discharged');await expect('ipdLengthStay','2');
+          await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Record saved locally successfully'));
+          const dlPromise=page.waitForEvent('download');await page.locator('#download').click();const dl=await dlPromise,out=path.join(dir,'ipd-admission.xlsx');await dl.saveAs(out);
+          const w=fflate.unzipSync(fs.readFileSync(out));assert(fflate.strFromU8(w['xl/worksheets/sheet1.xml']).includes('DEMO-0004321'));
+        }else if(r.ipdKind==='observation'){
+          await fill('ipdObservationInTime','23:30');await fill('ipdObservationComplete','Yes');await fill('ipdObservationOutDate','2025-05-02');await fill('ipdObservationOutTime','01:00');await expect('ipdObservationMinutes','90');
+          await fill('ipdObservationOutDate','2025-05-01');await expect('ipdObservationMinutes','');await page.locator('#save').click();assert.match(await page.locator('#status').textContent(),/Observation end must be on or after/);
+        }else if(r.ipdKind==='referral-out'){
+          await fill('ipdSourceDepartment','IPD');await page.locator('#save').click();assert.match(await page.locator('#status').textContent(),/Link the existing IPD admission serial/);
+        }else if(r.ipdKind==='ecg'){
+          await fill('ipdEcgDepartment','IPD');await page.locator('#save').click();assert.match(await page.locator('#status').textContent(),/Link the existing IPD admission serial/);
+        }else if(r.ipdKind==='referral-in'){
+          await fill('ipdFormAvailable','Yes');await page.locator('#save').click();assert.match(await page.locator('#status').textContent(),/Referral form number/);
+        }
+      }
       console.log('PASS',r.tab);
     }
-    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS all 14 bidirectional DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
+    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS all 19 bidirectional DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
   }finally{await ctx.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

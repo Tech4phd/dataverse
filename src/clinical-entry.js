@@ -45,12 +45,16 @@ function visitSummary(register, values) {
   const consultation = fields.find(f => f.options === 'consultation');
   const time = fields.find(f => f.type === 'time');
   const gender = values[sex?.id];
-  const kind = values[consultation?.id] || values.iycfServiceType;
+  const kind = values[consultation?.id] || values.iycfServiceType || values.ipdAdmissionType;
   return {patient:values.patientId || '', key:entryIdentity(register,values), name:clinicalKey(values[name?.id]),
     sex:gender === 'Boy' ? 'Male' : gender === 'Girl' ? 'Female' : gender || '',
     dob:values.dobSource === 'Reported' ? values.dob : '',
     date:values[register.serviceDateField] || '', time:values[time?.id] || '',
-    kind:kind === 'FC' || kind === 'Follow-up' ? 'follow' : kind === 'NC' || kind === 'New' ? 'new' : 'other'};
+    kind:kind === 'FC' || kind === 'Follow-up' || kind==='Revisit' ? 'follow' : kind === 'NC' || kind === 'New' ? 'new' : 'other',
+    ...(register.department==='ipd'?{ipdKind:register.ipdKind,ipdAdmissionRef:String(values.ipdAdmissionRef||''),
+      ipdExitDate:values.ipdExitDate||'',ipdExitTime:values.ipdExitTime||'',
+      ipdObservationOutDate:values.ipdObservationOutDate||'',ipdObservationOutTime:values.ipdObservationOutTime||'',
+      ipdReferralKey:values.ipdReferralNumber?JSON.stringify([register.tab,values[register.serviceDateField],clinicalKey(values.ipdReferralFacility||values.ipdReferralDestination),clinicalKey(values.ipdReferralNumber)]):''}:{} )};
 }
 
 function differentIdentity(a,b) {
