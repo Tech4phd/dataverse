@@ -63,7 +63,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <link rel="stylesheet" href="../media/form-entry.css">
 <link rel="stylesheet" href="../forms/form-appearance.css">
 
-<link rel="stylesheet" href="dashboard.css?v=5">
+<link rel="stylesheet" href="dashboard.css?v=6">
 </head>
 <body>
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
@@ -166,12 +166,19 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 </div></fieldset>
 <button class="primary">Create training</button></form><p id="trainingLink" class="status" hidden></p></section>
 <section id="invitations" class="panel narrow" hidden><h1>Generate a Training Attendance Link</h1><div class="invite-tools"><button type="button" id="newTraining">Create a training batch</button></div>
-<form id="generateInvitation"><label>Training batch<select id="invitationBatch" required></select></label>
+<form id="generateInvitation">
+<div class="suggest-field">
+ <label for="invitationBatchSearch">Search training batches</label>
+ <input id="invitationBatchSearch" type="search" autocomplete="off" placeholder="Type a training name or date" aria-controls="invitationBatchMatches" aria-describedby="invitationBatchStatus">
+ <p id="invitationBatchStatus" class="search-status" role="status" hidden></p>
+ <div id="invitationBatchMatches" class="search-matches" role="group" aria-label="Matching training batches" hidden></div>
+ <label>Training batch<select id="invitationBatch" required></select></label>
+</div>
 <fieldset><legend>Invitation link expiry</legend><div class="grid">
 <label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
 <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
 </div></fieldset>
-<button class="primary">Generate invitation link and QR</button></form>
+<button id="generateInvitationSubmit" type="submit" class="primary">Generate invitation link and QR</button></form>
 <p>The countdown begins when you generate the link and QR code. Generating a new invitation replaces the current one for that batch.</p>
 <div id="inviteResult" hidden><p id="inviteExpiry" class="status" role="status"></p>
 <label>Invitation URL<input id="inviteLink" readonly></label>
@@ -195,6 +202,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <script src="participants-export.js?v=3"></script>
 <script src="table-filters.js?v=1"></script>
 <script src="../media/directory-search.js"></script>
+<script src="../media/choice-search.js?v=1"></script>
 <script>
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -525,8 +533,11 @@ async function refresh(){
  if(state.role==='participant')return;
  options('project',distinct(state.trainings.map(e=>e.project)).map(x=>[x]));
  options('batchFilter',state.trainings.map(e=>[e.id,e.topic+' · '+e.start]));
- options('invitationBatch',state.trainings.map(e=>[e.id,e.topic+' · '+e.start]));
+ const batchOptions=state.trainings.map(event=>({value:event.id,label:event.topic+' · '+event.start}));
+ invitationBatchChoices.splice(0,invitationBatchChoices.length,...batchOptions);
+ options('invitationBatch',batchOptions.map(({value,label})=>[value,label]));
  el('invitationBatch').options[0].text='Select a training batch';
+ el('invitationBatchSearch').dispatchEvent(new Event('input'));
  options('posting',distinct(state.records.map(r=>r.posting)).map(x=>[x]));
  options('titleFilter',distinct(state.trainings.map(e=>e.topic)).map(x=>[x]));
  options('designationFilter',distinct(state.records.map(r=>r.role)).map(x=>[x]));
@@ -648,7 +659,7 @@ el('create').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;run(f.query
  const id=await api('createTraining',details);await refresh();
  const status=el('trainingLink');status.hidden=false;status.textContent='Training created.';
  const button=component('button','Create training invitation');
- button.type='button';button.onclick=()=>{el('invitationBatch').value=id;loadInvitationDuration();visit('invitations');};
+ button.type='button';button.onclick=()=>{el('invitationBatch').value=id;el('invitationBatch').dispatchEvent(new Event('change'));loadInvitationDuration();visit('invitations');};
  status.append(component('br'),button);
 });};
 function renderInvite(invite){
@@ -674,11 +685,17 @@ function checkExpirySupport(amount,unit){
   throw Error('Update the Training Tracker Apps Script deployment to use a custom expiry.');
  }
 }
-el('invitationBatch').addEventListener('change',loadInvitationDuration);
+const invitationBatchChoices=[];
+connectChoiceSearch({
+ search:el('invitationBatchSearch'),select:el('invitationBatch'),
+ status:el('invitationBatchStatus'),results:el('invitationBatchMatches'),
+ options:invitationBatchChoices,consumeEnter:true
+});
+el('invitationBatch').addEventListener('input',loadInvitationDuration);
 el('generateInvitation').onsubmit=e=>{
  e.preventDefault();
  const form=e.currentTarget;
- run(form.querySelector('button'),async()=>{
+ run(el('generateInvitationSubmit'),async()=>{
   const {amount,unit}=Object.fromEntries(new FormData(form));
   checkExpirySupport(amount,unit);
   renderInvite(await api('createInvitation',el('invitationBatch').value,{amount,unit}));
