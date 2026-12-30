@@ -7,6 +7,7 @@ const writingStarters = {
   provisionalDiagnosis: ['Suspected ', 'Provisional diagnosis: '],
   additionalDiagnosis: ['Additional diagnosis: ', 'Associated condition: '],
   differentialDiagnosis: ['Consider ', 'Differential diagnoses include '],
+  emergencyManagement: ['Emergency care provided: ', 'Wound care included ', 'On reassessment, ', 'জরুরি বিভাগে দেওয়া সেবা: '],
   referral: ['The patient was referred for ', 'Services provided included ', 'রোগীকে রেফার করা হয়েছে '],
   notes: ['Additional observations include ', 'অতিরিক্ত পর্যবেক্ষণ '],
   caption: ['The photo shows ', 'ছবিতে দেখা যাচ্ছে '],
@@ -24,8 +25,17 @@ const diagnosisTerms = [
   'Viral upper respiratory tract infection','Wound infection'
 ];
 
+const emergencyManagementTerms = [
+  'Aseptic dressing','Burn wound dressing','Capillary blood glucose measurement','Direct pressure applied',
+  'Dressing change','Emergency referral arranged','Haemostasis achieved','Immobilisation',
+  'Incision and drainage','Local anaesthesia administered','Medication administered',
+  'Neurovascular status reassessed','Non-adherent dressing applied','Oxygen saturation monitored',
+  'Patient observed','Referral handover completed','Sterile dressing applied','Sutures placed',
+  'Vital signs reassessed','Wound cleaned','Wound dressing','Wound irrigation','Wound reassessed'
+];
+
 const writingWords = [...new Set([
-  ...diagnosisTerms.join(' ').toLowerCase().match(/[a-z]+/g),
+  ...[...diagnosisTerms,...emergencyManagementTerms].join(' ').toLowerCase().match(/[a-z]+/g),
   ...Object.values(writingStarters).flat().join(' ').match(/[\p{L}\p{M}]+/gu).map(word => word.toLowerCase()),
   ...('assessment examination consultation diagnosis diarrhoea diarrheal dizziness headache vomiting nausea fever cough abdominal follow-up symptoms medication prescribed treatment referral referred respiratory hypertension diabetes blood pressure outreach community participant consent photograph photography education vaccination immunization nutrition antenatal postnatal counselling clinic facility caregiver maternal neonatal pediatric paediatric hospital temperature breathing fatigue swelling bleeding improved appointment attendance received provided completed discharge monitoring screening pain history pregnancy service rehabilitation coordination distribution activity children families household awareness followup observation observations').split(' '),
   ...('স্বাস্থ্য হাসপাতাল চিকিৎসা চিকিৎসক স্বাস্থ্যকর্মী রোগীর পরামর্শ উপসর্গ লক্ষণ পরীক্ষা পর্যবেক্ষণ ডায়রিয়া মাথাব্যথা কাশি জ্বর বমি পেটব্যথা রক্তচাপ ওষুধ টিকাদান পুষ্টি সেবা কার্যক্রম অংশগ্রহণকারী সম্মতি পরিবার শিশু গর্ভকালীন মাতৃস্বাস্থ্য কমিউনিটি কর্মী সচেতনতা যোগাযোগ পরবর্তী অবস্থান ছবিটি তোলা অনুষ্ঠিত হয়েছে').split(' ')
@@ -134,11 +144,13 @@ function writingSuggestions(value, caret, topic) {
       }
     }
   }
-  if (diagnosisTopics.has(topic) && !after) {
-    const lastPhrase = before.match(/(?:^|[:;,\n]|\b(?:suspected|consider|include)\s+)\s*([a-z][a-z -]*)$/i)?.[1];
+  const clinicalTerms = topic === 'emergencyManagement' ? emergencyManagementTerms :
+    diagnosisTopics.has(topic) ? diagnosisTerms : null;
+  if (clinicalTerms && !after) {
+    const lastPhrase = before.match(/(?:^|[:;,\n]|\b(?:suspected|consider|include|included)\s+)\s*([a-z][a-z -]*)$/i)?.[1];
     if (lastPhrase) {
       const termPrefix = lastPhrase.toLowerCase().trimEnd();
-      for (const term of diagnosisTerms.filter(term=>term.toLowerCase().startsWith(termPrefix)&&term.toLowerCase()!==termPrefix).slice(0,5)) {
+      for (const term of clinicalTerms.filter(term=>term.toLowerCase().startsWith(termPrefix)&&term.toLowerCase()!==termPrefix).slice(0,5)) {
         add(term,term,caret-lastPhrase.length,caret);
       }
     }

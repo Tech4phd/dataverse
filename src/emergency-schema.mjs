@@ -50,7 +50,7 @@ export function addEmergencyRegisters(schema) {
           ...pick('c25','c26','c27','c28'),
           {id:'emergencyService',label:'Emergency service category',type:'select',options:'emergencyService',searchable:true},
           note('emergencyOtherService','Specify the other emergency service',{when:'emergencyService',whenValue:'Others',required:true}),
-          note('emergencyManagement','Emergency management recorded'),
+          note('emergencyManagement','Emergency management recorded',{writingTopic:'emergencyManagement'}),
           ...pick('c30')
         ]),
         group('Referral and follow-up',[
