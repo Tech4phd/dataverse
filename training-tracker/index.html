@@ -63,7 +63,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <link rel="stylesheet" href="../media/form-entry.css">
 <link rel="stylesheet" href="../forms/form-appearance.css">
 
-<link rel="stylesheet" href="dashboard.css?v=2">
+<link rel="stylesheet" href="dashboard.css?v=3">
 </head>
 <body>
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
@@ -77,7 +77,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
  <picture><source media="(max-width: 600px)" srcset="../media/clinic-at-golden-hour-mobile.webp"><img src="../media/clinic-at-golden-hour.webp" alt="" loading="lazy"></picture>
  <video id="customBackgroundVideo" muted loop playsinline preload="none"></video>
 </div>
-<header><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt="PHD Dataverse"><div><strong>PHD Dataverse</strong><p id="environment"></p></div></div><nav id="nav" aria-label="PHD Dataverse"></nav></header>
+<header id="trainingHeader"><div class="training-brand"><img src="../media/dataverse-icon.png" width="48" height="48" alt="PHD Dataverse"><div><strong>PHD Dataverse</strong><p id="environment"></p></div></div><nav id="nav" aria-label="PHD Dataverse"></nav></header>
 
 <main><p id="message" class="status" role="status" hidden></p>
 <section id="home"><h1>PHD Training Database</h1><div class="launch-grid">
@@ -87,7 +87,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <section id="dashboardAccess" class="panel narrow" hidden><h1 id="accessTitle">Training dashboard</h1><p id="accessMessage"></p><a href="https://tech4phd.github.io/dataverse/" target="_top">Open main Dataverse</a></section>
 <section id="dashboard" aria-labelledby="trainingDashboardTitle" hidden>
 <div class="dashboard-head"><div><h1 id="trainingDashboardTitle">Training dashboard</h1><p id="updated"></p></div>
-<div class="dashboard-actions"><button id="refreshDashboard" type="button">Refresh</button><button id="downloadParticipants" type="button" class="primary">Download Excel</button><a class="dashboard-close" href="../" target="_top" aria-label="Close training dashboard">Close</a></div></div>
+<div class="dashboard-actions" id="dashboardActions"><button id="refreshDashboard" type="button">Refresh</button><button id="downloadParticipants" type="button" class="primary">Download Excel</button><a class="dashboard-close" id="dashboardClose" href="../" target="_top" aria-label="Close training dashboard">Close</a></div></div>
 <section class="panel dashboard-filters" aria-label="Training filters"><div class="filters"><label class="dashboard-search">Find a participant<input id="search" type="search" placeholder="Name or form number"></label><label>Training title<select id="titleFilter"></select></label><label>Training batch<select id="batchFilter"></select></label><label>Designation<select id="designationFilter"></select></label><label>Attendance<select id="attendanceFilter"><option value="">All</option><option>Present</option><option>Partial</option><option>Absent</option><option>Not recorded</option></select></label><button id="clearFilters" type="button">Clear filters</button></div>
 <details class="filter-details"><summary>More filters</summary><div class="filters"><label>From<input id="from" type="date"></label><label>To<input id="to" type="date"></label><label>Project<select id="project"></select></label><label>Training topic<input id="topicFilter" type="search"></label><label>Camp<select id="campFilter"><option value="">All</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><label>Gender<select id="genderFilter"><option value="">All</option><option>Male</option><option>Female</option><option>GDP</option><option value="unrecorded">Not recorded</option></select></label><label>Participant type<select id="typeFilter"><option value="">All</option><option>Staff</option><option>Volunteer</option></select></label><label>Posting<select id="posting"></select></label><label>Verification<select id="verification"><option value="">All</option><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label></div></details>
 </section>
@@ -316,6 +316,11 @@ async function run(control,action){
 }
 const screens={home:'Home',dashboardAccess:'Dashboard',dashboard:'Dashboard',participant:'Training Form',setup:'Organizer setup',invitations:'Training invitations'};
 function show(id){updateFormAppearance(false);
+ const inDashboard=id==='dashboard',nav=el('nav');
+ el('trainingHeader').hidden=inDashboard;
+ if(inDashboard)el('dashboardActions').prepend(nav);
+ else el('trainingHeader').append(nav);
+ el('dashboardClose').hidden=gatewayFrame;
  for(const key of Object.keys(screens))el(key).hidden=key!==id;
  for(const button of el('nav').children)button.setAttribute('aria-current',String(button.dataset.screen===id));}
 function options(id,values){
@@ -817,7 +822,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    updateTrainingNavigation();
   });
  }
- if(state.role!=='participant'){const button=component('button','Refresh data');button.onclick=()=>run(button,refresh);el('nav').append(button);}
+ if(state.role!=='participant'){const button=component('button','Refresh data');button.className='training-nav-refresh';button.onclick=()=>run(button,refresh);el('nav').append(button);}
  el('openDashboard').onclick=()=>visit('dashboard');
  el('openInvitations').onclick=()=>visit('invitations');
  el('newTraining').onclick=()=>visit('setup');

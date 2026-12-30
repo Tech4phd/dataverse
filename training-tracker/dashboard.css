@@ -63,3 +63,21 @@ body:has(#dashboard:not([hidden])) main{max-width:1480px;padding-block:14px}
 #training-facet-options{max-height:min(37dvh,16rem);overflow:auto;border-block:1px solid var(--line)}
 #training-column-filter .dashboard-actions{justify-content:flex-end}
 #training-column-filter button{min-height:34px;padding:5px 10px}
+
+body:has(#dashboard:not([hidden])) main{padding:9px 12px}
+.dashboard-head h1{font-size:clamp(1.25rem,2.1vw,1.75rem)}
+#dashboardActions nav{gap:5px}
+#dashboardActions .training-nav-refresh{display:none}
+#dashboardActions :is(button,a),.dashboard-filters :is(input,select,button){min-height:36px;padding:5px 9px;font-size:.85rem}
+.dashboard-filters .filters{margin:0;gap:6px}
+.dashboard-filters label{gap:3px}
+.dashboard-filters .filter-details{margin:0}
+.dashboard-filters .filter-details[open]{margin-top:7px}
+.dashboard-filters .filter-details[open] .filters{margin-top:6px}
+@media(min-width:950px){
+ .dashboard-filters:not(:has(.filter-details[open])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+ .dashboard-filters .filter-details:not([open]){min-height:36px;display:grid;align-items:center}
+}
+@media(max-width:949px){
+ .dashboard-filters .filter-details:not([open]){margin-top:6px}
+}
