@@ -154,7 +154,7 @@ function addReviewControls(card, request) {
 }
 
 function inEditRequestScope(tab) {
-  return iycfTabs.has(tab) === iycfEdits && (!editRequestTabs || editRequestTabs.includes(tab));
+  return (centralClinical && !iycfEdits || iycfTabs.has(tab) === iycfEdits) && (!editRequestTabs || editRequestTabs.includes(tab));
 }
 
 function showEditRequests(review, iycf = false, tabs = null) {

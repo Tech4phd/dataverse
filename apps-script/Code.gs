@@ -1741,7 +1741,7 @@ function roleCreator(token, input) {
   const tools = [...new Set(input.tools)];
   if (tools.includes('staffEdit') && !tools.includes('staff')) throw new Error(accountCreatorErrors[10]);
   if (!tools.length && !Object.keys(registers).length && input.update!==true) throw new Error(accountCreatorErrors[2]);
-  if (tools.includes('review') && !schema.registers.some(register=>register.department!=='iycf'&&registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
+  if (tools.includes('review') && !schema.registers.some(register=>(centralClinicalEnabled_() || register.department!=='iycf') && registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
   const key = 'ROLE.' + name;
   return locked_(() => {
     operator_(token, '', 'admin-edit');
@@ -1843,6 +1843,13 @@ function login(userId, password) {
     canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!managedRole && canReviewEdits_(userId))) };
 }
 
+// Central routing is an explicit cutover switch on the main project only.
+function centralClinicalEnabled_() {
+  const settings = PropertiesService.getScriptProperties();
+  return settings.getProperty('IYCF_BRIDGE_ROLE') !== 'receiver' &&
+    settings.getProperty('CLINICAL_CENTRALIZED') === 'true';
+}
+
 function operator_(token, tab, action) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('Sign in again.');
   const cached = CacheService.getScriptCache().get('session:' + digest_(token));
@@ -1851,6 +1858,7 @@ function operator_(token, tab, action) {
   const settings = PropertiesService.getScriptProperties();
   if (session.expires <= Date.now()) throw new Error('Sign in again.');
   const mode = settings.getProperty('IYCF_BRIDGE_ROLE');
+  const central = centralClinicalEnabled_();
   if (mode === 'receiver' && !session.iycfBridge) throw new Error('Sign in again.');
   let permissions, admin, reviewer, managedRole=false, tools=[];
   if (session.iycfBridge) {
@@ -1874,14 +1882,14 @@ function operator_(token, tab, action) {
     throw new Error('Access denied for this register.');
   }
   const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
-  if ((mode === 'issuer' && isIycfRegister && !['iycf-ticket','clinical-write'].includes(action)) ||
+  if ((mode === 'issuer' && !central && isIycfRegister && !['iycf-ticket','clinical-write'].includes(action)) ||
       (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
   const allowed = action === 'profile' ? !session.iycfBridge :
     action === 'staff-directory' ? tools.includes('staff') :
     action === 'training-tool' ? tools.includes('training') :
     action === 'photo-tool' ? tools.includes('photo') :
-    action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
+    action === 'iycf-ticket' ? mode === 'issuer' && !central && !session.iycfBridge :
     action === 'form-creator' ? tools.includes('forms') :
     action === 'admin-edit' ? admin :
     action === 'edit-review' ? reviewer :
@@ -1893,7 +1901,7 @@ function operator_(token, tab, action) {
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId && !session.iycfBridge) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, managedRole, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
+  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, managedRole, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' && !central ? 'general' : '' };
 }
 
 function logout(token) {
@@ -1910,7 +1918,7 @@ const accountCreatorErrors = [
   'That User ID is already registered.',
   'Enter valid profile details, including name, email, contact number, designation and work station.',
   'Enter a valid role name and choose supported permissions.',
-  'Edit review requires full read access to at least one general clinical register.',
+  'Edit review requires full read access to at least one eligible clinical register.',
   'That role ID already exists or is unavailable.',
   'Choose a valid profile photo.',
   'Enable Staff Database before allowing staff enrollment and editing.',
@@ -3937,6 +3945,7 @@ const dataverseHtml = [
   "let syncClinicalIdentity = () => {};",
   "let syncClinicalCamp = () => {};",
   "let clinicalEntryReady = appsScriptFrame;",
+  "let centralClinical = false;",
   "let backendVersion = appsScriptFrame ? 3 : 0;",
   "let backendUrl = deploymentUrl;",
   "let iycfUrl = iycfDeploymentUrl;",
@@ -4017,7 +4026,8 @@ const dataverseHtml = [
   "}",
   "",
   "async function callRegisterBackend(tab, action, session, ...args) {",
-  "  if (!iycfTabs.has(tab)) return callBackend(action, session.token, ...args);",
+  "  if (session !== operator) throw new Error('Sign in again.');",
+  "  if (centralClinical || !iycfTabs.has(tab)) return callBackend(action, session.token, ...args);",
   "  const access = await getIycfSession(session);",
   "  if (session !== operator) throw new Error('Sign in again.');",
   "  try {",
@@ -4294,7 +4304,7 @@ const dataverseHtml = [
   "        node('span', register.description, 'muted'));",
   "      card.addEventListener('click', async () => {",
   "        if (session !== operator) return;",
-  "        if (iycfTabs.has(tab)) {",
+  "        if (!centralClinical && iycfTabs.has(tab)) {",
   "          card.disabled = true;",
   "          accessStatus.hidden = false;",
   "          accessStatus.textContent = 'Opening IYCF-E…';",
@@ -5410,7 +5420,7 @@ const dataverseHtml = [
   "        goToRegisters();",
   "        return;",
   "      }",
-  "      if (iycfTabs.has(register.tab)) await getIycfSession(operator);",
+  "      if (!centralClinical && iycfTabs.has(register.tab)) await getIycfSession(operator);",
   "      if (active !== register) await renderRegister(register);",
   "      else show('workspace');",
   "    } else if (entry.page === 'guide' && operator.role !== 'hr') show('guide');",
@@ -5546,7 +5556,17 @@ const dataverseHtml = [
   "}",
   "",
   "byId('logout').addEventListener('click', () => endSession('You are signed out.'));",
-  "if (signInReady) queueMicrotask(restoreStaffSession);",
+  "if (signInReady) {",
+  "  // The embedded Apps Script UI must discover the same cutover flag as Pages.",
+  "  signInReady = false;",
+  "  callBackend('clinicalRoutingStatus').then(status => {",
+  "    centralClinical = status?.centralClinical === true;",
+  "    signInReady = true;",
+  "    restoreStaffSession();",
+  "  }).catch(() => {",
+  "    byId('login-status').textContent = 'Clinical sign-in is unavailable. Reload to retry.';",
+  "  });",
+  "}",
   "else {",
   "  byId('login-status').textContent = 'Connecting to staff sign-in…';",
   "  loadBackendUrl().then(() => {",
@@ -5556,6 +5576,7 @@ const dataverseHtml = [
   "    if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');",
   "    backendVersion = status.version;",
   "    clinicalEntryReady = status.clinicalEntry === true;",
+  "    centralClinical = status.centralClinical === true;",
   "    campHierarchyReady = status.campHierarchy === true;",
   "    separatedLocationsReady = status.separatedClinicalLocations === true;",
   "    refugeeUpazilaReady = status.refugeeUpazila === true;",
@@ -5837,7 +5858,7 @@ const dataverseHtml = [
   "    if (operator !== session || request !== recordsRequest) return;",
   "    for (const record of page.records) {",
   "      const source = schema.registers.find(item => item.tab === record.tab) || register;",
-  "      if (iycfTabs.has(source.tab) !== iycfTabs.has(register.tab)) continue;",
+  "      if (!centralClinical && iycfTabs.has(source.tab) !== iycfTabs.has(register.tab)) continue;",
   "      const fields = fieldsFor(source);",
   "      const details = node('details');",
   "      const patient = patientSearch && record.values.patientId ? record.values.patientId + ' · ' : '';",
@@ -6039,7 +6060,7 @@ const dataverseHtml = [
   "}",
   "",
   "function inEditRequestScope(tab) {",
-  "  return iycfTabs.has(tab) === iycfEdits && (!editRequestTabs || editRequestTabs.includes(tab));",
+  "  return (centralClinical && !iycfEdits || iycfTabs.has(tab) === iycfEdits) && (!editRequestTabs || editRequestTabs.includes(tab));",
   "}",
   "",
   "function showEditRequests(review, iycf = false, tabs = null) {",
@@ -8234,6 +8255,10 @@ function doGet() {
 }
 
 // The Dataverse website calls this endpoint without a Google browser session.
+function clinicalRoutingStatus() {
+  return { centralClinical: centralClinicalEnabled_() };
+}
+
 function doPost(event) {
   let result;
   try {
@@ -8243,7 +8268,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, clinicalEntry: true, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, clinicalEntry: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'accountCreatorRoles': data = accountCreatorRoles(args[0], args[1]); break;
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
@@ -8365,7 +8390,7 @@ function photoAdminTicket(token) {
 function iycfAccessTicket(token) {
   const settings = PropertiesService.getScriptProperties();
   const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
-  if (settings.getProperty('IYCF_BRIDGE_ROLE') !== 'issuer' || !/^[a-f0-9]{64}$/.test(secret || '')) {
+  if (centralClinicalEnabled_() || settings.getProperty('IYCF_BRIDGE_ROLE') !== 'issuer' || !/^[a-f0-9]{64}$/.test(secret || '')) {
     throw new Error('IYCF-E access is not configured.');
   }
   const operator = operator_(token, null, 'iycf-ticket');
@@ -8723,10 +8748,11 @@ function copyPatientIdentity_(target, identity, community, data) {
   }
 }
 
-function patientMatches_(books, method, value) {
+function patientMatches_(books, method, value, readable = null) {
   const patients = new Map();
   let unlinked = false;
   for (const register of schema.registers) {
+    if (readable && !readable(register.tab)) continue;
     const sheet = registerBook_(books, register)?.getSheetByName(register.tab);
     if (!sheet) continue;
     const fields = sheetFields_(register);
@@ -8743,7 +8769,7 @@ function patientMatches_(books, method, value) {
     for (const number of rows) {
       const row = sheet.getRange(number, 1, 1, width).getValues()[0];
       const record = recordFromRow_(register, row);
-      if (!record.receipt) continue;
+      if (!record.receipt || (readable && !readable(register.tab, row[2]))) continue;
       const location = patientLocation_(register, record.values);
       if (!patientIdentifierMatches_(register, record.values, method, value, location)) continue;
       if (!patientIdValid(record.values.patientId)) {
@@ -8786,7 +8812,12 @@ function lookupPatient(token, tab, method, value) {
     return { error: 'Enter a complete identifier.' };
   }
   const books = clinicalBooks_(operator);
-  const { patients, unlinked } = patientMatches_(books, method, value);
+  // Identity validation still consults every workbook internally. Lookup returns
+  // demographics only from records this operator is allowed to read.
+  const { patients, unlinked } = patientMatches_(books, method, value, (name, owner) => {
+    const rule = operator.permissions[name];
+    return rule?.read === 'all' || (rule?.read === 'own' && (owner === undefined || owner === operator.userId));
+  });
   if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
   const target = schema.registers.find(register => register.tab === tab);
   const mapped = patientFields_(target);

@@ -113,10 +113,11 @@ function copyPatientIdentity_(target, identity, community, data) {
   }
 }
 
-function patientMatches_(books, method, value) {
+function patientMatches_(books, method, value, readable = null) {
   const patients = new Map();
   let unlinked = false;
   for (const register of schema.registers) {
+    if (readable && !readable(register.tab)) continue;
     const sheet = registerBook_(books, register)?.getSheetByName(register.tab);
     if (!sheet) continue;
     const fields = sheetFields_(register);
@@ -133,7 +134,7 @@ function patientMatches_(books, method, value) {
     for (const number of rows) {
       const row = sheet.getRange(number, 1, 1, width).getValues()[0];
       const record = recordFromRow_(register, row);
-      if (!record.receipt) continue;
+      if (!record.receipt || (readable && !readable(register.tab, row[2]))) continue;
       const location = patientLocation_(register, record.values);
       if (!patientIdentifierMatches_(register, record.values, method, value, location)) continue;
       if (!patientIdValid(record.values.patientId)) {
@@ -176,7 +177,12 @@ function lookupPatient(token, tab, method, value) {
     return { error: 'Enter a complete identifier.' };
   }
   const books = clinicalBooks_(operator);
-  const { patients, unlinked } = patientMatches_(books, method, value);
+  // Identity validation still consults every workbook internally. Lookup returns
+  // demographics only from records this operator is allowed to read.
+  const { patients, unlinked } = patientMatches_(books, method, value, (name, owner) => {
+    const rule = operator.permissions[name];
+    return rule?.read === 'all' || (rule?.read === 'own' && (owner === undefined || owner === operator.userId));
+  });
   if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
   const target = schema.registers.find(register => register.tab === tab);
   const mapped = patientFields_(target);

@@ -38,7 +38,7 @@ export function fixture() {
       return range;
     }
   }
-  const sheets=new Map(), cache=new Map(), props=new Map();
+  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map();
   const permissions=Object.fromEntries(schema.registers.map(r=>[r.tab,{write:true,read:'all'}]));
   const accounts={admin:{userId:'demo',admin:true,permissions},writer:{userId:'writer',permissions:{OPD:{write:true,read:'own'}}},
     reader:{userId:'reader',permissions:{OPD:{write:false,read:'all'}}}};
@@ -48,8 +48,9 @@ export function fixture() {
       if (!user || action==='clinical-write' && !user.permissions[tab]?.write) throw Error('Access denied');
       return {...user,spreadsheetId:'general'};
     },
-    SpreadsheetApp:{openById:id=>({getId:()=>id,getSheetByName:name=>sheets.get(name),insertSheet:name=>{
-      const s=new Sheet(name);sheets.set(name,s);return s;
+    SpreadsheetApp:{openById:id=>({getId:()=>id,getSheetByName:name=>sheetOwners.get(name)===id?sheets.get(name):undefined,insertSheet:name=>{
+      if (sheets.has(name)) throw Error('Attempt to create an existing tab in another workbook');
+      const s=new Sheet(name);sheets.set(name,s);sheetOwners.set(name,id);return s;
     }}),flush:()=>{ops.flushes++;}},
     CacheService:{getScriptCache:()=>({get:key=>cache.get(key),put:(k,v)=>cache.set(k,v),
       getAll:keys=>Object.fromEntries(keys.map(k=>[k,cache.get(k)])),putAll:map=>Object.entries(map).forEach(([k,v])=>cache.set(k,v))})},
@@ -64,7 +65,7 @@ export function fixture() {
   });
   for(const file of ['validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
     vm.runInContext(read('src/'+file),context,{filename:file});
-  return {api:context,permissions,sheets,ops,cache};
+  return {api:context,permissions,sheets,sheetOwners,ops,cache};
 }
 
 export function sample(register,n=1) {

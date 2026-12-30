@@ -15,6 +15,7 @@ let holdingNumberReady = appsScriptFrame;
 let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
 let clinicalEntryReady = appsScriptFrame;
+let centralClinical = false;
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
 let iycfUrl = iycfDeploymentUrl;
@@ -95,7 +96,8 @@ async function getIycfSession(session) {
 }
 
 async function callRegisterBackend(tab, action, session, ...args) {
-  if (!iycfTabs.has(tab)) return callBackend(action, session.token, ...args);
+  if (session !== operator) throw new Error('Sign in again.');
+  if (centralClinical || !iycfTabs.has(tab)) return callBackend(action, session.token, ...args);
   const access = await getIycfSession(session);
   if (session !== operator) throw new Error('Sign in again.');
   try {
@@ -372,7 +374,7 @@ function renderRegisterSections(session) {
         node('span', register.description, 'muted'));
       card.addEventListener('click', async () => {
         if (session !== operator) return;
-        if (iycfTabs.has(tab)) {
+        if (!centralClinical && iycfTabs.has(tab)) {
           card.disabled = true;
           accessStatus.hidden = false;
           accessStatus.textContent = 'Opening IYCF-E…';
@@ -1488,7 +1490,7 @@ async function restorePage(entry) {
         goToRegisters();
         return;
       }
-      if (iycfTabs.has(register.tab)) await getIycfSession(operator);
+      if (!centralClinical && iycfTabs.has(register.tab)) await getIycfSession(operator);
       if (active !== register) await renderRegister(register);
       else show('workspace');
     } else if (entry.page === 'guide' && operator.role !== 'hr') show('guide');
@@ -1624,7 +1626,17 @@ function endSession(message) {
 }
 
 byId('logout').addEventListener('click', () => endSession('You are signed out.'));
-if (signInReady) queueMicrotask(restoreStaffSession);
+if (signInReady) {
+  // The embedded Apps Script UI must discover the same cutover flag as Pages.
+  signInReady = false;
+  callBackend('clinicalRoutingStatus').then(status => {
+    centralClinical = status?.centralClinical === true;
+    signInReady = true;
+    restoreStaffSession();
+  }).catch(() => {
+    byId('login-status').textContent = 'Clinical sign-in is unavailable. Reload to retry.';
+  });
+}
 else {
   byId('login-status').textContent = 'Connecting to staff sign-in…';
   loadBackendUrl().then(() => {
@@ -1634,6 +1646,7 @@ else {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
     clinicalEntryReady = status.clinicalEntry === true;
+    centralClinical = status.centralClinical === true;
     campHierarchyReady = status.campHierarchy === true;
     separatedLocationsReady = status.separatedClinicalLocations === true;
     refugeeUpazilaReady = status.refugeeUpazila === true;
@@ -1915,7 +1928,7 @@ byId('load-records').addEventListener('click', () => {
     if (operator !== session || request !== recordsRequest) return;
     for (const record of page.records) {
       const source = schema.registers.find(item => item.tab === record.tab) || register;
-      if (iycfTabs.has(source.tab) !== iycfTabs.has(register.tab)) continue;
+      if (!centralClinical && iycfTabs.has(source.tab) !== iycfTabs.has(register.tab)) continue;
       const fields = fieldsFor(source);
       const details = node('details');
       const patient = patientSearch && record.values.patientId ? record.values.patientId + ' · ' : '';

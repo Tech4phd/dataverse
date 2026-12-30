@@ -13,7 +13,7 @@ const base='https://tech4phd.github.io/dataverse/';
  const day='Emergency Day Shift';
  const register=schema.registers.find(r=>r.tab===day);
  const calls=[],errors=[];
- const status={version:3,clinicalEntry:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,
+ const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,
    communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const session={role:'admin',userId:'demo',token:'admin',expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
  let loseResponse=false;
@@ -148,6 +148,21 @@ const base='https://tech4phd.github.io/dataverse/';
    });
    assert.equal(all.length,14);
    for(const test of all) assert.ok(test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
+   // Reopen a real IYCF register and exercise refresh with the central session.
+   await page.evaluate(()=>goToRegisters());
+   const iycf = schema.registers.find(r=>r.department==='iycf');
+   if (!await get('register-collection').evaluate(el=>el.open)) await get('register-collection').locator('> summary').click();
+   if (!await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).isVisible()) await page.getByText('IYCF-E',{exact:true}).click();
+   await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).click();
+   await get('form-title').getByText(iycf.title,{exact:true}).waitFor();
+   await page.reload({waitUntil:'domcontentloaded'});
+   await get('form-title').getByText(iycf.title,{exact:true}).waitFor();
+   assert.equal(await get('workspace').isVisible(),true);
+   await get('open-records').click();
+   await get('load-records').click();
+   await page.waitForFunction(()=>document.getElementById('records-status').textContent!=='Loading…');
+   assert.ok(calls.includes('listRecords'));
+   assert.ok(!calls.includes('iycfAccessTicket')&&!calls.includes('exchangeIycfTicket'));
    assert.deepEqual(errors,[]);
    console.log('PASS desktop/mobile paste, wrong register, correction, warning, lost response, encrypted draft, Save & Next and dashboard.',calls);
  } catch(e) {

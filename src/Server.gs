@@ -3,6 +3,10 @@ function doGet() {
 }
 
 // The Dataverse website calls this endpoint without a Google browser session.
+function clinicalRoutingStatus() {
+  return { centralClinical: centralClinicalEnabled_() };
+}
+
 function doPost(event) {
   let result;
   try {
@@ -12,7 +16,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, clinicalEntry: true, patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, clinicalEntry: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
       case 'accountCreatorRoles': data = accountCreatorRoles(args[0], args[1]); break;
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
@@ -134,7 +138,7 @@ function photoAdminTicket(token) {
 function iycfAccessTicket(token) {
   const settings = PropertiesService.getScriptProperties();
   const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
-  if (settings.getProperty('IYCF_BRIDGE_ROLE') !== 'issuer' || !/^[a-f0-9]{64}$/.test(secret || '')) {
+  if (centralClinicalEnabled_() || settings.getProperty('IYCF_BRIDGE_ROLE') !== 'issuer' || !/^[a-f0-9]{64}$/.test(secret || '')) {
     throw new Error('IYCF-E access is not configured.');
   }
   const operator = operator_(token, null, 'iycf-ticket');

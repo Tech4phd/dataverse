@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {fixture,schema,sample} from './clinical-fixture.mjs';
 
-const {api,sheets,ops,cache}=fixture();
+const {api,sheets,sheetOwners,ops,cache}=fixture();
 const day='Emergency Day Shift',night='Emergency Night Shift';
 const emergency=schema.registers.find(r=>r.tab===day);
 const row=(data,opts={})=>({id:randomUUID(),data,...opts});
@@ -17,6 +17,8 @@ for (const [i,r] of schema.registers.entries()) {
   const saved=run([entry],r.tab)[0];
   assert.equal(saved.state,'saved',r.tab+JSON.stringify(saved));
   assert.equal(run([entry],r.tab)[0].patientId,saved.patientId);
+  const expected=api.clinicalBaseBook_(api.clinicalBooks_({spreadsheetId:'general'}),r).getId();
+  assert.equal(sheetOwners.get(r.tab),expected,'Register must be written to its own workbook');
   assert.ok(!api.entryColumns(r).some(f=>f.type==='serial'||f.type==='calculated'||f.fixed));
 }
 const data=sample(emergency,22);

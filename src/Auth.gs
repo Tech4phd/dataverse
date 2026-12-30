@@ -102,7 +102,7 @@ function roleCreator(token, input) {
   const tools = [...new Set(input.tools)];
   if (tools.includes('staffEdit') && !tools.includes('staff')) throw new Error(accountCreatorErrors[10]);
   if (!tools.length && !Object.keys(registers).length && input.update!==true) throw new Error(accountCreatorErrors[2]);
-  if (tools.includes('review') && !schema.registers.some(register=>register.department!=='iycf'&&registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
+  if (tools.includes('review') && !schema.registers.some(register=>(centralClinicalEnabled_() || register.department!=='iycf') && registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
   const key = 'ROLE.' + name;
   return locked_(() => {
     operator_(token, '', 'admin-edit');
@@ -204,6 +204,13 @@ function login(userId, password) {
     canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!managedRole && canReviewEdits_(userId))) };
 }
 
+// Central routing is an explicit cutover switch on the main project only.
+function centralClinicalEnabled_() {
+  const settings = PropertiesService.getScriptProperties();
+  return settings.getProperty('IYCF_BRIDGE_ROLE') !== 'receiver' &&
+    settings.getProperty('CLINICAL_CENTRALIZED') === 'true';
+}
+
 function operator_(token, tab, action) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('Sign in again.');
   const cached = CacheService.getScriptCache().get('session:' + digest_(token));
@@ -212,6 +219,7 @@ function operator_(token, tab, action) {
   const settings = PropertiesService.getScriptProperties();
   if (session.expires <= Date.now()) throw new Error('Sign in again.');
   const mode = settings.getProperty('IYCF_BRIDGE_ROLE');
+  const central = centralClinicalEnabled_();
   if (mode === 'receiver' && !session.iycfBridge) throw new Error('Sign in again.');
   let permissions, admin, reviewer, managedRole=false, tools=[];
   if (session.iycfBridge) {
@@ -235,14 +243,14 @@ function operator_(token, tab, action) {
     throw new Error('Access denied for this register.');
   }
   const isIycfRegister = schema.registers.some(register => register.tab === tab && register.department === 'iycf');
-  if ((mode === 'issuer' && isIycfRegister && !['iycf-ticket','clinical-write'].includes(action)) ||
+  if ((mode === 'issuer' && !central && isIycfRegister && !['iycf-ticket','clinical-write'].includes(action)) ||
       (session.iycfBridge && ((tab && !isIycfRegister) || (!tab && action === 'admin-edit')))) throw new Error('Access denied for this register.');
   const permission = permissions[tab];
   const allowed = action === 'profile' ? !session.iycfBridge :
     action === 'staff-directory' ? tools.includes('staff') :
     action === 'training-tool' ? tools.includes('training') :
     action === 'photo-tool' ? tools.includes('photo') :
-    action === 'iycf-ticket' ? mode === 'issuer' && !session.iycfBridge :
+    action === 'iycf-ticket' ? mode === 'issuer' && !central && !session.iycfBridge :
     action === 'form-creator' ? tools.includes('forms') :
     action === 'admin-edit' ? admin :
     action === 'edit-review' ? reviewer :
@@ -254,7 +262,7 @@ function operator_(token, tab, action) {
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId && !session.iycfBridge) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, managedRole, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
+  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, managedRole, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' && !central ? 'general' : '' };
 }
 
 function logout(token) {
@@ -271,7 +279,7 @@ const accountCreatorErrors = [
   'That User ID is already registered.',
   'Enter valid profile details, including name, email, contact number, designation and work station.',
   'Enter a valid role name and choose supported permissions.',
-  'Edit review requires full read access to at least one general clinical register.',
+  'Edit review requires full read access to at least one eligible clinical register.',
   'That role ID already exists or is unavailable.',
   'Choose a valid profile photo.',
   'Enable Staff Database before allowing staff enrollment and editing.',
