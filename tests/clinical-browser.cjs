@@ -152,6 +152,7 @@ const base='https://tech4phd.github.io/dataverse/';
    await page.evaluate(()=>goToRegisters());
    const iycf = schema.registers.find(r=>r.department==='iycf');
    if (!await get('register-collection').evaluate(el=>el.open)) await get('register-collection').locator('> summary').click();
+   if (!await page.getByText('IYCF-E',{exact:true}).isVisible()) await page.locator('summary').filter({has:page.getByText('OPD',{exact:true})}).click();
    if (!await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).isVisible()) await page.getByText('IYCF-E',{exact:true}).click();
    await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).click();
    await get('form-title').getByText(iycf.title,{exact:true}).waitFor();

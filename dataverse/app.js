@@ -1253,6 +1253,7 @@ function childWhzStatus(score) {
 
 const byId = id => document.getElementById(id);
 const appsScriptFrame = Boolean(window.google?.script?.run);
+const registers = new Map(schema.registers.map(register => [register.tab, register]));
 const iycfTabs = new Set(schema.registers.filter(register => register.department === 'iycf').map(register => register.tab));
 if (!appsScriptFrame && new URLSearchParams(window.location.search).get('workspace') === 'iycf') {
   const url = new URL(window.location.href);
@@ -1594,7 +1595,6 @@ function connectRegisterTree(collection) {
 connectRegisterTree(byId('register-collection'));
 
 function renderRegisterSections(session) {
-  const registers = new Map(schema.registers.map(register => [register.tab, register]));
   function renderSection(section, order) {
     const details = node('details', '', 'register-section');
     details.style.setProperty('--branch-order', order);
