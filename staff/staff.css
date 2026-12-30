@@ -412,6 +412,10 @@ button.staff-danger:enabled:is(:hover,:active){background:#81182a;color:#fff;bor
 #records [data-staff-status] .editable-cell{color:inherit}
 #records [data-staff-status="Current"]{--status-glass:116 219 155;--status-rim:#70ae86}
 #records [data-staff-status="Passed"]{--status-glass:249 141 158;--status-rim:#d78a97}
+#records :is([data-staff-status="Current"],[data-staff-status="Passed"]) .editable-cell{
+ background:rgb(var(--status-glass) / .16);
+ border-color:var(--status-rim);
+}
 #records :is([data-staff-status="Current"],[data-staff-status="Passed"]) .editable-cell:is(:hover,:focus-visible){
  background:linear-gradient(155deg,#ffffffd9 0%,rgb(var(--status-glass) / .27) 48%,rgb(var(--status-glass) / .42) 100%);
  border-color:var(--status-rim);
