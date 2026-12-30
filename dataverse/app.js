@@ -2900,7 +2900,6 @@ function goToRegisters(event) {
 }
 byId('register-link').addEventListener('click', goToRegisters);
 byId('guide-link').addEventListener('click', openGuide);
-byId('guide-section-link').addEventListener('click', openGuide);
 function backToPrevious(fallback) {
   if (saving) return;
   if (operator && history.state?.dataverse?.position > 0) history.back();
@@ -3122,7 +3121,6 @@ function endSession(message) {
   byId('staff-database').hidden = true;
   byId('register-collection').hidden = false;
   byId('guide-link').hidden = false;
-  byId('guide-section-link').hidden = false;
   byId('staff-enrol-link').hidden = true;
   trainingLink.hidden = true;
   byId('form-creator-launcher').hidden = true;
@@ -3289,7 +3287,6 @@ function activateStaffSession(session) {
   const custom=(session.managedRole || session.role.startsWith('custom-'));
   byId('register-collection').hidden = hr || (custom && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));
   byId('guide-link').hidden = hr;
-  byId('guide-section-link').hidden = hr;
   byId('open-sheet-connector').hidden = session.canManageRecords !== true;
   byId('open-account-creator').hidden = session.canManageRecords !== true;
   byId('open-role-creator').hidden = session.canManageRecords !== true;
