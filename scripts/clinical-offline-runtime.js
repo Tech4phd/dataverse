@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id), R=offlineRegister, F=offlineFields;
 const loc=R.clinicalLocation, ident=R.clinicalIdentity, controls=new Map(), records=[], index=new Map();
-let editing=-1, changed=false, formDirty=false, refreshing=false;
+let editing=-1, changed=false, formDirty=false, refreshing=false, dobMode='age', whzAuto=false;
 const fieldById=new Map(F.map(f=>[f.id,f]));
 const fullFields=fieldsFor(R), groups=new Map(R.groups.flatMap(g=>g.fields.map(f=>[f.id,g.title])));
 const age=fieldById.get(R.ageField), service=R.serviceDateField;
@@ -14,25 +14,35 @@ const unique=a=>[...new Set(a.filter(Boolean))];
 const key=s=>String(s).trim().toLowerCase().replace(/[\s_-]+/g,'');
 const lastColumn=i=>(i>=26?lastColumn(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26);
 const setStatus=(text,kind='')=>{$('status').textContent=text;$('status').className='status'+(kind?' '+kind:'');};
-const values=()=>Object.fromEntries(F.map(f=>[f.id,val(f.id)]));
+// Estimated dates are display-only. Keep the original age and omit inferred DOB from
+// bulk rows so the server records the DOB source as Estimated from age, not Reported.
+const values=()=>Object.fromEntries(F.map(f=>[f.id,f.id==='dob'&&dobMode==='age'?'':val(f.id)]));
+const displayFields=fullFields.flatMap(f=>{
+  if(f.type==='calculated'||f.id==='reportingMonth')return [{...f,label:f.displayLabel||f.label,derivedOnly:true}];
+  const field=fieldById.get(f.id);if(!field)return [];
+  return [field,fieldById.get(f.id+'unit'),f.id==='childWhz'?fieldById.get('measurementPosition'):null].filter(Boolean);
+});
+const displayUnit=()=>age.ageUnit||val(age.id+'unit');
 $('title').textContent='PHD Dataverse · '+R.tab;
 $('subtitle').textContent=R.title+' • Offline clinical data entry • no network';
 let section, grid, group;
 function datalist(label,id,parent){const dl=make('datalist');dl.id='options-'+id;dl.setAttribute('aria-label',label);parent.append(dl);return dl;}
 function setList(dl,items){const signature=JSON.stringify(items);if(dl.dataset.signature===signature)return;dl.dataset.signature=signature;dl.replaceChildren(...items.map(o=>{const item=make('option');item.value=typeof o==='string'?o:o.value; if(typeof o!=='string')item.label=o.label||o.value;return item;}));}
 function isLocation(id){return [...Object.values(loc.host),...Object.values(loc.refugee)].includes(id)&&!['household'].some(k=>loc.refugee[k]===id&&loc.host.union!==id);}
-for(const f of F){
+for(const f of displayFields){
   const name=groups.get(f.id)||group||'Identity';
   if(name!==group){group=name;section=make('fieldset');section.append(make('legend',name));grid=make('div',null,'grid');section.append(grid);$('fields').append(section);}
-  const box=make('div',null,'field'+(f.type==='textarea'?' wide':''));const label=make('label',f.label+(f.required?' *':f.when?' †':''));label.htmlFor='field-'+f.id;box.append(label);
-  const input=make(f.type==='textarea'?'textarea':'input');input.id='field-'+f.id;input.autocomplete='off';input.spellcheck=false;
-  if(f.type==='date'){input.type='date';input.min='1900-01-01';if(f.past)input.max=today();}
+  const box=make('div',null,'field'+(f.type==='textarea'?' wide':''));const label=make('label',f.label+(f.id===age.id&&age.ageUnit?' ('+age.ageUnit+')':'')+(f.required?' *':f.when?' †':''));label.htmlFor='field-'+f.id;box.append(label);
+  const input=make(f.type==='textarea'?'textarea':f.id===age.id+'unit'||f.id==='measurementPosition'?'select':'input');input.id='field-'+f.id;input.autocomplete='off';input.spellcheck=false;
+  if(f.derivedOnly){input.type='text';input.readOnly=true;input.placeholder='Calculated automatically';input.classList.add('derived');}
+  else if(input.tagName==='SELECT'){if(f.id==='measurementPosition')input.append(new Option('Select measurement position…',''));for(const o of f.options)input.append(new Option(o.label||o.value,o.value));}
+  else if(f.type==='date'){input.type='date';input.min='1900-01-01';if(f.past)input.max=today();}
   else if(f.type==='time'){input.type='time';input.step='60';}
   else if(['number','age'].includes(f.type)){input.type='number';input.min=f.min??0;input.max=f.max??1000000;input.step=f.integer||f.type==='age'?'1':'any';}
   else{if(f.type!=='textarea')input.type='text';input.maxLength=f.type==='textarea'?2000:250;if(f.inputMode)input.inputMode=f.inputMode;}
   const err=make('small','', 'error');err.id='error-'+f.id;input.setAttribute('aria-describedby',err.id);
   let dl=null;
-  if(f.options?.length||isLocation(f.id)){dl=datalist(f.label,f.id,box);input.setAttribute('list',dl.id);if(f.options?.length)setList(dl,f.options);}
+  if(!f.derivedOnly&&input.tagName!=='SELECT'&&(f.options?.length||isLocation(f.id))){dl=datalist(f.label,f.id,box);input.setAttribute('list',dl.id);if(f.options?.length)setList(dl,f.options);}
   if(f.medicationPicker){
     const med=make('input');med.type='text';med.id='med-'+f.id;med.placeholder='Search approved medicine';med.autocomplete='off';med.spellcheck=false;
     const md=datalist('Medication catalogue','med-'+f.id,box);setList(md,medicationNames);med.setAttribute('list',md.id);
@@ -41,15 +51,34 @@ for(const f of F){
     add.addEventListener('click',addMed);med.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMed();}});
     box.append(make('small','Select approved medication names; multiple medicines use semicolon + space.'));
   }
-  box.append(input,err);if(f.options?.length)box.append(make('small','Type to search, then choose the exact approved option.'));
+  box.append(input,err);if(dl&&f.options?.length)box.append(make('small','Type to search, then choose the exact approved option.'));
   if(isLocation(f.id)&&!f.options?.length)box.append(make('small','Search official location names. Enter the verified source label if Other is required.'));
   if(f.type==='date')box.append(make('small','Calendar input; export uses YYYY-MM-DD.'));
+  if(f.id==='dob'){
+    const hint=make('small','Enter the actual date of birth or enter age instead.');hint.id='dob-hint';hint.setAttribute('aria-live','polite');box.append(hint);
+    const useAge=make('button','Use age instead','secondary');useAge.type='button';useAge.id='use-age';useAge.hidden=true;useAge.addEventListener('click',()=>{dobMode='age';formDirty=true;refresh();controls.get(age.id).input.focus();});box.append(useAge);
+  }
+  if(f.id===age.id){const hint=make('small','Completed age at service (or today if no service date).');hint.id='age-hint';box.append(hint);}
+  if(f.id==='childWhz'){const hint=make('small','Enter age, sex, weight, length/height, measurement position and oedema.');hint.id='child-whz-note';hint.setAttribute('aria-live','polite');box.append(hint);}
+  if(f.derivedOnly){const hint=make('small',f.calculation==='ageInMonthsAndDays'?'Exact age requires a reported date of birth and service date.':'Calculated automatically from verified source fields.');box.append(hint);}
   if(f.type==='patientId')box.append(make('small','Blank for a new patient; use the previous receipt for a known patient.'));
   if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
   grid.append(box);controls.set(f.id,{f,input,box,err,dl});
-  const topic=clinicalWritingTopic(f);if(topic)addWritingAssist(input,topic,box);
-  input.addEventListener('input',()=>{if(!refreshing){formDirty=true;clearErrors();refresh();}});
-  input.addEventListener('change',()=>{if(!refreshing){formDirty=true;refresh();}});
+  const topic=f.writingTopic||clinicalWritingTopic(f);if(topic)addWritingAssist(input,topic,box);
+  const onInput=()=>{
+    if(refreshing||f.derivedOnly)return;
+    formDirty=true;
+    if(f.id==='dob'){
+      if(input.value||input.validity.badInput)dobMode='reported';
+      else {if(dobMode==='reported')controls.get(age.id).input.value='';dobMode='age';}
+    }
+    clearErrors();refresh();
+  };
+  input.addEventListener('input',onInput);
+  // Native date and select controls dispatch input; change supports browsers that only
+  // dispatch change. Do not turn our estimated visible date into a reported DOB.
+  input.addEventListener('change',()=>{if(f.id!=='dob')onInput();});
+
 }
 function clearErrors(){for(const {input,err} of controls.values()){input.removeAttribute('aria-invalid');err.textContent='';}}
 function campChoices(level){
@@ -70,12 +99,22 @@ function hostChoices(level){
 }
 function refresh(){
   refreshing=true;
-  const community=val(loc.community), unit=age.ageUnit||val(age.id+'unit'), dob=val('dob'), day=val(service)||today();
-  const derived=validDate(dob)&&validDate(day)&&dob<=day&&['years','months'].includes(unit)?ageFromBirth(dob,day,unit):null;
-  const ageValue=derived??val(age.id);
+  const community=val(loc.community), unit=displayUnit(), current=today();
+  const dateInput=val(service), day=validDate(dateInput)&&dateInput<=current?dateInput:current;
+  const ageInput=controls.get(age.id).input, dobInput=controls.get('dob').input;
+  // A genuinely supplied DOB is always authoritative. A calculated DOB never
+  // becomes a reported date merely because it appears inside the date control.
+  if(dobMode==='reported'){
+    ageInput.value=validDate(dobInput.value)&&dobInput.value<=day&&['years','months'].includes(unit)?ageFromBirth(dobInput.value,day,unit):'';
+  }
+  ageInput.readOnly=dobMode==='reported';
+  const ageValue=ageInput.value;
+  $('use-age').hidden=dobMode!=='reported';
+  $('age-hint').textContent=dobMode==='reported'?'Automatically calculated from reported date of birth.':'Enter completed '+(unit||'years or months')+' at service (or today if no service date).';
   const h=loc.host,r=loc.refugee;
   for(const [id,control] of controls){
     const {f,input,box,dl}=control;
+    if(f.derivedOnly)continue;
     let active=true;
     const isRC=Object.values(r).includes(id),isHC=Object.values(h).includes(id);
     if(isRC&&!isHC&&community==='HC'||isHC&&!isRC&&community==='RC')active=false;
@@ -92,13 +131,42 @@ function refresh(){
     if(id==='dob'&&validDate(day))input.max=day<today()?day:today();
     if(id==='emergencyFollowUpDate'&&validDate(day))input.min=day;
     if(dl){
-      if(sourceField(id)?.options==='sex')setList(dl,sexOptions(ageValue,unit).length?sexOptions(ageValue,unit):f.options||[]);
+      if(sourceField(id)?.options==='sex'){
+        const options=sexOptions(ageValue,unit);
+        setList(dl,options.length?options:f.options||[]);
+        if(options.length&&input.value&&!options.some(x=>x.value===input.value))input.value='';
+      }
       else if(community==='HC'&&Object.entries(h).some(([level,field])=>field===id&&['upazila','union','ward','village'].includes(level))){const l=Object.entries(h).find(([level,field])=>field===id&&['upazila','union','ward','village'].includes(level))[0];setList(dl,hostChoices(l));}
       else if(community==='RC'&&Object.entries(r).some(([level,field])=>field===id&&['camp','block','subblock'].includes(level))){const l=Object.entries(r).find(([level,field])=>field===id&&['camp','block','subblock'].includes(level))[0];setList(dl,campChoices(l));}
       else if(f.options?.length)setList(dl,f.options);
     }
   }
+  const result=checkRecord(R,values(),current);
+  if(dobMode==='age'){
+    dobInput.value=result.values.dobSource==='Estimated from age'?result.values.dob:'';
+    $('dob-hint').textContent=dobInput.value?'Estimated from age, not a reported birth date. Only age is exported; the server recalculates this estimate.':'Enter a reported date of birth or completed age.';
+  }else $('dob-hint').textContent='Reported date of birth. Age recalculates when the service date or unit changes.';
+  for(const {f,input} of controls.values()){
+    if(!f.derivedOnly)continue;
+    input.value=(f.id==='c45'&&(result.errors.c43||result.errors.c44))?'':result.values[f.id]??'';
+  }
+  updateOfflineWhz(result);
   refreshing=false;
+}
+function updateOfflineWhz(result){
+  const c=controls.get('childWhz');if(!c)return;
+  const {values:checked,errors}=result;
+  let score=null, note='Enter age, sex, weight, length/height, measurement position and oedema.';
+  if(['+','++','+++'].includes(checked.oedema))note='Automatic WHZ is unavailable when oedema is recorded.';
+  else if(val('measurementPosition')&&checked.oedema==='No'&&!['c4','c5','c2','dob','childWeight','childHeight'].some(id=>errors[id])){
+    score=childWhz(checked.childWeight,checked.childHeight,checked.c5,parseFloat(checked[age.id]),val('measurementPosition'));
+    note=score===null?'Check that age, sex and measurements are within the WHO reference range.':Math.abs(score)>5?'WHO plausibility flag. Check measurements before selecting status.':score>3?'Obesity range. Register records this under Overweight.':'Status calculated using WHO reference.';
+  }
+  const auto=score!==null&&Math.abs(score)<=5;
+  if(auto)c.input.value=childWhzStatus(score);
+  else if(whzAuto)c.input.value='';
+  whzAuto=auto;c.input.readOnly=auto;
+  $('child-whz-note').textContent=(score===null?'':'Z '+score.toFixed(2)+' · ')+note;
 }
 
 function currentCheck(raw){
@@ -130,7 +198,7 @@ function relationships(check){
   }
   return {conflict,duplicate};
 }
-function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
+function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
 function render(){
   $('count').textContent=records.length.toLocaleString()+' local record'+(records.length===1?'':'s')+(changed?' • Excel backup recommended':'');
   for(const id of ['download','copy','tsv'])$(id).disabled=!records.length;
@@ -142,7 +210,7 @@ function render(){
   }
   $('recent').replaceChildren(...rows.reverse());
 }
-function editRecord(i){if(!vaultReady||vaultWorking)return;if(formDirty&&!confirm('Discard the current unsaved form?'))return;resetForm();editing=i;refreshing=true;for(const f of F)controls.get(f.id).input.value=records[i].raw[f.id]||'';refreshing=false;refresh();$('save').textContent='Update local row '+(i+1);setStatus('Editing local row '+(i+1)+'.');$('form').scrollIntoView({behavior:'smooth'});}
+function editRecord(i){if(!vaultReady||vaultWorking)return;if(formDirty&&!confirm('Discard the current unsaved form?'))return;resetForm();editing=i;refreshing=true;for(const f of F)controls.get(f.id).input.value=records[i].raw[f.id]||'';dobMode=records[i].raw.dob?'reported':'age';refreshing=false;refresh();$('save').textContent='Update local row '+(i+1);setStatus('Editing local row '+(i+1)+'.');$('form').scrollIntoView({behavior:'smooth'});}
 async function removeRecord(i){if(!vaultReady||vaultWorking)return;if(!confirm('Remove local row '+(i+1)+' from this dataset?'))return;busy(true);try{await commitVault({deletes:[records[i].uid]});records.splice(i,1);if(editing===i)resetForm();else if(editing>i)editing--;rebuildIndex();changed=true;render();setStatus('Local row removed from encrypted storage. Download an updated backup.');}catch(e){setStatus('Row was not removed: '+e.message,'error');}finally{if(vaultReady)busy(false);}}
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();if(!vaultReady||vaultWorking)return;if(editing<0&&records.length>=1048575){setStatus('Excel worksheet is full (1,048,575 records). Download a backup before removing old rows.','error');return;}
@@ -302,6 +370,7 @@ $('lock').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;if(f
 $('resetDataset').addEventListener('click',async()=>{if(!vaultReady||vaultWorking||!records.length)return;if(!confirm('This permanently removes ALL '+records.length.toLocaleString()+' records from this local workspace. Confirm that your Excel backup is safely saved and verified before continuing.'))return;if(!confirm('Start a new empty local dataset?'))return;busy(true);try{await commitVault({replace:true});records.length=0;resetForm();rebuildIndex();changed=false;render();setStatus('New empty local dataset ready. Previous Excel exports are unchanged.');}catch(e){setStatus('Dataset was not reset: '+e.message,'error');}finally{if(vaultReady)busy(false);}});
 function freezeVault(message){vaultReady=false;vaultKey=null;busy(true);$('form').hidden=true;$('recent').replaceChildren();setStatus(message,'error');}
 async function startVault(){busy(true);$('form').hidden=true;setStatus('Opening encrypted local storage…');try{await initializeVault();$('form').hidden=false;refresh();render();busy(false);setStatus(records.length?'Unlocked '+records.length.toLocaleString()+' encrypted local records. Download Excel backups regularly.':'Encrypted local register ready. Enter a record below.');}catch(e){freezeVault('Local data entry is locked: '+e.message+' Do not clear browser storage unless you have an encrypted backup / Excel export.');}}
+if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';
 startVault();
 
 })();

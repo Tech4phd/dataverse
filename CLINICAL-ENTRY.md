@@ -68,3 +68,25 @@ Copy Entry from A1 into online Bulk Entry; validation is automatic and only serv
 receipts prove submission. Open a previously exported original workbook via More
 options for recovery. Do not clear the local dataset before verifying the backup.
 Excel's worksheet limit remains 1,048,575 data rows plus the header.
+
+
+### Offline automatic calculations
+
+All offline registers now derive completed age from a reported DOB, or show the
+estimated DOB from entered age. The date of service is the reference date when
+valid; otherwise the preview uses today's Bangladesh date. Choose years or
+months where supported; infant registers retain their fixed month units. A
+reported DOB controls the age field; select **Use age instead** to enter age
+and display an estimated DOB. Estimated dates are not exported as reported DOBs:
+the matching bulk row carries the age, and the server independently regenerates
+the estimate and its source. Exact age in months and days is available only when
+the actual DOB and service date are known.
+
+Read-only calculated fields are shown in their original register sections, using
+the same shared rules as the online form: reporting month, age categories, sex
+derived from age where defined by the workbook, emergency age bands, BMI, child
+and maternal MUAC categories, and height/length-adjusted WHO WHZ score/status.
+WHZ remains manually selectable when the WHO calculation cannot be applied;
+review plausibility flags and oedema status. These previews do not alter the
+existing export columns or encrypted vault format; the server recalculates
+derived fields when accepting the bulk row.
