@@ -52,3 +52,14 @@ body:has(#dashboard:not([hidden])) main{max-width:1480px;padding-block:14px}
 .dashboard-overview .pie-disc::after{content:"";position:absolute;inset:24%;border-radius:50%;background:#102a40}
 .dashboard-overview .chart-key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:4px 7px}
 .dashboard-overview .chart-key li{font-size:.76rem}
+
+#dashboard th .training-facet-button{padding:4px 9px;min-height:32px;text-align:left;font-size:.85rem}
+#dashboard th .is-filtered{border-color:#75acbf;background:#d6edf5}
+#training-column-filter{position:fixed;inset:auto;margin:0;width:min(calc(100vw - 16px),360px);max-height:min(360px,calc(100dvh - 16px));overflow:auto;padding:12px;background:white;color:var(--navy);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0c233b40}
+#training-column-filter form{gap:6px}
+#training-column-filter h2{margin:0;font-size:1.1rem}
+#training-column-filter label{display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:.9rem;font-weight:500;overflow-wrap:anywhere}
+#training-column-filter input[type=checkbox]{flex:none;width:1rem;height:1rem;min-height:0}
+#training-facet-options{max-height:min(37dvh,16rem);overflow:auto;border-block:1px solid var(--line)}
+#training-column-filter .dashboard-actions{justify-content:flex-end}
+#training-column-filter button{min-height:34px;padding:5px 10px}

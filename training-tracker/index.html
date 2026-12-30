@@ -63,7 +63,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <link rel="stylesheet" href="../media/form-entry.css">
 <link rel="stylesheet" href="../forms/form-appearance.css">
 
-<link rel="stylesheet" href="dashboard.css?v=1">
+<link rel="stylesheet" href="dashboard.css?v=2">
 </head>
 <body>
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
@@ -111,6 +111,15 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 </details>
 <details class="panel history dashboard-fold"><summary>Training history by participant</summary><div class="tablewrap" tabindex="0" role="region" aria-label="Training history by participant"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></details>
 <details class="panel dashboard-fold" id="trainingRecords"><summary>Training records</summary><p id="recordCount"></p><div class="tablewrap" tabindex="0" role="region" aria-label="Training records"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></details></section>
+<div id="training-column-filter" popover role="dialog" aria-labelledby="training-facet-title">
+ <form id="training-facet-form">
+  <h2 id="training-facet-title"></h2>
+  <input type="search" id="training-facet-search" placeholder="Search options" aria-label="Search options">
+  <label><input type="checkbox" id="training-facet-all"><span id="training-facet-all-label">Select all</span></label>
+  <div id="training-facet-options"></div>
+  <div class="dashboard-actions"><button type="button" id="training-facet-cancel">Cancel</button><button type="submit" class="primary">Apply</button></div>
+ </form>
+</div>
 <section id="participant" class="opd-entry" hidden aria-labelledby="trainingTitle">
 <div class="opd-entry-head"><button type="button" id="trainingBack">← Training Tracker</button><h1 id="trainingTitle" tabindex="-1">Training Form</h1><p>Confirm your training and participant details.</p></div>
 <form id="findTraining"><fieldset><legend>Training invitation</legend><label><span><b class="field-number">1.</b> Training invitation link</span><input id="trainingReference" type="text" required maxlength="500"></label><button class="primary">Open registration form</button></fieldset></form>
@@ -184,6 +193,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <script src="../media/vendor/fflate.js"></script>
 <script src="../media/simple-workbook.js"></script>
 <script src="participants-export.js?v=3"></script>
+<script src="table-filters.js?v=1"></script>
 <script src="../media/directory-search.js"></script>
 <script>
 const el = id => document.getElementById(id);
@@ -488,12 +498,14 @@ function dashboard(){
   chart('Attendance by participant type',['Staff','Volunteer'].map(type=>[type,present.filter(r=>r.type===type).length]))
  );
  renderBatchTargets(matchingEvents);
- el('historyRows').replaceChildren(...Array.from(history.values()).sort((a,b)=>a.person.name.localeCompare(b.person.name)).map(({person,trainings})=>{
+ const historyRows=trainingTableFilters.apply('historyRows',Array.from(history.values()).sort((a,b)=>a.person.name.localeCompare(b.person.name)));
+ el('historyRows').replaceChildren(...historyRows.map(({person,trainings})=>{
   const tr=component('tr');
   for(const item of [person.name,person.role,trainings.size,[...trainings.values()].join(' • ')])tr.append(component('td',item));
   return tr;
  }));
- const visible=metricFilter==='pending'?rows.filter(pending):metricFilter==='missing'?rows.filter(missing):metricFilter==='present'?present:metricFilter==='unique'?Array.from(history.values(),entry=>entry.person):rows;
+ const metricRows=metricFilter==='pending'?rows.filter(pending):metricFilter==='missing'?rows.filter(missing):metricFilter==='present'?present:metricFilter==='unique'?Array.from(history.values(),entry=>entry.person):rows;
+ const visible=trainingTableFilters.apply('records',metricRows);
  el('downloadParticipants').disabled=!visible.length;
  el('downloadParticipants').onclick=()=>downloadParticipants(visible,events);
  el('recordCount').textContent=visible.length+' matching records';
@@ -684,7 +696,9 @@ setInterval(()=>{
 },1000);
 for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
 el('refreshDashboard').onclick=event=>run(event.currentTarget,refresh);
+trainingTableFilters.mount(dashboard);
 el('clearFilters').onclick=()=>{
+ trainingTableFilters.clear();
  for(const field of document.querySelectorAll('.filters input,.filters select'))field.value='';
  metricFilter='';dashboard();
 };
