@@ -19,8 +19,24 @@
     await new Promise((resolve, reject) => {
       const application = document.createElement('script');
       application.src = script.dataset.application;
-      application.onload = resolve;
-      application.onerror = reject;
+      const finish = error => {
+        window.removeEventListener('error', onExecutionError);
+        clearTimeout(timeout);
+        application.onload = null;
+        application.onerror = null;
+        if (error) reject(error);
+        else resolve();
+      };
+      const onExecutionError = event => {
+        if (event.filename === application.src) finish(new Error('Dataverse initialization failed.'));
+      };
+      const timeout = setTimeout(() => {
+        application.remove();
+        finish(new Error('Dataverse application timed out.'));
+      }, 15000);
+      window.addEventListener('error', onExecutionError);
+      application.onload = () => finish();
+      application.onerror = () => finish(new Error('Dataverse application unavailable.'));
       document.body.append(application);
     });
     document.getElementById('dataverse-shell').inert = false;
