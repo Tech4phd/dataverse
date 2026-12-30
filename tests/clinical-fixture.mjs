@@ -48,12 +48,12 @@ export function fixture() {
       if (!user || action==='clinical-write' && !user.permissions[tab]?.write) throw Error('Access denied');
       return {...user,spreadsheetId:'general'};
     },
-    SpreadsheetApp:{openById:id=>({getId:()=>id,getSheetByName:name=>sheetOwners.get(name)===id?sheets.get(name):undefined,insertSheet:name=>{
+    SpreadsheetApp:{openById:id=>({getId:()=>id,getSheets:()=>[...sheets.entries()].filter(([name])=>sheetOwners.get(name)===id).map(([,sheet])=>sheet),getSheetByName:name=>sheetOwners.get(name)===id?sheets.get(name):undefined,insertSheet:name=>{
       if (sheets.has(name)) throw Error('Attempt to create an existing tab in another workbook');
       const s=new Sheet(name);sheets.set(name,s);sheetOwners.set(name,id);return s;
     }}),flush:()=>{ops.flushes++;}},
     CacheService:{getScriptCache:()=>({get:key=>cache.get(key),put:(k,v)=>cache.set(k,v),
-      getAll:keys=>Object.fromEntries(keys.map(k=>[k,cache.get(k)])),putAll:map=>Object.entries(map).forEach(([k,v])=>cache.set(k,v))})},
+      getAll:keys=>Object.fromEntries(keys.map(k=>[k,cache.get(k)])),removeAll:keys=>keys.forEach(k=>cache.delete(k)),putAll:map=>Object.entries(map).forEach(([k,v])=>cache.set(k,v))})},
     PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v)})},
     LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
     Utilities:{getUuid:randomUUID,formatDate:(d,t,f)=>d.toISOString().slice(0,10),

@@ -1,42 +1,43 @@
 // Excel copies a quoted TSV stream, including embedded tabs, quotes and line breaks.
 function excelSelection(text,columns) {
-  if (!text.trim() || text.length>3000000) throw new Error('Paste the Excel header and up to 500 rows (3 MB).');
-  const rows = [];
-  let row=[], value='', quoted=false;
+  if (!text.trim()) throw new Error('Paste the Excel header and data rows.');
+  const entries=[];
+  let line=1, row=[], value='', quoted=false, closed=false;
+  const aliases=columns.map(f=>new Map((f.options||[]).flatMap(o=>[[clinicalKey(o.label),o.value],[clinicalKey(o.value),o.value]])));
+  function add(cells) {
+    if (line===1) { if(cells.length!==columns.length || columns.some((f,i)=>cells[i]!==f.header)) throw new Error('Header mismatch. Use this register’s latest template and include the entire header row from A1.'); }
+    else if(cells.some(Boolean)) {
+      if (cells.length!==columns.length) throw new Error('Excel row '+line+' has missing columns. Include the blank cells at the end.');
+      const data={};
+      columns.forEach((f,j)=>{
+        let raw=cells[j]; if(!raw)return;
+        if(f.type==='time' && /^\d:\d{2}$/.test(raw))raw='0'+raw;
+        if(f.type==='number' && f.max===100 && /^(\d+)(\.\d+)?\s*%$/.test(raw))raw=raw.slice(0,-1).trim();
+        if(f.options)raw=aliases[j].get(clinicalKey(raw))||raw;
+        data[f.id]=raw;
+      });
+      entries.push({id:crypto.randomUUID(),number:line,data,state:'unchecked'});
+    }
+    line++;
+  }
   text = text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   for (let i=0;i<=text.length;i++) {
     const c = text[i];
     if (quoted) {
       if (c==='"' && text[i+1]==='"') { value+='"'; i++; }
-      else if (c==='"') quoted=false;
+      else if (c==='"') { quoted=false; closed=true; }
       else if (c===undefined) throw new Error('Incomplete quoted Excel cell. Copy the selection again.');
       else value+=c;
-    } else if (c==='"' && !value) quoted=true;
+    } else if (c==='"' && !value && !closed) quoted=true;
     else if (c==='\t' || c==='\n' || c===undefined) {
       row.push(value.trim());
-      value='';
+      value=''; closed=false;
       if (row.length>columns.length) throw new Error('Unexpected extra column. Copy only the Entry table.');
-      if (c!=='\t') { rows.push(row); row=[]; }
-    } else value+=c;
+      if (c!=='\t') { add(row); row=[]; }
+    } else if(closed) throw new Error('Invalid quoted Excel cell in row '+line+'. Copy the selection again.');
+    else value+=c;
   }
-  const headers = rows.shift();
-  if (columns.some((f,i)=>headers[i]!==f.header)) throw new Error('Header mismatch. Use this register’s latest template and include the entire header row from A1.');
-  const entries=[];
-  rows.forEach((cells,i)=>{
-    if (!cells.some(Boolean)) return;
-    if (cells.length!==columns.length) throw new Error('Excel row '+(i+2)+' has missing columns. Include the blank cells at the end.');
-    const data={};
-    columns.forEach((f,j)=>{
-      let raw=cells[j];
-      if (!raw) return;
-      if (f.type==='time' && /^\d:\d{2}$/.test(raw)) raw='0'+raw;
-      if (f.type==='number' && f.max===100 && /^(\d+)(\.\d+)?\s*%$/.test(raw)) raw=raw.slice(0,-1).trim();
-      if (f.options) raw=f.options.find(o=>clinicalKey(o.value)===clinicalKey(raw) || clinicalKey(o.label)===clinicalKey(raw))?.value || raw;
-      data[f.id]=raw;
-    });
-    entries.push({id:crypto.randomUUID(),number:i+2,data,state:'unchecked'});
-  });
-  if (!entries.length || entries.length>500) throw new Error('Include 1 to 500 non-empty data rows below the header.');
+  if (!entries.length) throw new Error('Include data rows below the header.');
   return entries;
 }
 
@@ -71,6 +72,9 @@ function clearBatchView() {
   bulkControl('paste').value='';
   for (const id of ['draft','message','edit-message']) bulkControl(id).textContent='';
   bulkControl('panel').hidden=true;
+  bulkControl('progress').hidden=true;
+  bulkControl('receipts').hidden=true;
+  bulkControl('pager').hidden=true;
 }
 
 function renderEntryTools(register,permission,edit) {
@@ -79,6 +83,7 @@ function renderEntryTools(register,permission,edit) {
   byId('entry-timing').hidden=Boolean(edit) || !permission.write || !byId('entry-timing-summary').textContent;
   byId('single-tab').setAttribute('aria-pressed','true');
   bulkControl('tab').setAttribute('aria-pressed','false');
+  byId('offline-template').href=new URL(appsScriptFrame?register.offlineZip:register.offlineTemplate,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
   byId('entry-template').href=new URL(register.template,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
   clearClinicalSaveFeedback();
   byId('save-next').hidden=Boolean(edit);
@@ -88,45 +93,118 @@ function renderEntryTools(register,permission,edit) {
 byId('single-tab').onclick=()=>entryMode(false);
 bulkControl('tab').onclick=()=>entryMode(true);
 
-function storeBatch(b) {
-  if (batch!==b || !draftKey) return;
-  const location=b.location, key=draftKey;
-  const data=JSON.stringify({headers:b.columns.map(c=>c.header),rows:b.rows});
-  draftWrites=draftWrites.then(async()=>{
-    const iv=crypto.getRandomValues(new Uint8Array(12));
-    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(location)},key,encoder.encode(data));
-    localStorage.setItem(location,JSON.stringify({iv:bytesToText(iv),data:bytesToText(new Uint8Array(encrypted))}));
-    if (b===batch) bulkControl('draft').textContent='Encrypted draft saved on this device';
-  }).catch(()=>{
-    if (b===batch) bulkControl('draft').textContent='Draft unavailable. Keep your Excel file until all receipts are confirmed.';
+const BULK_PAGE=100;
+let bulkDb=null;
+let bulkWrites=Promise.resolve();
+function bulkDatabase() {
+  if (!bulkDb) bulkDb=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('phd-dataverse-bulk-v1',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('drafts');
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+    request.onblocked=()=>reject(new Error('Draft storage blocked.'));
+  }).catch(error=>{bulkDb=null;throw error;});
+  return bulkDb;
+}
+async function bulkTransaction(mode,action) {
+  const db=await bulkDatabase();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('drafts',mode), store=tx.objectStore('drafts');
+    let result;
+    tx.oncomplete=()=>resolve(result?.result);
+    tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    result=action(store);
   });
 }
-
-async function loadBatch(b) {
-  b.loading=true;
-  bulkControl('legacy').hidden=clinicalEntryReady;
-  renderBatch(b);
-  try {
-    await draftWrites;
-    if (batch!==b || !draftKey) return;
-    const raw=localStorage.getItem(b.location);
-    if (!raw) return;
-    const draft=JSON.parse(raw);
-    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:textToBytes(draft.iv),additionalData:encoder.encode(b.location)},draftKey,textToBytes(draft.data));
-    if (batch!==b) return;
-    const saved=JSON.parse(new TextDecoder().decode(bytes));
-    if (JSON.stringify(saved.headers)!==JSON.stringify(b.columns.map(c=>c.header))) throw new Error();
-    b.rows=saved.rows;
-    for (const r of b.rows) if (!isFinished(r) && r.state!=='uncertain') r.state='unchecked';
-    bulkControl('message').textContent='Batch restored. Validate before submitting any remaining rows.';
-  } catch {
-    if (batch===b) bulkControl('message').textContent='The saved batch could not be read. Check earlier receipts before pasting again.';
-  } finally {
-    if (batch===b) {
-      b.loading=false;
-      renderBatch(b);
-      if (!draftKey) bulkControl('draft').textContent='Draft storage unavailable. Sign in again to unlock drafts, or keep this tab open.';
+async function encodeBulk(key,location,data) {
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(location)},key,encoder.encode(JSON.stringify(data)));
+  return {iv,data:encrypted};
+}
+async function decodeBulk(key,location,value) {
+  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:value.iv,additionalData:encoder.encode(location)},key,value.data);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+const bulkPageKey=(location,page)=>location+':page:'+page;
+function bulkIndex(b) { b.positions=new Map(b.rows.map((r,i)=>[r.id,i])); }
+function storeBatch(b,changed=null) {
+  if (b!==batch || !draftKey || b.storageBlocked) return Promise.resolve(false);
+  const location=b.location,key=draftKey;
+  const write=async()=>{
+    if(!b.positions)bulkIndex(b);
+    const all=!b.persisted || changed===null;
+    const pages=all?Array.from({length:Math.ceil(b.rows.length/BULK_PAGE)},(_,i)=>i):[...new Set(changed.map(r=>Math.floor(b.positions.get(r.id)/BULK_PAGE)))];
+    // Bound encryption/transaction memory. Manifest and first set of pages are published only after all pages exist.
+    for (let i=0;i<pages.length;i+=10) {
+      const records=await Promise.all(pages.slice(i,i+10).map(async page=>{
+        const k=bulkPageKey(location,page);
+        return [k,await encodeBulk(key,k,b.rows.slice(page*BULK_PAGE,(page+1)*BULK_PAGE))];
+      }));
+      await bulkTransaction('readwrite',store=>{for(const [k,v] of records)store.put(v,k);});
     }
+    if(all) {
+      const manifest=await encodeBulk(key,location,{headers:b.columns.map(c=>c.header),total:b.rows.length});
+      await bulkTransaction('readwrite',store=>store.put(manifest,location));
+    }
+    b.persisted=true;
+    if(b===batch)bulkControl('draft').textContent='Encrypted draft saved on this device';
+    return true;
+  };
+  const job=bulkWrites.then(write).catch(()=>{
+    if(b===batch)bulkControl('draft').textContent='Draft storage unavailable. Keep your Excel source. Submission requires reliable receipt storage.';
+    return false;
+  });
+  bulkWrites=job.then(()=>{});
+  return job;
+}
+async function deleteBulkDraft(b) {
+  await bulkWrites;
+  await bulkTransaction('readwrite',store=>{
+    const range=IDBKeyRange.bound(b.location+':page:',b.location+':page:\uffff');
+    store.delete(range);store.delete(b.location);
+  });
+  await removeDraft(b.location);
+}
+async function loadBatch(b) {
+  b.loading=true;bulkControl('legacy').hidden=clinicalEntryReady;renderBatch(b);
+  try {
+    await draftWrites;await bulkWrites;
+    if(b!==batch||!draftKey)return;
+    const raw=await bulkTransaction('readonly',store=>store.get(b.location));
+    let saved;
+    if(raw) {
+      const manifest=await decodeBulk(draftKey,b.location,raw);
+      if(!Number.isSafeInteger(manifest.total)||manifest.total<0)throw new Error('Invalid manifest.');
+      if(JSON.stringify(manifest.headers)!==JSON.stringify(b.columns.map(c=>c.header)))throw new Error('Template changed.');
+      const rows=[];
+      for(let page=0;page<Math.ceil(manifest.total/BULK_PAGE);page++) {
+        if(b!==batch)return;
+        const k=bulkPageKey(b.location,page),item=await bulkTransaction('readonly',store=>store.get(k));
+        if(!item)throw new Error('Missing draft page.');
+        const decoded=await decodeBulk(draftKey,k,item);
+        if(!Array.isArray(decoded)||decoded.length!==Math.min(BULK_PAGE,manifest.total-page*BULK_PAGE))throw new Error('Invalid draft page.');
+        rows.push(...decoded);
+      }
+      saved={headers:manifest.headers,rows};b.persisted=true;
+    } else {
+      const legacy=localStorage.getItem(b.location);
+      if(!legacy)return;
+      const item=JSON.parse(legacy);
+      const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:textToBytes(item.iv),additionalData:encoder.encode(b.location)},draftKey,textToBytes(item.data));
+      saved=JSON.parse(new TextDecoder().decode(bytes));
+    }
+    if(b!==batch)return;
+    if(JSON.stringify(saved.headers)!==JSON.stringify(b.columns.map(c=>c.header))||!Array.isArray(saved.rows))throw new Error('Template changed.');
+    b.rows=saved.rows;bulkIndex(b);
+    if(b.positions.size!==b.rows.length)throw new Error('Invalid receipt list.');
+    // Previously reviewed rows remain reviewable; server rechecks ready rows at commit. Any uncertain receipt must be verified first.
+    b.resume=b.rows.some(r=>['unchecked','uncertain'].includes(r.state));
+    if(!b.persisted && await storeBatch(b))await removeDraft(b.location);
+    bulkControl('message').textContent='Batch restored. Continue validation or submit remaining verified rows. Original receipt IDs retained.';
+  }catch {
+    if(b===batch){b.storageBlocked=true;bulkControl('message').textContent='Saved batch could not be read safely. Do not paste or submit again; resolve earlier receipts and browser storage first.';}
+  }finally{
+    if(b===batch){b.loading=false;renderBatch(b);if(!draftKey)bulkControl('draft').textContent='Draft storage unavailable. Sign in again to unlock drafts.';}
   }
 }
 
@@ -142,6 +220,8 @@ function renderBatch(b) {
   const {rows,columns}=b;
   const grid=bulkControl('preview'), filters=bulkControl('filters');
   const ready=rows.filter(r=>r.state==='ready');
+  const pager=bulkControl('pager');
+  const showPage=(delta)=>{b.page=(b.page||0)+delta;renderBatch(b);};
   const busy=saving||b.loading;
   const counts={all:rows.length};
   rows.forEach(row=>counts[row.state]=(counts[row.state]||0)+1);
@@ -151,12 +231,17 @@ function renderBatch(b) {
   bulkControl('validate').classList.toggle('primary',!rows.length);
   bulkControl('input').hidden=Boolean(rows.length);
   bulkControl('submit').hidden=!rows.length;
-  bulkControl('submit').disabled=busy||!ready.length||Boolean(counts.uncertain)||Boolean(counts.unchecked);
+  bulkControl('submit').disabled=busy||b.storageBlocked||!ready.length||Boolean(counts.uncertain)||Boolean(counts.unchecked);
   bulkControl('submit').textContent='Submit '+ready.length+' ready';
-  bulkControl('validate').textContent=rows.length?'Revalidate':'Validate & preview';
-  bulkControl('validate').disabled=busy||Boolean(rows.length && rows.every(isFinished));
-  bulkControl('reset').disabled=busy;
-  bulkControl('paste').disabled=busy;
+  bulkControl('validate').textContent=rows.length?(b.resume?'Continue validation':'Revalidate'):'Validate & preview';
+  bulkControl('validate').disabled=busy||b.storageBlocked||Boolean(rows.length && rows.every(isFinished));
+  bulkControl('reset').disabled=busy||b.storageBlocked;
+  bulkControl('receipts').hidden=!rows.length;
+  bulkControl('receipts').disabled=busy;
+  bulkControl('pause').hidden=!saving;
+  bulkControl('pause').disabled=Boolean(b.pauseRequested);
+  pager.hidden=!rows.length;
+  bulkControl('paste').disabled=busy||b.storageBlocked;
   filters.replaceChildren();
   grid.replaceChildren();
   if (!rows.length) return;
@@ -167,16 +252,23 @@ function renderBatch(b) {
     button.type='button';
     button.disabled=!counts[key]||busy;
     button.setAttribute('aria-pressed',String(b.filter===key));
-    button.onclick=()=>{b.filter=key;renderBatch(b);};
+    button.onclick=()=>{b.filter=key;b.page=0;renderBatch(b);};
     filters.append(button);
   }
   const table=node('table'), head=table.createTHead().insertRow(),body=table.createTBody();
-  const displayColumns=columns.filter(f=>f.required || rows.some(r=>r.data[f.id]));
+  const filtered=b.filter==='all'?rows:rows.filter(r=>r.state===b.filter);
+  const pages=Math.max(1,Math.ceil(filtered.length/50));
+  b.page=Math.min(pages-1,Math.max(0,b.page||0));
+  const displayColumns=columns;
+  bulkControl('previous').disabled=busy||b.page===0;
+  bulkControl('next').disabled=busy||b.page>=pages-1;
+  bulkControl('previous').onclick=()=>showPage(-1);
+  bulkControl('next').onclick=()=>showPage(1);
+  bulkControl('page-label').textContent='Page '+(b.page+1)+' of '+pages+' · '+filtered.length+' rows';
   const nameId=fieldsFor(b.register).find(f=>/^(patient name|name of patient|name)$/i.test(f.label))?.id;
   const visible=displayColumns.filter(f=>f.id!==nameId);
   for (const label of ['Row','Patient','Status','Check / receipt',...visible.map(f=>f.label)]) head.append(node('th',label));
-  for (const r of rows) {
-    if (b.filter!=='all' && r.state!==b.filter) continue;
+  for (const r of filtered.slice(b.page*50,(b.page+1)*50)) {
     const tr=body.insertRow();
     tr.insertCell().textContent=r.number;
     const name=tr.insertCell();
@@ -197,7 +289,7 @@ function renderBatch(b) {
         confirmRow.disabled=busy;
         confirmRow.onclick=()=>{
           if (!window.confirm('Row '+r.number+' · '+bulkIssue(b,r)+'\nHave you verified this entry against the original record?')) return;
-          r.confirm=true;
+          r.confirm=true; b.dirty=true;b.resume=false;
           if (r.state==='duplicate') r.distinct=true;
           runBatch('preview');
         };
@@ -242,7 +334,7 @@ function editBatchRow(b,row) {
   bulkControl('cancel').onclick=()=>dialog.close();
   bulkControl('remove').onclick=async()=>{
     if (!confirm('Exclude row '+row.number+' from this submission?')) return;
-    row.state='excluded';
+    row.state='excluded'; b.dirty=true;b.resume=false;
     dialog.close();
     await runBatch('preview');
   };
@@ -250,7 +342,7 @@ function editBatchRow(b,row) {
     e.preventDefault();
     row.data=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,v.trim()]).filter(([,v])=>v));
     row.confirm=row.distinct=false;
-    row.state='unchecked';
+    row.state='unchecked';b.dirty=true;b.resume=false;
     dialog.close();
     runBatch('preview');
   };
@@ -281,94 +373,100 @@ function entryPayload(row) {
 
 async function runBatch(mode) {
   const b=batch;
-  if (!b || saving || b.loading || b.session!==operator) return;
-  const message=bulkControl('message');
+  if(!b||saving||b.loading||b.storageBlocked||b.session!==operator)return;
+  const message=bulkControl('message'), progress=bulkControl('progress');
+  const commit=mode==='submit';
+  let sent=false;
   try {
-    if (!b.rows.length) {
-      b.rows=excelSelection(bulkControl('paste').value,b.columns);
-      bulkControl('paste').value='';
-    }
-    const commit=mode==='submit';
-    if (commit && b.rows.some(r=>['uncertain','unchecked'].includes(r.state))) return;
-    const rows=b.rows.filter(r=>commit?r.state==='ready':!isFinished(r));
-    if (commit && !confirm('Submit '+rows.length+' verified visits to '+active.tab+'? Other rows will remain here.')) return;
-    saving=true;
-    b.filter='all';
+    if(!b.rows.length){b.rows=excelSelection(bulkControl('paste').value,b.columns);bulkIndex(b);b.dirty=true;bulkControl('paste').value='';}
+    if(commit && b.rows.some(r=>['uncertain','unchecked'].includes(r.state)))return;
+    const pending=b.rows.filter(r=>!isFinished(r));
+    const resume=!commit&&b.resume&&!b.dirty;
+    const rows=pending.filter(r=>commit?r.state==='ready':resume?['uncertain','unchecked'].includes(r.state):true);
+    if(commit&&!confirm('Submit '+rows.length+' verified visits to '+active.tab+'? Other rows will remain here.'))return;
+    saving=true;b.filter='all';b.page=0;b.pauseRequested=false;
     message.textContent=commit?'Saving verified rows…':'Checking dates, identities and possible duplicates…';
-    const today=clinicalToday();
-    const checks=rows.map(row=>({row,...entryCheck(b.register,row.data,today,true)}));
+    progress.hidden=false;progress.max=rows.length||1;progress.value=0;renderBatch(b);
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(b!==batch)return;
+    // Include all pending rows, not just a resumed chunk, when detecting in-paste conflicts.
+    const today=clinicalToday(), checks=pending.map(row=>({row,...entryCheck(b.register,row.data,today,true,b.columns)}));
     const {conflicts,duplicates}=batchRelationships(checks);
-    if (!commit) for (const r of rows) if (r.state!=='uncertain') r.state='unchecked';
     const lookup=new Map(checks.map(check=>[check.row.id,check]));
-    const sorted=checks.slice().sort((a,b)=>
-      (a.visit.key||a.visit.patient).localeCompare(b.visit.key||b.visit.patient)||
-      a.visit.date.localeCompare(b.visit.date)||a.visit.time.localeCompare(b.visit.time));
+    const todo=rows.map(r=>lookup.get(r.id));
+    if(!commit&&!resume)for(const r of rows)if(r.state!=='uncertain')r.state='unchecked';
+    // Preview rechecks the entire paste; known conflicts never get sent for commitment even if a stale row was marked ready.
+    if(commit)for(const c of todo){if(conflicts.has(c)||duplicates.has(c)&&!c.row.distinct){c.row.state=conflicts.has(c)?'conflict':'duplicate';c.row.errors={record:'Review conflicting or repeated visits before submission.'};b.dirty=true;}}
+    const sorted=todo.filter(c=>!commit||c.row.state==='ready').sort((a,b)=>(a.visit.key||a.visit.patient).localeCompare(b.visit.key||b.visit.patient)||a.visit.date.localeCompare(b.visit.date)||a.visit.time.localeCompare(b.visit.time));
     const chunks=entryChunks(sorted.map(c=>entryPayload(c.row)));
-    storeBatch(b);
-    renderBatch(b);
-    if (!clinicalEntryReady) {
-      for (const c of checks) {
-        if (c.row.state==='uncertain') continue;
-        c.row.errors=c.errors; c.row.warnings=c.warnings;
-        c.row.state=Object.keys(c.errors).length?'error':conflicts.has(c)?'conflict':duplicates.has(c)?'duplicate':c.warnings.length?'review':'unchecked';
-        if (c.row.state==='conflict') c.row.errors={patientId:'Personal details differ for the same identifier.'};
-        if (c.row.state==='duplicate') c.row.errors={record:'Check for a repeated visit in this paste.'};
-      }
-      message.textContent='Local checks only. Update the Dataverse Apps Script to verify patients and enable bulk submission.';
-      return;
+    if(b.dirty||!b.persisted||!commit&&!resume){if(!await storeBatch(b)){message.textContent='Could not securely save this batch draft. Free browser storage or sign in again, then retry. No rows submitted.';return;}b.dirty=false;}
+    if(!clinicalEntryReady){
+      for(const c of checks){if(c.row.state==='uncertain')continue;c.row.errors=c.errors;c.row.warnings=c.warnings;c.row.state=Object.keys(c.errors).length?'error':conflicts.has(c)?'conflict':duplicates.has(c)?'duplicate':c.warnings.length?'review':'unchecked';if(c.row.state==='conflict')c.row.errors={patientId:'Personal details differ for the same identifier.'};if(c.row.state==='duplicate')c.row.errors={record:'Check for a repeated visit in this paste.'};}
+      await storeBatch(b,checks.map(c=>c.row));message.textContent='Local checks only. Update the Dataverse Apps Script to verify patients and enable bulk submission.';return;
     }
-    const excluded=b.rows.filter(r=>r.state==='excluded' && !r.discarded);
-    for (const part of entryChunks(excluded.map(entryPayload))) {
-      await callBackend('clinicalBatch',b.session.token,b.register.tab,part,'discard');
-      if (b!==batch) return;
-      const discardedIds=new Set(part.map(i=>i.id));
-      for (const r of excluded) if (discardedIds.has(r.id)) r.discarded=true;
+    b.resume=!commit;
+    const excluded=b.rows.filter(r=>r.state==='excluded'&&!r.discarded), excludedMap=new Map(excluded.map(r=>[r.id,r]));
+    for(const part of entryChunks(excluded.map(entryPayload))){
+      if(b.pauseRequested)break;
+      await callBackend('clinicalBatch',b.session.token,b.register.tab,part,'discard');if(b!==batch)return;
+      const changed=part.map(i=>excludedMap.get(i.id));for(const r of changed)r.discarded=true;
+      if(!await storeBatch(b,changed))throw new Error('Draft storage unavailable.');
     }
-    let processed=0;
-    const started=performance.now();
-    for (const chunk of chunks) {
-      if (commit) {
-        for (const item of chunk) lookup.get(item.id).row.state='uncertain';
-        storeBatch(b);
-        await draftWrites;
+    let processed=0;const started=performance.now();
+    for(const chunk of chunks){
+      if(b.pauseRequested||b!==batch||b.session!==operator)break;
+      const changed=chunk.map(item=>lookup.get(item.id).row);
+      if(commit){
+        for(const r of changed)r.state='uncertain';
+        if(!await storeBatch(b,changed)){for(const r of changed)r.state='ready';throw new Error('Receipt storage unavailable. This request was not submitted.');}
       }
-      if (b!==batch || b.session!==operator) return;
+      if(b!==batch||b.session!==operator)return;
+      sent=true;
       const response=await callBackend('clinicalBatch',b.session.token,b.register.tab,chunk,mode);
-      if (b!==batch || b.session!==operator) return;
-      if (response?.rows?.length!==chunk.length) throw new Error('Incomplete receipt list.');
-      for (const [i,result] of response.rows.entries()) {
-        if (result.id!==chunk[i].id || !['error','saved','review','duplicate','conflict','ready'].includes(result.state) ||
-           (result.state==='saved' && (!result.ok || !result.patientId || !result.serial)) ||
-           (commit && result.state==='ready')) throw new Error('Unconfirmed row.');
-        const check=lookup.get(result.id), r=check.row;
+      if(b!==batch||b.session!==operator)return;
+      if(response?.rows?.length!==chunk.length)throw new Error('Incomplete receipt list.');
+      // Validate every receipt before changing any local receipt state.
+      response.rows.forEach((result,i)=>{if(result.id!==chunk[i].id||!['error','saved','review','duplicate','conflict','ready'].includes(result.state)||(result.state==='saved'&&(!result.ok||!result.patientId||!result.serial))||(commit&&result.state==='ready'))throw new Error('Unconfirmed row.');});
+      for(const result of response.rows){
+        const check=lookup.get(result.id),r=check.row;
         Object.assign(r,{state:result.state,errors:result.errors||{},warnings:result.warnings||[],link:result.link||''});
-        if (r.state==='saved') Object.assign(r,{serial:result.serial,patientId:result.patientId});
-        else if (conflicts.has(check)) {
-          r.state='conflict';r.errors={patientId:'Another row with this identifier has different personal details.'};
-        } else if (duplicates.has(check) && !r.distinct && r.state==='ready') {
-          r.state='duplicate';r.errors={record:'Check for a repeated visit in this paste.'};
-        }
+        if(r.state==='saved')Object.assign(r,{serial:result.serial,patientId:result.patientId});
+        else if(conflicts.has(check)){r.state='conflict';r.errors={patientId:'Another row with this identifier has different personal details.'};}
+        else if(duplicates.has(check)&&!r.distinct&&r.state==='ready'){r.state='duplicate';r.errors={record:'Check for a repeated visit in this paste.'};}
       }
-      processed+=chunk.length;
-      storeBatch(b);
-      message.textContent=processed+' of '+rows.length+' checked…';
+      if(!await storeBatch(b,changed)){for(const r of changed)r.state='uncertain';throw new Error('Receipt response could not be stored securely. Revalidate original receipt IDs.');}
+      processed+=chunk.length;progress.value=processed;message.textContent=processed+' of '+rows.length+(commit?' processed…':' checked…');
     }
-    const count=b.rows.filter(r=>r.state==='saved').length;
-    if (commit) recordSaveTime(performance.now()-started,rows.filter(r=>r.state==='saved').length);
-    message.textContent=count+' of '+b.rows.length+' saved. '+(b.rows.every(isFinished)?'Keep your receipts and clear this batch when finished.':
-      'Choose a status to filter. Review or correct the remaining rows here.');
-  } catch(error) {
-    if (b===batch && !handleExpired(error)) message.textContent=(error.message||'Connection interrupted.')+
-      (b.rows.length?' Revalidate to check receipts before retrying.':'');
-  } finally {
-    if (b===batch) {
-      saving=false;
-      if (b.rows.length) storeBatch(b);
-      renderBatch(b);
-    }
+    const count=b.rows.filter(r=>r.state==='saved').length, left=b.rows.filter(r=>r.state==='ready').length;
+    b.resume=b.rows.some(r=>['unchecked','uncertain'].includes(r.state));
+    if(commit)recordSaveTime(performance.now()-started,rows.filter(r=>r.state==='saved').length);
+    message.textContent=count+' of '+b.rows.length+' saved. '+(b.pauseRequested?'Paused. '+left+' ready; continue when connected.':b.rows.every(isFinished)?'Keep your receipts and clear this batch when finished.':'Choose a status to filter. Review or correct the remaining rows here.');
+  }catch(error){
+    if(b===batch&&!handleExpired(error)){b.resume=b.rows.some(r=>['unchecked','uncertain'].includes(r.state));message.textContent=(error.message||'Connection interrupted.')+(sent?' Revalidate original receipts before retrying.':'');}
+  }finally{
+    if(b===batch){saving=false;b.pauseRequested=false;progress.hidden=true;renderBatch(b);}
   }
 }
 
+bulkControl('pause').onclick=()=>{if(batch&&saving){batch.pauseRequested=true;bulkControl('pause').disabled=true;bulkControl('message').textContent='Pausing after current request…';}};
+bulkControl('paste').addEventListener('paste',()=>{
+  // Native paste fills the textarea before this callback; never auto-submit.
+  setTimeout(()=>{if(batch&&!batch.rows.length&&!saving&&bulkControl('paste').value.trim())runBatch('preview');},0);
+});
+bulkControl('receipts').onclick=()=>{
+  const b=batch;if(!b||saving||!b.rows.length)return;
+  const csv=v=>{
+    let text=String(v??'');
+    // Spreadsheet formula injection is disallowed in downloaded reports.
+    if(/^[=+@-]/.test(text.trimStart())||/^[\t\r]/.test(text))text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  };
+  const lines=[['Excel row','Status','Receipt ID','Patient ID','Register serial','Check / reason'].map(csv).join(',')];
+  for(const r of b.rows)lines.push([r.number,bulkLabels[r.state],r.id,r.patientId||'',r.serial||'',r.state==='uncertain'?'Revalidate original receipt':bulkIssue(b,r)].map(csv).join(','));
+  const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const link=node('a');link.href=url;link.download=b.register.tab.replace(/[^a-z0-9_-]+/gi,'-')+'-receipts.csv';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
 bulkControl('validate').onclick=()=>runBatch('preview');
 bulkControl('submit').onclick=()=>runBatch('submit');
 bulkControl('reset').onclick=async()=>{
@@ -392,7 +490,7 @@ bulkControl('reset').onclick=async()=>{
       return;
     } finally { if (batch===b) saving=false; }
   }
-  await removeDraft(b.location);
+  try { await deleteBulkDraft(b); } catch { bulkControl('message').textContent='Draft could not be cleared. Retry after storage is available.'; return; }
   if (batch!==b) return;
   clearBatchView();
   entryMode(true);

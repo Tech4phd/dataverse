@@ -436,6 +436,9 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 #bulk-paste{min-height:110px;resize:vertical;white-space:pre;overflow:auto}
 #bulk-actions,#bulk-edit-form .actions{margin-top:10px;gap:8px}
 #bulk-draft,#bulk-fields small{font-size:.8rem}
+#bulk-progress{display:block;width:100%;height:12px;accent-color:var(--mint);margin:10px 0}
+#bulk-pager{align-items:center;gap:8px;margin:8px 0}
+#bulk-page-label{font-size:.86rem;color:var(--muted)}
 #bulk-message,#quality-message{color:var(--mint)}
 #bulk-message:empty,#bulk-edit-message:empty{display:none}
 #bulk-editor{width:min(960px,96vw)}

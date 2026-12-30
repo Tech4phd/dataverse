@@ -7,6 +7,7 @@
     <button type="button" id="single-tab" aria-pressed="true">Single Entry</button>
     <button type="button" id="bulk-tab" aria-pressed="false">Bulk Entry</button>
   </div>
+  <a class="button primary" id="offline-template" download>Download Offline App</a>
   <a class="button" id="entry-template" download><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download Excel Template</a>
 </div>
 <details id="entry-timing" hidden><summary>Session performance</summary>
@@ -14,7 +15,7 @@
 <section id="bulk-panel" class="panel" hidden aria-label="Bulk Entry">
  <div class="bulk-top"><h3>Paste from Excel</h3><span class="muted" id="bulk-draft"></span></div>
  <div id="bulk-input">
-  <p>Copy the Entry sheet from A1, including the header and all columns. Paste up to 500 visits. Check the Instructions sheet for field rules.</p>
+  <p>Copy the Entry sheet from A1, including the header and all columns. Paste the entire selection. Large batches are checked and saved in smaller requests; keep the Excel source and review all receipts. Check the Instructions sheet for field rules.</p>
   <p class="muted" id="bulk-legacy" hidden>Preview only. An administrator must update Apps Script before bulk submission.</p>
   <textarea id="bulk-paste" aria-label="Paste Excel rows" spellcheck="false" autocomplete="off" placeholder="Paste your Excel selection here (Ctrl + V)"></textarea>
  </div>
@@ -22,9 +23,13 @@
  <div id="bulk-actions" class="actions">
   <button class="button primary" id="bulk-validate" type="button">Validate &amp; preview</button>
   <button class="button primary" id="bulk-submit" type="button" hidden>Submit ready rows</button>
+  <button class="button" id="bulk-receipts" type="button" hidden>Download receipt report</button>
+  <button class="button" id="bulk-pause" type="button" hidden>Pause after current request</button>
   <button class="button" id="bulk-reset" type="button">Clear batch</button>
  </div>
  <p id="bulk-message" role="status"></p>
+ <progress id="bulk-progress" aria-label="Bulk processing progress" hidden></progress>
+ <div class="actions" id="bulk-pager" hidden><button class="button" type="button" id="bulk-previous">Previous</button><span id="bulk-page-label"></span><button class="button" type="button" id="bulk-next">Next</button></div>
  <div id="bulk-preview" class="entry-scroll" tabindex="0" hidden></div>
 </section>
 <dialog class="panel records-dialog" id="bulk-editor" aria-labelledby="bulk-editor-title">

@@ -12,16 +12,18 @@
 
 ## Excel থেকে একসঙ্গে এন্ট্রি
 
-১. **Bulk Entry → Download Excel Template** দিয়ে সংশ্লিষ্ট রেজিস্টারের ফাইল নিন। **Instructions** শিটে ফিল্ডের নিয়ম দেখুন। Emergency Day ও Night-এর আলাদা ফাইল।
+১. **Bulk Entry → Download Excel Template** দিয়ে সংশ্লিষ্ট রেজিস্টারের ফাইল নিন। **Instructions** শিটে ফিল্ডের নিয়ম এবং **Options** শিটে searchable reference lists দেখুন। **Entry**-তে সরাসরি বড় ডেটাসেট লিখুন; **Form Entry**-তে একটি ভিজিট ফর্মের মতো পূরণ করে **Copy Row**-এর row 2 **Paste Special → Values** দিয়ে Entry-এর পরবর্তী খালি রোতে কপি করা যায়। নতুন ভিজিটের আগে Form Entry-এর input cells খালি করুন। কোনো macro বা স্বয়ংক্রিয় append নেই। Emergency Day ও Night-এর আলাদা ফাইল।
 ২. **Entry** শিটে প্রতি ভিজিট এক রোতে লিখুন। সবুজ * চিহ্নিত ফিল্ড আবশ্যিক। † চিহ্নিত ফিল্ড সংশ্লিষ্ট উত্তরের ওপর নির্ভর করে। জন্মতারিখ দিয়ে বয়স হিসাব করা যায়। তারিখ YYYY-MM-DD এবং সময় HH:MM রাখুন। পরিচয়পত্রের কলাম Text রাখুন, যাতে শুরুর শূন্যগুলো থাকে।
 ৩. নতুন রোগীর Existing Patient ID খালি রাখুন। RC-এর ক্ষেত্রে ProGres ID এবং HC-এর ক্ষেত্রে পরিচয়পত্রের ধরন ও সঠিক নম্বর দিন। শুধু নাম, FCN বা হোল্ডিং নম্বর দিয়ে দুইজনকে একই রোগী ধরা হয় না।
-৪. A1 থেকে শুরু করে শেষ ভিজিটের শেষ কলাম পর্যন্ত হেডার ও খালি ঘরসহ কপি করুন। সর্বোচ্চ ৫০০ ভিজিট বা ৩০ লক্ষ অক্ষর একবারে পেস্ট করুন।
-৫. **Validate & preview** চাপুন। স্ট্যাটাসের ওপর ক্লিক করলে শুধু সেই রো দেখা যাবে। **Review row** থেকে সংশোধন করে **Apply & recheck** দিন। একই রোগীর একই দিনে আলাদা ভিজিট হলে আগে মূল রেকর্ড দেখে সময় ও পরিচয় মিলিয়ে নিন। একই ভিজিট দুইবার থাকলে অতিরিক্ত রোটি **Exclude row** করুন।
+৪. A1 থেকে শুরু করে শেষ ভিজিটের শেষ কলাম পর্যন্ত হেডার ও খালি ঘরসহ কপি করুন। Dataverse-এর আগের ৫০০-row/৩ MB কৃত্রিম সীমা নেই। Excel, ব্রাউজারের মেমরি ও গন্তব্য Google Sheet-এর প্রকৃত ধারণক্ষমতার মধ্যে বড় selection পেস্ট করতে পারবেন। সার্ভার সর্বোচ্চ ১০০ রো ও নিরাপদ request size করে ব্যাচে যাচাই/সেভ করে।
+৫. **Validate & preview** চাপুন। স্ট্যাটাসের ওপর ক্লিক করলে সেই রো-এর subset দেখা যাবে; একবারে ৫০টি preview row ও Previous/Next দিয়ে পৃষ্ঠা বদলানো যায়। বড় ব্যাচ চলাকালীন progress দেখাবে; Pause after current request দিয়ে নিরাপদে বিরতি নিন। **Review row** থেকে সংশোধন করে **Apply & recheck** দিন। একই রোগীর একই দিনে আলাদা ভিজিট হলে আগে মূল রেকর্ড দেখে সময় ও পরিচয় মিলিয়ে নিন। একই ভিজিট দুইবার থাকলে অতিরিক্ত রোটি **Exclude row** করুন।
 ৬. **Submit ready** চাপলে কেবল প্রস্তুত রো পাঠানো হয়। প্রতিটি সেভ হওয়া রোর জন্য Patient ID, সিরিয়াল ও রসিদ সংগ্রহ করুন। সমস্যা থাকা রো সংশোধন করে আবার যাচাই করুন। আগের ভিজিট অন্য ব্যাচে থাকলে সেটি সেভ হওয়ার পর ফলোআপ আবার যাচাই করুন।
-৭. ইন্টারনেট বিচ্ছিন্ন হলে একই ব্যাচে **Revalidate** চাপুন। সার্ভারের রসিদ মিলিয়ে সেভ হওয়া রো শনাক্ত হবে। অনিশ্চিত অবস্থায় নতুন করে পুরো ফাইল পেস্ট করবেন না।
-৮. সব রসিদ নিশ্চিত হলে **Clear batch** দিয়ে স্থানীয় কপি সরান। অনুমোদিত ডিভাইসে Excel রাখুন। ব্রাউজার ড্রাফট খুলতে একই ডিভাইস ও একই পাসওয়ার্ড দিয়ে আবার সাইন ইন করতে হতে পারে। শেয়ার করা কম্পিউটারে কাজ শেষে সাইন আউট করুন।
+৭. ইন্টারনেট বিচ্ছিন্ন হলে একই ব্যাচে **Continue validation / Revalidate** চাপুন। সার্ভারের রসিদ মিলিয়ে সেভ হওয়া রো শনাক্ত হবে। অনিশ্চিত অবস্থায় নতুন করে পুরো ফাইল পেস্ট করবেন না।
+৮. সব রসিদ নিশ্চিত হলে **Clear batch** দিয়ে স্থানীয় কপি সরান। অনুমোদিত ডিভাইসে Excel রাখুন। বড় ব্যাচ ও রসিদ encrypted IndexedDB-তে রাখা হয়; নিরাপদভাবে রসিদ সংরক্ষণ না হলে সাবমিশন বন্ধ থাকবে। ড্রাফট খুলতে একই ডিভাইস/ব্রাউজার ও একই পাসওয়ার্ড দিয়ে আবার সাইন ইন করতে হতে পারে। Browser storage মুছবেন না এবং মূল Excel কপি রাখুন। শেয়ার করা কম্পিউটারে কাজ শেষে সাইন আউট করুন।
 
 **Clinical dashboard** থেকে অনুমতি অনুযায়ী তারিখ, রেজিস্টার ও দিন, সপ্তাহ বা মাস বেছে **Refresh** চাপুন। **Download CSV** থেকে সারসংক্ষেপ নিন। একাধিক রেজিস্টারের ইউনিক রোগীর সংখ্যা যোগ করলে একই রোগী একাধিকবার গণনা হতে পারে। মোট হিসাবের জন্য ওপরে Unique patients ব্যবহার করুন। Pending সর্বশেষ যাচাইয়ের তারিখ অনুযায়ী দেখা যায়। প্রথমবারের ভুলের হার প্রতিটি বাল্ক রো প্রথমবার যাচাই করার সময় ধরা পড়া ভ্যালিডেশন ও পরিচয়ের ভুল দিয়ে হিসাব হয়। এটি ক্লিনিক্যাল সিদ্ধান্তের যথার্থতার পরিমাপ নয়।
+
+বড় batch ও template upgrade-এর জন্য Main Apps Script-এর সর্বশেষ Code.gs deploy করুন; পুরোনো URL/Script Properties অপরিবর্তিত রাখুন। ৫০,০০০ synthetic row parsing, batching ও cross-row DQA পরীক্ষিত; বাস্তব Apps Script execution quotas, Google Sheets grid limit, network speed ও existing data অনুসারে সময়/ধারণক্ষমতা পরিবর্তিত হবে।
 
 ## প্রশাসকের জন্য কেন্দ্রীয় Apps Script চালু করা
 
@@ -37,3 +39,32 @@
 - বিদ্যমান কলামের শেষে Entry fingerprint যোগ হয়। মূল স্প্রেডশিটের _Dataverse Entry Checks ট্যাবে রসিদ, তারিখ, রেজিস্টার, অপারেটর ও যাচাইয়ের স্ট্যাটাস থাকে। পুরোনো IYCF-E revision ট্যাব সংরক্ষণ করুন; হিডেন ট্যাবেও শিটের অনুমতি প্রযোজ্য।
 - রোগী ও ভিজিটের সূচক সার্ভারের স্বল্পমেয়াদি ক্যাশে থাকে। শিট সরাসরি সম্পাদনা এড়িয়ে চলুন। স্থগিত অবস্থায় বাইরের কোনো সংশোধন বা স্থানান্তর হলে এন্ট্রি শুরুর আগে অ্যাডমিন হিসেবে **Clinical dashboard → How to read this report → Rebuild patient index** চালান।
 - অন্তত ১০০টি সমতুল্য ভিজিটে আগের ও নতুন ব্যবস্থার মোট সময় তুলনা করুন। ৯৫% সেভ তিন সেকেন্ডে ও মোট সময় অর্ধেক করার লক্ষ্য লাইভ পরিমাপে যাচাই করতে হবে।
+
+
+## Offline App (all 14 registers)
+
+Choose **Download Offline App** in a register. Double-click the single downloaded HTML
+file to open it in a current Chrome or Edge browser (the Apps Script frame supplies a
+ZIP containing only that one HTML file; extract it first). No add-ins, Excel macros,
+installation or internet are needed. The app uses the same editable register schema,
+local clinical rules, dependent location lists, medication catalogue, native date/time
+controls, writing suggestions, clinical vocabulary and frequent English words.
+Server-managed identifiers, serials, receipts and authoritative validation remain online.
+
+At first launch, set a private passphrase of at least 12 characters. Every successful
+**Save locally & Next** writes an AES-GCM encrypted record into the browser's IndexedDB
+before clearing the form; an unsuccessful write leaves the answers in the form.
+Reopen with the same browser profile and file; unlock with the passphrase. The app has
+no recovery service. File-origin storage support varies between browsers; if secure
+storage is unavailable the app refuses to save instead of exposing or losing records.
+Close or lock the app when not in use and download verified backups regularly.
+Browser profile clearing, private browsing, storage eviction and forgotten passphrases
+can destroy access. No clinical data is sent by the offline page.
+
+Choose **Download Data in Excel Template** to generate the matching native XLSX, with
+all saved rows in Entry, exact headers, native dates, controlled cells and text IDs.
+This copy is not encrypted by the app; store it only in an approved secure folder.
+Copy Entry from A1 into online Bulk Entry; validation is automatic and only server
+receipts prove submission. Open a previously exported original workbook via More
+options for recovery. Do not clear the local dataset before verifying the backup.
+Excel's worksheet limit remains 1,048,575 data rows plus the header.

@@ -1,0 +1,307 @@
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), R=offlineRegister, F=offlineFields;
+const loc=R.clinicalLocation, ident=R.clinicalIdentity, controls=new Map(), records=[], index=new Map();
+let editing=-1, changed=false, formDirty=false, refreshing=false;
+const fieldById=new Map(F.map(f=>[f.id,f]));
+const fullFields=fieldsFor(R), groups=new Map(R.groups.flatMap(g=>g.fields.map(f=>[f.id,g.title])));
+const age=fieldById.get(R.ageField), service=R.serviceDateField;
+const sourceField=id=>fullFields.find(f=>f.id===id);
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka'}).format(new Date());
+const val=id=>controls.get(id)?.input.value||'';
+const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+const unique=a=>[...new Set(a.filter(Boolean))];
+const key=s=>String(s).trim().toLowerCase().replace(/[\s_-]+/g,'');
+const lastColumn=i=>(i>=26?lastColumn(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26);
+const setStatus=(text,kind='')=>{$('status').textContent=text;$('status').className='status'+(kind?' '+kind:'');};
+const values=()=>Object.fromEntries(F.map(f=>[f.id,val(f.id)]));
+$('title').textContent='PHD Dataverse · '+R.tab;
+$('subtitle').textContent=R.title+' • Offline clinical data entry • no network';
+let section, grid, group;
+function datalist(label,id,parent){const dl=make('datalist');dl.id='options-'+id;dl.setAttribute('aria-label',label);parent.append(dl);return dl;}
+function setList(dl,items){const signature=JSON.stringify(items);if(dl.dataset.signature===signature)return;dl.dataset.signature=signature;dl.replaceChildren(...items.map(o=>{const item=make('option');item.value=typeof o==='string'?o:o.value; if(typeof o!=='string')item.label=o.label||o.value;return item;}));}
+function isLocation(id){return [...Object.values(loc.host),...Object.values(loc.refugee)].includes(id)&&!['household'].some(k=>loc.refugee[k]===id&&loc.host.union!==id);}
+for(const f of F){
+  const name=groups.get(f.id)||group||'Identity';
+  if(name!==group){group=name;section=make('fieldset');section.append(make('legend',name));grid=make('div',null,'grid');section.append(grid);$('fields').append(section);}
+  const box=make('div',null,'field'+(f.type==='textarea'?' wide':''));const label=make('label',f.label+(f.required?' *':f.when?' †':''));label.htmlFor='field-'+f.id;box.append(label);
+  const input=make(f.type==='textarea'?'textarea':'input');input.id='field-'+f.id;input.autocomplete='off';input.spellcheck=false;
+  if(f.type==='date'){input.type='date';input.min='1900-01-01';if(f.past)input.max=today();}
+  else if(f.type==='time'){input.type='time';input.step='60';}
+  else if(['number','age'].includes(f.type)){input.type='number';input.min=f.min??0;input.max=f.max??1000000;input.step=f.integer||f.type==='age'?'1':'any';}
+  else{if(f.type!=='textarea')input.type='text';input.maxLength=f.type==='textarea'?2000:250;if(f.inputMode)input.inputMode=f.inputMode;}
+  const err=make('small','', 'error');err.id='error-'+f.id;input.setAttribute('aria-describedby',err.id);
+  let dl=null;
+  if(f.options?.length||isLocation(f.id)){dl=datalist(f.label,f.id,box);input.setAttribute('list',dl.id);if(f.options?.length)setList(dl,f.options);}
+  if(f.medicationPicker){
+    const med=make('input');med.type='text';med.id='med-'+f.id;med.placeholder='Search approved medicine';med.autocomplete='off';med.spellcheck=false;
+    const md=datalist('Medication catalogue','med-'+f.id,box);setList(md,medicationNames);med.setAttribute('list',md.id);
+    const line=make('div',null,'medrow'), add=make('button','Add','secondary');add.type='button';line.append(med,add);box.append(line);
+    const addMed=()=>{const name=medicationNames.find(v=>v===med.value);if(!name){setStatus('Choose an approved medication name from the search suggestions.','warning');return;}const old=input.value.split(';').map(v=>v.trim()).filter(Boolean);if(old.some(v=>v.toLowerCase()===name.toLowerCase()))return;const next=[...old,name].join('; ');if(next.length>input.maxLength){setStatus('Medication list is too long.','error');return;}input.value=next;med.value='';formDirty=true;};
+    add.addEventListener('click',addMed);med.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMed();}});
+    box.append(make('small','Select approved medication names; multiple medicines use semicolon + space.'));
+  }
+  box.append(input,err);if(f.options?.length)box.append(make('small','Type to search, then choose the exact approved option.'));
+  if(isLocation(f.id)&&!f.options?.length)box.append(make('small','Search official location names. Enter the verified source label if Other is required.'));
+  if(f.type==='date')box.append(make('small','Calendar input; export uses YYYY-MM-DD.'));
+  if(f.type==='patientId')box.append(make('small','Blank for a new patient; use the previous receipt for a known patient.'));
+  if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
+  grid.append(box);controls.set(f.id,{f,input,box,err,dl});
+  const topic=clinicalWritingTopic(f);if(topic)addWritingAssist(input,topic,box);
+  input.addEventListener('input',()=>{if(!refreshing){formDirty=true;clearErrors();refresh();}});
+  input.addEventListener('change',()=>{if(!refreshing){formDirty=true;refresh();}});
+}
+function clearErrors(){for(const {input,err} of controls.values()){input.removeAttribute('aria-invalid');err.textContent='';}}
+function campChoices(level){
+  const r=loc.refugee, a=val(r.upazila), camp=val(r.camp), block=val(r.block);
+  if(level==='camp')return a&&CAMP_UPAZILAS[a]?CAMP_UPAZILAS[a]:Object.values(CAMP_UPAZILAS).flat();
+  const blocks=campLocations.find(([n])=>key(n)===key(camp))?.[1]||[];
+  return level==='block'?blocks.map(x=>x[0]):blocks.find(([n])=>key(n)===key(block))?.[1]||[];
+}
+function hostChoices(level){
+  const h=loc.host, a=val(h.upazila), u=val(h.union), w=val(h.ward);
+  if(level==='upazila')return Object.keys(hostLocations);
+  const unions=hostLocations[key(a)==='ukhia'||key(a)==='ukhiya'?'Ukhiya':key(a)==='teknaf'?'Teknaf':'']||[];
+  if(level==='union')return unions.map(([n,aliases])=>({value:n,label:[n,...aliases].join(' • ')}));
+  const wards=unions.find(([n,al])=>[n,...al].some(x=>key(x)===key(u)))?.[2]||[];
+  if(level==='ward')return wards.map(x=>x[0]);
+  const ward=wards.find(([n])=>key(n)===key(w)||Number(n.match(/\d+$/)?.[0])===Number(w.match(/\d+$/)?.[0]));
+  return (ward?.[1]||[]).map(([n,b])=>({value:n,label:n+' • '+b}));
+}
+function refresh(){
+  refreshing=true;
+  const community=val(loc.community), unit=age.ageUnit||val(age.id+'unit'), dob=val('dob'), day=val(service)||today();
+  const derived=validDate(dob)&&validDate(day)&&dob<=day&&['years','months'].includes(unit)?ageFromBirth(dob,day,unit):null;
+  const ageValue=derived??val(age.id);
+  const h=loc.host,r=loc.refugee;
+  for(const [id,control] of controls){
+    const {f,input,box,dl}=control;
+    let active=true;
+    const isRC=Object.values(r).includes(id),isHC=Object.values(h).includes(id);
+    if(isRC&&!isHC&&community==='HC'||isHC&&!isRC&&community==='RC')active=false;
+    if([ident.progress,ident.fcn].includes(id)&&community==='HC')active=false;
+    if([ident.hostType,ident.holding,ident.nid,ident.birthRegistration].includes(id)&&community!=='HC')active=false;
+    if(id===ident.nid&&val(ident.hostType)!=='NID')active=false;
+    if(id===ident.birthRegistration&&val(ident.hostType)!=='Birth registration')active=false;
+    if(f.when&&val(f.when)!==conditionalValue(f))active=false;
+    if(['OPD','NCD'].includes(R.tab)&&id==='c14'&&val('c13')!=='Yes')active=false;
+    if(R.department==='emergency'&&id==='emergencyCvdRisk'&&ageValue!==''&&Number(ageValue)*(unit==='years'?12:1)<=480)active=false;
+    box.hidden=!active;input.disabled=!active;
+    if(!active&&input.value)input.value='';
+    if(f.type==='age'){input.max=unit==='months'&&!f.ageUnit?1500:f.max??125;}
+    if(id==='dob'&&validDate(day))input.max=day<today()?day:today();
+    if(id==='emergencyFollowUpDate'&&validDate(day))input.min=day;
+    if(dl){
+      if(sourceField(id)?.options==='sex')setList(dl,sexOptions(ageValue,unit).length?sexOptions(ageValue,unit):f.options||[]);
+      else if(community==='HC'&&Object.entries(h).some(([level,field])=>field===id&&['upazila','union','ward','village'].includes(level))){const l=Object.entries(h).find(([level,field])=>field===id&&['upazila','union','ward','village'].includes(level))[0];setList(dl,hostChoices(l));}
+      else if(community==='RC'&&Object.entries(r).some(([level,field])=>field===id&&['camp','block','subblock'].includes(level))){const l=Object.entries(r).find(([level,field])=>field===id&&['camp','block','subblock'].includes(level))[0];setList(dl,campChoices(l));}
+      else if(f.options?.length)setList(dl,f.options);
+    }
+  }
+  refreshing=false;
+}
+
+function currentCheck(raw){
+  const check=entryCheck(R,raw,today(),true);
+  for(const {input,f} of controls.values()){
+    if(input.validity.badInput&&!input.disabled)check.errors[f.id]='Enter a valid '+f.type+'.';
+    if(f.medicationPicker&&raw[f.id]&&raw[f.id].split(';').map(s=>s.trim()).filter(Boolean).some(s=>!medicationNames.includes(s)))check.errors[f.id]='Choose exact medication names from the approved catalogue.';
+  }
+  return check;
+}
+function showErrors(errors){
+  clearErrors();const lines=[];let focus;
+  for(const [id,message] of Object.entries(errors)){
+    const c=controls.get(id);lines.push((c?.f.label||id)+': '+message);
+    if(c){c.err.textContent=message;c.input.setAttribute('aria-invalid','true');if(!focus&&!c.input.disabled)focus=c.input;}
+  }
+  setStatus('Record not saved locally. Correct the following:\n'+lines.join('\n'),'error');
+  focus?.focus();focus?.scrollIntoView({block:'center'});
+}
+function identityKeys(v){return unique([v.key,v.patient,v.name&&'name:'+v.name+'|'+v.date]);}
+function addIndex(record){for(const k of identityKeys(record.visit)){if(!index.has(k))index.set(k,new Set());index.get(k).add(record);}}
+function rebuildIndex(){index.clear();for(const rec of records)addIndex(rec);}
+function relationships(check){
+  let conflict=false,duplicate=false;const ignored=records[editing];
+  for(const k of identityKeys(check.visit))for(const rec of index.get(k)||[]){
+    if(rec===ignored)continue;
+    if(!k.startsWith('name:')&&differentIdentity(check.visit,rec.visit))conflict=true;
+    else if(sameVisit(check.visit,rec.visit))duplicate=true;
+  }
+  return {conflict,duplicate};
+}
+function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
+function render(){
+  $('count').textContent=records.length.toLocaleString()+' local record'+(records.length===1?'':'s')+(changed?' • Excel backup recommended':'');
+  for(const id of ['download','copy','tsv'])$(id).disabled=!records.length;
+  const rows=[];
+  for(let i=Math.max(0,records.length-20);i<records.length;i++){
+    const rec=records[i], tr=make('tr'), actions=make('td'), edit=make('button','Edit','secondary'), del=make('button','Remove','secondary');
+    edit.type=del.type='button'; edit.addEventListener('click',()=>editRecord(i));del.addEventListener('click',()=>removeRecord(i));
+    actions.append(edit,' ',del);tr.append(make('td',String(i+1)),make('td',[rec.visit.name||'Record',rec.visit.date,rec.visit.kind].filter(Boolean).join(' · ')),actions);rows.push(tr);
+  }
+  $('recent').replaceChildren(...rows.reverse());
+}
+function editRecord(i){if(!vaultReady||vaultWorking)return;if(formDirty&&!confirm('Discard the current unsaved form?'))return;resetForm();editing=i;refreshing=true;for(const f of F)controls.get(f.id).input.value=records[i].raw[f.id]||'';refreshing=false;refresh();$('save').textContent='Update local row '+(i+1);setStatus('Editing local row '+(i+1)+'.');$('form').scrollIntoView({behavior:'smooth'});}
+async function removeRecord(i){if(!vaultReady||vaultWorking)return;if(!confirm('Remove local row '+(i+1)+' from this dataset?'))return;busy(true);try{await commitVault({deletes:[records[i].uid]});records.splice(i,1);if(editing===i)resetForm();else if(editing>i)editing--;rebuildIndex();changed=true;render();setStatus('Local row removed from encrypted storage. Download an updated backup.');}catch(e){setStatus('Row was not removed: '+e.message,'error');}finally{if(vaultReady)busy(false);}}
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();if(!vaultReady||vaultWorking)return;if(editing<0&&records.length>=1048575){setStatus('Excel worksheet is full (1,048,575 records). Download a backup before removing old rows.','error');return;}
+  const raw=values(), check=currentCheck(raw), {conflict,duplicate}=relationships(check);
+  if(conflict)check.errors.patientId='Conflicting identity against another local row. Review the patient identifier and details.';
+  if(Object.keys(check.errors).length){showErrors(check.errors);return;}
+  const warnings=[...check.warnings];if(duplicate)warnings.push('A possible duplicate visit already exists in this local dataset. Verify the source.');
+  if(warnings.length&&!confirm('Review warnings before saving locally:\n\n'+warnings.join('\n')+'\n\nSave this record locally anyway?')){setStatus('Review the record. Nothing was saved.','warning');return;}
+  const rec=assignRecord(raw,check.visit,records[editing]);busy(true);
+  try{
+    await commitVault({puts:[rec]});
+    if(editing<0){records.push(rec);addIndex(rec);}else{records[editing]=rec;rebuildIndex();}
+    changed=true;resetForm();render();setStatus('Record saved locally successfully. '+records.length.toLocaleString()+' encrypted local records. Not submitted to Dataverse.');
+    $('status').scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){setStatus('Record was not saved: '+e.message+'. Your answers remain in the form.','error');}finally{if(vaultReady)busy(false);}
+
+});
+$('clear').addEventListener('click',()=>{if(formDirty&&!confirm('Discard unrecorded answers?'))return;resetForm();setStatus('Form cleared. Previously saved local rows are unchanged.');});
+window.addEventListener('beforeunload',e=>{if(vaultWorking||formDirty){e.preventDefault();e.returnValue='';}});
+function download(bytes,name,type){const url=URL.createObjectURL(new Blob([bytes],{type})),a=make('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);}
+const escapeXml=v=>String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const excelEpoch=Date.UTC(1899,11,30), leapCut=Date.UTC(1900,2,1);
+function dateSerial(value){const t=Date.parse(value+'T00:00:00Z');return (t-excelEpoch)/86400000-(t<leapCut?1:0);}
+function serialDate(value){const n=Number(value);if(!Number.isInteger(n)||n<1||n===60||n>2958465)throw Error('Invalid Excel date.');return new Date(excelEpoch+(n<60?n+1:n)*86400000).toISOString().slice(0,10);}
+function timeSerial(v){const [h,m]=v.split(':').map(Number);return (h*60+m)/1440;}
+const style=f=>f.type==='date'?5:f.type==='time'?6:['number','age'].includes(f.type)?7:4;
+function dataCell(f,value,i,n){if(!value)return '';const id=lastColumn(i)+n,s=style(f),base='<c r="'+id+'" s="'+s+'"';
+  if(f.type==='date')return base+'><v>'+dateSerial(value)+'</v></c>';
+  if(f.type==='time')return base+'><v>'+timeSerial(value)+'</v></c>';
+  if(['number','age'].includes(f.type))return base+'><v>'+escapeXml(value)+'</v></c>';
+  return base+' t="inlineStr"><is><t xml:space="preserve">'+escapeXml(value)+'</t></is></c>';
+}
+function toWorkbook(){
+  const bytes=Uint8Array.from(atob(blankWorkbook),x=>x.charCodeAt(0));const files=fflate.unzipSync(bytes),path='xl/worksheets/sheet1.xml';
+  const original=fflate.strFromU8(files[path]);
+  const filled=records.map((rec,i)=>{const n=i+2;return '<row r="'+n+'">'+F.map((f,j)=>dataCell(f,rec.raw[f.id],j,n)).join('')+'</row>';}).join('');
+  files[path]=fflate.strToU8(original.replace('</sheetData>',filled+'</sheetData>'));
+  return fflate.zipSync(files,{level:6,mtime:new Date(2021,0,1)});
+}
+function busy(isBusy){for(const id of ['download','copy','tsv','save','clear','importBtn','lock','resetDataset'])$(id).disabled=isBusy||!vaultReady||(!records.length&&['download','copy','tsv','resetDataset'].includes(id));}
+$('download').addEventListener('click',async()=>{
+  if(!vaultReady||vaultWorking||!records.length)return;busy(true);setStatus('Preparing '+records.length.toLocaleString()+' records for Excel…');
+  await new Promise(resolve=>setTimeout(resolve,40));
+  try{const bytes=toWorkbook();download(bytes,templateName.replace(/\.xlsx$/,'-local-data.xlsx'),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');changed=false;render();setStatus('Excel download started. Verify the file is saved in your approved secure folder. '+records.length.toLocaleString()+' records included.');}
+  catch(e){setStatus('Excel export failed: '+e.message+'. Use Download TSV as a fallback; the local data is still here.','error');}finally{if(vaultReady)busy(false);}
+});
+const tsvCell=value=>{const s=String(value??'');return /[\t\n\r"]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;};
+const tsv=()=>[F.map(f=>tsvCell(f.header)).join('\t'),...records.map(rec=>F.map(f=>tsvCell(rec.raw[f.id])).join('\t'))].join('\r\n');
+$('tsv').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;try{download(tsv(),templateName.replace(/\.xlsx$/,'-bulk.tsv'),'text/tab-separated-values;charset=utf-8');setStatus('TSV download started. Excel export is recommended for preserving identifier types. Open the TSV as text when pasting online.');}catch(e){setStatus('TSV export failed: '+e.message,'error');}});
+$('copy').addEventListener('click',async()=>{if(!vaultReady||vaultWorking)return;const text=tsv();try{await navigator.clipboard.writeText(text);setStatus('Copied '+records.length.toLocaleString()+' records with exact headers for Dataverse Bulk Entry.');}catch(e){$('clipboardFallback').hidden=false;$('clipboardText').value=text;$('clipboardText').focus();$('clipboardText').select();setStatus('Clipboard unavailable. Copy the selected text manually or use Download TSV.','warning');}});
+const tags=(node,name)=>[...node.getElementsByTagNameNS('*',name)];
+const inline=cell=>tags(cell,'t').map(t=>t.textContent).join('');
+function readCell(cell,f){
+  if(tags(cell,'f').length)throw Error('Formula cells are not accepted. Use the original offline-downloaded workbook.');
+  const type=cell.getAttribute('t');
+  if(type==='inlineStr')return inline(cell);
+  const v=tags(cell,'v')[0]?.textContent||'';
+  if(!v)return '';
+  if(type==='s')throw Error('This workbook was resaved by another application. Import the original offline-downloaded workbook.');
+  if(type==='str')return v;
+  if(type&&type!=='n')throw Error('Unsupported Excel cell type.');
+  if(f.type==='date')return serialDate(v);
+  if(f.type==='time'){const minutes=Math.round(Number(v)*1440);if(!Number.isFinite(minutes)||minutes<0||minutes>=1440)throw Error('Invalid time value.');return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');}
+  if(['number','age'].includes(f.type))return v;
+  throw Error('A text or identifier cell was converted to a number. Verify its original value before import.');
+}
+function fromWorkbook(bytes){
+  const path='xl/worksheets/sheet1.xml';
+  const files=fflate.unzipSync(bytes,{filter:file=>file.name===path});
+  if(!files[path])throw Error('Not a compatible offline workbook.');
+  const doc=new DOMParser().parseFromString(fflate.strFromU8(files[path]),'application/xml');
+  if(doc.querySelector('parsererror'))throw Error('Invalid worksheet XML.');
+  const sheetData=tags(doc,'sheetData')[0];if(!sheetData)throw Error('Worksheet has no data.');
+  const sheetRows=tags(sheetData,'row');if(!sheetRows.length)throw Error('Worksheet has no header.');
+  const headers=tags(sheetRows[0],'c').map(inline);
+  if(headers.length!==F.length||headers.some((h,i)=>h!==F[i].header))throw Error('This workbook belongs to another register or template version.');
+  const byCol=new Map(F.map((f,i)=>[lastColumn(i),f]));const incoming=[];
+  for(const row of sheetRows.slice(1)){
+    const raw=Object.fromEntries(F.map(f=>[f.id,'']));
+    for(const cell of tags(row,'c')){
+      const letter=cell.getAttribute('r')?.match(/^([A-Z]+)\d+$/)?.[1], f=byCol.get(letter);
+      if(!f)throw Error('Unknown worksheet column.');raw[f.id]=readCell(cell,f);
+    }
+    if(!Object.values(raw).some(Boolean))continue;
+    const check=entryCheck(R,raw,today(),true);
+    if(Object.keys(check.errors).length)throw Error('Excel row '+row.getAttribute('r')+' failed validation: '+Object.values(check.errors).join('; '));
+    incoming.push({raw,visit:check.visit});
+  }
+  return incoming;
+}
+$('importBtn').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;if((records.length||formDirty)&&!confirm('Import replaces this tab’s local dataset and clears the form. Export current records first if needed. Continue?'))return;$('import').click();});
+$('import').addEventListener('change',async()=>{
+  if(!vaultReady||vaultWorking)return;const file=$('import').files[0];$('import').value='';if(!file)return;
+  busy(true);setStatus('Reading local workbook…');
+  try{
+    const incoming=fromWorkbook(new Uint8Array(await file.arrayBuffer()));
+    const loaded=incoming.map(r=>assignRecord(r.raw,r.visit));await commitVault({replace:true,puts:loaded});resetForm();records.length=0;for(const rec of loaded)records.push(rec);rebuildIndex();changed=false;render();setStatus('Imported '+records.length.toLocaleString()+' records into encrypted local storage. No data was sent to Dataverse.');
+  }catch(e){setStatus('Import failed: '+e.message+'. Your current local dataset has not changed.','error');}finally{if(vaultReady)busy(false);}
+});
+let vaultDb=null,vaultKey=null,vaultRevision=0,vaultReady=false,vaultWorking=false,nextOrder=1;
+const vaultScope='PHD-Dataverse-Offline-v1|'+R.tab;
+const vaultHeader=F.map(f=>f.header).join('\u001f');
+const encode=v=>new TextEncoder().encode(v),decode=v=>new TextDecoder().decode(v);
+const requestResult=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('Storage request failed.'));});
+function completed(tx){return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Storage transaction aborted.'));tx.onerror=()=>reject(tx.error||Error('Storage transaction failed.'));});}
+function transaction(stores,mode='readonly'){try{return vaultDb.transaction(stores,mode,mode==='readwrite'?{durability:'strict'}:undefined);}catch(e){return vaultDb.transaction(stores,mode);}}
+async function deriveVaultKey(password,salt){const base=await crypto.subtle.importKey('raw',encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function encryptVault(value,aad,key=vaultKey){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode(aad)},key,encode(JSON.stringify(value)));return {iv,ct};}
+async function decryptVault(box,aad,key=vaultKey){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:box.iv,additionalData:encode(aad)},key,box.ct);return JSON.parse(decode(p));}
+function passphrasePanel(setup,error=''){
+  return new Promise(resolve=>{
+    const panel=make('section',null,'notice'), title=make('h2',setup?'Secure this offline register':'Unlock local register'), message=make('p',setup?'Choose a strong passphrase (at least 12 characters). Your clinical records are encrypted before storage. Remember this passphrase; it cannot be recovered.':'Enter your local passphrase. No password or records are sent anywhere.'), form=make('form'), first=make('input'), second=make('input'), button=make('button',setup?'Set passphrase & open':'Unlock register'), feedback=make('p',error,'error');
+    first.type='password';first.autocomplete=setup?'new-password':'current-password';first.required=true;first.placeholder='Passphrase';first.setAttribute('aria-label','Passphrase');first.minLength=setup?12:1;first.style.cssText='display:block;width:min(100%,420px);padding:10px;font:inherit;margin:8px 0';
+    second.type='password';second.required=setup;second.autocomplete='new-password';second.placeholder='Repeat passphrase';second.setAttribute('aria-label','Repeat passphrase');second.style.cssText=first.style.cssText;
+    button.type='submit';panel.append(title,message,feedback);form.append(first);if(setup)form.append(second);form.append(button);panel.append(form);$('status').before(panel);first.focus();
+    form.addEventListener('submit',e=>{e.preventDefault();if(setup&&(first.value.length<12||first.value!==second.value)){feedback.textContent='Use at least 12 characters and enter the same passphrase twice.';return;}const pass=first.value;first.value=second.value='';panel.remove();resolve(pass);});
+  });
+}
+function openVaultDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(vaultScope,1);request.onupgradeneeded=()=>{const db=request.result;db.createObjectStore('meta',{keyPath:'id'});db.createObjectStore('rows',{keyPath:'uid'});};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||Error('IndexedDB unavailable.'));request.onblocked=()=>reject(Error('Close other copies of this offline HTML and reopen.'));});}
+async function readVaultConfig(){const tx=transaction(['meta']),done=completed(tx),config=await requestResult(tx.objectStore('meta').get('config'));await done;return config;}
+async function initializeVault(){
+  if(!globalThis.crypto?.subtle||!globalThis.indexedDB)throw Error('Secure encrypted local storage is unavailable. Open this file in a current Chrome or Edge browser with local storage enabled.');
+  vaultDb=await openVaultDb();vaultDb.onversionchange=()=>{vaultDb.close();freezeVault('Local storage changed in another tab. Reopen this file.');};
+  let config=await readVaultConfig();
+  if(!config){
+    const pass=await passphrasePanel(true),salt=crypto.getRandomValues(new Uint8Array(16)),key=await deriveVaultKey(pass,salt),verifier=await encryptVault('PHD offline vault verified',vaultScope+'|verifier',key);
+    const tx=transaction(['meta'],'readwrite'),done=completed(tx),store=tx.objectStore('meta');
+    if(await requestResult(store.get('config'))){tx.abort();await done.catch(()=>{});throw Error('Another tab created this register. Reopen this HTML.');}
+    config={id:'config',salt,verifier,header:vaultHeader,revision:0};store.add(config);await done;vaultKey=key;
+  }else{
+    if(config.header!==vaultHeader)throw Error('This offline file version does not match the stored register columns. Open the previous version to export a backup.');
+    let error='';for(;;){const pass=await passphrasePanel(false,error);const key=await deriveVaultKey(pass,config.salt);try{if(await decryptVault(config.verifier,vaultScope+'|verifier',key)!=='PHD offline vault verified')throw Error();vaultKey=key;break;}catch(e){error='Incorrect passphrase, or local storage is damaged. Try again.';}}
+  }
+  const tx=transaction(['meta','rows']),done=completed(tx),freshP=requestResult(tx.objectStore('meta').get('config')),rowsP=requestResult(tx.objectStore('rows').getAll());
+  const [fresh,encrypted]=await Promise.all([freshP,rowsP]);await done;
+  if(!fresh||fresh.header!==vaultHeader)throw Error('Register storage changed. Reopen this file.');
+  vaultRevision=fresh.revision;encrypted.sort((a,b)=>a.order-b.order||a.uid.localeCompare(b.uid));
+  const decoded=[];
+  for(let i=0;i<encrypted.length;i+=256){const chunk=await Promise.all(encrypted.slice(i,i+256).map(async item=>{const raw=await decryptVault(item,vaultScope+'|'+item.uid+'|'+item.order);const check=entryCheck(R,raw,today(),true);return {uid:item.uid,order:item.order,raw,visit:check.visit};}));decoded.push(...chunk);}
+  records.length=0;for(const rec of decoded){records.push(rec);nextOrder=Math.max(nextOrder,rec.order+1);}rebuildIndex();vaultReady=true;
+}
+async function encryptedRow(rec){const encrypted=await encryptVault(rec.raw,vaultScope+'|'+rec.uid+'|'+rec.order);return {uid:rec.uid,order:rec.order,...encrypted};}
+function assignRecord(raw,visit,previous){return {uid:previous?.uid||Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),order:previous?.order||nextOrder++,raw,visit};}
+async function commitVault({puts=[],deletes=[],replace=false}={}){
+  if(!vaultReady||!vaultKey)throw Error('Local vault is locked.');
+  if(vaultWorking)throw Error('A local write is in progress.');vaultWorking=true;
+  try{
+    const payload=[];for(let i=0;i<puts.length;i+=256)payload.push(...await Promise.all(puts.slice(i,i+256).map(encryptedRow)));
+    const tx=transaction(['meta','rows'],'readwrite'),done=completed(tx),meta=tx.objectStore('meta'),rows=tx.objectStore('rows');
+    const config=await requestResult(meta.get('config'));
+    if(!config||config.revision!==vaultRevision){tx.abort();await done.catch(()=>{});freezeVault('Another tab modified this register. Your stale tab was locked to prevent data loss. Reopen it.');throw Error('Concurrent change detected.');}
+    if(replace)rows.clear();for(const uid of deletes)rows.delete(uid);for(const rec of payload)rows.put(rec);
+    config.revision++;meta.put(config);await done;vaultRevision=config.revision;
+  }finally{vaultWorking=false;}
+}
+$('lock').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;if(formDirty&&!confirm('Discard the current unsaved form and lock the app?'))return;formDirty=false;location.reload();});
+$('resetDataset').addEventListener('click',async()=>{if(!vaultReady||vaultWorking||!records.length)return;if(!confirm('This permanently removes ALL '+records.length.toLocaleString()+' records from this local workspace. Confirm that your Excel backup is safely saved and verified before continuing.'))return;if(!confirm('Start a new empty local dataset?'))return;busy(true);try{await commitVault({replace:true});records.length=0;resetForm();rebuildIndex();changed=false;render();setStatus('New empty local dataset ready. Previous Excel exports are unchanged.');}catch(e){setStatus('Dataset was not reset: '+e.message,'error');}finally{if(vaultReady)busy(false);}});
+function freezeVault(message){vaultReady=false;vaultKey=null;busy(true);$('form').hidden=true;$('recent').replaceChildren();setStatus(message,'error');}
+async function startVault(){busy(true);$('form').hidden=true;setStatus('Opening encrypted local storage…');try{await initializeVault();$('form').hidden=false;refresh();render();busy(false);setStatus(records.length?'Unlocked '+records.length.toLocaleString()+' encrypted local records. Download Excel backups regularly.':'Encrypted local register ready. Enter a record below.');}catch(e){freezeVault('Local data entry is locked: '+e.message+' Do not clear browser storage unless you have an encrypted backup / Excel export.');}}
+startVault();
+
+})();

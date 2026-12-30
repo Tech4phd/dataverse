@@ -11,6 +11,7 @@ function recordChecks_(book,tab,items,today) {
     sheet.hideSheet();
   }
   const last = sheet.getLastRow();
+  assertWorkbookCapacity_(book,sheet,last+rows.length,5);
   const more = last+rows.length-sheet.getMaxRows();
   if (more>0) sheet.insertRowsAfter(sheet.getMaxRows(),more);
   sheet.getRange(last+1,1,rows.length,5).setNumberFormat('@').setValues(rows);

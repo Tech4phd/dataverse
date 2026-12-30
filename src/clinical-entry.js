@@ -60,31 +60,73 @@ function sameVisit(a,b) {
   return a.name && a.name === b.name && a.sex === b.sex && (!a.dob || !b.dob || a.dob === b.dob);
 }
 
+// Compatible dates/times, IDs and name fallback without pairwise scans.
+// Presence masks enforce sameVisit's precedence: patient > scoped identifier > name/sex/DOB.
+function visitMatchIndex(visits) {
+  const groups=new Map();
+  const mask=v=>(v.patient?1:0)|(v.key?2:0);
+  const group=(kind,v,m)=>JSON.stringify(kind==='patient'?[kind,v.patient,v.date]:kind==='key'?[kind,v.key,v.date,m]:[kind,v.name,v.sex,v.date,m]);
+  const plus=(map,k)=>map.set(k,(map.get(k)||0)+1);
+  function add(k,time,dob){
+    let b=groups.get(k);if(!b){b={n:0,t:new Map(),d:new Map(),td:new Map()};groups.set(k,b);}
+    b.n++;plus(b.t,time);plus(b.d,dob);plus(b.td,JSON.stringify([time,dob]));
+  }
+  for(const v of visits){
+    if(!v)continue;
+    const t=v.time||'',d=v.dob||'';
+    if(v.patient)add(group('patient',v),t,'');
+    if(v.key)add(group('key',v,mask(v)&1),t,'');
+    if(v.name)add(group('name',v,mask(v)),t,d);
+  }
+  function count(k,t,d){
+    const b=groups.get(k);if(!b)return 0;
+    const get=(m,k)=>m.get(k)||0;
+    if(!t&&!d)return b.n;
+    if(!d)return get(b.t,t)+get(b.t,'');
+    if(!t)return get(b.d,d)+get(b.d,'');
+    return get(b.td,JSON.stringify([t,d]))+get(b.td,JSON.stringify([t,'']))+get(b.td,JSON.stringify(['',d]))+get(b.td,JSON.stringify(['','']));
+  }
+  function matches(v,self=false){
+    const t=v.time||'',d=v.dob||'',m=mask(v),deduct=self?1:0;
+    if(v.patient&&count(group('patient',v),t,'')>deduct)return true;
+    if(v.key){
+      let n=count(group('key',v,0),t,'');if(!v.patient)n+=count(group('key',v,1),t,'');
+      if(n>(self&&!v.patient?1:0))return true;
+    }
+    if(v.name){
+      let n=0;for(let k=0;k<4;k++)if(!(k&m))n+=count(group('name',v,k),t,d);
+      if(n>(self&&m===0?1:0))return true;
+    }
+    return false;
+  }
+  return {matches};
+}
+
 // Check the entire paste before splitting it into requests. Never merge by FCN or name.
 function batchRelationships(entries) {
-  const conflicts = new Set(), duplicates = new Set();
-  const groups = new Map();
-  for (const item of entries) {
-    const v = item.visit;
-    if (!v) continue;
-    for (const key of [v.key, v.patient, v.name && 'name:'+v.name+'|'+v.date]) {
-      if (!key) continue;
-      if (!groups.has(key)) groups.set(key,[]);
-      const group = groups.get(key);
-      for (const other of group) {
-        if (!key.startsWith('name:') && differentIdentity(v,other.visit)) {
-          conflicts.add(item); conflicts.add(other);
-        } else if (sameVisit(v,other.visit)) {
-          duplicates.add(item); duplicates.add(other);
-        }
-      }
-      group.push(item);
+  const conflicts=new Set(),duplicates=new Set(),groups=new Map();
+  for(const item of entries){
+    const v=item.visit;if(!v)continue;
+    for(const key of [v.key&&'key:'+v.key,v.patient&&'patient:'+v.patient]){
+      if(!key)continue;let g=groups.get(key);if(!g){g=[];groups.set(key,g);}g.push(item);
     }
   }
+  for(const g of groups.values()){
+    if(g.length<2)continue;
+    for(const field of ['name','sex','dob','patient']){
+      const values=new Set(g.map(i=>i.visit[field]).filter(Boolean));
+      if(values.size>1)for(const i of g)if(i.visit[field])conflicts.add(i);
+    }
+    const kinds=new Map();
+    for(const i of g){const key=i.visit.key;if(!key)continue;const kind=key.split(':')[0];let set=kinds.get(kind);if(!set){set=new Set();kinds.set(kind,set);}set.add(key);}
+    for(const i of g){const key=i.visit.key;if(key&&kinds.get(key.split(':')[0]).size>1)conflicts.add(i);}
+  }
+  const matches=visitMatchIndex(entries.map(i=>i.visit));
+  for(const i of entries)if(i.visit&&matches.matches(i.visit,true))duplicates.add(i);
   return {conflicts,duplicates};
 }
 
-function entryCheck(register, input, today, bulk) {
+function entryCheck(register, input, today, bulk, columns) {
   const result = checkRecord(register,input,today);
   const {values,errors,warnings} = result;
   const visit = visitSummary(register,values);
@@ -92,7 +134,7 @@ function entryCheck(register, input, today, bulk) {
   const age = register.ageField;
   if (visit.kind === 'follow' && !values.patientId && visit.key) delete errors.patientId; // resolved against earlier visits on the server
   if (bulk) {
-    for (const field of entryColumns(register)) {
+    for (const field of (columns || entryColumns(register))) {
       const raw = input[field.id];
       if (!raw || !String(raw).trim()) continue;
       if (field.id === 'measurementPosition' || field.id === age+'unit') continue;

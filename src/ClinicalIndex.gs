@@ -1,12 +1,13 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v4';
+const entryIndexVersion_ = 'clinical-index-v5';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',
   'Update the main Dataverse deployment and reload the register before submitting.',
   'The register changed. Please validate again.',
-  'The clinical register is busy. Retry with the same receipt.'
+  'The clinical register is busy. Retry with the same receipt.',
+  'The destination workbook has reached its Google Sheets cell capacity. Keep the batch and ask the administrator to allocate more capacity.'
 ];
 
 function clearEntryIndex_() {
@@ -30,11 +31,23 @@ function entryEpoch_(books) {
   return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
 }
 
-function indexCacheRead_(key) {
+// Bound key length and remove superseded projections. Thousands of small
+// requests should not leave hundreds of near-identical cache generations alive.
+function indexCacheKey_(epoch) { return 'clinical:' + digest_(epoch); }
+
+function discardIndexCache_(epoch) {
   try {
-    const cache = CacheService.getScriptCache();
+    const cache = CacheService.getScriptCache(), key = indexCacheKey_(epoch);
+    const previous = JSON.parse(cache.get(key) || 'null');
+    cache.removeAll([key, ...(Array.isArray(previous?.parts) ? previous.parts : [])]);
+  } catch { /* A cache is never authoritative. */ }
+}
+
+function indexCacheRead_(epoch) {
+  try {
+    const cache = CacheService.getScriptCache(), key = indexCacheKey_(epoch);
     const head = JSON.parse(cache.get(key) || 'null');
-    if (!head || Date.now()-head.built >= 300000) return null;
+    if (!head || Date.now()-head.built >= 300000 || !Array.isArray(head.parts)) return null;
     const parts = cache.getAll(head.parts);
     if (!head.parts.every(id=>parts[id])) return null;
     const text = head.parts.map(id=>parts[id]).join('');
@@ -42,17 +55,31 @@ function indexCacheRead_(key) {
   } catch { return null; }
 }
 
-function indexCachePut_(key, snapshot) {
+function indexCachePut_(epoch, snapshot) {
   try {
-    const cache = CacheService.getScriptCache();
+    const cache = CacheService.getScriptCache(), key = indexCacheKey_(epoch);
     const text = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(snapshot))).getBytes());
-    if (text.length > 8000000) return;
-    const prefix = Utilities.getUuid();
+    if (text.length > 8000000) { discardIndexCache_(epoch); return; }
+    const previous = JSON.parse(cache.get(key) || 'null');
     const chunks = {};
+    // One generation ID ensures a partial cache replacement cannot be mistaken
+    // for a complete snapshot. Discard the old shards once the new head is set.
+    const prefix=key+':'+Utilities.getUuid()+':';
     for (let i=0;i<text.length;i+=90000) chunks[prefix+i] = text.slice(i,i+90000);
     cache.putAll(chunks,300);
     cache.put(key,JSON.stringify({built:snapshot.built,parts:Object.keys(chunks)}),300);
+    if (Array.isArray(previous?.parts)) cache.removeAll(previous.parts);
   } catch { /* Cache eviction or quota never invalidates a confirmed write. */ }
+}
+
+// Google Sheets' grid capacity is a workbook-wide physical limit, not a
+// Dataverse per-paste limit. Validate before a chunk changes the register.
+function assertWorkbookCapacity_(book,sheet,requiredRows,requiredColumns) {
+  const rows=sheet.getMaxRows(), columns=sheet.getMaxColumns();
+  const extra=Math.max(rows,requiredRows)*Math.max(columns,requiredColumns)-rows*columns;
+  if (!extra) return;
+  const used=book.getSheets().reduce((n,tab)=>n+tab.getMaxRows()*tab.getMaxColumns(),0);
+  if (used+extra>20000000) throw new Error(entryErrors_[4]);
 }
 
 function entrySource_(books, register) {
@@ -189,6 +216,15 @@ function prepareEntries_(register,items,index,commit) {
   }
   const {conflicts,duplicates} = batchRelationships(pending);
   const ready = [];
+  // When a service date has many earlier records, reuse an indexed same-visit
+  // matcher for that date within this locked request instead of a per-row scan.
+  const dateMatches=new Map();
+  const existsEarlier=v=>{
+    const earlier=index.byDate.get(v.date)||[];
+    if(earlier.length<200)return earlier.some(old=>sameVisit(v,old));
+    if(!dateMatches.has(v.date))dateMatches.set(v.date,visitMatchIndex(earlier));
+    return dateMatches.get(v.date).matches(v);
+  };
   // Establish earlier encounters first, irrespective of paste order.
   pending.sort((a,b)=>a.visit.date.localeCompare(b.visit.date) || a.visit.time.localeCompare(b.visit.time));
   const assigned = new Map();
@@ -206,7 +242,7 @@ function prepareEntries_(register,items,index,commit) {
       item.result = entryReview_('error',{patientId:'Follow-up needs a verified earlier visit. Submit or link that visit first.'});
       continue;
     }
-    const duplicate = duplicates.has(item) || (index.byDate.get(visit.date)||[]).some(v=>sameVisit(visit,v));
+    const duplicate = duplicates.has(item) || existsEarlier(visit);
     if (duplicate && !item.distinct) {
       item.result = entryReview_('duplicate',{record:'Possible repeat visit on the same date. Check the time and previous record.'});
       continue;
@@ -233,9 +269,10 @@ function commitEntries_(books,index,register,ready) {
   const {book,sheet:existing,last} = index.destination;
   if (entryEpoch_(books) !== index.epoch || (existing && existing.getLastRow() !== last)) throw new Error(entryErrors_[2]);
   const sheet = existing || book.insertSheet(tab);
-  ensureRegisterHeaders_(sheet,register);
-  const fields = sheetFields_(register);
   const start = Math.max(last,1)+1;
+  const fields = sheetFields_(register);
+  assertWorkbookCapacity_(book,sheet,start+ready.length-1,fields.length+5);
+  ensureRegisterHeaders_(sheet,register);
   const rows = ready.map(item=>{
     const {visit,values,signature,id,user,warnings} = item;
     const serial = ++table.serial;
@@ -254,6 +291,7 @@ function commitEntries_(books,index,register,ready) {
   SpreadsheetApp.flush();
   const next = entryEpoch_(books);
   if (next.split('/').pop() === index.epoch.split('/').pop()) indexCachePut_(next,index.snapshot);
+  if (next!==index.epoch) discardIndexCache_(index.epoch);
 }
 
 function processClinicalEntries_(token,tab,entries,mode,bulk) {
@@ -264,7 +302,8 @@ function processClinicalEntries_(token,tab,entries,mode,bulk) {
       !['preview','submit','discard'].includes(mode) || JSON.stringify(entries).length>122000) throw new Error('Invalid request.');
   const today = Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy-MM-dd');
   const seen = new Set();
-  const columnIds = bulk && new Set(entryColumns(register).map(f=>f.id));
+  const columns=bulk ? entryColumns(register) : null;
+  const columnIds = columns && new Set(columns.map(f=>f.id));
   const items = entries.map(entry=>{
     if (!isReceipt_(entry?.id) || seen.has(entry.id)) throw new Error('Invalid request.');
     seen.add(entry.id);
@@ -273,7 +312,7 @@ function processClinicalEntries_(token,tab,entries,mode,bulk) {
         Object.values(data).some(v=>typeof v!=='string')) throw new Error('Invalid request.');
     if (bulk && Object.keys(data).some(k=>!columnIds.has(k))) throw new Error('Invalid request.');
     return {id:entry.id,user:user.userId,signature:entrySignature_(data),confirm:entry.confirm===true,distinct:entry.distinct===true,
-      ...entryCheck(register,data,today,bulk)};
+      ...entryCheck(register,data,today,bulk,columns)};
   });
   const books = clinicalBooks_(user);
   const lock = LockService.getScriptLock();
