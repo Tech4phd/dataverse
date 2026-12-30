@@ -1477,13 +1477,20 @@ function account_(userId) {
     ? account : null;
 }
 
+const standardRoles_ = {
+  'assistant-officer-mis': 'Assistant Officer MIS',
+  'officer-mis': 'Officer MIS',
+  'program-team': 'Program Team'
+};
+const isStandardRole_ = role => Object.prototype.hasOwnProperty.call(standardRoles_, role);
+
 function rolePermissions_(name) {
   if (name === 'hr') return {};
   if (hasFullAccess_(name)) return Object.fromEntries(schema.registers.map(register => [
     register.tab, { read: 'all', write: true }
   ]));
   const role = propertyJson_('ROLE.' + name);
-  if (!role && ['assistant-officer-mis', 'officer-mis', 'program-team'].includes(name)) {
+  if (!role && isStandardRole_(name)) {
     const entry = name === 'assistant-officer-mis';
     return Object.fromEntries(schema.registers.map(register => [
       register.tab, { read: entry ? 'none' : 'all', write: entry }
@@ -1529,10 +1536,14 @@ function roleCreator(token, input) {
   if (input == null) return {
     tools:assignableTools_,
     registers:schema.registers.map(({tab,title}) => ({tab,title})),
-    roles:settings.getKeys().filter(key => /^ROLE\.[a-z][a-z0-9_-]{0,39}$/.test(key)).sort()
-      .map(key => key.slice(5)).filter(name => !hasFullAccess_(name) && name!=='hr')
+    includesStandardRoles:true,
+    roles:[...new Set([
+      ...Object.keys(standardRoles_),
+      ...settings.getKeys().filter(key => /^ROLE\.[a-z][a-z0-9_-]{0,39}$/.test(key)).map(key => key.slice(5))
+    ])].sort().filter(name => !hasFullAccess_(name) && name!=='hr')
       .map(key => ({key, id:key.startsWith('custom-') ? key.slice(7) : key,
-        label:propertyJson_('ROLE.' + key)?.label || key, tools:toolPermissions_(key), registers:rolePermissions_(key)}))
+        label:propertyJson_('ROLE.' + key)?.label || (isStandardRole_(key) ? standardRoles_[key] : key),
+        tools:toolPermissions_(key), registers:rolePermissions_(key)}))
   };
   const id = typeof input.id === 'string' ? input.id.trim().toLowerCase() : '';
   const label = typeof input.label === 'string' ? input.label.trim() : '';
@@ -1559,7 +1570,7 @@ function roleCreator(token, input) {
   return locked_(() => {
     operator_(token, '', 'admin-edit');
     const previous = propertyJson_(key);
-    if (Boolean(previous) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
+    if (Boolean(previous || isStandardRole_(name)) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
     settings.setProperty(key, JSON.stringify({...previous,label,tools,registers}));
     return {key:name,id,label,tools,registers};
   });
@@ -1739,13 +1750,12 @@ function manageableRoles_() {
     ['project-coordinator', 'Project Coordinator (full access)'],
     ['admin', 'Administrator (full access)'],
     ['hr', 'HR (staff records)'],
-    ['assistant-officer-mis', 'Assistant Officer MIS'],
-    ['officer-mis', 'Officer MIS'],
-    ['program-team', 'Program Team']
+    ...Object.entries(standardRoles_)
   ]);
   for (const key of PropertiesService.getScriptProperties().getKeys()) {
     const match = /^ROLE\.([a-z][a-z0-9_-]{0,39})$/.exec(key);
-    if (match && !roles.has(match[1])) roles.set(match[1], propertyJson_(key)?.label || match[1]);
+    if (!match || hasFullAccess_(match[1]) || match[1]==='hr') continue;
+    roles.set(match[1], propertyJson_(key)?.label || roles.get(match[1]) || match[1]);
   }
   return Array.from(roles, ([value, label]) => ({ value, label })).filter(({ value }) =>
     hasRoleAccess_(value));
@@ -5782,7 +5792,7 @@ const dataverseHtml = [
   "    roleCatalog=catalog;",
   "    renderRoleOptions();",
   "    roleSave.disabled=false;",
-  "    roleStatus.textContent='';",
+  "    roleStatus.textContent=catalog.includesStandardRoles||catalog.roles.length?'':'Update the Dataverse Apps Script deployment to list existing standard roles.';",
   "  } catch(error) {",
   "    if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;",
   "  }",

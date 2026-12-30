@@ -3488,7 +3488,7 @@ byId('open-role-creator').onclick=async()=>{
     roleCatalog=catalog;
     renderRoleOptions();
     roleSave.disabled=false;
-    roleStatus.textContent='';
+    roleStatus.textContent=catalog.includesStandardRoles||catalog.roles.length?'':'Update the Dataverse Apps Script deployment to list existing standard roles.';
   } catch(error) {
     if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;
   }
