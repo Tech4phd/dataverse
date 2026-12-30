@@ -33,7 +33,13 @@ export function addEmergencyRegisters(schema) {
           {...fields.get('c20'),required:true},
           ...pick('historyChoice','c21'),
           note('physicalExam','Physical examination',{writingTopic:'findings'}),
-          ...pick('c22','c15','muac','c16','c17','c18','c19'),
+          ...pick('c22'),
+          {...fields.get('c15'),displayLabel:'Blood pressure (mmHg)'},
+          {...fields.get('muac'),displayLabel:'MUAC (mm)'},
+          {...fields.get('c16'),displayLabel:'Respiratory rate (breaths/min)'},
+          {...fields.get('c17'),displayLabel:'Pulse rate (beats/min)'},
+          {...fields.get('c18'),displayLabel:'Temperature (°C)'},
+          {...fields.get('c19'),displayLabel:'Under-5 weight (kg)'},
           {id:'emergencyCvdRisk',label:'Recorded CVD risk (%)',type:'number',min:0,max:100}
         ]),
         group('Diagnosis and emergency management',[
