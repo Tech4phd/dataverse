@@ -130,6 +130,19 @@ function renderStaffRoster(target,staff){
  }));
 }
 
+function setStaffRosterDownload(kind,name,staff){
+ const button=$(kind+'-staff-download');
+ const note=$(kind+'-staff-download-note');
+ button.disabled=!staff.length;
+ note.hidden=canEdit||!staff.length;
+ button.onclick=()=>{
+  const rows=[...staff].sort(compareStaffRecords).map(person=>[
+   person.name,person.designation,canEdit?String(person.mobile??''):'',canEdit?String(person.email??''):''
+  ]);
+  downloadSimpleWorkbook(['Name','Designation','Mobile Number','Email'],rows,'Staff',name+' - Staff.xlsx');
+ };
+}
+
 function openCampStaffRoster(name){
  const key=staffCampKey(name);
  const staff=records.filter(row=>staffCampKey(fieldValue(row,'location'))===key);
@@ -163,6 +176,7 @@ function openCampStaffRoster(name){
   empty.hidden=matching.length>0;
   empty.textContent=staff.length?'No staff match the chosen designations.':'No staff are listed for this camp.';
   renderStaffRoster(list,matching);
+  setStaffRosterDownload('camp',name,matching);
   chart.replaceChildren(...groups.flatMap(([designation,count],index)=>{
    if(selected&&!selected.has(designation))return [];
    const entry=node('li'),button=node('button'),track=node('span'),fill=node('i');
@@ -207,6 +221,7 @@ function renderStaffCityInset(){
  staffCard.disabled=!available;
  staffCard.onclick=()=>{
   renderStaffRoster($('city-staff-list'),officeStaff);
+  setStaffRosterDownload('city',location,officeStaff);
   $('city-staff-dialog').showModal();
  };
  pin.onclick=()=>{

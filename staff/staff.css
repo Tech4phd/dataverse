@@ -363,3 +363,6 @@ main:has(#workspace[hidden]) .staff-history{display:none}
 .camp-staff-bars li{padding:0}
 .camp-staff-bars .visual-row{font-size:inherit;border-color:#d6e4ec;background:#eef5f9}
 .camp-staff-bars .visual-row[aria-pressed=true]{background:#d8eeed}
+
+.staff-roster-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.staff-roster-download-note{flex-basis:100%;color:#415a70;font-size:.78rem}

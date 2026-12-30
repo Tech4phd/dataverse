@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=17"></head>
+<title>Staff Database · PHD Dataverse</title><link rel="icon" href="../media/dataverse-icon.png"><link rel="stylesheet" href="staff.css?v=18"></head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a href="../">Dataverse home</a></header>
 <main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
@@ -117,7 +117,11 @@
 <dialog id="city-staff-dialog" aria-labelledby="city-staff-title">
  <h2 id="city-staff-title">Cox’s Bazar Program Staff</h2>
  <div class="city-roster-scroll"><table class="city-roster"><thead><tr><th scope="col">Name</th><th scope="col">Designation</th></tr></thead><tbody id="city-staff-list"></tbody></table></div>
- <form method="dialog"><button type="submit" autofocus>Close</button></form>
+ <form method="dialog" class="staff-roster-actions">
+  <button id="city-staff-download" type="button">Download Excel</button>
+  <button type="submit" autofocus>Close</button>
+  <span id="city-staff-download-note" class="staff-roster-download-note" hidden>Mobile and email are available to authorized accounts.</span>
+ </form>
 </dialog>
 <dialog id="camp-staff-dialog" aria-labelledby="camp-staff-title">
  <div class="camp-staff-header">
@@ -138,10 +142,14 @@
    <ul id="camp-staff-bars" class="camp-staff-bars"></ul>
   </section>
  </div>
- <form method="dialog"><button type="submit" autofocus>Close</button></form>
+ <form method="dialog" class="staff-roster-actions">
+  <button id="camp-staff-download" type="button">Download Excel</button>
+  <button type="submit" autofocus>Close</button>
+  <span id="camp-staff-download-note" class="staff-roster-download-note" hidden>Mobile and email are available to authorized accounts.</span>
+ </form>
 </dialog>
 <div id="staff-filter" popover role="dialog" aria-labelledby="facet-title"><form id="facet-form"><h2 id="facet-title"></h2>
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=5"></script><script src="overview.js?v=12"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=11"></script></body></html>
+<script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=5"></script><script src="overview.js?v=13"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=2"></script><script src="staff.js?v=11"></script></body></html>
