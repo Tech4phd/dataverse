@@ -44,7 +44,7 @@
 </form>
 <p id="lookup-status" role="status"></p><ul id="lookup-results"></ul>
 </section>
-<div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Submit to Server</button><button class="button" id="save-next" type="submit">Save &amp; Next</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
+<div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit" hidden disabled>Save changes</button><button class="button" id="save-next" type="submit">Save &amp; Next</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
 <aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
 <button type="button" class="button" id="open-records" hidden>View saved records</button>
 <dialog class="panel records-dialog" id="record-dialog" aria-labelledby="records-title">
@@ -57,7 +57,7 @@
 <dialog class="panel records-dialog submission-dialog" id="submission-dialog" aria-labelledby="submission-title">
 <h2 id="submission-title">Record saved successfully</h2>
 <dl><dt>Patient ID</dt><dd id="submission-id"></dd><dt>Register serial</dt><dd id="submission-serial"></dd><dt>Receipt</dt><dd id="submission-receipt"></dd></dl>
-<p id="submission-next">Select Clear Form when you’re ready to enter another record.</p>
+<p id="submission-next">Close the edit to return to the registers.</p>
 <form method="dialog"><button class="button primary" autofocus>Done</button></form>
 </dialog>
 <dialog id="emergency-guide" class="panel records-dialog" aria-labelledby="emergency-guide-title">

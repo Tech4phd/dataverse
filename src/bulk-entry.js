@@ -82,7 +82,7 @@ function renderEntryTools(register,permission,edit) {
   byId('entry-template').href=new URL(register.template,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
   clearClinicalSaveFeedback();
   byId('save-next').hidden=Boolean(edit);
-  byId('save-next').disabled=backendVersion<3;
+  byId('save-next').disabled=Boolean(edit)||backendVersion<3;
 }
 
 byId('single-tab').onclick=()=>entryMode(false);

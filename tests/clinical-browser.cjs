@@ -56,6 +56,8 @@ const base='https://tech4phd.github.io/dataverse/';
    await page.getByText('Emergency Unit',{exact:true}).click();
    await page.getByRole('button',{name:/Emergency Day Shift/}).click();
    await get('form-title').getByText(day).waitFor();
+   assert.ok(!await get('save').isVisible());
+   assert.ok(await get('save-next').isVisible());
    await get('bulk-tab').click();
    const cols=api.entryColumns(register);
    const tsv=rows=>[cols.map(f=>f.header).join('\t'),...rows.map(r=>cols.map(f=>r[f.id]||'').join('\t'))].join('\r\n');
@@ -176,14 +178,20 @@ const base='https://tech4phd.github.io/dataverse/';
      const tests=[];
      for(const reg of schema.registers) {
        await renderRegister(reg,false);
+       const nextOnly=document.getElementById('save').hidden&&!document.getElementById('save-next').hidden;
        document.getElementById('bulk-tab').click();
-       tests.push({tab:reg.tab,count:entryColumns(reg).length,href:document.getElementById('entry-template').href,
+       tests.push({nextOnly,tab:reg.tab,count:entryColumns(reg).length,href:document.getElementById('entry-template').href,
         visible:!document.getElementById('bulk-panel').hidden});
      }
      return tests;
    });
    assert.equal(all.length,14);
-   for(const test of all) assert.ok(test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
+   for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
+   // The existing edit flow retains its distinct Save changes control.
+   await page.evaluate(async()=>renderRegister(schema.registers[0],false,{direct:true,values:{},id:'test-edit'}));
+   assert.ok(await get('save').isVisible());
+   assert.equal(await get('save').innerText(),'Save changes');
+   assert.ok(!await get('save-next').isVisible());
    // Reopen a real IYCF register and exercise refresh with the central session.
    await page.evaluate(()=>goToRegisters());
    const iycf = schema.registers.find(r=>r.department==='iycf');

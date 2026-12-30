@@ -2038,13 +2038,14 @@ async function renderRegister(register, restore = true, edit = null) {
   requestId = crypto.randomUUID();
   submitted = false;
   dobMode = 'age';
-  byId('save').disabled = backendVersion < 3;
+  byId('save').hidden = !edit;
+  byId('save').disabled = !edit || backendVersion < 3;
   byId('draft-status').textContent = draftKey ? 'Drafts are saved in this browser.' : 'Browser draft storage is unavailable.';
   touched.clear();
   byId('form-title').textContent = register.title;
   byId('form-description').textContent = register.description;
   byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
-  byId('save').textContent = edit?.direct ? 'Save changes' : edit ? 'Submit approved edit' : 'Submit to Server';
+  byId('save').textContent = edit?.direct ? 'Save changes' : 'Submit approved edit';
   byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
   byId('patient-lookup').hidden = !patientWorkflowReady || !permission.write || Boolean(edit);
   byId('patient-lookup-form').reset();
@@ -2479,7 +2480,7 @@ form.addEventListener('keydown', event => {
   const fields = Array.from(form.querySelectorAll('input, select, textarea'))
     .filter(control => !control.matches(':disabled, [readonly], [type="hidden"]') && control.getClientRects().length);
   const index = fields.indexOf(field);
-  if (index >= 0) (fields[index + 1] ?? byId('save')).focus();
+  if (index >= 0) (fields[index + 1] ?? byId(activeEdit ? 'save' : 'save-next')).focus();
 });
 
 form.addEventListener('input', event => {
@@ -2551,7 +2552,8 @@ form.addEventListener('submit', event => {
   }
   const session = operator;
   const data = readForm();
-  const next = event.submitter === byId('save-next') && !activeEdit;
+  // All new entries now use the single Save & Next flow, including keyboard submit.
+  const next = !activeEdit;
   if (!activeEdit && result.warnings.length && !confirm(result.warnings.join('\n')+'\nHave you checked these values against the original record?')) return;
   const location = draftLocation();
   // Never show the previous patient's confirmation while another save is pending.
@@ -2563,6 +2565,8 @@ form.addEventListener('submit', event => {
   const complete = () => {
     saving = false;
     form.querySelectorAll('fieldset, button').forEach(control => control.disabled = false);
+    byId('save').disabled = !activeEdit || backendVersion < 3;
+    byId('save-next').disabled = Boolean(activeEdit) || backendVersion < 3;
   };
   const editing = activeEdit;
   const scope = new Set(editing?.approvedFields || []);
@@ -2631,10 +2635,10 @@ form.addEventListener('submit', event => {
       receipt.scrollIntoView({block:'nearest'});
       return;
     }
-    byId('save-status').textContent = editing ? 'Changes saved.' : 'Record saved successfully. Select Clear Form to start a new record.';
-    if (editing) byId('clear').textContent = 'Close edit';
-    byId('submission-title').textContent = editing ? 'Changes saved' : 'Record saved successfully';
-    byId('submission-next').textContent = editing ? 'Close the edit to return to the registers.' : 'Select Clear Form when you’re ready to enter another record.';
+    byId('save-status').textContent = 'Changes saved.';
+    byId('clear').textContent = 'Close edit';
+    byId('submission-title').textContent = 'Changes saved';
+    byId('submission-next').textContent = 'Close the edit to return to the registers.';
     byId('submission-id').textContent = response.patientId || 'Unassigned';
     byId('submission-serial').textContent = response.serial;
     byId('submission-receipt').textContent = response.id;
@@ -4060,7 +4064,7 @@ function renderEntryTools(register,permission,edit) {
   byId('entry-template').href=new URL(register.template,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
   clearClinicalSaveFeedback();
   byId('save-next').hidden=Boolean(edit);
-  byId('save-next').disabled=backendVersion<3;
+  byId('save-next').disabled=Boolean(edit)||backendVersion<3;
 }
 
 byId('single-tab').onclick=()=>entryMode(false);
