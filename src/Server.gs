@@ -142,7 +142,7 @@ function iycfAccessTicket(token) {
   if (!Object.keys(permissions).length) throw new Error('Access denied for this register.');
   const ticket = { audience:'phd-dataverse-iycf', user:operator.userId, nonce:Utilities.getUuid(),
     expires:Math.min(operator.expires, Date.now() + 45000), parentExpires:operator.expires,
-    permissions, admin:operator.admin, reviewer:operator.reviewer && !operator.role?.startsWith('custom-') };
+    permissions, admin:operator.admin, reviewer:operator.reviewer && !operator.managedRole };
   const payload = Utilities.base64EncodeWebSafe(JSON.stringify(ticket)).replace(/=+$/, '');
   const signature = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
   return payload + '.' + signature;

@@ -314,7 +314,7 @@ function listEditRequests(token, review, before) {
     const start = Math.max(2, end - 49);
     for (let row = end; row >= start; row--) {
       const item = editRow_(queue, row);
-      if ((review === true && (!operator.role?.startsWith('custom-') || operator.permissions[item.tab]?.read==='all')) || (review !== true && item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
+      if ((review === true && (!operator.managedRole || operator.permissions[item.tab]?.read==='all')) || (review !== true && item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
     }
     if (start > 2) return { requests, next: {book, row:start - 1} };
   }
@@ -330,7 +330,7 @@ function reviewRecordEdit(token, id, decision, details) {
     const books = clinicalBooks_(operator);
     const { workbook: workspace, queue, number } = findEditRequest_(books, id);
     const request = editRow_(queue, number);
-    if (operator.role?.startsWith('custom-') && operator.permissions[request.tab]?.read!=='all') throw new Error('Access denied for this register.');
+    if (operator.managedRole && operator.permissions[request.tab]?.read!=='all') throw new Error('Access denied for this register.');
     if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
     if (request.status === decision) return { status: decision };
     if (request.status !== 'Pending') throw new Error('Request already reviewed.');

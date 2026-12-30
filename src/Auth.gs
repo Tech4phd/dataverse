@@ -51,8 +51,12 @@ function toolPermissions_(role) {
   return config.tools.filter(tool => Object.prototype.hasOwnProperty.call(assignableTools_, tool));
 }
 
+function isManagedRole_(role) {
+  return role.startsWith('custom-') || Array.isArray(propertyJson_('ROLE.' + role)?.tools);
+}
+
 function hasRoleAccess_(role) {
-  return role === 'hr' || (role.startsWith('custom-') && toolPermissions_(role).length > 0) ||
+  return role === 'hr' || (isManagedRole_(role) && toolPermissions_(role).length > 0) ||
     Object.values(rolePermissions_(role)).some(rule => rule.write || rule.read !== 'none');
 }
 
@@ -62,14 +66,20 @@ function roleCreator(token, input) {
   if (input == null) return {
     tools:assignableTools_,
     registers:schema.registers.map(({tab,title}) => ({tab,title})),
-    roles:settings.getKeys().filter(key => key.startsWith('ROLE.custom-')).sort().map(key => {
-      const role = propertyJson_(key);
-      return { id:key.slice(12), label:role.label, tools:role.tools, registers:role.registers };
-    })
+    roles:settings.getKeys().filter(key => /^ROLE\.[a-z][a-z0-9_-]{0,39}$/.test(key)).sort()
+      .map(key => key.slice(5)).filter(name => !hasFullAccess_(name) && name!=='hr')
+      .map(key => ({key, id:key.startsWith('custom-') ? key.slice(7) : key,
+        label:propertyJson_('ROLE.' + key)?.label || key, tools:toolPermissions_(key), registers:rolePermissions_(key)}))
   };
   const id = typeof input.id === 'string' ? input.id.trim().toLowerCase() : '';
   const label = typeof input.label === 'string' ? input.label.trim() : '';
-  if (!/^[a-z][a-z0-9-]{1,31}$/.test(id) || !label || label.length > 80 ||
+  const existing = input.update === true ? input.key ?? 'custom-' + id : null;
+  const name = existing ?? 'custom-' + id;
+  const validName = typeof name === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(name) &&
+    !hasFullAccess_(name) && name!=='hr';
+  const validId = existing !== null ? validName && id === (name.startsWith('custom-') ? name.slice(7) : name) :
+    /^[a-z][a-z0-9-]{1,31}$/.test(id);
+  if (!validName || !validId || !label || label.length > 80 ||
       !Array.isArray(input.tools) || input.tools.some(tool => !Object.prototype.hasOwnProperty.call(assignableTools_, tool)) ||
       !Array.isArray(input.registers)) throw new Error(accountCreatorErrors[6]);
   const registers = Object.create(null);
@@ -82,13 +92,13 @@ function roleCreator(token, input) {
   if (tools.includes('staffEdit') && !tools.includes('staff')) throw new Error(accountCreatorErrors[10]);
   if (!tools.length && !Object.keys(registers).length && input.update!==true) throw new Error(accountCreatorErrors[2]);
   if (tools.includes('review') && !schema.registers.some(register=>register.department!=='iycf'&&registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
-  const key = 'ROLE.custom-' + id;
+  const key = 'ROLE.' + name;
   return locked_(() => {
     operator_(token, '', 'admin-edit');
     const previous = propertyJson_(key);
     if (Boolean(previous) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
-    settings.setProperty(key, JSON.stringify({label,tools,registers}));
-    return {id,label,tools,registers};
+    settings.setProperty(key, JSON.stringify({...previous,label,tools,registers}));
+    return {key:name,id,label,tools,registers};
   });
 }
 
@@ -178,8 +188,9 @@ function login(userId, password) {
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
   const tools = toolPermissions_(account.role);
-  return { token, userId, role: account.role, permissions, tools, expires,
-    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!account.role.startsWith('custom-') && canReviewEdits_(userId))) };
+  const managedRole = isManagedRole_(account.role);
+  return { token, userId, role: account.role, permissions, tools, managedRole, expires,
+    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!managedRole && canReviewEdits_(userId))) };
 }
 
 function operator_(token, tab, action) {
@@ -191,7 +202,7 @@ function operator_(token, tab, action) {
   if (session.expires <= Date.now()) throw new Error('Sign in again.');
   const mode = settings.getProperty('IYCF_BRIDGE_ROLE');
   if (mode === 'receiver' && !session.iycfBridge) throw new Error('Sign in again.');
-  let permissions, admin, reviewer, tools=[];
+  let permissions, admin, reviewer, managedRole=false, tools=[];
   if (session.iycfBridge) {
     const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
     if (mode !== 'receiver' || !secret || session.iycfBridge !== digest_(secret)) throw new Error('Sign in again.');
@@ -206,7 +217,8 @@ function operator_(token, tab, action) {
     permissions = rolePermissions_(account.role);
     admin = hasFullAccess_(account.role);
     tools = toolPermissions_(account.role);
-    reviewer = tools.includes('review') || (!account.role.startsWith('custom-') && canReviewEdits_(session.userId));
+    managedRole = isManagedRole_(account.role);
+    reviewer = tools.includes('review') || (!managedRole && canReviewEdits_(session.userId));
   }
   if (session.role === 'hr' && !['staff-directory', 'form-creator', 'profile'].includes(action)) {
     throw new Error('Access denied for this register.');
@@ -231,7 +243,7 @@ function operator_(token, tab, action) {
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId && !session.iycfBridge) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
+  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, managedRole, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
 }
 
 function logout(token) {

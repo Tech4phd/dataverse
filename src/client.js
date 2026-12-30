@@ -349,7 +349,7 @@ function renderRegisterSections(session) {
     if (section.sections) {
       const children = node('div', '', 'register-subsections');
       children.append(...section.sections.map(renderSection).filter(Boolean));
-      if (session.role.startsWith('custom-') && !children.childElementCount) return null;
+      if ((session.managedRole || session.role.startsWith('custom-')) && !children.childElementCount) return null;
       details.append(children);
       return details;
     }
@@ -401,7 +401,7 @@ function renderRegisterSections(session) {
       card.style.setProperty('--branch-order', cards.childElementCount);
       cards.append(card);
     }
-    if (session.role.startsWith('custom-') && !cards.childElementCount) return null;
+    if ((session.managedRole || session.role.startsWith('custom-')) && !cards.childElementCount) return null;
     if (section.myEditRequests && patientWorkflowReady && !(adminWorkflowReady && session.canManageRecords === true) &&
         tabs.some(tab => session.permissions[tab]?.write)) {
       const actions = node('div', '', 'actions register-section-empty');
@@ -416,7 +416,7 @@ function renderRegisterSections(session) {
     if (section.department === 'iycf' && cards.childElementCount) {
       const actions = node('div', '', 'actions register-section-empty');
       for (const [visible, review, label] of [
-        [session.canReviewEdits === true && !session.role.startsWith('custom-'), true, 'Review IYCF-E edit requests'],
+        [session.canReviewEdits === true && !(session.managedRole || session.role.startsWith('custom-')), true, 'Review IYCF-E edit requests'],
         [session.canManageRecords !== true && tabs.some(tab => session.permissions[tab]?.write), false, 'My IYCF-E edit requests']
       ]) {
         if (!visible) continue;
@@ -1682,7 +1682,7 @@ function activateStaffSession(session) {
   byId('staff-enrol-link').hidden = !staffToolAvailable(session,'staffEdit');
   trainingLink.hidden = !staffToolAvailable(session,'training');
   byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);
-  const custom=session.role.startsWith('custom-');
+  const custom=(session.managedRole || session.role.startsWith('custom-'));
   byId('register-collection').hidden = hr || (custom && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));
   byId('guide-link').hidden = hr;
   byId('guide-section-link').hidden = hr;

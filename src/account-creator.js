@@ -79,17 +79,22 @@ function roleCheck(label,value,checked) {
   return container;
 }
 
+const roleOptionValue=role=>role.key||role.id;
+
 function renderRoleForm() {
-  const selected=roleCatalog.roles.find(role=>role.id===roleSelect.value);
+  const selected=roleCatalog.roles.find(role=>roleOptionValue(role)===roleSelect.value);
   roleForm.elements.id.value=selected?.id||'';
   roleForm.elements.id.readOnly=Boolean(selected);
+  roleSave.textContent=selected?'Update permissions':'Create role';
   roleForm.elements.label.value=selected?.label||'';
   byId('role-tools').replaceChildren(...Object.entries(roleCatalog.tools).map(([key,label])=>
     roleCheck(label,key,selected?.tools?.includes(key))));
   byId('role-registers').replaceChildren(...roleCatalog.registers.map(({tab,title})=>{
     const row=node('div');
     row.dataset.tab=tab;
-    const view=roleCheck('View','read',selected?.registers?.[tab]?.read==='all');
+    const read=selected?.registers?.[tab]?.read;
+    const view=roleCheck(read==='own'?'View own':'View','read',read==='all'||read==='own');
+    view.firstElementChild.dataset.scope=read==='own'?'own':'all';
     const enter=roleCheck('Enter','write',selected?.registers?.[tab]?.write===true);
     view.firstElementChild.setAttribute('aria-label','View '+tab);
     enter.firstElementChild.setAttribute('aria-label','Enter '+tab);
@@ -99,7 +104,7 @@ function renderRoleForm() {
 }
 
 function renderRoleOptions(id='') {
-  roleSelect.replaceChildren(new Option('New role',''),...roleCatalog.roles.map(role=>new Option(role.label,role.id)));
+  roleSelect.replaceChildren(new Option('New role',''),...roleCatalog.roles.map(role=>new Option(role.label+' ('+roleOptionValue(role)+')',roleOptionValue(role))));
   roleSelect.value=id;
   renderRoleForm();
 }
@@ -135,16 +140,16 @@ roleForm.onsubmit=async event=>{
   try {
     const tools=[...byId('role-tools').querySelectorAll('input:checked')].map(input=>input.value);
     const registers=[...byId('role-registers').children].map(row=>({
-      tab:row.dataset.tab,read:row.querySelector('[value=read]').checked?'all':'none',
+      tab:row.dataset.tab,read:row.querySelector('[value=read]').checked?row.querySelector('[value=read]').dataset.scope:'none',
       write:row.querySelector('[value=write]').checked
     }));
     const role=await callBackend('roleCreator',session.token,{
-      id:roleForm.elements.id.value,label:roleForm.elements.label.value,update:Boolean(roleSelect.value),tools,registers
+      id:roleForm.elements.id.value,label:roleForm.elements.label.value,update:Boolean(roleSelect.value),key:roleCatalog.roles.find(item=>roleOptionValue(item)===roleSelect.value)?.key,tools,registers
     });
     if(request!==roleRequest||session!==operator)return;
-    roleCatalog.roles=roleCatalog.roles.filter(item=>item.id!==role.id).concat(role);
-    renderRoleOptions(role.id);
-    roleStatus.textContent='Role saved.';
+    roleCatalog.roles=roleCatalog.roles.filter(item=>roleOptionValue(item)!==roleOptionValue(role)).concat(role);
+    renderRoleOptions(roleOptionValue(role));
+    roleStatus.textContent='Role saved. Existing accounts keep this role. Users can sign in again to refresh their menus.';
   } catch(error) {
     if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;
   } finally {

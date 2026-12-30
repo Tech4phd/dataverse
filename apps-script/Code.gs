@@ -1514,8 +1514,12 @@ function toolPermissions_(role) {
   return config.tools.filter(tool => Object.prototype.hasOwnProperty.call(assignableTools_, tool));
 }
 
+function isManagedRole_(role) {
+  return role.startsWith('custom-') || Array.isArray(propertyJson_('ROLE.' + role)?.tools);
+}
+
 function hasRoleAccess_(role) {
-  return role === 'hr' || (role.startsWith('custom-') && toolPermissions_(role).length > 0) ||
+  return role === 'hr' || (isManagedRole_(role) && toolPermissions_(role).length > 0) ||
     Object.values(rolePermissions_(role)).some(rule => rule.write || rule.read !== 'none');
 }
 
@@ -1525,14 +1529,20 @@ function roleCreator(token, input) {
   if (input == null) return {
     tools:assignableTools_,
     registers:schema.registers.map(({tab,title}) => ({tab,title})),
-    roles:settings.getKeys().filter(key => key.startsWith('ROLE.custom-')).sort().map(key => {
-      const role = propertyJson_(key);
-      return { id:key.slice(12), label:role.label, tools:role.tools, registers:role.registers };
-    })
+    roles:settings.getKeys().filter(key => /^ROLE\.[a-z][a-z0-9_-]{0,39}$/.test(key)).sort()
+      .map(key => key.slice(5)).filter(name => !hasFullAccess_(name) && name!=='hr')
+      .map(key => ({key, id:key.startsWith('custom-') ? key.slice(7) : key,
+        label:propertyJson_('ROLE.' + key)?.label || key, tools:toolPermissions_(key), registers:rolePermissions_(key)}))
   };
   const id = typeof input.id === 'string' ? input.id.trim().toLowerCase() : '';
   const label = typeof input.label === 'string' ? input.label.trim() : '';
-  if (!/^[a-z][a-z0-9-]{1,31}$/.test(id) || !label || label.length > 80 ||
+  const existing = input.update === true ? input.key ?? 'custom-' + id : null;
+  const name = existing ?? 'custom-' + id;
+  const validName = typeof name === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(name) &&
+    !hasFullAccess_(name) && name!=='hr';
+  const validId = existing !== null ? validName && id === (name.startsWith('custom-') ? name.slice(7) : name) :
+    /^[a-z][a-z0-9-]{1,31}$/.test(id);
+  if (!validName || !validId || !label || label.length > 80 ||
       !Array.isArray(input.tools) || input.tools.some(tool => !Object.prototype.hasOwnProperty.call(assignableTools_, tool)) ||
       !Array.isArray(input.registers)) throw new Error(accountCreatorErrors[6]);
   const registers = Object.create(null);
@@ -1545,13 +1555,13 @@ function roleCreator(token, input) {
   if (tools.includes('staffEdit') && !tools.includes('staff')) throw new Error(accountCreatorErrors[10]);
   if (!tools.length && !Object.keys(registers).length && input.update!==true) throw new Error(accountCreatorErrors[2]);
   if (tools.includes('review') && !schema.registers.some(register=>register.department!=='iycf'&&registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
-  const key = 'ROLE.custom-' + id;
+  const key = 'ROLE.' + name;
   return locked_(() => {
     operator_(token, '', 'admin-edit');
     const previous = propertyJson_(key);
     if (Boolean(previous) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
-    settings.setProperty(key, JSON.stringify({label,tools,registers}));
-    return {id,label,tools,registers};
+    settings.setProperty(key, JSON.stringify({...previous,label,tools,registers}));
+    return {key:name,id,label,tools,registers};
   });
 }
 
@@ -1641,8 +1651,9 @@ function login(userId, password) {
     userId, expires, role: account.role, version: digest_(secret + account.hash)
   }), sessionSeconds);
   const tools = toolPermissions_(account.role);
-  return { token, userId, role: account.role, permissions, tools, expires,
-    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!account.role.startsWith('custom-') && canReviewEdits_(userId))) };
+  const managedRole = isManagedRole_(account.role);
+  return { token, userId, role: account.role, permissions, tools, managedRole, expires,
+    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!managedRole && canReviewEdits_(userId))) };
 }
 
 function operator_(token, tab, action) {
@@ -1654,7 +1665,7 @@ function operator_(token, tab, action) {
   if (session.expires <= Date.now()) throw new Error('Sign in again.');
   const mode = settings.getProperty('IYCF_BRIDGE_ROLE');
   if (mode === 'receiver' && !session.iycfBridge) throw new Error('Sign in again.');
-  let permissions, admin, reviewer, tools=[];
+  let permissions, admin, reviewer, managedRole=false, tools=[];
   if (session.iycfBridge) {
     const secret = settings.getProperty('IYCF_BRIDGE_SECRET');
     if (mode !== 'receiver' || !secret || session.iycfBridge !== digest_(secret)) throw new Error('Sign in again.');
@@ -1669,7 +1680,8 @@ function operator_(token, tab, action) {
     permissions = rolePermissions_(account.role);
     admin = hasFullAccess_(account.role);
     tools = toolPermissions_(account.role);
-    reviewer = tools.includes('review') || (!account.role.startsWith('custom-') && canReviewEdits_(session.userId));
+    managedRole = isManagedRole_(account.role);
+    reviewer = tools.includes('review') || (!managedRole && canReviewEdits_(session.userId));
   }
   if (session.role === 'hr' && !['staff-directory', 'form-creator', 'profile'].includes(action)) {
     throw new Error('Access denied for this register.');
@@ -1694,7 +1706,7 @@ function operator_(token, tab, action) {
   }
   const spreadsheetId = settings.getProperty('SPREADSHEET_ID');
   if (!spreadsheetId && !session.iycfBridge) throw new Error('The PHD data store has not been configured.');
-  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
+  return { userId: session.userId, role:session.role, spreadsheetId, readScope: permission?.read, permissions, tools, admin, reviewer, managedRole, expires:session.expires, iycfBridge:Boolean(session.iycfBridge), editScope:session.iycfBridge ? 'iycf' : mode === 'issuer' ? 'general' : '' };
 }
 
 function logout(token) {
@@ -2201,9 +2213,10 @@ const dataverseHtml = [
   "<label class=\"field\">Role name<input name=\"label\" required maxlength=\"80\"></label>",
   "<label class=\"field\">Role ID<input name=\"id\" required pattern=\"[a-z][a-z0-9\\-]{1,31}\" maxlength=\"32\"></label>",
   "</div>",
+  "<p class=\"muted\">Choose an existing role to change its permissions, or select New role to create one.</p>",
   "<fieldset><legend>Dataverse tools</legend><div id=\"role-tools\" class=\"identity-fields\"></div></fieldset>",
   "<fieldset><legend>Clinical registers</legend><div id=\"role-registers\" class=\"role-registers\"></div></fieldset>",
-  "<p class=\"muted\">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Delegated edit review applies to general clinical registers.</p>",
+  "<p class=\"muted\">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Built-in full-access and HR roles are fixed. Delegated edit review applies to general clinical registers.</p>",
   "<button type=\"submit\" class=\"button primary\">Save role</button>",
   "<p id=\"role-creator-status\" role=\"status\"></p>",
   "</form></dialog>",
@@ -3671,7 +3684,7 @@ const dataverseHtml = [
   "    if (section.sections) {",
   "      const children = node('div', '', 'register-subsections');",
   "      children.append(...section.sections.map(renderSection).filter(Boolean));",
-  "      if (session.role.startsWith('custom-') && !children.childElementCount) return null;",
+  "      if ((session.managedRole || session.role.startsWith('custom-')) && !children.childElementCount) return null;",
   "      details.append(children);",
   "      return details;",
   "    }",
@@ -3723,7 +3736,7 @@ const dataverseHtml = [
   "      card.style.setProperty('--branch-order', cards.childElementCount);",
   "      cards.append(card);",
   "    }",
-  "    if (session.role.startsWith('custom-') && !cards.childElementCount) return null;",
+  "    if ((session.managedRole || session.role.startsWith('custom-')) && !cards.childElementCount) return null;",
   "    if (section.myEditRequests && patientWorkflowReady && !(adminWorkflowReady && session.canManageRecords === true) &&",
   "        tabs.some(tab => session.permissions[tab]?.write)) {",
   "      const actions = node('div', '', 'actions register-section-empty');",
@@ -3738,7 +3751,7 @@ const dataverseHtml = [
   "    if (section.department === 'iycf' && cards.childElementCount) {",
   "      const actions = node('div', '', 'actions register-section-empty');",
   "      for (const [visible, review, label] of [",
-  "        [session.canReviewEdits === true && !session.role.startsWith('custom-'), true, 'Review IYCF-E edit requests'],",
+  "        [session.canReviewEdits === true && !(session.managedRole || session.role.startsWith('custom-')), true, 'Review IYCF-E edit requests'],",
   "        [session.canManageRecords !== true && tabs.some(tab => session.permissions[tab]?.write), false, 'My IYCF-E edit requests']",
   "      ]) {",
   "        if (!visible) continue;",
@@ -5004,7 +5017,7 @@ const dataverseHtml = [
   "  byId('staff-enrol-link').hidden = !staffToolAvailable(session,'staffEdit');",
   "  trainingLink.hidden = !staffToolAvailable(session,'training');",
   "  byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);",
-  "  const custom=session.role.startsWith('custom-');",
+  "  const custom=(session.managedRole || session.role.startsWith('custom-'));",
   "  byId('register-collection').hidden = hr || (custom && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));",
   "  byId('guide-link').hidden = hr;",
   "  byId('guide-section-link').hidden = hr;",
@@ -5725,17 +5738,22 @@ const dataverseHtml = [
   "  return container;",
   "}",
   "",
+  "const roleOptionValue=role=>role.key||role.id;",
+  "",
   "function renderRoleForm() {",
-  "  const selected=roleCatalog.roles.find(role=>role.id===roleSelect.value);",
+  "  const selected=roleCatalog.roles.find(role=>roleOptionValue(role)===roleSelect.value);",
   "  roleForm.elements.id.value=selected?.id||'';",
   "  roleForm.elements.id.readOnly=Boolean(selected);",
+  "  roleSave.textContent=selected?'Update permissions':'Create role';",
   "  roleForm.elements.label.value=selected?.label||'';",
   "  byId('role-tools').replaceChildren(...Object.entries(roleCatalog.tools).map(([key,label])=>",
   "    roleCheck(label,key,selected?.tools?.includes(key))));",
   "  byId('role-registers').replaceChildren(...roleCatalog.registers.map(({tab,title})=>{",
   "    const row=node('div');",
   "    row.dataset.tab=tab;",
-  "    const view=roleCheck('View','read',selected?.registers?.[tab]?.read==='all');",
+  "    const read=selected?.registers?.[tab]?.read;",
+  "    const view=roleCheck(read==='own'?'View own':'View','read',read==='all'||read==='own');",
+  "    view.firstElementChild.dataset.scope=read==='own'?'own':'all';",
   "    const enter=roleCheck('Enter','write',selected?.registers?.[tab]?.write===true);",
   "    view.firstElementChild.setAttribute('aria-label','View '+tab);",
   "    enter.firstElementChild.setAttribute('aria-label','Enter '+tab);",
@@ -5745,7 +5763,7 @@ const dataverseHtml = [
   "}",
   "",
   "function renderRoleOptions(id='') {",
-  "  roleSelect.replaceChildren(new Option('New role',''),...roleCatalog.roles.map(role=>new Option(role.label,role.id)));",
+  "  roleSelect.replaceChildren(new Option('New role',''),...roleCatalog.roles.map(role=>new Option(role.label+' ('+roleOptionValue(role)+')',roleOptionValue(role))));",
   "  roleSelect.value=id;",
   "  renderRoleForm();",
   "}",
@@ -5781,16 +5799,16 @@ const dataverseHtml = [
   "  try {",
   "    const tools=[...byId('role-tools').querySelectorAll('input:checked')].map(input=>input.value);",
   "    const registers=[...byId('role-registers').children].map(row=>({",
-  "      tab:row.dataset.tab,read:row.querySelector('[value=read]').checked?'all':'none',",
+  "      tab:row.dataset.tab,read:row.querySelector('[value=read]').checked?row.querySelector('[value=read]').dataset.scope:'none',",
   "      write:row.querySelector('[value=write]').checked",
   "    }));",
   "    const role=await callBackend('roleCreator',session.token,{",
-  "      id:roleForm.elements.id.value,label:roleForm.elements.label.value,update:Boolean(roleSelect.value),tools,registers",
+  "      id:roleForm.elements.id.value,label:roleForm.elements.label.value,update:Boolean(roleSelect.value),key:roleCatalog.roles.find(item=>roleOptionValue(item)===roleSelect.value)?.key,tools,registers",
   "    });",
   "    if(request!==roleRequest||session!==operator)return;",
-  "    roleCatalog.roles=roleCatalog.roles.filter(item=>item.id!==role.id).concat(role);",
-  "    renderRoleOptions(role.id);",
-  "    roleStatus.textContent='Role saved.';",
+  "    roleCatalog.roles=roleCatalog.roles.filter(item=>roleOptionValue(item)!==roleOptionValue(role)).concat(role);",
+  "    renderRoleOptions(roleOptionValue(role));",
+  "    roleStatus.textContent='Role saved. Existing accounts keep this role. Users can sign in again to refresh their menus.';",
   "  } catch(error) {",
   "    if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;",
   "  } finally {",
@@ -7166,7 +7184,7 @@ function iycfAccessTicket(token) {
   if (!Object.keys(permissions).length) throw new Error('Access denied for this register.');
   const ticket = { audience:'phd-dataverse-iycf', user:operator.userId, nonce:Utilities.getUuid(),
     expires:Math.min(operator.expires, Date.now() + 45000), parentExpires:operator.expires,
-    permissions, admin:operator.admin, reviewer:operator.reviewer && !operator.role?.startsWith('custom-') };
+    permissions, admin:operator.admin, reviewer:operator.reviewer && !operator.managedRole };
   const payload = Utilities.base64EncodeWebSafe(JSON.stringify(ticket)).replace(/=+$/, '');
   const signature = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(payload, secret)).replace(/=+$/, '');
   return payload + '.' + signature;
@@ -7763,7 +7781,7 @@ function listEditRequests(token, review, before) {
     const start = Math.max(2, end - 49);
     for (let row = end; row >= start; row--) {
       const item = editRow_(queue, row);
-      if ((review === true && (!operator.role?.startsWith('custom-') || operator.permissions[item.tab]?.read==='all')) || (review !== true && item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
+      if ((review === true && (!operator.managedRole || operator.permissions[item.tab]?.read==='all')) || (review !== true && item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
     }
     if (start > 2) return { requests, next: {book, row:start - 1} };
   }
@@ -7779,7 +7797,7 @@ function reviewRecordEdit(token, id, decision, details) {
     const books = clinicalBooks_(operator);
     const { workbook: workspace, queue, number } = findEditRequest_(books, id);
     const request = editRow_(queue, number);
-    if (operator.role?.startsWith('custom-') && operator.permissions[request.tab]?.read!=='all') throw new Error('Access denied for this register.');
+    if (operator.managedRole && operator.permissions[request.tab]?.read!=='all') throw new Error('Access denied for this register.');
     if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
     if (request.status === decision) return { status: decision };
     if (request.status !== 'Pending') throw new Error('Request already reviewed.');

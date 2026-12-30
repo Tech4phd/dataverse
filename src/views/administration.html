@@ -17,9 +17,10 @@
 <label class="field">Role name<input name="label" required maxlength="80"></label>
 <label class="field">Role ID<input name="id" required pattern="[a-z][a-z0-9\-]{1,31}" maxlength="32"></label>
 </div>
+<p class="muted">Choose an existing role to change its permissions, or select New role to create one.</p>
 <fieldset><legend>Dataverse tools</legend><div id="role-tools" class="identity-fields"></div></fieldset>
 <fieldset><legend>Clinical registers</legend><div id="role-registers" class="role-registers"></div></fieldset>
-<p class="muted">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Delegated edit review applies to general clinical registers.</p>
+<p class="muted">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Built-in full-access and HR roles are fixed. Delegated edit review applies to general clinical registers.</p>
 <button type="submit" class="button primary">Save role</button>
 <p id="role-creator-status" role="status"></p>
 </form></dialog>
