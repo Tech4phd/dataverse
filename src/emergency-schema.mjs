@@ -40,12 +40,13 @@ export function addEmergencyRegisters(schema) {
           {...fields.get('c17'),displayLabel:'Pulse rate (beats/min)'},
           {...fields.get('c18'),displayLabel:'Temperature (°C)'},
           {...fields.get('c19'),displayLabel:'Under-5 weight (kg)'},
-          {id:'emergencyCvdRisk',label:'Recorded CVD risk (%)',type:'number',min:0,max:100}
+          {id:'emergencyCvdRisk',label:'Recorded CVD risk (%)',type:'number',min:0,max:100,placeholder:'e.g. 12.5',
+            hint:'Enter the percentage already recorded in the clinical assessment. For example, enter 12.5 for 12.5%. Use a number from 0 to 100, or leave blank if it has not been assessed.'}
         ]),
         group('Diagnosis and emergency management',[
-          {...fields.get('c23'),displayLabel:'Provisional diagnosis',sheetLabel:'Provisional diagnosis'},
-          {...fields.get('c24'),displayLabel:'Additional diagnosis',sheetLabel:'Additional diagnosis'},
-          note('differentialDiagnosis','Differential diagnosis'),
+          {...fields.get('c23'),displayLabel:'Provisional diagnosis',sheetLabel:'Provisional diagnosis',writingTopic:'provisionalDiagnosis'},
+          {...fields.get('c24'),displayLabel:'Additional diagnosis',sheetLabel:'Additional diagnosis',writingTopic:'additionalDiagnosis'},
+          note('differentialDiagnosis','Differential diagnosis',{writingTopic:'differentialDiagnosis'}),
           ...pick('c25','c26','c27','c28'),
           {id:'emergencyService',label:'Emergency service category',type:'select',options:'emergencyService',searchable:true},
           note('emergencyOtherService','Specify the other emergency service',{when:'emergencyService',whenValue:'Others',required:true}),

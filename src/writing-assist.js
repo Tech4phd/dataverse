@@ -4,13 +4,28 @@ const writingStarters = {
   history: ['Relevant medical history includes ', 'Family history includes ', 'পূর্বের চিকিৎসার ইতিহাসে '],
   followup: ['At follow-up, the patient reported ', 'The next review is scheduled for ', 'ফলো-আপে রোগী জানান যে '],
   findings: ['On examination, ', 'Investigation results showed ', 'পরীক্ষায় দেখা গেছে যে '],
+  provisionalDiagnosis: ['Suspected ', 'Provisional diagnosis: '],
+  additionalDiagnosis: ['Additional diagnosis: ', 'Associated condition: '],
+  differentialDiagnosis: ['Consider ', 'Differential diagnoses include '],
   referral: ['The patient was referred for ', 'Services provided included ', 'রোগীকে রেফার করা হয়েছে '],
   notes: ['Additional observations include ', 'অতিরিক্ত পর্যবেক্ষণ '],
   caption: ['The photo shows ', 'ছবিতে দেখা যাচ্ছে '],
   story: ['The team conducted ', 'The photo was taken during ', 'এই ছবির পেছনের গল্প হলো ']
 };
 
+const diagnosisTopics = new Set(['provisionalDiagnosis','additionalDiagnosis','differentialDiagnosis']);
+const diagnosisTerms = [
+  'Acute abdominal pain','Acute bloody diarrhoea','Acute gastroenteritis','Acute watery diarrhoea',
+  'Allergic reaction','Anaemia','Asthma exacerbation','Burn injury','Cellulitis','Chest pain',
+  'Community-acquired pneumonia','Dehydration','Dengue fever','Epistaxis','Febrile illness',
+  'Fracture','Gastroenteritis','Head injury','Hypertension','Hypoglycaemia','Laceration',
+  'Lower respiratory tract infection','Musculoskeletal pain','Otitis media','Pneumonia',
+  'Skin abscess','Soft tissue injury','Upper respiratory tract infection','Urinary tract infection',
+  'Viral upper respiratory tract infection','Wound infection'
+];
+
 const writingWords = [...new Set([
+  ...diagnosisTerms.join(' ').toLowerCase().match(/[a-z]+/g),
   ...Object.values(writingStarters).flat().join(' ').match(/[\p{L}\p{M}]+/gu).map(word => word.toLowerCase()),
   ...('assessment examination consultation diagnosis diarrhoea diarrheal dizziness headache vomiting nausea fever cough abdominal follow-up symptoms medication prescribed treatment referral referred respiratory hypertension diabetes blood pressure outreach community participant consent photograph photography education vaccination immunization nutrition antenatal postnatal counselling clinic facility caregiver maternal neonatal pediatric paediatric hospital temperature breathing fatigue swelling bleeding improved appointment attendance received provided completed discharge monitoring screening pain history pregnancy service rehabilitation coordination distribution activity children families household awareness followup observation observations').split(' '),
   ...('স্বাস্থ্য হাসপাতাল চিকিৎসা চিকিৎসক স্বাস্থ্যকর্মী রোগীর পরামর্শ উপসর্গ লক্ষণ পরীক্ষা পর্যবেক্ষণ ডায়রিয়া মাথাব্যথা কাশি জ্বর বমি পেটব্যথা রক্তচাপ ওষুধ টিকাদান পুষ্টি সেবা কার্যক্রম অংশগ্রহণকারী সম্মতি পরিবার শিশু গর্ভকালীন মাতৃস্বাস্থ্য কমিউনিটি কর্মী সচেতনতা যোগাযোগ পরবর্তী অবস্থান ছবিটি তোলা অনুষ্ঠিত হয়েছে').split(' ')
@@ -116,6 +131,15 @@ function writingSuggestions(value, caret, topic) {
     for (const starter of writingStarters[topic]) {
       if (starter.toLowerCase().startsWith(typed) && starter.length > before.length) {
         add(starter.trim() + '…', starter, 0, caret);
+      }
+    }
+  }
+  if (diagnosisTopics.has(topic) && !after) {
+    const lastPhrase = before.match(/(?:^|[:;,\n]|\b(?:suspected|consider|include)\s+)\s*([a-z][a-z -]*)$/i)?.[1];
+    if (lastPhrase) {
+      const termPrefix = lastPhrase.toLowerCase().trimEnd();
+      for (const term of diagnosisTerms.filter(term=>term.toLowerCase().startsWith(termPrefix)&&term.toLowerCase()!==termPrefix).slice(0,5)) {
+        add(term,term,caret-lastPhrase.length,caret);
       }
     }
   }

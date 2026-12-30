@@ -621,6 +621,7 @@ function renderField(field, number) {
     }
   }
   if (control.tagName === 'TEXTAREA') control.maxLength = 2000;
+  if (field.placeholder) control.placeholder = field.placeholder;
   if (field.type === 'age') {
     const pair = node('div', '', 'age');
     const unit = node('select');
@@ -669,6 +670,12 @@ function renderField(field, number) {
     const hint = node('small', 'Completed months and remaining days from the actual date of birth to the date of service.');
     hint.id = 'exact-age-hint';
     control.setAttribute('aria-describedby', hint.id);
+    wrapper.append(hint);
+  }
+  if (field.hint) {
+    const hint = node('small', field.hint, 'muted');
+    hint.id = 'hint-' + field.id;
+    control.setAttribute('aria-describedby', [hint.id,control.getAttribute('aria-describedby')].filter(Boolean).join(' '));
     wrapper.append(hint);
   }
   wrapper.append(error);
