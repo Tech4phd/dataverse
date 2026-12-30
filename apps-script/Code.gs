@@ -6169,8 +6169,13 @@ function formsStaffMatches_(kind,query) {
   if(text.length<2)return [];
   const terms=text.split(' ');
   const matches=value=>terms.every(term=>normalize(value).includes(term));
-  const id=PropertiesService.getScriptProperties().getProperty('FORMS_STAFF_DIRECTORY_SPREADSHEET_ID');
-  const rows=formsStaffRows_(id?connectorOpen_(id):formsCatalogBook_());
+  const settings=PropertiesService.getScriptProperties();
+  const directoryId=settings.getProperty('STAFF_DIRECTORY_SPREADSHEET_ID');
+  const legacyId=settings.getProperty('FORMS_STAFF_DIRECTORY_SPREADSHEET_ID');
+  const rows=directoryId&&legacyId===directoryId
+    ? staffDirectoryRows_(staffDirectorySheet_(directoryId)).filter(row=>row[0]&&row[1])
+      .map(row=>[row[1].trim(),row[2].trim(),row[4].trim()])
+    : formsStaffRows_(legacyId?connectorOpen_(legacyId):formsCatalogBook_());
   if(kind==='role')return [...new Set(rows.map(row=>row[1]).filter(value=>value&&matches(value)))].slice(0,8);
   return rows.filter(row=>matches(row[0])).slice(0,8).map(([name,role,posting])=>({name,role,posting}));
 }
@@ -6380,6 +6385,7 @@ function buildStaffPivot(records, settings, fields, valueOf) {
   footer,rowWidth,percentage,metric,matched:records.length,included:included.length,eligible:eligible.length};
 }
 
+const staffDirectoryFieldNames=['name','designation','joining','location','award','mobile','email'];
 const staffDirectoryHeaders = ['Staff ID','Name','Designation','Joining Date','Posting Location','Award Name','Mobile No','Email'];
 const staffDirectoryErrors = [
   'Connect the Staff Records Google Sheet in the Staff Database workspace.',
@@ -6390,7 +6396,8 @@ const staffDirectoryErrors = [
   'Enter a valid joining date, mobile number and email.',
   'That mobile number or email already belongs to another staff record.',
   'Google Sheets export needs a verified export email configured by an administrator.',
-  'Google Sheets export could not be created or shared.'
+  'Google Sheets export could not be created or shared.',
+  'The staff record could not be saved to Google Sheets. Check the deployment account’s edit access and sheet protections.'
 ];
 
 function staffDirectorySheet_(id) {
@@ -6413,15 +6420,35 @@ function staffDirectoryVisible_(row, privateAccess) {
     ...(privateAccess?{joining:row[3],mobile:row[6],email:row[7],revision:digest_(JSON.stringify(row))}:{})};
 }
 
-function validateStaffDirectory_(input) {
-  const text=key=>String(input?.[key]??'').trim().replace(/\s+/g,' ');
-  const columns=['name','designation','joining','location','award','mobile','email'].map(text);
-  if(!columns[0]||!columns[1]||!columns[3]||columns.some(value=>value.length>300))throw new Error(staffDirectoryErrors[4]);
-  const [,,date,,,mobile,email]=columns;
-  if((date&&!validDate(date))||
-     mobile.split(';').some(value=>value.trim()&&!/^\+?[0-9 ()-]{7,25}$/.test(value.trim()))||
-     email.split(';').some(value=>value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())))throw new Error(staffDirectoryErrors[5]);
-  return columns;
+function validateStaffDirectory_(input,previous) {
+  const fields=staffDirectoryFieldNames.map((key,index)=>{
+    if(previous&&!Object.prototype.hasOwnProperty.call(input,key))return previous[index+1];
+    return String(input[key]??'').trim().replace(/\s+/g,' ');
+  });
+  const changed=fields.map((value,index)=>previous?.[index+1]!==value);
+  if(!fields[0]||!fields[1]||!fields[3]||fields.some((value,index)=>changed[index]&&value.length>300))
+    throw new Error(staffDirectoryErrors[4]);
+  const [,,date,,,mobile,email]=fields;
+  if((changed[2]&&date&&!validDate(date))||
+     (changed[5]&&mobile.split(';').some(value=>value.trim()&&!/^\+?[0-9 ()-]{7,25}$/.test(value.trim())))||
+     (changed[6]&&email.split(';').some(value=>value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()))))
+    throw new Error(staffDirectoryErrors[5]);
+  return {fields,changed};
+}
+
+function writeStaffDirectoryChanges_(sheet,line,fields,changed){
+  const first=changed.indexOf(true),last=changed.lastIndexOf(true);
+  if(first<0)return;
+  const range=sheet.getRange(line,first+2,1,last-first+1);
+  const values=range.getValues()[0],formulas=range.getFormulas()[0],formats=range.getNumberFormats()[0];
+  const output=values.map((value,i)=>{
+    const index=first+i;
+    if(!changed[index])return formulas[i]||value;
+    formats[i]='@';
+    return /^[=+\-@]/.test(fields[index])?"'"+fields[index]:fields[index];
+  });
+  range.setNumberFormats([formats]).setValues([output]);
+  SpreadsheetApp.flush();
 }
 
 function staffDirectory(token,action,input) {
@@ -6439,12 +6466,15 @@ function staffDirectory(token,action,input) {
   const sheet=staffDirectorySheet_(settings.getProperty(key));
   if(action==='save'){
     if(!edit)throw new Error(staffDirectoryErrors[2]);
-    const fields=validateStaffDirectory_(input);
+    if(!input||typeof input!=='object')throw new Error('Invalid request.');
     return locked_(()=>{
       const active=staffDirectorySheet_(settings.getProperty(key));
       const rows=staffDirectoryRows_(active);
       const index=input.id?rows.findIndex(row=>row[0]===input.id):-1;
       if(input.id&&(index<0||digest_(JSON.stringify(rows[index]))!==input.revision))throw new Error(staffDirectoryErrors[3]);
+      const previous=index<0?null:rows[index];
+      const changes=previous&&input.changes&&typeof input.changes==='object'&&!Array.isArray(input.changes)?input.changes:input;
+      const {fields,changed}=validateStaffDirectory_(changes,previous);
       const contacts=value=>value.toLowerCase().split(';').map(item=>item.trim()).filter(Boolean);
       const phones=fields[5]!==rows[index]?.[6]?contacts(fields[5]).map(value=>value.replace(/[^\d]/g,'').replace(/^880/,'0')):[];
       const emails=fields[6]!==rows[index]?.[7]?contacts(fields[6]):[];
@@ -6452,9 +6482,17 @@ function staffDirectory(token,action,input) {
           contacts(row[7]).some(value=>emails.includes(value)))))throw new Error(staffDirectoryErrors[6]);
       const id=input.id||'PHD-S-'+Utilities.getUuid();
       const line=index<0?active.getLastRow()+1:index+2;
-      if(line>active.getMaxRows())active.insertRowsAfter(active.getMaxRows(),1);
-      writeRow_(active,line,[id,...fields]);
-      return {id};
+      try{
+        if(line>active.getMaxRows())active.insertRowsAfter(active.getMaxRows(),1);
+        if(previous)writeStaffDirectoryChanges_(active,line,fields,changed);
+        else writeRow_(active,line,[id,...fields]);
+        const saved=active.getRange(line,1,1,staffDirectoryHeaders.length).getDisplayValues()[0];
+        if(saved[0]!==id||fields.some((value,i)=>changed[i]&&saved[i+1]!==value))throw new Error('Readback mismatch');
+        return {id,record:staffDirectoryVisible_(saved,true)};
+      }catch(error){
+        console.error('Staff directory save failed: '+(error.name||'Error'));
+        throw new Error(staffDirectoryErrors[9]);
+      }
     });
   }
   const rows=staffDirectoryRows_(sheet).filter(row=>row[0]&&row[1]).map(row=>staffDirectoryVisible_(row,edit));

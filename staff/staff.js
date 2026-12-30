@@ -5,6 +5,7 @@ const standard=['id','name','designation','location','award'];
 const number=new Intl.NumberFormat();
 const collate=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
 const filters=$('filters');
+const staffUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('phd-staff-directory'):null;
 let account, endpoint, records=[], visible=[], page=1, canEdit=false, editing, editingField, chartRows=[], pivotData, pivotRecordIds, exportingSheet=false, saving=false;
 const node=(tag,value)=>{const el=document.createElement(tag);if(value!==undefined)el.textContent=value;return el;};
 const columns=()=>canEdit?[...standard,'joining','mobile','email']:standard;
@@ -120,10 +121,22 @@ $('editor').onsubmit=async event=>{
  saving=true;$('save').disabled=true;$('cancel').disabled=true;
  $('edit-status').textContent='Saving…';
  try{
-  await api('save',{...editing,...Object.fromEntries(new FormData(event.currentTarget)),id:editing?.id,revision:editing?.revision});
-  $('detail').close();await load();if(!$('status').textContent)$('status').textContent='Staff record saved.';
+  const changes=Object.fromEntries(new FormData(event.currentTarget));
+  const result=await api('save',{...editing,...changes,id:editing?.id,revision:editing?.revision,changes});
+  $('detail').close();
+  if(result.record){
+   records=[...records.filter(row=>row.id!==result.record.id),result.record].sort(compareStaffRecords);
+   render();
+  }else await load();
+  if(!$('workspace').hidden)$('status').textContent='Updated staff information saved to Google Sheets.';
+  staffUpdates?.postMessage('saved');
  }catch(error){$('edit-status').textContent=error.message;}
  finally{saving=false;$('save').disabled=false;$('cancel').disabled=false;}
+};
+if(staffUpdates)staffUpdates.onmessage=event=>{
+ const session=credentials();
+ if(event.data==='saved'&&account&&session?.token===account.token&&session.expires>Date.now()&&
+    !$('detail').open&&!$('workspace').hidden)load();
 };
 $('detail').oncancel=event=>{if(saving)event.preventDefault();};
 $('cancel').onclick=()=>$('detail').close();

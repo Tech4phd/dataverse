@@ -426,8 +426,13 @@ function formsStaffMatches_(kind,query) {
   if(text.length<2)return [];
   const terms=text.split(' ');
   const matches=value=>terms.every(term=>normalize(value).includes(term));
-  const id=PropertiesService.getScriptProperties().getProperty('FORMS_STAFF_DIRECTORY_SPREADSHEET_ID');
-  const rows=formsStaffRows_(id?connectorOpen_(id):formsCatalogBook_());
+  const settings=PropertiesService.getScriptProperties();
+  const directoryId=settings.getProperty('STAFF_DIRECTORY_SPREADSHEET_ID');
+  const legacyId=settings.getProperty('FORMS_STAFF_DIRECTORY_SPREADSHEET_ID');
+  const rows=directoryId&&legacyId===directoryId
+    ? staffDirectoryRows_(staffDirectorySheet_(directoryId)).filter(row=>row[0]&&row[1])
+      .map(row=>[row[1].trim(),row[2].trim(),row[4].trim()])
+    : formsStaffRows_(legacyId?connectorOpen_(legacyId):formsCatalogBook_());
   if(kind==='role')return [...new Set(rows.map(row=>row[1]).filter(value=>value&&matches(value)))].slice(0,8);
   return rows.filter(row=>matches(row[0])).slice(0,8).map(([name,role,posting])=>({name,role,posting}));
 }
