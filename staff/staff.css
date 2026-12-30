@@ -410,6 +410,8 @@ button.staff-danger:enabled:is(:hover,:active){background:#81182a;color:#fff;bor
 #records [data-staff-status="Current"]{color:#146238}
 #records [data-staff-status="Passed"]{color:#a52236}
 #records [data-staff-status] .editable-cell{color:inherit}
+#records [data-staff-status="Current"] .editable-cell:is(:hover,:focus-visible){background:#e2f5e9;border-color:#70ae86}
+#records [data-staff-status="Passed"] .editable-cell:is(:hover,:focus-visible){background:#fde8ec;border-color:#d78a97}
 #detail #fields :is([data-staff-status="Current"],select[name="status"]:has(option[value="Current"]:checked)),
 #detail select[name="status"] option[value="Current"]{color:#a8f2bd;background:#143d30}
 #detail #fields :is([data-staff-status="Passed"],select[name="status"]:has(option[value="Passed"]:checked)),
