@@ -125,9 +125,18 @@ function staffChoiceField(key,current){
  return row;
 }
 
+const staffFormEntrance=formEntrance($('staff-form-entrance'),$('staff-form-enter'),()=>{
+ if(canEdit)openRecord();
+},{escapeToEnter:false});
+
+function openStaffEnrollment(){
+ if(canEdit)staffFormEntrance.show('Staff Database Form');
+}
+
 function openRecord(row,key){
  editing=row;
  editingField=key;
+ $('staff-form-brand').hidden=!!row;
  $('dialog-title').textContent=key?'Edit '+fields[key]+' · '+row.name:row?.name||'Enroll staff member';
  $('edit-status').textContent='';
  $('fields').replaceChildren();
@@ -189,7 +198,7 @@ $('connection').onsubmit=async event=>{
  try{await api('connect',event.currentTarget.elements.spreadsheet.value);await load();}
  catch(error){$('status').textContent=error.message;}
 };
-$('reload').onclick=load;$('enrol').onclick=()=>openRecord();
+$('reload').onclick=load;$('enrol').onclick=openStaffEnrollment;
 filters.onsubmit=event=>{event.preventDefault();commitStaffView();};
 filters.oninput=()=>{page=1;render();rememberStaffView(250);};
 filters.onreset=event=>{
@@ -285,6 +294,6 @@ $('png').onclick=()=>{
   endpoint=(await config.json()).appsScriptUrl;
   if(!/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(endpoint||''))throw Error('Dataverse deployment is not configured.');
   await load();
-  if(canEdit&&new URLSearchParams(location.search).get('view')==='enrol')openRecord();
+  if(new URLSearchParams(location.search).get('view')==='enrol')openStaffEnrollment();
  }catch(error){$('status').textContent=error.message;}
 })();

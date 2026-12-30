@@ -1,4 +1,4 @@
-function formEntrance(gate,button,onEnter) {
+function formEntrance(gate,button,onEnter,{escapeToEnter=true}={}) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let timer;
   function dismiss(){
@@ -14,7 +14,10 @@ function formEntrance(gate,button,onEnter) {
     else timer=setTimeout(finish,1220);
   }
   button.addEventListener('click',accept);
-  gate.addEventListener('cancel',event=>{event.preventDefault();accept();});
+  gate.addEventListener('cancel',event=>{
+    event.preventDefault();
+    if(escapeToEnter)accept();else dismiss();
+  });
   return {show(title){
     dismiss();
     button.textContent=title;
