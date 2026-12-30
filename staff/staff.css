@@ -426,3 +426,7 @@ button.staff-danger:enabled:is(:hover,:active){background:#81182a;color:#fff;bor
 #detail select[name="status"] option[value="Current"]{color:#a8f2bd;background:#143d30}
 #detail #fields :is([data-staff-status="Passed"],select[name="status"]:has(option[value="Passed"]:checked)),
 #detail select[name="status"] option[value="Passed"]{color:#ffc1c9;background:#502633}
+
+header .staff-close{min-height:36px;padding:6px 14px;border:1px solid #7794a9;border-radius:7px;font-weight:650;text-decoration:none}
+header .staff-close:is(:hover,:focus-visible){background:#284a64;border-color:#b9d8ea}
+header .staff-close:focus-visible{outline:2px solid #b9d8ea;outline-offset:2px}
