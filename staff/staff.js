@@ -67,7 +67,12 @@ function renderRecords(){
   const tr=node('tr');tr.style.setProperty('--motion-order',Math.min(index,10));
   for(const key of columns()){
    const cell=node('td');
-   if(canEdit&&key!=='id'){
+   if(key==='id'){
+    const button=node('button',row.id);
+    button.type='button';button.className='editable-cell';
+    button.setAttribute('aria-label','View staff record '+row.id+' for '+row.name);
+    button.onclick=()=>openRecord(row);cell.append(button);
+   }else if(canEdit){
     const button=node('button',row[key]||'—');
     button.type='button';button.className='editable-cell';
     button.setAttribute('aria-label','Edit '+fields[key]+' for '+row.name);
@@ -136,7 +141,7 @@ function openStaffEnrollment(){
 function openRecord(row,key){
  editing=row;
  editingField=key;
- $('staff-form-brand').hidden=!!row;
+ $('staff-form-brand').hidden=!!key;
  $('dialog-title').textContent=key?'Edit '+fields[key]+' · '+row.name:row?.name||'Enroll staff member';
  $('edit-status').textContent='';
  $('fields').replaceChildren();
@@ -200,7 +205,7 @@ $('editor').onsubmit=async event=>{
 };
 $('remove-staff').onclick=()=>{
  if(!canRemove||!editing||saving)return;
- $('remove-staff-message').textContent='Permanently remove '+editing.name+' from the Staff Database?';
+ $('remove-staff-message').textContent='Permanently remove the entire record for '+editing.name+' ('+editing.id+') from Google Sheets?';
  $('remove-staff-status').textContent='';
  $('remove-staff-confirmation').showModal();
 };
