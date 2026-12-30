@@ -124,9 +124,10 @@ function renderStaffStacks(){
 
 const staffCampKey=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'');
 function renderStaffRoster(target,staff){
- target.replaceChildren(...[...staff].sort(compareStaffRecords).map(person=>{
+ target.replaceChildren(...[...staff].sort(compareStaffRecords).map((person,index)=>{
   const row=node('tr'),name=node('th',person.name),designation=node('td',person.designation||'—');
-  name.scope='row';row.append(name,designation);return row;
+  const serial=node('td',number.format(index+1));serial.className='staff-serial';
+  name.scope='row';row.append(serial,name,designation);return row;
  }));
 }
 
@@ -136,10 +137,10 @@ function setStaffRosterDownload(kind,name,staff){
  button.disabled=!staff.length;
  note.hidden=canEdit||!staff.length;
  button.onclick=()=>{
-  const rows=[...staff].sort(compareStaffRecords).map(person=>[
-   person.name,person.designation,canEdit?String(person.mobile??''):'',canEdit?String(person.email??''):''
+  const rows=[...staff].sort(compareStaffRecords).map((person,index)=>[
+   index+1,person.name,person.designation,canEdit?String(person.mobile??''):'',canEdit?String(person.email??''):''
   ]);
-  downloadSimpleWorkbook(['Name','Designation','Mobile Number','Email'],rows,'Staff',name+' - Staff.xlsx');
+  downloadSimpleWorkbook(['Serial Number','Name','Designation','Mobile Number','Email'],rows,'Staff',name+' - Staff.xlsx');
  };
 }
 

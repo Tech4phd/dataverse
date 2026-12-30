@@ -322,7 +322,8 @@ main:has(#workspace[hidden]) .staff-history{display:none}
 .city-roster-scroll{max-height:58dvh;overflow:auto}
 .city-roster{width:100%;min-width:0}
 .city-roster :is(th,td){min-width:0;padding:7px 8px;text-align:left;font-size:.85rem;overflow-wrap:anywhere}
-.city-roster tbody th{width:45%;font-weight:650}
+.city-roster tbody th{width:38%;font-weight:650}
+.city-roster .staff-serial{width:1%;overflow-wrap:normal;text-align:center;font-variant-numeric:tabular-nums}
 #city-designations{max-height:none;overflow:visible;gap:3px}
 #city-designations .visual-row{padding:3px 5px;gap:3px 5px;font-size:.72rem;line-height:1.15}
 #city-designations .visual-track{height:3px}
