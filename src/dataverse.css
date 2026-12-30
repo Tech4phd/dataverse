@@ -297,3 +297,37 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .profile-avatar img{width:100%;height:100%;object-fit:cover}
 #profile-identity{display:none;position:absolute;z-index:10;right:0;top:calc(100% + 5px);width:max-content;max-width:min(250px,75vw);overflow-wrap:anywhere;white-space:pre-line;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#0c2637;color:var(--ink);font-size:.82rem}
 .profile-menu:is(:hover,:focus-within) #profile-identity{display:block}
+
+/* Compact layout shared by all schema-driven clinical registers. */
+#workspace{padding-top:16px}
+#workspace .workspace-head{margin-bottom:12px}
+#workspace .workspace-head p{margin-bottom:6px}
+#workspace .layout{gap:12px}
+#record-form{min-width:0;container-type:inline-size}
+#record-form fieldset.panel{padding:clamp(9px,1.4vw,14px);margin-bottom:10px}
+#record-form .fields{gap:8px 10px;align-items:start}
+#record-form .field{gap:4px}
+#record-form :is(input,select){min-height:36px;padding:6px 8px}
+#record-form textarea{min-height:62px}
+#record-form .clinical-context{
+  grid-column:1/-1;display:grid;gap:7px 10px;
+  grid-template-columns:repeat(2,minmax(0,1fr));align-items:start
+}
+#record-form .clinical-context>.field{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,20rem);align-items:center;justify-content:start;gap:5px 10px}
+#record-form .clinical-context>.clinical-location{min-width:0}
+#record-form .clinical-context>.clinical-location:only-of-type,
+#record-form .clinical-context>.clinical-location:has(+.clinical-location[hidden]),
+#record-form .clinical-context>.clinical-location[hidden]+.clinical-location{grid-column:1/-1}
+#record-form .clinical-location{padding:8px 10px}
+#record-form .clinical-location-heading{margin-bottom:6px;font-size:.9rem}
+#record-form .clinical-location>p{margin:5px 0 0}
+#record-form .camp-picker{gap:4px}
+@container (min-width:850px){
+  #form-fields>fieldset>.fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:560px){
+  #record-form .clinical-context{grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:360px){
+  #record-form .clinical-context>.field{grid-template-columns:minmax(0,1fr);justify-content:stretch}
+}

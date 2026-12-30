@@ -2023,7 +2023,10 @@ function mountClinicalIdentity(identity, community) {
   const fields = node('div', '', 'fields');
   const previous = node('p', '', 'muted');
   section.append(heading, fields, previous);
-  community.closest('.field').after(section);
+  const communityField = community.closest('.field');
+  const context = communityField.closest('.clinical-context');
+  if (context) context.append(section);
+  else communityField.after(section);
   for (const input of Object.values(inputs)) fields.append(input.closest('.field'));
   for (const [control, name] of [[progress, 'ProGres ID'], [fcn, 'FCN']]) {
     control.closest('.field').querySelector('label').lastChild.textContent = ' ' + name;
@@ -2073,7 +2076,10 @@ function mountClinicalLocation(location) {
   const inactive = node('div');
   inactive.hidden = true;
   group.append(heading, grid, inactive);
-  community.closest('.field').after(group);
+  const communityField = community.closest('.field');
+  const context = node('div', '', 'clinical-context');
+  communityField.before(context);
+  context.append(communityField, group);
   const rcLabels = {upazila:'Upazila',camp:'Camp',block:'Block',subblock:'Sub-block',household:'Household number'};
   const hcLabels = {upazila:'Upazila',union:'Union / Municipality',ward:'Ward',village:'Village / Para'};
   const notify = input => input.dispatchEvent(new Event('input', {bubbles:true}));
