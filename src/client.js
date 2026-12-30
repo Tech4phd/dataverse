@@ -254,7 +254,7 @@ const registerSections = [
     { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
   ] },
   { title: 'IPD', description: 'Inpatient admissions, ward care and discharge.' },
-  { title: 'Emergency Unit', description: 'Triage, urgent treatment and emergency referrals.' },
+  { title: 'Emergency Unit', department: 'emergency', myEditRequests: true, description: 'Triage, urgent treatment and emergency referrals.' },
   { title: 'SCANU', description: 'Special Care Newborn Unit for newborn monitoring and care.' },
   { title: 'OT', description: 'Operation theatre procedures and perioperative care.' },
   { title: 'Maternity Department', description: 'Antenatal care, labour, delivery and postnatal care.' },
@@ -426,6 +426,14 @@ function renderRegisterSections(session) {
         actions.append(button);
       }
       if (actions.childElementCount) details.append(actions);
+    }
+    if (section.department === 'emergency' && cards.childElementCount) {
+      const guide = node('button', '', 'card');
+      guide.type = 'button';
+      guide.append(node('strong', 'Emergency Unit Guideline'), node('span', 'Data entry and referral coding', 'muted'));
+      guide.style.setProperty('--branch-order', cards.childElementCount);
+      guide.onclick = () => byId('emergency-guide').showModal();
+      cards.append(guide);
     }
     if (section.department === 'iycf') details.append(accessStatus);
     if (cards.childElementCount) details.append(cards);
@@ -1442,7 +1450,7 @@ async function restorePage(entry) {
 
 window.addEventListener('popstate', event => {
   if (!operator) return;
-  for (const id of ['record-dialog', 'submission-dialog', 'edits-dialog', 'account-creator', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
+  for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
   restorePage(event.state?.dataverse ?? { page: 'landing' });
 });
 window.addEventListener('message', async event => {

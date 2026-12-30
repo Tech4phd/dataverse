@@ -285,7 +285,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 
 function editWorkbooks_(books) {
   const workbooks = books.editScope === 'iycf' ? [books.iycf] :
-    books.editScope === 'general' ? [books.general] : [books.general, books.iycf];
+    books.editScope === 'general' ? [books.general, books.emergency] : [books.general, books.iycf, books.emergency];
   return [...new Set(workbooks.filter(Boolean))];
 }
 

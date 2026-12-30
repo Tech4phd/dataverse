@@ -69,6 +69,15 @@ function applyRegisterCalculations(register, values, errors, dobValid, serviceDa
     const input = values[field.derivedFrom[0]];
     const number = parseFloat(input);
     switch (field.calculation) {
+      case 'emergencyAgeBand': {
+        const months = number * (String(input).endsWith(' years') ? 12 : 1);
+        values[field.id] = months < 6 ? '0–5 months' : months < 12 ? '6–11 months' :
+          months < 60 ? '12–59 months' : months < 120 ? '5–9 years' :
+          months < 180 ? '10–14 years' : months < 216 ? '15–17 years' :
+          months < 240 ? '18–19 years' : months < 612 ? '20–50 years' :
+          months < 720 ? '51–59 years' : '60+ years';
+        break;
+      }
       case 'ageCategory': values[field.id] = workbookAgeCategory(number); break;
       case 'femaleAgeBand': values[field.id] = number < 18 ? 'Girl' : 'Female'; break;
       case 'childMuac':
@@ -218,6 +227,23 @@ function checkRecord(register, input, today) {
   }
   if (register.tab === 'NCD' && values.c43 > 0 && values.c44 > 0) {
     values.c45 = Math.round(values.c43 / (values.c44 / 100) ** 2 * 10) / 10;
+  }
+  if (register.department === 'emergency') {
+    if (values.c2 && values.emergencyFollowUpDate && values.emergencyFollowUpDate < values.c2) {
+      errors.emergencyFollowUpDate = 'Follow-up date cannot be before the date of service.';
+    }
+    if (values.emergencyService === 'Emergency Referral' && values.emergencyReferralOut !== 'Yes') {
+      errors.emergencyReferralOut = 'Confirm the onward referral for this service.';
+    }
+    if (values.c4 && !errors.c4) {
+      const months = Number(age) * (unit === 'years' ? 12 : 1);
+      if (months < 60 && !values.c19) warnings.push('Review the weight entry for this under-five patient.');
+      if (months <= 480 && values.emergencyCvdRisk !== '' && !errors.emergencyCvdRisk) {
+        errors.emergencyCvdRisk = 'The register records CVD risk only for patients over 40 years.';
+      }
+    }
+    const codes = ['c25','c26','c27','c28'].map(id=>values[id]).filter(code=>code&&code!=='Not Applicable');
+    if (new Set(codes).size < codes.length) warnings.push('One or more disease codes repeat.');
   }
   if (register.tab === 'Hep-C') {
     let previous = values.c2;

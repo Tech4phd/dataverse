@@ -57,7 +57,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -201,6 +201,9 @@ function exchangeIycfTicket(ticket) {
   }
 }
 
+const emergencyWorkbookId = '1Pku1dGUDFHpjvXIA_GAdFEsjnPoSO5vZ1YySiIZBiw4';
+const emergencyWorkbookError = 'The Emergency Unit Google Sheet is unavailable. Give the Dataverse deployment account Editor access.';
+
 const iycfWorkbookId = '1Clfw_q2xCfT05IhCZxZWgGzU76okS8MuYzx0lUZTZWI';
 
 function clinicalBooks_(operator) {
@@ -218,10 +221,16 @@ function clinicalBooks_(operator) {
   } catch (error) {
     // The general registers remain available if the IYCF workbook has not been shared.
   }
-  return { general, iycf, editScope:operator.editScope, connected:new Map(), connections:new Map() };
+  let emergency = null;
+  if (!operator.iycfBridge) {
+    try { emergency = SpreadsheetApp.openById(emergencyWorkbookId); }
+    catch { /* Keep the other clinical registers available. */ }
+  }
+  return { general, iycf, emergency, editScope:operator.editScope, connected:new Map(), connections:new Map() };
 }
 
 function clinicalBaseBook_(books, register) {
+  if (register.department === 'emergency') return books.emergency;
   return register.department === 'iycf' ? books.iycf : books.general;
 }
 
@@ -244,6 +253,7 @@ function registerBook_(books, register) {
 
 function requiredRegisterBook_(books, register) {
   const book = registerBook_(books, register);
+  if (!book && register.department === 'emergency') throw new Error(emergencyWorkbookError);
   if (!book) throw new Error('The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.');
   return book;
 }

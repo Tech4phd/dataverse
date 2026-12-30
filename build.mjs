@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addIycfRegisters } from './src/iycf-schema.mjs';
+import { addEmergencyRegisters } from './src/emergency-schema.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const write = (path, content) => writeFileSync(new URL(path, import.meta.url), content);
 const registerSchema = JSON.parse(read('src/schema.json'));
 addIycfRegisters(registerSchema);
+addEmergencyRegisters(registerSchema);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const validation = read('src/validation.js');
 const deployment = JSON.parse(read('deployment.json'));
