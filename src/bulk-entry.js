@@ -55,6 +55,8 @@ function entryMode(bulk) {
   byId('entry-layout').hidden=bulk;
   byId('patient-lookup').hidden=bulk || !patientWorkflowReady;
   if (!bulk) return;
+  byId('next-receipt').hidden=true;
+  byId('next-receipt').replaceChildren();
   if (!batch) {
     batch={session:operator,register:active,columns:entryColumns(active),rows:[],filter:'all',location:draftLocation()+':bulk'};
     loadBatch(batch);

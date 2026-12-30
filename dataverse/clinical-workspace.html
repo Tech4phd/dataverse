@@ -1,5 +1,6 @@
 <section id="workspace" hidden aria-labelledby="form-title">
 <div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
+<div id="next-receipt" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <div id="entry-tools" class="entry-bar" hidden>
   <div class="entry-tabs" role="group" aria-label="Entry method">
     <button type="button" id="single-tab" aria-pressed="true">Single Entry</button>
@@ -42,7 +43,7 @@
 </form>
 <p id="lookup-status" role="status"></p><ul id="lookup-results"></ul>
 </section>
-<div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="next-receipt" role="status" hidden></p><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Submit to Server</button><button class="button" id="save-next" type="submit">Save &amp; Next</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
+<div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit">Submit to Server</button><button class="button" id="save-next" type="submit">Save &amp; Next</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
 <aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
 <button type="button" class="button" id="open-records" hidden>View saved records</button>
 <dialog class="panel records-dialog" id="record-dialog" aria-labelledby="records-title">
@@ -53,7 +54,7 @@
 </dialog>
 </section>
 <dialog class="panel records-dialog submission-dialog" id="submission-dialog" aria-labelledby="submission-title">
-<h2 id="submission-title">Submitted successfully</h2>
+<h2 id="submission-title">Record saved successfully</h2>
 <dl><dt>Patient ID</dt><dd id="submission-id"></dd><dt>Register serial</dt><dd id="submission-serial"></dd><dt>Receipt</dt><dd id="submission-receipt"></dd></dl>
 <p id="submission-next">Select Clear Form when you’re ready to enter another record.</p>
 <form method="dialog"><button class="button primary" autofocus>Done</button></form>

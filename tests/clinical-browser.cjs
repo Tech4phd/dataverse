@@ -16,7 +16,7 @@ const base='https://tech4phd.github.io/dataverse/';
  const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,
    communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const session={role:'admin',userId:'demo',token:'admin',expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
- let loseResponse=false;
+ let loseResponse=false, rejectSingle=false;
  const get=id=>page.locator('#'+id);
  const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:resolve(process.env.SHOTS,name+'.png')});};
  page.setDefaultTimeout(8500);
@@ -36,6 +36,7 @@ const base='https://tech4phd.github.io/dataverse/';
      iycfAccessTicket:'test',exchangeIycfTicket:{token:'iycf',expires:Date.now()+200000},
      trainingGateway:{ok:true,data:{role:'organizer',trainings:[],records:[]}}}[action];
    try {
+     if (action==='saveRecord' && rejectSingle) {rejectSingle=false;return route.abort();}
      if (['clinicalBatch','saveRecord','clinicalQuality'].includes(action)) data=api[action](...args);
      if (action==='clinicalBatch' && args[3]==='submit' && loseResponse) {
        loseResponse=false;
@@ -100,10 +101,32 @@ const base='https://tech4phd.github.io/dataverse/';
    const registrar=await get('c34').inputValue();
    await get('save-next').click();
    await get('next-receipt').waitFor();
+   assert.match(await get('next-receipt').innerText(),/Record saved successfully/);
+   assert.match(await get('next-receipt').innerText(),/Patient ID: PHD-.*Serial:.*Saved in/);
+   assert.match(await get('next-receipt').innerText(),/Receipt ID: [0-9a-f-]{36}/);
+   assert.equal(await get('next-receipt').getAttribute('role'),'status');
+   await page.setViewportSize({width:390,height:842});
+   assert.equal(await get('next-receipt').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+   await get('next-receipt').scrollIntoViewIfNeeded();
+   assert.ok(await get('next-receipt').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}));
+   await shot('save-next-confirmation-mobile');
+   await page.setViewportSize({width:1350,height:900});
    assert.equal(await get('c3').inputValue(),'');
    assert.equal(await get('c34').inputValue(),registrar);
    assert.equal(await get('c20').inputValue(),'');
    assert.equal(await get('patientId').inputValue(),'');
+   await get('c2').fill('2025-03-06');
+   await get('c3').fill('Unsaved synthetic visit');
+   await get('c4').fill('32');
+   await get('c5').selectOption('Female');
+   await get('c8').selectOption('NC');
+   await get('c20').fill('Synthetic entry');
+   rejectSingle=true;
+   await get('save-next').click();
+   await page.waitForFunction(()=>document.getElementById('save-status').textContent.includes('Saving could not be confirmed'));
+   assert.ok(!await get('next-receipt').isVisible());
+   assert.equal(await get('c3').inputValue(),'Unsaved synthetic visit');
+   assert.equal(sheets.get(day).rows.length,6);
    await get('bulk-tab').click();
    await get('bulk-preview').waitFor();
    assert.equal(await page.evaluate(()=>Object.values(localStorage).some(s=>s.includes('Mismatch'))),false);

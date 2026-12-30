@@ -1276,6 +1276,9 @@ form.addEventListener('submit', event => {
   const next = event.submitter === byId('save-next') && !activeEdit;
   if (!activeEdit && result.warnings.length && !confirm(result.warnings.join('\n')+'\nHave you checked these values against the original record?')) return;
   const location = draftLocation();
+  // Do not leave the previous patient's confirmation visible while saving another.
+  byId('next-receipt').hidden = true;
+  byId('next-receipt').replaceChildren();
   persistDraft(data);
   saving = true;
   form.querySelectorAll('fieldset, button').forEach(control => control.disabled = true);
@@ -1337,14 +1340,20 @@ form.addEventListener('submit', event => {
       }
       refresh();
       const receipt=byId('next-receipt');
-      receipt.textContent='Saved in '+elapsed+' s · '+response.patientId+' · Serial '+response.serial+' · Receipt '+response.id;
       receipt.hidden=false;
-      byId(register.serviceDateField)?.focus();
+      receipt.replaceChildren(
+        node('strong','✓ Record saved successfully','saved-heading'),
+        node('span','Previous patient record confirmed by the server. You can enter the next patient.','saved-next-note'),
+        node('span','Patient ID: '+response.patientId+' · Serial: '+response.serial+' · Saved in '+elapsed+' s','saved-detail'),
+        node('span','Receipt ID: '+response.id,'saved-detail')
+      );
+      byId(register.serviceDateField)?.focus({preventScroll:true});
+      receipt.scrollIntoView({block:'nearest'});
       return;
     }
-    byId('save-status').textContent = editing ? 'Changes saved.' : 'Submitted successfully. Select Clear Form to start a new record.';
+    byId('save-status').textContent = editing ? 'Changes saved.' : 'Record saved successfully. Select Clear Form to start a new record.';
     if (editing) byId('clear').textContent = 'Close edit';
-    byId('submission-title').textContent = editing ? 'Changes saved' : 'Submitted successfully';
+    byId('submission-title').textContent = editing ? 'Changes saved' : 'Record saved successfully';
     byId('submission-next').textContent = editing ? 'Close the edit to return to the registers.' : 'Select Clear Form when you’re ready to enter another record.';
     byId('submission-id').textContent = response.patientId || 'Unassigned';
     byId('submission-serial').textContent = response.serial;
@@ -1576,6 +1585,7 @@ function endSession(message) {
   byId('entry-timing-summary').textContent='';
   byId('entry-timing').hidden=true;
   byId('next-receipt').textContent='';
+  byId('next-receipt').hidden=true;
   byId('edits-dialog').close();
   byId('edit-requests-list').replaceChildren();
   byId('edit-request-form').reset();
