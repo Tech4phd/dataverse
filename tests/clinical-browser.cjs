@@ -160,7 +160,6 @@ const base='https://tech4phd.github.io/dataverse/';
    await get('form-title').getByText(iycf.title,{exact:true}).waitFor();
    assert.equal(await get('workspace').isVisible(),true);
    await get('open-records').click();
-   await get('load-records').click();
    await page.waitForFunction(()=>document.getElementById('records-status').textContent!=='Loading…');
    assert.ok(calls.includes('listRecords'));
    assert.ok(!calls.includes('iycfAccessTicket')&&!calls.includes('exchangeIycfTicket'));
