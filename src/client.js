@@ -1363,6 +1363,7 @@ function openTrainingWorkspace(formCreator) {
   if (!formCreator) {
     url.searchParams.set('gateway', '1');
     url.searchParams.set('navigation', '2');
+    url.searchParams.set('toolbar', '1');
   }
   if (formCreator && operator.role === 'hr') url.searchParams.set('legacyImport', '0');
   trainingActions = formCreator

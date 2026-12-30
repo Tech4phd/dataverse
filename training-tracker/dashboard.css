@@ -88,3 +88,8 @@ body:has(#dashboard:not([hidden])) main{padding:9px 12px}
  .dashboard-head>div:first-child{display:flex;align-items:center;gap:10px}
  .dashboard-head h1{margin:0}
 }
+
+.dashboard-head{padding:6px 10px;border-radius:8px;background:#102c44;color:#f4faff}
+.dashboard-head p{color:#c5dce8}
+.dashboard-head .dashboard-close{background:#193d54;color:#f4faff;border-color:#698699}
+.dashboard-head .dashboard-close:is(:hover,:focus-visible){background:#275470;border-color:#b9d8ea}
