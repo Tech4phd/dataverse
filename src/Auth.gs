@@ -113,16 +113,21 @@ function myProfile(token, input) {
     const profile = account_(actor.userId).profile || {};
     return {userId:actor.userId, ...profile};
   }
-  const profile = accountProfile_(input);
-  const photo = input.photo ?? '';
+  if (typeof input !== 'object' || Array.isArray(input) ||
+      Object.keys(input).length !== 1 || !Object.prototype.hasOwnProperty.call(input, 'photo')) {
+    throw new Error(accountCreatorErrors[11]);
+  }
+  const photo = input.photo;
   if (typeof photo !== 'string' || photo.length > 6000 ||
       (photo && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))) {
     throw new Error(accountCreatorErrors[9]);
   }
-  if (photo) profile.photo = photo;
   return locked_(() => {
     operator_(token, '', 'profile');
     const account=account_(actor.userId);
+    const profile={...account.profile};
+    if (photo) profile.photo=photo;
+    else delete profile.photo;
     PropertiesService.getScriptProperties().setProperty(key, JSON.stringify({...account,profile}));
     return {userId:actor.userId, ...profile};
   });
@@ -246,7 +251,8 @@ const accountCreatorErrors = [
   'Edit review requires full read access to at least one general clinical register.',
   'That role ID already exists or is unavailable.',
   'Choose a valid profile photo.',
-  'Enable Staff Database before allowing staff enrollment and editing.'
+  'Enable Staff Database before allowing staff enrollment and editing.',
+  'Only the profile photo can be changed in My Profile.'
 ];
 
 function hasFullAccess_(role) {

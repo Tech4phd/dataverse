@@ -3619,7 +3619,7 @@ byId('remove-profile-photo').onclick=()=>{
   ++profilePhotoVersion;
   draftProfilePhoto='';
   profilePhotoInput.value='';
-  profileStatus.textContent='Save profile to remove the photo.';
+  profileStatus.textContent='Select Save photo to confirm removal.';
 };
 profileForm.onsubmit=async event=>{
   event.preventDefault();
@@ -3627,11 +3627,11 @@ profileForm.onsubmit=async event=>{
   if(!session||profileSave.disabled)return;
   profileSave.disabled=true;
   try {
-    const profile=await callBackend('myProfile',session.token,{...readProfileFields(profileForm),photo:draftProfilePhoto});
+    const profile=await callBackend('myProfile',session.token,{photo:draftProfilePhoto});
     if(session!==operator)return;
     currentMyProfile=profile;
     renderProfileAvatar(profile);
-    if(version===profilePhotoVersion)profileStatus.textContent='Profile updated.';
+    if(version===profilePhotoVersion)profileStatus.textContent=draftProfilePhoto?'Photo saved.':'Photo removed.';
   } catch(error) {
     if(session===operator&&version===profilePhotoVersion)profileStatus.textContent=error.message;
   } finally {

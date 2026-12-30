@@ -1576,16 +1576,21 @@ function myProfile(token, input) {
     const profile = account_(actor.userId).profile || {};
     return {userId:actor.userId, ...profile};
   }
-  const profile = accountProfile_(input);
-  const photo = input.photo ?? '';
+  if (typeof input !== 'object' || Array.isArray(input) ||
+      Object.keys(input).length !== 1 || !Object.prototype.hasOwnProperty.call(input, 'photo')) {
+    throw new Error(accountCreatorErrors[11]);
+  }
+  const photo = input.photo;
   if (typeof photo !== 'string' || photo.length > 6000 ||
       (photo && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))) {
     throw new Error(accountCreatorErrors[9]);
   }
-  if (photo) profile.photo = photo;
   return locked_(() => {
     operator_(token, '', 'profile');
     const account=account_(actor.userId);
+    const profile={...account.profile};
+    if (photo) profile.photo=photo;
+    else delete profile.photo;
     PropertiesService.getScriptProperties().setProperty(key, JSON.stringify({...account,profile}));
     return {userId:actor.userId, ...profile};
   });
@@ -1709,7 +1714,8 @@ const accountCreatorErrors = [
   'Edit review requires full read access to at least one general clinical register.',
   'That role ID already exists or is unavailable.',
   'Choose a valid profile photo.',
-  'Enable Staff Database before allowing staff enrollment and editing.'
+  'Enable Staff Database before allowing staff enrollment and editing.',
+  'Only the profile photo can be changed in My Profile.'
 ];
 
 function hasFullAccess_(role) {
@@ -2205,9 +2211,10 @@ const dataverseHtml = [
   "<div class=\"records-dialog-header\"><h2 id=\"my-profile-title\">My Profile</h2><form method=\"dialog\"><button class=\"button\">Close</button></form></div>",
   "<form id=\"my-profile-form\">",
   "<label class=\"field\">User ID<input id=\"my-profile-user\" readonly></label>",
-  "<div class=\"identity-fields\"><label class=\"field\">Full name<input name=\"fullName\" type=\"text\" autocomplete=\"name\" maxlength=\"160\" required></label><label class=\"field\">Email address<input name=\"email\" type=\"email\" autocomplete=\"email\" maxlength=\"254\" required></label><label class=\"field\">Contact number<input name=\"phone\" type=\"tel\" autocomplete=\"tel\" maxlength=\"30\" required></label><label class=\"field\">Designation<input name=\"designation\" type=\"text\" autocomplete=\"organization-title\" maxlength=\"120\" required></label><label class=\"field\">Work station<input name=\"station\" type=\"text\" autocomplete=\"off\" maxlength=\"160\" required></label><label class=\"field\">Supervisor name (optional)<input name=\"supervisorName\" type=\"text\" autocomplete=\"off\" maxlength=\"160\"></label><label class=\"field\">Supervisor contact number (optional)<input name=\"supervisorPhone\" type=\"tel\" autocomplete=\"off\" maxlength=\"30\"></label></div>",
+  "<div class=\"identity-fields\"><label class=\"field\">Full name<input name=\"fullName\" readonly></label><label class=\"field\">Email address<input name=\"email\" readonly></label><label class=\"field\">Contact number<input name=\"phone\" readonly></label><label class=\"field\">Designation<input name=\"designation\" readonly></label><label class=\"field\">Work station<input name=\"station\" readonly></label><label class=\"field\">Supervisor name (optional)<input name=\"supervisorName\" readonly></label><label class=\"field\">Supervisor contact number (optional)<input name=\"supervisorPhone\" readonly></label></div>",
+  "<p class=\"muted\">Account details are managed by your administrator.</p>",
   "<div class=\"actions\"><label class=\"field\">Profile photo<input type=\"file\" id=\"profile-photo\" accept=\"image/*\"></label><button type=\"button\" class=\"button\" id=\"remove-profile-photo\">Remove photo</button></div>",
-  "<button type=\"submit\" class=\"button primary\">Save profile</button>",
+  "<button type=\"submit\" class=\"button primary\">Save photo</button>",
   "<p id=\"my-profile-status\" role=\"status\"></p>",
   "</form></dialog>",
   "<dialog id=\"sheet-connector\" class=\"panel records-dialog\" aria-labelledby=\"sheet-connector-title\">",
@@ -5893,7 +5900,7 @@ const dataverseHtml = [
   "  ++profilePhotoVersion;",
   "  draftProfilePhoto='';",
   "  profilePhotoInput.value='';",
-  "  profileStatus.textContent='Save profile to remove the photo.';",
+  "  profileStatus.textContent='Select Save photo to confirm removal.';",
   "};",
   "profileForm.onsubmit=async event=>{",
   "  event.preventDefault();",
@@ -5901,11 +5908,11 @@ const dataverseHtml = [
   "  if(!session||profileSave.disabled)return;",
   "  profileSave.disabled=true;",
   "  try {",
-  "    const profile=await callBackend('myProfile',session.token,{...readProfileFields(profileForm),photo:draftProfilePhoto});",
+  "    const profile=await callBackend('myProfile',session.token,{photo:draftProfilePhoto});",
   "    if(session!==operator)return;",
   "    currentMyProfile=profile;",
   "    renderProfileAvatar(profile);",
-  "    if(version===profilePhotoVersion)profileStatus.textContent='Profile updated.';",
+  "    if(version===profilePhotoVersion)profileStatus.textContent=draftProfilePhoto?'Photo saved.':'Photo removed.';",
   "  } catch(error) {",
   "    if(session===operator&&version===profilePhotoVersion)profileStatus.textContent=error.message;",
   "  } finally {",
