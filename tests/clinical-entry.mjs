@@ -8,7 +8,7 @@ const emergency=schema.registers.find(r=>r.tab===day);
 const row=(data,opts={})=>({id:randomUUID(),data,...opts});
 const run=(rows,tab=day,mode='submit',user='admin')=>api.clinicalBatch(user,tab,rows,mode).rows;
 const report=(user,options={})=>api.clinicalQuality(user,{interval:'week',from:'2020-01-01',to:'2099-12-31',...options});
-assert.equal(schema.registers.length,19);
+assert.equal(schema.registers.length,35);
 for (const [i,r] of schema.registers.entries()) {
   const input=sample(r,1000+i);
   const entry=row(input);
@@ -66,12 +66,12 @@ run([invalid],day,'discard');
 assert.equal(report('admin').totals.pending,pending-1);
 assert.equal(report('writer').totals.visits,0);
 assert.equal(report('reader').totals.visits,1);
-assert.equal(report('admin').totals.visits,Array.from(sheets.entries()).reduce((n,[name,s])=>name.startsWith('_')?n:n+s.rows.length-1,0));
+assert.equal(report('admin').totals.visits,Array.from(sheets.entries()).reduce((n,[name,s])=>name.startsWith('_')||name==='SRH GBV Confidential'?n:n+s.rows.length-1,0));
 assert.throws(()=>run(hundred,night,'submit','writer'),/Access denied/);
 assert.throws(()=>run(hundred,'OPD','submit','reader'),/Access denied/);
 assert.throws(()=>run([...hundred,initial]));
 assert.throws(()=>run([initial,initial]));
-console.log('PASS all 19 templates, entry types, ID resolution, follow-ups, warnings, duplication, receipts, role-scoped reports and 100-row single-write replay.');
+console.log('PASS all 35 templates, entry types, ID resolution, follow-ups, warnings, duplication, receipts, role-scoped reports and 100-row single-write replay.');
 
 
 const qualityCase=row({...sample(emergency,99),emergencyReferralOut:'Yes'});

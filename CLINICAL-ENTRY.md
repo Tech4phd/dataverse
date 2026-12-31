@@ -159,3 +159,47 @@ The five IPD register types preserve the original documented columns and
 split combined times/dates and outcome fields to make validation precise.
 Clinical interpretations, actual diagnoses, measured test results and clinical
 outcomes remain source-recorded; no fabricated clinical values are generated.
+
+## SRH, Maternity and OT registers
+
+The two SRH source workbooks contain sixteen active registers. The two guiding
+code sheets supply approved labels, not patient data; the hidden High Risk
+December archive is not a duplicate live form. The SRH-OPD, Maternity and OT
+branches hold the sixteen clinical registers; all route to the dedicated
+`SRH_SPREADSHEET_ID` configured in private Apps Script properties. The private
+deployment copy sets the approved workbook ID after access is verified. Never
+fall back to another clinical workbook. Existing 19 register schemas, templates
+and offline apps retain their previous behaviour.
+
+Dating uses the documented source (LMP or clinician-recorded EDD, or recorded
+completed weeks). A known date yields completed weeks/days; LMP gives a
+labelled estimated due date; completed weeks alone give a range, not an invented
+precise clinical EDD. Delivery date, PNC elapsed days, birth outcome counts,
+and operative duration are derived from the verified recorded inputs. Birth
+weights use the documented gram/kg units; lab values and MUAC require units.
+Parity/gravity, chronology, screening and duplicate method selections are
+checked; pregnancy and maternity CVD estimates require a clinician-confirmed
+eligible non-pregnant adult. No automatic diagnosis or treatment decision.
+
+ANC, maternity admission, delivery, pre-op and OT links use the saved serial.
+The server verifies the same verified patient and chronological order, and
+prevents edits that would invalidate linked encounters. Offline apps validate
+each row and warn that cross-register links are verified online.
+
+The GBV Confidential register is coded-only: no personal name, address, DOB,
+national or refugee ID, and no ordinary Patient Lookup. Assigned pseudonymous
+client codes and a separate GBV identity index never enter the ordinary
+patient search or general dashboard. Default standard roles do not have
+access; administrators must explicitly assign any clinical user role that
+requires access. Sensitive edit review requires register permission. The
+restricted report can be viewed by authorized readers explicitly selecting
+the GBV register. Use encrypted local entry only on approved secure devices.
+The database stores source-recorded care, not recommendations; elapsed hours
+and reporting category use the recorded incident and consultation timestamps
+only. No inferred treatment eligibility, diagnoses or survivor-identifying
+details are stored. Direct Google workbook editors can read its tabs: keep
+workbook sharing restricted, and use a separately connected protected workbook
+if the programme requires stricter separation at the spreadsheet level.
+
+All sixteen blank template workbooks, encrypted offline apps and server
+submission workflows are built without copying any historical client data.

@@ -1,11 +1,13 @@
 // No clinical payloads or direct patient identifiers go into the checks log.
 const checkLogTab_ = '_Dataverse Entry Checks';
+const restrictedCheckLogTab_ = '_Dataverse GBV Checks';
 
 function recordChecks_(book,tab,items,today) {
   const rows = items.filter(item=>!item.result.ok).map(item=>
     [item.id,today,tab,sheetText_(item.user),item.result.state]);
   if (!rows.length) return;
-  const sheet = book.getSheetByName(checkLogTab_) || book.insertSheet(checkLogTab_);
+  const logTab=schema.registers.find(r=>r.tab===tab)?.sensitive?restrictedCheckLogTab_:checkLogTab_;
+  const sheet = book.getSheetByName(logTab) || book.insertSheet(logTab);
   if (!sheet.getLastRow()) {
     sheet.appendRow(['Request','Checked on','Register','Operator','Status']);
     sheet.hideSheet();
@@ -41,8 +43,10 @@ function clinicalQuality(token,filters) {
   let index, checks;
   try {
     if (operator.admin && filters.rebuild===true) clearEntryIndex_();
-    index = entryIndex_(books,null);
-    const sheet = books.general.getSheetByName(checkLogTab_);
+    const selected=schema.registers.find(r=>r.tab===tab);
+    if(selected?.sensitive&&(!operator.permissions[tab]||operator.permissions[tab].read==='none'))throw Error('Access denied for this register.');
+    index = entryIndex_(books,selected?.sensitive?selected:null);
+    const sheet = (selected?.sensitive?requiredRegisterBook_(books,selected):books.general).getSheetByName(selected?.sensitive?restrictedCheckLogTab_:checkLogTab_);
     checks = sheet && sheet.getLastRow()>1 ? sheet.getRange(2,1,sheet.getLastRow()-1,5).getDisplayValues() : [];
   } finally { lock.releaseLock(); }
   const groups = {totals:new Map(),registers:new Map(),operators:new Map(),periods:new Map()};

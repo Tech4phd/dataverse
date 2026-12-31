@@ -185,7 +185,7 @@ const base='https://tech4phd.github.io/dataverse/';
      }
      return tests;
    });
-   assert.equal(all.length,19);
+   assert.equal(all.length,35);
    for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
    // WHO risk calculations in the actual online NCD entry interface.
    await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.tab==='NCD'),false));
@@ -207,6 +207,12 @@ const base='https://tech4phd.github.io/dataverse/';
    assert.equal(await get('ipdLengthStay').inputValue(),'2');assert.ok(await get('ipdLengthStay').evaluate(e=>e.readOnly));
    await get('ipdExitRecorded').selectOption('No');assert.equal(await get('ipdExitDate').isVisible(),false);
    assert.equal(await get('ipdLengthStay').inputValue(),'');
+   // SRH maternity dating on actual online form and isolated GBV UI.
+   await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.tab==='SRH ANC'),false));
+   await get('c2').fill('2025-05-01');await get('srhDateMethod').selectOption('Recorded LMP');await get('srhLmp').fill('2025-01-01');
+   assert.equal(await get('srhGestationWeeks').inputValue(),'17');assert.equal(await get('srhEddEstimate').inputValue(),'2025-10-08');assert.ok(await get('srhGestationWeeks').evaluate(e=>e.readOnly));
+   await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.sensitive),false));
+   assert.equal(await get('patient-lookup').isVisible(),false);assert.equal(await get('dob').count(),0);assert.equal(await get('c7').count(),0);assert.ok(await get('patient-search').isDisabled());
    // The existing edit flow retains its distinct Save changes control.
    await page.evaluate(async()=>renderRegister(schema.registers[0],false,{direct:true,values:{},id:'test-edit'}));
    assert.ok(await get('save').isVisible());

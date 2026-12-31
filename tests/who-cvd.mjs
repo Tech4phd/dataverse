@@ -23,6 +23,7 @@ assert.equal(checked,2100);
 const today='2026-12-30';
 for(const r of schema.registers.filter(r=>api.whoRiskFields(r))){
   const ids=api.whoRiskFields(r),both=r.tab==='NCD',d={...sample(r,555),c4:'60',c4unit:'years',c5:'Male',[ids.bp]:'160/90',cvdMethod:both?'WHO South Asia 2019 both':'WHO South Asia 2019 non-lab',cvdEstablished:'No',cvdSmoking:'Yes'};
+  if(r.srhKind==='observation')d.srhCvdEligible='Yes';
   if(both)Object.assign(d,{c43:'81',c44:'180',cvdDiabetes:'Yes',cvdCholesterol:'6'});else Object.assign(d,{cvdWeightKg:'81',cvdHeightCm:'180'});
   const result=api.entryCheck(r,d,today,true);
   assert.deepEqual(Object.keys(result.errors),[],r.tab+JSON.stringify(result.errors));

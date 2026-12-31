@@ -52,6 +52,8 @@ assert.throws(()=>ctx.iycfAccessTicket(admin),/not configured/);
 props.set('IYCF_BRIDGE_ROLE','receiver');
 assert.equal(ctx.clinicalRoutingStatus().centralClinical,false);
 assert.throws(()=>ctx.operator_(admin,iycf,'write'),/Sign in again/);
+assert.equal(ctx.rolePermissions_('program-team')['SRH GBV Confidential'],undefined);
+assert.ok(ctx.rolePermissions_('admin')['SRH GBV Confidential'].read==='all');
 console.log('PASS central/legacy cutover, valid staff sessions, role-scoped IYCF access and receiver isolation.');
 
 // Test the actual browser dispatch and refresh functions without any network.

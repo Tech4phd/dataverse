@@ -35,7 +35,7 @@ function workbook(register,fields) {
   const validations=[], defined=[], formats=[], lists=[], cache=new Map();
   const last=col(fields.length-1);
   const get = id => {const i=fields.findIndex(f=>f.id===id);return i<0?'':'$'+col(i)+'2';};
-  const loc=register.clinicalLocation, ident=register.clinicalIdentity, age=fields.find(f=>f.id===register.ageField);
+  const loc=register.clinicalLocation||{community:'',refugee:{},host:{}}, ident=register.clinicalIdentity||{}, age=fields.find(f=>f.id===register.ageField);
   const community=get(loc.community), ageCell=get(age.id), dob=get('dob'), service=get(register.serviceDateField), unit=age.ageUnit?quote(age.ageUnit):get(age.id+'unit');
   const allCamp=unique(Object.values(campAreas).flat()), allArea=Object.keys(hostLocations);
   const list=(label,values)=>{
@@ -85,6 +85,8 @@ function workbook(register,fields) {
     ['Follow-up','Link earlier visits via the Patient ID or verified individual identifier; review duplicates and mismatches.'],
     ...(fields.some(f=>f.id==='cvdMethod')?[['WHO CVD','Choose WHO South Asia 2019 chart and record the required clinical inputs. Use age 40–74, known sex, verified systolic/diastolic BP, current smoking, no established CVD, and BMI source measurements or diagnosed diabetes and total cholesterol (mmol/L). Leave the risk percentage blank; Dataverse computes it.']]:[]),
     ...(register.department==='ipd'?[['IPD linkage','Enter the actual admission serial from the saved IPD Register receipt for inpatient referral out and ECG. Verify identity; the server checks admission and exit chronology.'],['IPD calculations','Length of stay is calendar-day difference; observation duration is exact minutes from recorded local dates/times. Leave calculated fields to Dataverse. Record measured units explicitly.']]:[]),
+    ...(register.srh?[['SRH linkage','Use saved register serial for linked ANC, delivery, admission, OT and pre-operative encounters. Dataverse checks patient identity and chronology.'],['SRH dates & calculations','Record the dating source and measured units; leave system-calculated categories, postpartum days, gestation, duration and elapsed hours to Dataverse. Never infer diagnoses or actual treatment.']]:[]),
+    ...(register.sensitive?[['Confidential GBV','Use a non-identifying assigned case code only. Never enter names, telephone numbers, NID, ordinary Patient ID or identifying text. Keep the locally encrypted app and exported workbook in approved secure storage.']]:[]),
     ['Important','Spreadsheet paste can bypass validation rules; Dataverse checks every field, conditional rule and duplicate again before accepting records.']
   ];
   let priority=0;
@@ -121,6 +123,9 @@ function workbook(register,fields) {
     else if(f.type==='date'){
       type='date';f1='DATE(1900,1,1)';f2=f.past?'TODAY()':'DATE(9999,12,31)';hint='Enter a valid date in YYYY-MM-DD format.';
       if(f.id==='dob'&&service)f2='IF(ISNUMBER('+service+'),MIN(TODAY(),'+service+'),TODAY())';
+      if(register.srh&&['srhLmp','srhDeliveryDate','srhGIncidentDate'].includes(f.id)&&service)f2='IF(ISNUMBER('+service+'),MIN(TODAY(),'+service+'),TODAY())';
+      if(register.srh&&['srhFollowupDate','srhNextDate','srhFollowupPlan','srhExitDate'].includes(f.id)&&service)f1='IF(ISNUMBER('+service+'),'+service+',DATE(1900,1,1))';
+      if(f.id==='srhOtEndDate'&&get('srhOtStartDate'))f1='IF(ISNUMBER('+get('srhOtStartDate')+'),'+get('srhOtStartDate')+',DATE(1900,1,1))';
       if(register.department==='ipd'&&['ipdExitDate','ipdObservationOutDate'].includes(f.id)&&service)f1='IF(ISNUMBER('+service+'),'+service+',DATE(1900,1,1))';
       if(register.department==='emergency'&&f.id==='emergencyFollowUpDate'&&service)f1='IF(ISNUMBER('+service+'),'+service+',DATE(1900,1,1))';
       if(register.tab==='Hep-C'&&/^c(?:2[5-9]|3[0-2])$/.test(f.id)){const previous=[service,...Array.from({length:Number(f.id.slice(1))-25},(_,j)=>get('c'+(j+25)))].filter(Boolean);if(previous.length)f1='MAX(DATE(1900,1,1),'+previous.join(',')+')';}

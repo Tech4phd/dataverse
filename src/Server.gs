@@ -213,6 +213,8 @@ const emergencyWorkbookError = 'The Emergency Unit Google Sheet is unavailable. 
 const iycfWorkbookId = '1Clfw_q2xCfT05IhCZxZWgGzU76okS8MuYzx0lUZTZWI';
 // The public repository never contains the user's private IPD workbook ID.
 const ipdBootstrapId_ = '';
+const srhBootstrapId_ = '';
+const srhConfigurationError_ = 'Configure SRH_SPREADSHEET_ID with Editor access to the separate SRH workbook.';
 const ipdConfigurationError_ = 'Configure IPD_SPREADSHEET_ID and give the Dataverse deployment account Editor access to the separate IPD Google workbook.';
 const iycfConfigurationError = 'Configure IYCF_SPREADSHEET_ID with the new IYCF workbook ID in the main Apps Script project.';
 
@@ -259,10 +261,18 @@ function clinicalBooks_(operator) {
       if(ipdBootstrapId_&&storedIpd!==selectedIpd)settings.setProperty('IPD_SPREADSHEET_ID',selectedIpd);
     }catch(e){ipd=null;}
   }
-  return { general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), editScope:operator.editScope, connected:new Map(), connections:new Map() };
+  const storedSrh=settings.getProperty('SRH_SPREADSHEET_ID');
+  const selectedSrh=!operator.iycfBridge?(srhBootstrapId_||storedSrh||''):'';
+  let srh=null;
+  if(selectedSrh&&/^[A-Za-z0-9_-]{20,}$/.test(selectedSrh)&&
+      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd].includes(selectedSrh)){
+    try{srh=SpreadsheetApp.openById(selectedSrh);if(srhBootstrapId_&&storedSrh!==selectedSrh)settings.setProperty('SRH_SPREADSHEET_ID',selectedSrh);}catch(e){srh=null;}
+  }
+  return { general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), srh, srhConfigured:Boolean(selectedSrh), editScope:operator.editScope, connected:new Map(), connections:new Map() };
 }
 
 function clinicalBaseBook_(books, register) {
+  if(register.srh)return books.srh;
   if (register.department === 'emergency') return books.emergency;
   if (register.department === 'ipd') return books.ipd;
   return register.department === 'iycf' ? books.iycf : books.general;
@@ -289,6 +299,7 @@ function requiredRegisterBook_(books, register) {
   const book = registerBook_(books, register);
   if (!book && register.department === 'emergency') throw new Error(emergencyWorkbookError);
   if (!book && register.department === 'ipd') throw new Error(ipdConfigurationError_);
+  if (!book && register.srh) throw new Error(srhConfigurationError_);
   if (!book) throw new Error('The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.');
   return book;
 }
@@ -391,6 +402,7 @@ function findPatientRecords(token, patientId, cursor) {
   const records = [];
   for (let index = cursor?.index ?? 0; index < schema.registers.length; index++) {
     const register = schema.registers[index];
+    if(register.sensitive)continue;
     const rule = operator.permissions[register.tab];
     if (!rule || rule.read === 'none') continue;
     const sheet = registerBook_(books, register)?.getSheetByName(register.tab);

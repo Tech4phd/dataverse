@@ -87,6 +87,11 @@ function applyRegisterCalculations(register, values, errors, dobValid, serviceDa
     if (!field.calculation || field.derivedFrom.some(id => errors[id] || values[id] === '' || values[id] == null)) continue;
     const input = values[field.derivedFrom[0]];
     const number = parseFloat(input);
+    if(field.calculation.startsWith('srh')){
+      const output=srhCalculated(field,register,values,errors,dobValid,serviceDate);
+      if(output!==undefined)values[field.id]=output;
+      continue;
+    }
     if(field.calculation.startsWith('ipd')){
       const output=ipdCalculate(field,values,errors,dobValid,serviceDate);
       if(output!==undefined)values[field.id]=output;
@@ -169,7 +174,7 @@ function checkRecord(register, input, today) {
     if (known && known !== input[location.refugee.upazila]) errors[location.refugee.camp] = 'Choose a camp in the selected upazila.';
   }
   for (const field of fieldsFor(register)) {
-    if (['calculated', 'serial'].includes(field.type) || inactiveLocations.includes(field.id) || inactiveIdentifiers.includes(field.id)) continue;
+    if (['calculated', 'serial'].includes(field.type) || inactiveLocations.includes(field.id) || inactiveIdentifiers.includes(field.id) || !srhActiveField(register,field,input)) continue;
     if (field.when && input[field.when] !== conditionalValue(field)) continue;
     if (['OPD', 'NCD'].includes(register.tab) && field.id === 'c14' && input.c13 !== 'Yes') {
       if (input.c13 === 'No') values.c14 = 'Not applicable';
@@ -225,7 +230,7 @@ function checkRecord(register, input, today) {
   if (register.serviceDateField && validDate(suppliedDob) && suppliedDob > serviceDate) {
     errors.dob = 'Date of birth cannot be after the service date.';
   }
-  if (!validDob && values[register.ageField] && !errors[register.ageField] && !errors.dob) {
+  if (!register.sensitive && !validDob && values[register.ageField] && !errors[register.ageField] && !errors.dob) {
     values.dob = birthFromAge(age, serviceDate, unit);
     values.dobSource = 'Estimated from age';
   } else if (validDob) {
@@ -298,6 +303,7 @@ function checkRecord(register, input, today) {
     }
   }
   ipdRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
+  srhRowValidation(register,input,values,errors,warnings,today);
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

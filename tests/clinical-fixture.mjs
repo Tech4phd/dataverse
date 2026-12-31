@@ -38,7 +38,7 @@ export function fixture() {
       return range;
     }
   }
-  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map([['IPD_SPREADSHEET_ID','ipd_test_workbook_0123456789']]);
+  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map([['IPD_SPREADSHEET_ID','ipd_test_workbook_0123456789'],['SRH_SPREADSHEET_ID','srh_test_workbook_0123456789']]);
   const permissions=Object.fromEntries(schema.registers.map(r=>[r.tab,{write:true,read:'all'}]));
   const accounts={admin:{userId:'demo',admin:true,permissions},writer:{userId:'writer',permissions:{OPD:{write:true,read:'own'}}},
     reader:{userId:'reader',permissions:{OPD:{write:false,read:'all'}}}};
@@ -63,7 +63,7 @@ export function fixture() {
     digest_:s=>createHash('sha256').update(s).digest('hex'),
     whoWhzReference:JSON.parse(read('src/who-whz.json'))
   });
-  for(const file of ['who-cvd-south-asia.js','ipd-validation.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
+  for(const file of ['who-cvd-south-asia.js','ipd-validation.js','srh-validation.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
     vm.runInContext(read('src/'+file),context,{filename:file});
   return {api:context,permissions,sheets,sheetOwners,ops,cache,props};
 }
@@ -84,7 +84,11 @@ export function sample(register,n=1) {
   }
   if(register.ipdKind==='referral-in'||register.ipdKind==='referral-out')data.ipdMissingFormReason='Synthetic case: form unavailable';
   if(register.ipdKind==='ecg')data.ipdEcgDepartment='OPD';
-  data[register.clinicalLocation.community]='RC';
-  data[register.clinicalIdentity.progress]='DEMO-'+String(n).padStart(7,'0');
+  if(register.sensitive){data.c3='GBV-SYNTH-'+n;return data;}
+  if(register.srhKind==='referral-in'||register.srhKind==='referral-out')data.srhReferralMissing='Synthetic case: no form';
+  if(register.srhKind==='delivery')data.srhDeliveryDate='2025-05-01';
+  if(register.srhKind==='asrh'){data.c4='15';data.c4unit='years';data.c5='Girl';}
+  if(register.clinicalLocation)data[register.clinicalLocation.community]='RC';
+  if(register.clinicalIdentity.progress)data[register.clinicalIdentity.progress]='DEMO-'+String(n).padStart(7,'0');
   return data;
 }

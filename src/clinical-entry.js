@@ -5,7 +5,7 @@ function entryColumns(register) {
   for (const field of fieldsFor(register)) {
     if (field.fixed || ['serial','calculated'].includes(field.type) || field.id === 'reportingMonth') continue;
     const label = field.id === progress ? 'ProGres ID (RC)' : field.id === fcn ? 'FCN (RC)' :
-      field.id === 'patientId' ? 'Existing Patient ID (optional)' :
+      field.id === 'patientId' ? (register.sensitive?'GBV record reference (optional)':'Existing Patient ID (optional)') :
       field.displayLabel || field.label;
     columns.push({...field, label, options: field.type === 'select' ? schema.options[field.options] : null});
     if (field.type === 'age' && !field.ageUnit) columns.push({
@@ -29,6 +29,7 @@ function clinicalKey(value) {
 }
 
 function entryIdentity(register, values) {
+  if(register.sensitive)return values.c3?'gbv-code:'+clinicalKey(values.c3):'';
   const mode = values[register.clinicalLocation.community];
   const id = register.clinicalIdentity;
   const type = values[id.hostType];
@@ -40,21 +41,23 @@ function entryIdentity(register, values) {
 
 function visitSummary(register, values) {
   const fields = fieldsFor(register);
-  const name = fields.find(f => /^(patient name|name of patient|name)$/i.test(f.label));
+  const name = register.sensitive?fields.find(f=>f.id==='c3'):fields.find(f => /^(patient name|name of patient|name)$/i.test(f.label));
   const sex = fields.find(f => f.options === 'sex');
   const consultation = fields.find(f => f.options === 'consultation');
   const time = fields.find(f => f.type === 'time');
   const gender = values[sex?.id];
-  const kind = values[consultation?.id] || values.iycfServiceType || values.ipdAdmissionType;
+  const kind = values[consultation?.id] || values.iycfServiceType || values.ipdAdmissionType || values.srhGVisit;
   return {patient:values.patientId || '', key:entryIdentity(register,values), name:clinicalKey(values[name?.id]),
     sex:gender === 'Boy' ? 'Male' : gender === 'Girl' ? 'Female' : gender || '',
     dob:values.dobSource === 'Reported' ? values.dob : '',
     date:values[register.serviceDateField] || '', time:values[time?.id] || '',
-    kind:kind === 'FC' || kind === 'Follow-up' || kind==='Revisit' ? 'follow' : kind === 'NC' || kind === 'New' ? 'new' : 'other',
+    kind:kind === 'FC' || kind === 'Follow-up' || kind==='Revisit' ? 'follow' : kind === 'NC' || kind === 'New' || kind==='First visit' ? 'new' : 'other',
     ...(register.department==='ipd'?{ipdKind:register.ipdKind,ipdAdmissionRef:String(values.ipdAdmissionRef||''),
       ipdExitDate:values.ipdExitDate||'',ipdExitTime:values.ipdExitTime||'',
       ipdObservationOutDate:values.ipdObservationOutDate||'',ipdObservationOutTime:values.ipdObservationOutTime||'',
-      ipdReferralKey:values.ipdReferralNumber?JSON.stringify([register.tab,values[register.serviceDateField],clinicalKey(values.ipdReferralFacility||values.ipdReferralDestination),clinicalKey(values.ipdReferralNumber)]):''}:{} )};
+      ipdReferralKey:values.ipdReferralNumber?JSON.stringify([register.tab,values[register.serviceDateField],clinicalKey(values.ipdReferralFacility||values.ipdReferralDestination),clinicalKey(values.ipdReferralNumber)]):''}:{} ),
+    ...(register.srh&&!register.sensitive?{srhEventDate:register.srhKind==='delivery'?values.srhDeliveryDate||values.c2:values.c2,
+      srhDeliveryDate:values.srhDeliveryDate||'',srhRefs:Object.fromEntries(Object.keys(srhReferenceRules(register)).filter(k=>values[k]).map(k=>[k,values[k]]))}: {})};
 }
 
 function differentIdentity(a,b) {
@@ -148,10 +151,11 @@ function entryCheck(register, input, today, bulk, columns) {
       if (!raw || !String(raw).trim()) continue;
       if (field.id === 'measurementPosition' || field.id === age+'unit') continue;
       if (values[field.id] === undefined && !errors[field.id]) {
-        errors[field.id] = field.when ? 'Check the parent answer or clear this inactive field.' :
+        errors[field.id] = !srhActiveField(register,field,input)?'This field is inactive for the selected birth or dating status. Clear the value.':field.when ? 'Check the parent answer or clear this inactive field.' :
           'Check the community and identification type or clear this field.';
       }
       if (field.when && !(field.cvdOutput&&whoRiskMode(input.cvdMethod)) && input[field.when] !== conditionalValue(field)) errors[field.id] = 'Clear this field or correct the related answer.';
+      if(register.srh&&field.id==='srhGestationWeeks'&&['Recorded LMP','Recorded clinical EDD'].includes(input.srhDateMethod)&&!errors.srhDateMethod&&Number(raw)!==values.srhGestationWeeks)errors.srhGestationWeeks='Reported gestation conflicts with the recorded dating source. Clear weeks to calculate from the date.';
       if (field.id === age && values.dobSource === 'Reported' && Number(raw) !== parseFloat(values[age])) {
         errors[age] = 'Age disagrees with date of birth. Check the unit or leave age blank.';
       }
@@ -172,10 +176,10 @@ function entryCheck(register, input, today, bulk, columns) {
       errors.c14 = 'Check the disability answer.';
     }
     const loc=register.clinicalLocation;
-    if (!values[loc.community] && [...Object.values(loc.host),...Object.values(loc.refugee),...Object.values(identity)].some(id=>input[id])) {
+    if (loc&&!values[loc.community] && [...Object.values(loc.host),...Object.values(loc.refugee),...Object.values(identity)].some(id=>input[id])) {
       errors[loc.community]='Select the community to verify the address and identifiers.';
     }
-    if (input[identity.progress] && !visit.key) errors[identity.progress] = 'Choose RC for ProGres ID.';
+    if (identity.progress&&input[identity.progress] && !visit.key) errors[identity.progress] = 'Choose RC for ProGres ID.';
   }
   for (const id of [identity.progress,identity.nid,identity.birthRegistration,identity.fcn,'patientId']) {
     const value = values[id];

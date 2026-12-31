@@ -1,6 +1,6 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v6-ipd';
+const entryIndexVersion_ = 'clinical-index-v7-srh-isolated';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',
@@ -28,7 +28,7 @@ function clinicalEditRevision_(books, register, busy) {
 function entryEpoch_(books) {
   const remote = books.iycf.getSheetByName(entryEpochTab_)?.getRange(1,1).getValue() || '';
   if (String(remote).startsWith('editing:') && Date.now()-Number(remote.split(':')[1])<420000) throw new Error(entryErrors_[2]);
-  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
+  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', books.srh?.getId()||'srh-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
 }
 
 // Bound key length and remove superseded projections. Thousands of small
@@ -108,7 +108,7 @@ function readEntryTable_(register, source) {
       });
       const visit = visitSummary(register,values);
       const mode = patientLocation_(register,values)?.mode;
-      const legacy = clinicalKey(values[register.clinicalIdentity.progress]);
+      const legacy = register.sensitive?'':clinicalKey(values[register.clinicalIdentity.progress]);
       if (legacy && !visit.key) {
         if (mode === 'RC') visit.key = 'progress:'+legacy;
         else visit.legacy = legacy;
@@ -123,12 +123,15 @@ function readEntryTable_(register, source) {
 function entryIndex_(books, target) {
   if (!books.general || !books.iycf || !books.emergency) throw new Error(entryErrors_[0]);
   if((books.ipdConfigured||target?.department==='ipd')&&!books.ipd)throw new Error(ipdConfigurationError_);
-  const epoch = entryEpoch_(books);
-  const snapshot = indexCacheRead_(epoch) || {built:Date.now(),tables:{}};
+  if((books.srhConfigured||target?.srh)&&!books.srh)throw new Error(srhConfigurationError_);
+  const epoch = entryEpoch_(books), scope=target?.sensitive?'restricted-gbv':'ordinary', cacheEpoch=epoch+'|'+scope;
+  const snapshot = indexCacheRead_(cacheEpoch) || {built:Date.now(),tables:{}};
   let changed = false;
   let destination;
   for (const register of schema.registers) {
+    if(target?.sensitive?register!==target:register.sensitive)continue;
     if(register.department==='ipd'&&!books.ipd)continue;
+    if(register.srh&&!books.srh)continue;
     const table = snapshot.tables[register.tab];
     if (table && register !== target) continue;
     const source = entrySource_(books,register);
@@ -138,7 +141,7 @@ function entryIndex_(books, target) {
       changed = true;
     }
   }
-  if (changed) indexCachePut_(epoch,snapshot);
+  if (changed) indexCachePut_(cacheEpoch,snapshot);
   const byKey = new Map(), byPatient = new Map(), byDate = new Map(), receipts = new Map();
   const add = (map,key,item) => {
     if (!key) return;
@@ -154,7 +157,7 @@ function entryIndex_(books, target) {
       receipts.set(v.receipt,{tab,visit:v});
     }
   }
-  return {epoch,snapshot,destination,byKey,byPatient,byDate,receipts,ipd:target?.department==='ipd'?ipdIndex_(snapshot):null};
+  return {epoch,scope,cacheEpoch,snapshot,destination,byKey,byPatient,byDate,receipts,ipd:target?.department==='ipd'?ipdIndex_(snapshot):null,srh:target?.srh&&!target.sensitive?srhIndex_(snapshot):null};
 }
 
 function clinicalOperator_(token,tab) {
@@ -192,6 +195,43 @@ function matchEntry_(item,index) {
 
 // Rebuild from authoritative admission rows; serials stay stable through edits
 // and the existing sheet connector. Do not expose linked patient details to callers.
+function srhIndex_(snapshot){
+ const refs=new Map(),links=new Map();
+ const add=(map,k,v)=>{if(!k)return;if(!map.has(k))map.set(k,[]);map.get(k).push(v);};
+ for(const [tab,table] of Object.entries(snapshot.tables)){
+   const reg=schema.registers.find(r=>r.tab===tab);
+   if(!reg?.srh||reg.sensitive)continue;
+   const rules=srhReferenceRules(reg);
+   for(const v of table.visits){
+     if(v.serial)add(refs,tab+'|'+String(v.serial),v);
+     for(const [id,value] of Object.entries(v.srhRefs||{}))if(rules[id])add(links,rules[id]+'|'+String(value),{...v,tab,field:id});
+   }
+ }
+ return {refs,links};
+}
+function srhLinkEntry_(register,item,index){
+ if(!register.srh||register.sensitive)return null;
+ const rules=srhReferenceRules(register);
+ for(const [id,ref] of Object.entries(item.visit.srhRefs||{})){
+   const prior=index.srh.refs.get(rules[id]+'|'+ref)||[];
+   if(prior.length!==1)return entryReview_('conflict',{[id]:'Referenced register serial not found or ambiguous. Save the original encounter first.'});
+   const issue=srhReferenceIssue(register,id,item.visit,prior[0]);
+   if(issue)return entryReview_('conflict',{[id]:issue});
+   item.visit.patient=prior[0].patient;
+ }
+ return null;
+}
+function srhEditRelations_(books,register,values,receipt,serial){
+ if(!register.srh||register.sensitive)return null;
+ const index=entryIndex_(books,register),visit={...visitSummary(register,values),receipt,serial},item={visit};
+ const error=srhLinkEntry_(register,item,index);
+ if(error)return error.errors;
+ for(const linked of index.srh.links.get(register.tab+'|'+String(serial))||[]){
+   const target=schema.registers.find(r=>r.tab===linked.tab);
+   if(target&&srhReferenceIssue(target,linked.field,linked,visit))return {c2:'This edit conflicts with a linked SRH encounter. Review that encounter first.'};
+ }
+ return null;
+}
 function ipdIndex_(snapshot){
  const serials=new Map(), byPatient=new Map(), byKey=new Map(), byDemographics=new Map(), linked=new Map(), referralForms=new Map();
  const add=(map,k,v)=>{if(!k)return;if(!map.has(k))map.set(k,[]);map.get(k).push(v);};
@@ -252,7 +292,7 @@ function prepareEntries_(register,items,index,commit) {
       continue;
     }
     if (Object.keys(item.errors).length) { item.result = entryReview_('error',item.errors,item.warnings); continue; }
-    item.result = ipdLinkEntry_(register,item,index) || matchEntry_(item,index);
+    item.result = ipdLinkEntry_(register,item,index) || srhLinkEntry_(register,item,index) || matchEntry_(item,index);
     if (!item.result) pending.push(item);
   }
   // A known patient may present an identifier for the first time. Don't
@@ -350,8 +390,8 @@ function commitEntries_(books,index,register,ready) {
   sheet.getRange(start,1,rows.length,rows[0].length).setValues(rows);
   SpreadsheetApp.flush();
   const next = entryEpoch_(books);
-  if (next.split('/').pop() === index.epoch.split('/').pop()) indexCachePut_(next,index.snapshot);
-  if (next!==index.epoch) discardIndexCache_(index.epoch);
+  if (next.split('/').pop() === index.epoch.split('/').pop()) indexCachePut_(next+'|'+index.scope,index.snapshot);
+  if (next!==index.epoch) discardIndexCache_(index.cacheEpoch);
 }
 
 function processClinicalEntries_(token,tab,entries,mode,bulk) {
@@ -383,7 +423,7 @@ function processClinicalEntries_(token,tab,entries,mode,bulk) {
     const ready = prepareEntries_(register,items,index,mode==='submit');
     if (mode==='submit' && ready.length) commitEntries_(books,index,register,ready);
     if (mode==='discard') for (const item of items) if (!item.result.ok) item.result = {state:'discarded'};
-    if (bulk) recordChecks_(books.general,tab,items,today);
+    if (bulk) recordChecks_(register.sensitive?requiredRegisterBook_(books,register):books.general,tab,items,today);
     const elapsed = Date.now()-started;
     console.info(JSON.stringify({event:'clinical-entry',tab,mode,count:items.length,preparationMs:checkedAt-started,totalMs:elapsed}));
     return {rows:items.map(item=>({...item.result,id:item.id})),serverMs:elapsed};

@@ -15,6 +15,16 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   try{
     for(const r of schema.registers){
       await setup(r);
+      if(r.sensitive){
+        assert.equal(await el('dob').count(),0);assert.equal(await el('c7').count(),0);
+        const coded=sample(r,1234);await page.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const e=document.getElementById('field-'+id);if(e)e.value=value;}document.querySelector('#fields input').dispatchEvent(new Event('input',{bubbles:true}));},coded);
+        await fill('c2','2025-05-04');await fill('srhGConsultTime','10:00');await fill('srhGIncidentDate','2025-05-01');await fill('srhGIncidentTime','10:00');await fill('srhGRape','Yes');await fill('srhGSexual','Yes');
+        await expect('srhGHours','72');await expect('srhGTimeBand','Within 72 hours');await expect('srhGRape72Code','72');
+        await fill('c3','01234567890');await page.locator('#save').click();assert.match(await page.locator('#status').textContent(),/non-identifying client code/);
+        await fill('c3','GBV-SYNTH-1234');await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Record saved locally successfully'));
+        console.log('PASS coded GBV privacy and elapsed hour calculation');continue;
+      }
+
       const fields=r.groups.flatMap(g=>g.fields), age=fields.find(x=>x.id===r.ageField), unit=age.ageUnit||'years', n=unit==='months'?Math.max(age.min,1):30, date=api.birthFromAge(String(n),service,unit);
       // Date of service not yet entered: age uses the current Bangladesh date.
       const current=await page.evaluate(()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka'}).format(new Date()));
@@ -101,8 +111,23 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
           await fill('ipdFormAvailable','Yes');await page.locator('#save').click();assert.match(await page.locator('#status').textContent(),/Referral form number/);
         }
       }
+      if(r.srh){
+        await page.locator('#clear').click();const synthetic=sample(r,9876);
+        await page.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const e=document.getElementById('field-'+id);if(e)e.value=value;}document.querySelector('#fields input').dispatchEvent(new Event('input',{bubbles:true}));},synthetic);
+        if(r.srhKind==='anc'){
+          await fill('srhDateMethod','Recorded LMP');await fill('srhLmp','2025-01-01');await expect('srhGestationWeeks','17');await expect('srhEddEstimate','2025-10-08');assert.equal(await el('srhGestationWeeks').getAttribute('readonly'),'');
+          await fill('srhDateMethod','Reported completed weeks');await expect('srhGestationWeeks','');await fill('srhGestationWeeks','20');assert.match(await el('srhEddRange').inputValue(),/2025-09/);
+        }else if(r.srhKind==='pnc'){
+          await fill('c2','2025-05-04');await fill('srhDeliveryKnown','Yes');await fill('srhDeliveryDate','2025-05-01');await expect('srhPostpartumDays','3');
+        }else if(r.srhKind==='delivery'){
+          await fill('srhBirthOutcome','Livebirth (twins)');await expect('srhLiveBirths','2');assert.equal(await el('srhBaby2Weight').isVisible(),true);
+          await fill('srhBirthOutcome','Livebirth (single)');await expect('srhLiveBirths','1');assert.equal(await el('srhBaby2Weight').isVisible(),false);
+        }else if(r.srhKind==='post-op'){
+          await fill('srhOtStartDate','2025-05-01');await fill('srhOtStartTime','23:30');await fill('srhOtEndDate','2025-05-02');await fill('srhOtEndTime','01:00');await expect('srhOtMinutes','90');
+        }
+      }
       console.log('PASS',r.tab);
     }
-    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS all 19 bidirectional DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
+    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS 34 routine + coded GBV DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
   }finally{await ctx.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

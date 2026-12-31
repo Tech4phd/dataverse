@@ -253,7 +253,7 @@ const registerSections = [
   { title: 'OPD', description: 'Outpatient consultations, screening and follow-up care.', sections: [
     { title: 'General OPD', myEditRequests: true, description: 'General consultations, referrals and existing specialty registers.',
       registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
-    { title: 'SRH-OPD', description: 'Sexual and reproductive health consultations and referrals.' },
+    { title: 'SRH-OPD', department: 'srh', myEditRequests: true, description: 'Sexual and reproductive health consultations and referrals.' },
     { title: 'EPI', description: 'Routine immunization and vaccination follow-up.' },
     { title: 'IYCF-E', department: 'iycf', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
     { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
@@ -261,8 +261,8 @@ const registerSections = [
   { title: 'IPD', department: 'ipd', myEditRequests: true, description: 'Inpatient admission, referral, observation, ECG and discharge.' },
   { title: 'Emergency Unit', department: 'emergency', myEditRequests: true, description: 'Triage, urgent treatment and emergency referrals.' },
   { title: 'SCANU', description: 'Special Care Newborn Unit for newborn monitoring and care.' },
-  { title: 'OT', description: 'Operation theatre procedures and perioperative care.' },
-  { title: 'Maternity Department', description: 'Antenatal care, labour, delivery and postnatal care.' },
+  { title: 'OT', department: 'ot', myEditRequests: true, description: 'Operation theatre procedures and perioperative care.' },
+  { title: 'Maternity Department', department: 'maternity', myEditRequests: true, description: 'Antenatal care, labour, delivery and postnatal care.' },
   { title: 'MHPSS', description: 'Mental health and psychosocial support, including counselling and referrals.' },
   { title: 'CHW', description: 'Community health worker outreach, household visits and referrals.' },
   { title: 'Lab', description: 'Laboratory test requests, specimen collection and results.' }
@@ -612,7 +612,7 @@ function renderField(field, number) {
       control.readOnly = true;
       control.placeholder = 'Assigned on submission';
     }
-    if (field.type === 'patientId') control.placeholder = 'Enter an existing ID or leave blank for a new patient';
+    if (field.type === 'patientId') control.placeholder = active.sensitive?'Previous GBV receipt reference only; never ordinary Patient ID':'Enter an existing ID or leave blank for a new patient';
     if (field.type === 'calculated') {
       control.readOnly = true;
       control.placeholder = {
@@ -804,7 +804,7 @@ async function renderRegister(register, restore = true, edit = null) {
   byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
   byId('save').textContent = edit?.direct ? 'Save changes' : 'Submit approved edit';
   byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
-  byId('patient-lookup').hidden = !patientWorkflowReady || !permission.write || Boolean(edit);
+  byId('patient-lookup').hidden = register.sensitive || !patientWorkflowReady || !permission.write || Boolean(edit);
   byId('patient-lookup-form').reset();
   byId('lookup-results').replaceChildren();
   byId('lookup-status').textContent = '';
@@ -812,6 +812,8 @@ async function renderRegister(register, restore = true, edit = null) {
   byId('open-records').hidden = permission.read === 'none';
   byId('records-list').replaceChildren();
   byId('records-status').textContent = '';
+  byId('patient-search').disabled=Boolean(register.sensitive);
+  byId('patient-search').value='';
   byId('load-records').disabled = false;
   byId('load-records').textContent = 'Load records';
   recordsCursor = null;
@@ -878,7 +880,7 @@ async function renderRegister(register, restore = true, edit = null) {
     byId(field.id).disabled = !available;
     byId(field.id).closest('.field').hidden = !available;
   }
-  if (communityIdentifiersReady && register.clinicalIdentity) {
+  if (communityIdentifiersReady && register.clinicalIdentity && register.clinicalLocation) {
     syncClinicalIdentity = mountClinicalIdentity(register.clinicalIdentity, byId(register.clinicalLocation.community));
   }
   const methods = byId('lookup-method');
@@ -1175,7 +1177,27 @@ function refresh(all = false) {
   }
   const gestation=byId('pregnancyWeeks'), edd=byId('expectedDelivery');
   if(gestation?.dataset.eddAuto==='true'&&!edd?.value)gestation.value='';
+  if(active.srh){
+    const birth=byId('srhBirthOutcome')?.value,method=byId('srhDateMethod')?.value;
+    const weeks=byId('srhGestationWeeks');
+    if(weeks?.dataset.srhAuto==='true'&&!['Recorded LMP','Recorded clinical EDD'].includes(method))weeks.value='';
+    for(const field of fieldsFor(active)){
+      if(!/^srhBaby2/.test(field.id)&&field.id!=='srhGestationWeeks')continue;
+      const control=byId(field.id);if(!control)continue;
+      const visible=srhActiveField(active,field,{srhBirthOutcome:birth,srhDateMethod:method})&&(!field.when||byId(field.when).value===conditionalValue(field));
+      control.disabled=!visible;control.closest('.field').hidden=!visible;
+    }
+  }
   const dateOfService=byId(active.serviceDateField)?.value;
+  if(active.srh){
+    for(const id of ['srhLmp','srhDeliveryDate','srhGIncidentDate']){
+      const field=byId(id);if(field)field.max=validDate(dateOfService)&&dateOfService<=today?dateOfService:today;
+    }
+    for(const id of ['srhFollowupDate','srhFollowupPlan','srhNextDate','srhExitDate']){
+      const field=byId(id);if(field)field.min=validDate(dateOfService)?dateOfService:'';
+    }
+    const end=byId('srhOtEndDate'),start=byId('srhOtStartDate')?.value;if(end)end.min=validDate(start)?start:'';
+  }
   for(const id of ['ipdExitDate','ipdObservationOutDate']){
     const field=byId(id);if(field)field.min=validDate(dateOfService)?dateOfService:'';
   }
@@ -1240,6 +1262,11 @@ function refresh(all = false) {
       'Enter the clinically recorded EDD. Completed weeks alone can only estimate a due-date range.';
   }
   if(byId('reportingMonth'))byId('reportingMonth').value=result.values.reportingMonth??'';
+  const srhWeeks=byId('srhGestationWeeks');
+  if(srhWeeks){const auto=['Recorded LMP','Recorded clinical EDD'].includes(byId('srhDateMethod')?.value);
+    if(auto)srhWeeks.value=result.errors.srhDateMethod?'':result.values.srhGestationWeeks??'';
+    srhWeeks.readOnly=auto;srhWeeks.dataset.srhAuto=String(auto);
+  }
 
   for (const field of fieldsFor(active).filter(field => field.calculation)) {
     const control = byId(field.id);
@@ -1268,8 +1295,8 @@ function refresh(all = false) {
   const age = byId(active.ageField);
   age.readOnly = dobMode === 'reported';
   if (age.readOnly) age.value = String(result.values[active.ageField] ?? '').split(' ')[0];
-  if (dobMode === 'age') byId('dob').value = result.values.dob || '';
-  byId('dob-hint').textContent = result.values.dobSource === 'Estimated from age' ?
+  if (byId('dob')&&dobMode === 'age') byId('dob').value = result.values.dob || '';
+  if(byId('dob-hint'))byId('dob-hint').textContent = result.values.dobSource === 'Estimated from age' ?
     'Estimated from entered age. Replace it with the actual date if known.' : '';
   if (active.tab === 'NCD') byId('c45').value = result.values.c45 ?? '';
   displayErrors(result.errors, all);

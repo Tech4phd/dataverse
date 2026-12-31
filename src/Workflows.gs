@@ -117,6 +117,7 @@ function patientMatches_(books, method, value, readable = null) {
   const patients = new Map();
   let unlinked = false;
   for (const register of schema.registers) {
+    if(register.sensitive)continue;
     if (readable && !readable(register.tab)) continue;
     const sheet = registerBook_(books, register)?.getSheetByName(register.tab);
     if (!sheet) continue;
@@ -176,6 +177,7 @@ function patientMatches_(books, method, value, readable = null) {
 
 function lookupPatient(token, tab, method, value) {
   const operator = operator_(token, tab, 'write');
+  if(schema.registers.find(r=>r.tab===tab)?.sensitive)throw Error('Coded GBV records do not use ordinary Patient Lookup.');
   if (!['patientId', 'progress', 'refugeeProgress', 'fcn', 'nid', 'birthRegistration'].includes(method) || typeof value !== 'string') throw new Error('Invalid lookup.');
   value = value.trim();
   if (method === 'patientId') value = value.toUpperCase();
@@ -298,7 +300,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 
 function editWorkbooks_(books) {
   const workbooks = books.editScope === 'iycf' ? [books.iycf] :
-    books.editScope === 'general' ? [books.general, books.emergency, books.ipd] : [books.general, books.iycf, books.emergency, books.ipd];
+    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh] : [books.general, books.iycf, books.emergency, books.ipd, books.srh];
   return [...new Set(workbooks.filter(Boolean))];
 }
 
@@ -327,7 +329,7 @@ function listEditRequests(token, review, before) {
     const start = Math.max(2, end - 49);
     for (let row = end; row >= start; row--) {
       const item = editRow_(queue, row);
-      if ((review === true && (!operator.managedRole || operator.permissions[item.tab]?.read==='all')) || (review !== true && item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
+      if ((review === true && (!operator.managedRole || operator.permissions[item.tab]?.read==='all') && (!schema.registers.find(r=>r.tab===item.tab)?.sensitive||operator.permissions[item.tab]?.read==='all')) || (review !== true && item.user === operator.userId && operator.permissions[item.tab]?.write)) requests.push(item);
     }
     if (start > 2) return { requests, next: {book, row:start - 1} };
   }
@@ -343,7 +345,7 @@ function reviewRecordEdit(token, id, decision, details) {
     const books = clinicalBooks_(operator);
     const { workbook: workspace, queue, number } = findEditRequest_(books, id);
     const request = editRow_(queue, number);
-    if (operator.managedRole && operator.permissions[request.tab]?.read!=='all') throw new Error('Access denied for this register.');
+    if ((operator.managedRole||schema.registers.find(r=>r.tab===request.tab)?.sensitive) && operator.permissions[request.tab]?.read!=='all') throw new Error('Access denied for this register.');
     if (request.user === operator.userId) throw new Error('A different administrator must review this request.');
     if (request.status === decision) return { status: decision };
     if (request.status !== 'Pending') throw new Error('Request already reviewed.');
@@ -553,21 +555,23 @@ function saveApprovedEdit(token, id, input, revision) {
     const errors = result.errors || {};
     if (direct && !original.patientId) delete errors.patientId;
     if (Object.keys(errors).length) return { errors };
-    const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation.community];
+    const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation?.community];
     const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(books, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
     if (conflict) return { errors: conflict };
     const serial = sheet.getRange(number, 6).getValue();
     const ipdConflict=ipdEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt,serial);
     if(ipdConflict)return {errors:ipdConflict};
+    const srhConflict=srhEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt,serial);
+    if(srhConflict)return {errors:srhConflict};
     ensureRegisterHeaders_(sheet, register);
     const serialKey = sheet.getRange(number, 5).getValue();
     const identity = register.clinicalIdentity;
-    const community = register.clinicalLocation.community;
-    if (direct && (input[community] || '') === original[community] &&
+    const community = register.clinicalLocation?.community;
+    if (direct && register.clinicalLocation && (input[community] || '') === original[community] &&
         !Object.prototype.hasOwnProperty.call(input, identity.holding) && original[identity.holding]) {
       result.values[identity.holding] = original[identity.holding];
     }
-    if (direct && (input[community] || '') === original[community] && input[community] !== 'RC') {
+    if (direct && register.clinicalLocation && (input[community] || '') === original[community] && input[community] !== 'RC') {
       const legacyFields = [identity.progress, identity.fcn];
       if (!Object.prototype.hasOwnProperty.call(input, identity.hostType)) {
         legacyFields.push(identity.hostType, identity.nid, identity.birthRegistration);
@@ -613,6 +617,10 @@ function saveApprovedEdit(token, id, input, revision) {
 }
 
 function patientIdentifierConflict_(books, register, values, patientId, allowUnlinked = false) {
+  if(register.sensitive){
+    const index=entryIndex_(books,register),matches=index.byKey.get(entryIdentity(register,values))||[];
+    return matches.some(v=>v.patient!==patientId)?{c3:'This confidential client code is already linked to another coded GBV record.'}:null;
+  }
   const identity = register.clinicalIdentity;
   const mode = values[register.clinicalLocation.community];
   const type = values[identity.hostType];

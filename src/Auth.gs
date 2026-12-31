@@ -29,7 +29,7 @@ function rolePermissions_(name) {
   const role = propertyJson_('ROLE.' + name);
   if (!role && isStandardRole_(name)) {
     const entry = name === 'assistant-officer-mis';
-    return Object.fromEntries(schema.registers.map(register => [
+    return Object.fromEntries(schema.registers.filter(register=>!register.sensitive).map(register => [
       register.tab, { read: entry ? 'none' : 'all', write: entry }
     ]));
   }

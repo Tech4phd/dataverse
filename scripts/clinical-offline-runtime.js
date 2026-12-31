@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id), R=offlineRegister, F=offlineFields;
-const loc=R.clinicalLocation, ident=R.clinicalIdentity, controls=new Map(), records=[], index=new Map(), referralIndex=new Map();
+const loc=R.clinicalLocation||{community:'',host:{},refugee:{}}, ident=R.clinicalIdentity||{}, controls=new Map(), records=[], index=new Map(), referralIndex=new Map();
 let editing=-1, changed=false, formDirty=false, refreshing=false, dobMode='age', whzAuto=false, pregnancyAuto=false;
 const fieldById=new Map(F.map(f=>[f.id,f]));
 const fullFields=fieldsFor(R), groups=new Map(R.groups.flatMap(g=>g.fields.map(f=>[f.id,g.title])));
@@ -63,7 +63,7 @@ for(const f of displayFields){
   if(f.id==='expectedDelivery'){const hint=make('small','Enter the clinically recorded EDD. Completed weeks alone can only estimate a due-date range.');hint.id='pregnancy-timing-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.id==='childWhz'){const hint=make('small','Enter age, sex, weight, length/height, measurement position and oedema.');hint.id='child-whz-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.derivedOnly){const hint=make('small',f.calculation==='ageInMonthsAndDays'?'Exact age requires a reported date of birth and service date.':'Calculated automatically from verified source fields.');box.append(hint);}
-  if(f.type==='patientId')box.append(make('small','Blank for a new patient; use the previous receipt for a known patient.'));
+  if(f.type==='patientId')box.append(make('small',R.sensitive?'Previous GBV receipt reference only; leave blank to link by coded client ID. Never use the ordinary patient ID.':'Blank for a new patient; use the previous receipt for a known patient.'));
   if(R.department==='ipd'&&f.hint)box.append(make('small',f.hint));
   if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
   grid.append(box);controls.set(f.id,{f,input,box,err,dl});
@@ -104,15 +104,15 @@ function refresh(){
   refreshing=true;
   const community=val(loc.community), unit=displayUnit(), current=today();
   const dateInput=val(service), day=validDate(dateInput)&&dateInput<=current?dateInput:current;
-  const ageInput=controls.get(age.id).input, dobInput=controls.get('dob').input;
+  const ageInput=controls.get(age.id).input, dobInput=controls.get('dob')?.input;
   // A genuinely supplied DOB is always authoritative. A calculated DOB never
   // becomes a reported date merely because it appears inside the date control.
-  if(dobMode==='reported'){
+  if(dobInput&&dobMode==='reported'){
     ageInput.value=validDate(dobInput.value)&&dobInput.value<=day&&['years','months'].includes(unit)?ageFromBirth(dobInput.value,day,unit):'';
   }
   ageInput.readOnly=dobMode==='reported';
   const ageValue=ageInput.value;
-  $('use-age').hidden=dobMode!=='reported';
+  if($('use-age'))$('use-age').hidden=dobMode!=='reported';
   $('age-hint').textContent=dobMode==='reported'?'Automatically calculated from reported date of birth.':'Enter completed '+(unit||'years or months')+' at service (or today if no service date).';
   const cvdMode=val('cvdMethod'), cvdAuto=whoRiskMode(cvdMode);
   const choice=controls.get('cvdChoice')?.input;
@@ -122,7 +122,7 @@ function refresh(){
   for(const [id,control] of controls){
     const {f,input,box,dl}=control;
     if(f.derivedOnly)continue;
-    let active=true;
+    let active=!R.srh||srhActiveField(R,f,{srhBirthOutcome:val('srhBirthOutcome'),srhDateMethod:val('srhDateMethod')});
     const isRC=Object.values(r).includes(id),isHC=Object.values(h).includes(id);
     if(isRC&&!isHC&&community==='HC'||isHC&&!isRC&&community==='RC')active=false;
     if([ident.progress,ident.fcn].includes(id)&&community==='HC')active=false;
@@ -138,6 +138,9 @@ function refresh(){
     if(f.type==='age'){input.max=unit==='months'&&!f.ageUnit?1500:f.max??125;}
     if(id==='dob'&&validDate(day))input.max=day<today()?day:today();
     if(['ipdExitDate','ipdObservationOutDate','emergencyFollowUpDate'].includes(id)&&validDate(day))input.min=day;
+    if(R.srh&&['srhDeliveryDate','srhLmp','srhGIncidentDate'].includes(id))input.max=day;
+    if(R.srh&&['srhFollowupDate','srhFollowupPlan','srhNextDate','srhExitDate'].includes(id))input.min=day;
+    if(id==='srhOtEndDate')input.min=validDate(val('srhOtStartDate'))?val('srhOtStartDate'):'1900-01-01';
     if(dl){
       if(sourceField(id)?.options==='sex'){
         const options=sexOptions(ageValue,unit);
@@ -150,13 +153,17 @@ function refresh(){
     }
   }
   if(pregnancyAuto&&!val('expectedDelivery'))controls.get('pregnancyWeeks').input.value='';
+  const sw=controls.get('srhGestationWeeks')?.input;
+  const srhAuto=['Recorded LMP','Recorded clinical EDD'].includes(val('srhDateMethod'));
+  if(sw&&sw.dataset.srhAuto==='true'&&!srhAuto)sw.value='';
   const result=checkRecord(R,values(),current);
+  if(sw){if(srhAuto)sw.value=result.errors.srhDateMethod?'':result.values.srhGestationWeeks??'';sw.readOnly=srhAuto;sw.dataset.srhAuto=String(srhAuto);}
   updateOfflinePregnancy(result);
   updateOfflineCvd(result,cvdMode);
-  if(dobMode==='age'){
+  if(dobInput&&dobMode==='age'){
     dobInput.value=result.values.dobSource==='Estimated from age'?result.values.dob:'';
     $('dob-hint').textContent=dobInput.value?'Estimated from age, not a reported birth date. Only age is exported; the server recalculates this estimate.':'Enter a reported date of birth or completed age.';
-  }else $('dob-hint').textContent='Reported date of birth. Age recalculates when the service date or unit changes.';
+  }else if($('dob-hint'))$('dob-hint').textContent='Reported date of birth. Age recalculates when the service date or unit changes.';
   for(const {f,input} of controls.values()){
     if(!f.derivedOnly)continue;
     input.value=(f.id==='c45'&&(result.errors.c43||result.errors.c44))?'':result.values[f.id]??'';

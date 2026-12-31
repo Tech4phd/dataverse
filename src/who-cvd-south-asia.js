@@ -24,7 +24,7 @@ function whoRiskFields(register){
   return register.tab==='OPD'?{nonlab:'c29',bp:'c15'}:
     register.tab==='NCD'?{lab:'c27',nonlab:'c28',bp:'c15'}:
     register.tab==='Hep-C'?{single:'c20',bp:'c13'}:
-    register.department==='emergency'?{single:'emergencyCvdRisk',bp:'c15'}:null;
+    register.department==='emergency'?{single:'emergencyCvdRisk',bp:'c15'}:register.srhKind==='observation'?{single:'srhRecordedCvd',bp:'c15'}:null;
 }
 function whoRiskMode(mode){return ['WHO South Asia 2019 non-lab','WHO South Asia 2019 lab','WHO South Asia 2019 both'].includes(mode);}
 function whoRiskAssessment(register,values,errors={}){
@@ -42,6 +42,7 @@ function whoRiskAssessment(register,values,errors={}){
   const bmi=weight>0&&height>0?weight/(height/100)**2:NaN;
   if(!Number.isInteger(age)||age<40||age>74||errors[register.ageField]||errors.dob)issue('cvdMethod','WHO chart applies to confirmed age 40–74 years. Choose Not assessed if ineligible.');
   if(!['Male','Female'].includes(values.c5)||errors.c5)issue('c5','WHO chart requires recorded male or female sex.');
+  if(register.srhKind==='observation'&&values.srhCvdEligible!=='Yes')issue('srhCvdEligible','Confirm clinically appropriate adult WHO risk assessment outside pregnancy. Otherwise select Not assessed.');
   if(values.cvdEstablished!=='No')issue('cvdEstablished','WHO primary prevention chart requires confirmed absence of established CVD. Choose Not assessed if ineligible.');
   if(!['Yes','No'].includes(values.cvdSmoking))issue('cvdSmoking','Record current cigarette/tobacco smoking status.');
   if(!Number.isFinite(sbp)||sbp<60||sbp>300||errors[ids.bp])issue(ids.bp,'Enter verified systolic/diastolic BP in mmHg for the WHO chart.');
