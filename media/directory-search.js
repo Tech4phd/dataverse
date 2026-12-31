@@ -41,7 +41,7 @@ function searchableField(field,label,{input,choice,status,customLabel,custom,oth
   if(!showMatches||selected||!items.length)return;
   for(const [i,item] of items.entries()){
    const button=component('button',optionLabel(item));button.type='button';
-   button.onclick=()=>{choice.value=String(i);choice.onchange();choice.focus();};
+   button.onclick=()=>{choose(String(i));choice.focus();};
    suggestions.append(button);
   }
   suggestions.hidden=false;
@@ -66,7 +66,11 @@ function searchableField(field,label,{input,choice,status,customLabel,custom,oth
   onSelect(selected&&selected!=='other'?matches[Number(selected)]:null);
   if(selected==='other')custom.focus();
  };
- other.onclick=()=>{choice.value='other';choice.onchange();};
+ function choose(value){
+  choice.value=value;
+  choice.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ other.onclick=()=>choose('other');
  input.oninput=()=>{
   onClear();
   const query=input.value.trim();
@@ -90,12 +94,22 @@ function searchableField(field,label,{input,choice,status,customLabel,custom,oth
    }catch(error){if(request===sequence){message('Search unavailable. You can choose Other.');reportError(error);}}
   },field==='role'?0:90);
  };
+ function dismiss(e){
+  e.preventDefault();
+  e.stopPropagation();
+  ++sequence;
+  clearTimeout(timer);
+  hideSuggestions();
+  message('');
+  input.focus();
+ }
  input.onkeydown=e=>{
-  if(e.key==='ArrowDown'){e.preventDefault();(suggestions.querySelector('button')||choice).focus();}
-  if(e.key==='Escape')hideSuggestions();
+  if(e.isComposing)return;
+  if(e.key==='ArrowDown'||e.key==='Enter'){e.preventDefault();(suggestions.querySelector('button')||choice).focus();}
+  if(e.key==='Escape'&&(!suggestions.hidden||!status.hidden))dismiss(e);
  };
  suggestions.onkeydown=e=>{
-  if(e.key==='Escape'){hideSuggestions();input.focus();}
+  if(e.key==='Escape')dismiss(e);
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
    e.preventDefault();
    const target=e.key==='ArrowDown'?e.target.nextElementSibling||choice:e.target.previousElementSibling||input;

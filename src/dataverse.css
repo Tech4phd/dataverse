@@ -301,12 +301,12 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .shell:has(#workspace:not([hidden])) #workspace-navigation .button,#back{padding:7px 10px;font-size:.85rem}
 #workspace{padding-top:8px}
 #workspace .workspace-head{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:4px 12px}
-#workspace #form-title,#workspace #form-description{grid-column:1/-1;margin:0}
+#workspace #form-title,#workspace #form-description{grid-column:1/-1;margin:0;min-width:0;overflow-wrap:anywhere}
 #workspace #form-description{font-size:.9rem;color:var(--muted)}
 #workspace #mode{margin:0;overflow-wrap:anywhere}
 #workspace #form-title{font-size:clamp(1.24rem,3.3vw,1.65rem)}
 @media(max-width:650px){
-  .shell:has(#workspace:not([hidden])) #workspace-navigation{margin-top:6px}
+  .shell:has(#workspace:not([hidden])) #workspace-navigation{float:none;margin:6px 0 0 auto;max-width:100%}
   #workspace #mode{grid-column:1/-1;font-size:.62rem}
   #workspace #back{grid-column:1/-1;width:max-content}
   #workspace #form-description{display:none}
@@ -318,7 +318,23 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 #record-form{min-width:0;container-type:inline-size}
 #record-form fieldset.panel{padding:clamp(9px,1.4vw,14px);margin-bottom:10px}
 #record-form .fields{gap:8px 10px;align-items:start}
-#record-form .field{gap:4px}
+#record-form .field,#record-form .field-body{gap:4px}
+#record-form .field-body{display:flex;flex-direction:column;min-width:0}
+#record-form .field-body > :is(small:empty,.option-search:empty){display:none}
+/* Share a label track with neighbours. A two-line heading moves the inputs
+   together, while errors and suggestions grow below their own controls. */
+@supports (grid-template-rows:subgrid){
+  #record-form .fields > .field:not([hidden]){
+    display:grid;grid-row:span 2;grid-template-rows:subgrid;
+    grid-template-columns:minmax(0,1fr);align-self:stretch;align-items:start
+  }
+  #record-form .fields > .field > label{align-self:end}
+  #record-form .fields > :is(.clinical-context,.clinical-location){grid-row:span 2}
+}
+#record-form .clinical-location{container-type:inline-size}
+@container (max-width:345px){
+  #record-form .clinical-location > .fields{grid-template-columns:minmax(0,1fr)}
+}
 #record-form :is(input,select){min-height:36px;padding:6px 8px}
 #record-form textarea{min-height:62px}
 #record-form .clinical-context{

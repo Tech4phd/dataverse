@@ -143,6 +143,6 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
       }
       console.log('PASS',r.tab);
     }
-    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS 36 routine + coded GBV DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
+    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS',schema.registers.length,'registers with routine and coded GBV DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
   }finally{await ctx.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

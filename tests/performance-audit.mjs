@@ -16,12 +16,14 @@ console.log('Training dashboard:',events.length,'batches,',rows.length,'syntheti
 
 const {fixture,schema}=await import('./clinical-fixture.mjs');
 const {api,ops}=fixture();
-api.clinicalBooks_({spreadsheetId:'general'});
+const books=api.clinicalBooks_({spreadsheetId:'general'});
 const full=ops.bookOpens;
 for(const reg of schema.registers){
  const before=ops.bookOpens;
  api.listRecords('admin',reg.tab,null);
  assert.equal(ops.bookOpens-before,1,reg.tab+' should open only its routed workbook for a register page');
 }
-assert.equal(full,7);
+const workbooks=['general','iycf','emergency','ipd','srh','epi','lab','scanu','rehab'];
+assert.equal(new Set(workbooks.map(k=>books[k].getId())).size,workbooks.length);
+assert.equal(full,workbooks.length,'Full checks open each configured workbook once');
 console.log('Single-register page: '+full+' workbook opens → 1; full cross-register DQA remains '+full+'.');

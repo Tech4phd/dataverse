@@ -52,6 +52,20 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    await p.goto(pathToFileURL(path.join(root,r.offlineTemplate)).href);await p.getByLabel('Passphrase',{exact:true}).fill('Synthetic-passphrase-registers-2026');
    await p.getByLabel('Repeat passphrase').fill('Synthetic-passphrase-registers-2026');await p.getByRole('button',{name:'Set passphrase & open'}).click();await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('ready'));
    await p.locator('#save').click();assert.match(await p.locator('#status').textContent(),/Record not saved locally/);
+   if(r.scanuKind==='admission'){
+    const lookup=p.locator('#med-scanuAdmissionReason'),details=p.locator('#field-scanuAdmissionOther');
+    assert.ok(await details.isHidden());
+    await lookup.fill('Others');
+    await lookup.locator('..').getByRole('button',{name:'Add',exact:true}).click();
+    assert.ok(await details.isVisible(),'Add must immediately reveal the required detail');
+    await details.fill('Documented reason');
+    await p.locator('#field-scanuAdmissionReason').fill('');
+    assert.ok(await details.isHidden());
+    assert.equal(await details.inputValue(),'');
+    await lookup.fill('Unfinished search');
+    await p.locator('#clear').click();
+    assert.equal(await lookup.inputValue(),'');
+   }
    const data=sample(r,7300+i);
    await p.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const control=document.getElementById('field-'+id);if(control)control.value=value;}document.querySelector('#fields input').dispatchEvent(new Event('input',{bubbles:true}));},data);
    await p.locator('#save').click();

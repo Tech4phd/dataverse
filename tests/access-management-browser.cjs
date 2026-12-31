@@ -12,6 +12,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
  const session={role:'admin',userId:'synthetic-admin',token:'t'.repeat(43),expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
  const status={version:3,clinicalEntry:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const registers=schema.registers.map(r=>({tab:r.tab,title:r.title}));
+ const permissionCount=2*registers.length; // View and Enter for every register.
  let roles=[
   {key:'custom-partial',id:'partial',label:'Partial access',tools:[],registers:{[registers[0].tab]:{read:'own',write:true}},removable:true,assignedCount:0},
   {key:'custom-assigned',id:'assigned',label:'Assigned role',tools:[],registers:{},removable:false,assignedCount:1,removeReason:'Assigned to 1 account; remove or reassign access first.'},
@@ -63,25 +64,25 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    await el('user-id').fill('synthetic-admin');await el('password').fill('synthetic-test-password');await el('password').press('Enter');
    await el('register-collection').waitFor();
    await el('open-role-creator').click();
-   await p.waitForFunction(()=>document.querySelectorAll('#role-registers input').length===74);
-   assert.deepEqual(await counts(),{all:74,checked:0,master:false,partial:false});
+   await p.waitForFunction(total=>document.querySelectorAll('#role-registers input').length===total,permissionCount);
+   assert.deepEqual(await counts(),{all:permissionCount,checked:0,master:false,partial:false});
    await el('role-registers-all').check();
-   assert.deepEqual(await counts(),{all:74,checked:74,master:true,partial:false});
+   assert.deepEqual(await counts(),{all:permissionCount,checked:permissionCount,master:true,partial:false});
    await p.locator('#role-registers input').first().uncheck();
-   assert.deepEqual(await counts(),{all:74,checked:73,master:false,partial:true});
+   assert.deepEqual(await counts(),{all:permissionCount,checked:permissionCount-1,master:false,partial:true});
    await el('role-registers-all').click();
-   assert.equal((await counts()).checked,74);
+   assert.equal((await counts()).checked,permissionCount);
    await el('role-registers-all').uncheck();
-   assert.deepEqual(await counts(),{all:74,checked:0,master:false,partial:false});
+   assert.deepEqual(await counts(),{all:permissionCount,checked:0,master:false,partial:false});
    await el('role-existing').selectOption('custom-partial');
-   assert.deepEqual(await counts(),{all:74,checked:2,master:false,partial:true});
+   assert.deepEqual(await counts(),{all:permissionCount,checked:2,master:false,partial:true});
    await el('role-registers-all').click();
    assert.equal(await p.locator('#role-registers [value=read]').first().getAttribute('data-scope'),'own');
    // Confirm exact data submitted; master is never itself a permission value.
    await p.locator('#role-creator-form button[type=submit]').click();
    await p.waitForFunction(()=>document.querySelector('#role-creator-status').textContent.includes('Role saved'));
    const save=calls.find(([action,args])=>action==='roleCreator'&&args.length>1)[1][1];
-   assert.equal(save.registers.length,46);
+   assert.equal(save.registers.length,registers.length);
    assert.equal(save.registers[0].read,'own');
    assert.ok(save.registers.every(r=>r.write&&['all','own'].includes(r.read)));
    await el('role-existing').selectOption('custom-assigned');
@@ -103,7 +104,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    await p.waitForFunction(()=>document.querySelector('#role-creator-status').textContent.includes('permanently removed'));
    assert.equal(await el('role-existing').inputValue(),'');
    assert.equal(await el('role-existing').locator('option[value=custom-partial]').count(),0);
-   assert.deepEqual(await counts(),{all:74,checked:0,master:false,partial:false});
+   assert.deepEqual(await counts(),{all:permissionCount,checked:0,master:false,partial:false});
    for(const width of [320,375,768,1440]){
     await p.setViewportSize({width,height:900});
     const overflow=await el('role-registers-all').evaluate(e=>{const r=e.getBoundingClientRect();return r.left<0||r.right>innerWidth;});
@@ -135,6 +136,6 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    assert.equal(await el('account-access-select').locator('option[value=synthetic-staff]').count(),0);
    assert.match(await el('account-access-status').textContent(),/16 minutes/);
    assert.deepEqual(errors,[]);
-   console.log('PASS 46-register select all/clear/partial synchronization, existing read-own preservation, user/role protection, typed confirmation, cancellation, failed removal retained, success removed, four viewport widths.');
+   console.log('PASS '+registers.length+'-register select all/clear/partial synchronization, existing read-own preservation, user/role protection, typed confirmation, cancellation, failed removal retained, success removed, four viewport widths.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

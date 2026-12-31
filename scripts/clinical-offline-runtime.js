@@ -32,7 +32,9 @@ function isLocation(id){return [...Object.values(loc.host),...Object.values(loc.
 for(const f of displayFields){
   const name=groups.get(f.id)||group||'Identity';
   if(name!==group){group=name;section=make('fieldset');section.append(make('legend',name));grid=make('div',null,'grid');section.append(grid);$('fields').append(section);}
-  const box=make('div',null,'field'+(f.type==='textarea'?' wide':''));const label=make('label',f.label+(f.id===age.id&&age.ageUnit?' ('+age.ageUnit+')':'')+(f.required?' *':f.when?' †':''));label.htmlFor='field-'+f.id;box.append(label);
+  const field=make('div',null,'field'+(f.type==='textarea'?' wide':''));
+  const box=make('div',null,'field-body');
+  const label=make('label',f.label+(f.id===age.id&&age.ageUnit?' ('+age.ageUnit+')':'')+(f.required?' *':f.when?' †':''));label.htmlFor='field-'+f.id;field.append(label,box);
   const input=make(f.type==='textarea'?'textarea':f.id===age.id+'unit'||f.id==='measurementPosition'?'select':'input');input.id='field-'+f.id;input.autocomplete='off';input.spellcheck=false;
   if(f.derivedOnly){input.type='text';input.readOnly=true;input.placeholder='Calculated automatically';input.classList.add('derived');}
   else if(input.tagName==='SELECT'){if(f.id==='measurementPosition')input.append(new Option('Select measurement position…',''));for(const o of f.options)input.append(new Option(o.label||o.value,o.value));}
@@ -49,7 +51,18 @@ for(const f of displayFields){
     const med=make('input');med.type='text';med.id='med-'+f.id;med.placeholder=controlled?'Search approved choices':'Search approved medicine';med.autocomplete='off';med.spellcheck=false;
     const md=datalist(controlled?'Approved choices':'Medication catalogue','med-'+f.id,box);setList(md,approved.map(value=>({value,label:expandDataverseAbbreviations(value)})));med.setAttribute('list',md.id);
     const line=make('div',null,'medrow'), add=make('button','Add','secondary');add.type='button';line.append(med,add);box.append(line);
-    const addMed=()=>{const name=approved.find(v=>v===med.value);if(!name){setStatus('Choose an approved item from the search suggestions.','warning');return;}const old=input.value.split(';').map(v=>v.trim()).filter(Boolean);if(old.some(v=>v.toLowerCase()===name.toLowerCase()))return;const next=[...old,name].join('; ');if(next.length>input.maxLength){setStatus('Medication list is too long.','error');return;}input.value=next;med.value='';formDirty=true;};
+    med.setAttribute('aria-label',med.placeholder+' for '+f.label);
+    const addMed=()=>{
+      const name=approved.find(v=>v===med.value);
+      if(!name){setStatus('Choose an approved item from the search suggestions.','warning');return;}
+      const old=input.value.split(';').map(v=>v.trim()).filter(Boolean);
+      if(old.some(v=>v.toLowerCase()===name.toLowerCase())){med.value='';return;}
+      const next=[...old,name].join('; ');
+      if(next.length>input.maxLength){setStatus('The list is too long.','error');return;}
+      input.value=next;med.value='';
+      // Run the same dependent-field checks as a manual edit, including SCANU Others.
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    };
     add.addEventListener('click',addMed);med.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMed();}});
     box.append(make('small',controlled?'Choose exact documented options; multiple items use semicolon + space.':'Select approved medication names; multiple medicines use semicolon + space.'));
   }
@@ -68,7 +81,7 @@ for(const f of displayFields){
   if(f.type==='patientId')box.append(make('small',R.sensitive?'Previous GBV receipt reference only; leave blank to link by coded client ID. Never use the ordinary patient ID.':'Blank for a new patient; use the previous receipt for a known patient.'));
   if(['ipd','scanu','rehab','lab'].includes(R.department)&&f.hint)box.append(make('small',f.hint));
   if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
-  grid.append(box);controls.set(f.id,{f,input,box,err,dl});
+  grid.append(field);controls.set(f.id,{f,input,box:field,err,dl,lookup:box.querySelector('.medrow input')});
   const topic=f.multiChoices?null:clinicalWritingTopic(sourceField(f.id)||f,R);if(topic)addWritingAssist(input,topic,box);
   const onInput=()=>{
     if(refreshing||f.derivedOnly)return;
@@ -136,7 +149,10 @@ function refresh(){
     if(R.department==='emergency'&&id==='emergencyCvdRisk'&&ageValue!==''&&Number(ageValue)*(unit==='years'?12:1)<480)active=false;
     if(f.cvdExtension&&id!=='cvdMethod')active=cvdAuto&&(!['cvdDiabetes','cvdCholesterol'].includes(id)||!cvdMode.endsWith(' non-lab'))&&(!['cvdWeightKg','cvdHeightCm'].includes(id)||!cvdMode.endsWith(' lab'));
     box.hidden=!active;input.disabled=!active;
-    if(!active&&input.value)input.value='';
+    if(!active){
+      input.value='';
+      if(control.lookup)control.lookup.value='';
+    }
     if(f.type==='age'){input.max=ageUnitMaximum(f,unit)??125;}
     if(id==='epiRegistrationDate')input.max=day;
     if(id==='dob'&&validDate(day))input.max=day<today()?day:today();
@@ -249,7 +265,7 @@ function relationships(check){
   const referralDuplicate=check.visit.ipdReferralKey&&[...(referralIndex.get(check.visit.ipdReferralKey)||[])].some(r=>r!==ignored);
   return {conflict,duplicate,overlap,boundary,referralDuplicate,bagDuplicate};
 }
-function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;pregnancyAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value=allowedAgeUnits(age)[0];editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
+function resetForm(){refreshing=true;for(const {input,lookup} of controls.values()){input.value='';if(lookup)lookup.value='';}dobMode='age';whzAuto=false;pregnancyAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value=allowedAgeUnits(age)[0];editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
 function render(){
   $('count').textContent=records.length.toLocaleString()+' local record'+(records.length===1?'':'s')+(changed?' • Excel backup recommended':'');
   for(const id of ['download','copy','tsv'])$(id).disabled=!records.length;

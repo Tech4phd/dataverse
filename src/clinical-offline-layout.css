@@ -1,6 +1,6 @@
 /* Responsive form-field containment, shared by every standalone offline register. */
 .grid { align-items: start; }
-.grid > *, .field, .field > *, fieldset, .toolbar > * {
+.grid > *, .field, .field > *, .field-body > *, fieldset, .toolbar > * {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
@@ -16,4 +16,20 @@
 @media(max-width:420px) {
   .toolbar { align-items: stretch; }
   .toolbar > button { flex: 1 1 auto; }
+}
+
+.field-body > small:not(:empty) { margin-top: .25rem; }
+.field-body .medrow { align-items: center; margin-bottom: .35rem; }
+.field-body .medrow + small { margin-bottom: .35rem; }
+@supports (grid-template-rows: subgrid) {
+  .grid > .field:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    align-self: stretch;
+    align-items: start;
+    row-gap: 0;
+  }
+  .field > label { align-self: end; }
 }

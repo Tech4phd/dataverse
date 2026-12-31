@@ -5,7 +5,7 @@ const trainingTableFilters = (() => {
  const get=id=>document.getElementById(id);
  const create=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
  const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
- const normalize=text=>text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+ const normalize=text=>text.normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').toLowerCase();
  const label=value=>value||'(Blank)';
  const values=(row,read)=>[].concat(read(row)??'').map(String);
  const tables={

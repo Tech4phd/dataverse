@@ -526,9 +526,13 @@ function searchOptions(field, select, options, addOption, isAvailable = () => tr
   const section = node('div', '', 'option-search');
   const search = node('input');
   search.type = 'search';
-  const searchLabels = { clinician: 'Search clinicians', registrar: 'Search registrars', medications: 'Search medications', controlledChoices:'Search choices' };
-  search.placeholder = searchLabels[field.options] || 'Search diseases';
-  search.setAttribute('aria-label', searchLabels[field.options] || 'Search ' + field.label);
+  const searchLabels = {
+    clinician:'Search clinicians', registrar:'Search registrars', medications:'Search medications',
+    controlledChoices:'Search choices', disease:'Search diseases', ncd:'Search diseases',
+    emergencyService:'Search services', labExtraTestNames:'Search tests', upazila:'Search upazila'
+  };
+  search.placeholder = searchLabels[field.options] || 'Search choices';
+  search.setAttribute('aria-label', searchLabels[field.options] || 'Search ' + (field.displayLabel || field.label));
   search.autocomplete = 'off';
   const results = node('ul', '', 'option-results');
   results.id = field.id + '-matches';
@@ -538,12 +542,14 @@ function searchOptions(field, select, options, addOption, isAvailable = () => tr
   status.setAttribute('role', 'status');
 
   function update() {
-    const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const matches = terms.length ? options.filter(option =>
-      isAvailable(option.value) && terms.every(term => option.label.toLowerCase().includes(term))) : [];
+    const terms = search.value.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = terms.length ? options.filter(option => {
+      const text = [option.label, option.value, option.legacyLabel].join(' ').normalize('NFKC').toLowerCase();
+      return isAvailable(option.value) && terms.every(term => text.includes(term));
+    }) : [];
     results.replaceChildren();
     results.hidden = !terms.length || !matches.length;
-    status.textContent = terms.length ? (matches.length ? matches.length + ' matches' : 'No matches.') : '';
+    status.textContent = terms.length ? (matches.length ? matches.length + (matches.length === 1 ? ' match' : ' matches') : 'No matches.') : '';
     if (results.hidden) return;
     for (const option of matches) {
       const item = node('li');
@@ -567,16 +573,27 @@ function searchOptions(field, select, options, addOption, isAvailable = () => tr
       results.append(item);
     }
   }
+  const clearSearch = () => {
+    search.value = '';
+    update();
+  };
   search.addEventListener('input', update);
-  search.addEventListener('keydown', event => {
-    if (event.isComposing || results.hidden) return;
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      results.hidden = true;
-      status.textContent = '';
-    } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
+  select.addEventListener('change', clearSearch);
+  section.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && search.value) {
       event.preventDefault();
-      results.querySelector('button')?.focus();
+      event.stopPropagation();
+      clearSearch();
+      search.focus();
+    } else if (event.target === search && ['ArrowDown','Enter'].includes(event.key)) {
+      event.preventDefault();
+      (results.querySelector('button') || select).focus();
+    } else if (event.target.matches('button') && ['ArrowDown','ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      const row = event.target.parentElement;
+      const next = event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+      (next?.firstElementChild || (event.key === 'ArrowDown' ? select : search)).focus();
     }
   });
   section.append(search, status, results);
@@ -653,12 +670,13 @@ function renderMedicationPicker(field, value, label) {
 }
 
 function renderField(field, number) {
-  const wrapper = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));
+  const fieldBox = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));
+  const wrapper = node('div', '', 'field-body');
   const label = node('label');
   label.append(node('span', String(number).padStart(2, '0') + '.', 'field-number'),
     ' ' + (field.displayLabel || field.label) + (field.required ? ' *' : ''));
   label.htmlFor = field.id;
-  wrapper.append(label);
+  fieldBox.append(label, wrapper);
   const select = field.type === 'select';
   const control = node(select ? 'select' : field.type === 'textarea' ? 'textarea' : 'input');
   control.id = control.name = field.id;
@@ -765,7 +783,7 @@ function renderField(field, number) {
     wrapper.append(hint);
   }
   wrapper.append(error);
-  return wrapper;
+  return fieldBox;
 }
 
 const draftPrefix = 'phd-draft-v1:';
@@ -1127,7 +1145,6 @@ function mountClinicalLocation(location) {
     hostSelect.value = value;
     hostSelect.dispatchEvent(new Event('change'));
   }), hostSelect, otherHint);
-  hostMenu.querySelector('input').placeholder = 'Search upazila';
   upazila.before(hostMenu);
   const syncHost = mountHostLocationPicker(Object.fromEntries(Object.entries(host).map(([key,id]) => [key, byId(id)])),
     () => community.value === 'HC', notify, true);
@@ -1430,6 +1447,7 @@ form.addEventListener('keydown', event => {
 
   const field = event.target;
   if (!field.matches('input, select, textarea')) return;
+  if (field.tagName === 'SELECT' && CSS.supports('selector(:open)') && field.matches(':open')) return;
   if (event.shiftKey && field.matches('textarea')) return;
   event.preventDefault();
   if (event.shiftKey || event.repeat) return;

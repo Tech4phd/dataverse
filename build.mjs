@@ -91,11 +91,12 @@ const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JS
   'const hostLocations = ' + JSON.stringify(JSON.parse(read('src/host-locations.json'))).replaceAll('<', '\\u003c') + ';\n' + read('src/camp-picker.js');
 const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-assist.js') + '\n' + read('src/writing-spelling.js');
 const writingStyles = read('src/writing-assist.css');
+const formControls = read('media/form-controls.css');
 const whz = 'const whoWhzReference = ' + read('src/who-whz.json').trim() + ';';
 const client = [photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js')].join('\n');
 const views = ['landing', 'administration', 'live-audit', 'clinical-workspace', 'edit-requests', 'coding-guide'];
 const template = read('src/Index.html');
-const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css');
+const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+formControls;
 const application = (url, mediaPath) => [schema, validation,
   'const deploymentUrl = ' + JSON.stringify(url) + ';',
   'const iycfDeploymentUrl = ' + JSON.stringify(iycfDeploymentUrl) + ';',
@@ -153,7 +154,7 @@ write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'), read('s
 
 // Serve the photo workspace from Pages; the Apps Script template still supports older deployments.
 const photoPage = read('photo-apps-script/Index.html')
-  .replace('/* WRITING STYLES */', writingStyles)
+  .replace('/* WRITING STYLES */', writingStyles+'\n'+formControls)
   .replace('/* WRITING ASSIST */', () => writingAssist.replace('/* ENGLISH DICTIONARY URL */', '../media/english-words-v1.txt') + '\n' +
     "attachWritingFields(document.querySelector('#upload'),{\"textarea[name=caption]\":'caption',\"textarea[name=story]\":'story',\"input[name=title]\":'photo',\"input[name=activity]\":'photo',\"input[name=designation]\":'designation',\"input[name=department]\":'department'});")
   .replace('/* PHOTO API */', () => photoApi + '\n' + camps)

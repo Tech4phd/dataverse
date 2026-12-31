@@ -154,7 +154,9 @@ function clinicalWritingTopic(field, register={}) {
   if (/anaesthe|anesthe/.test(label))return 'anaesthesia';
   if (/ultrasound|ultrason|\busg\b|imaging|radiograph/.test(label))return 'imaging';
   if (/urine analysis|urinalysis|rdt assay|lab investigation|laboratory|examination findings/.test(label))return 'laboratory';
-  if(register.department==='lab'&&/result|sample|specimen|test|remarks|reason/.test(label)&&!/identifier|sample id|sample code|test name/.test(label))return 'laboratory';
+  if(register.department==='lab'&&/result|sample|specimen|test|remarks|reason/.test(label)&&!/identifier|sample id|sample code|test name/.test(label)){
+    return domain==='transfusion'||domain==='hepatitis'?'laboratory:'+domain:'laboratory';
+  }
   if (/exact component|blood component|blood transfusion/.test(label))return 'transfusion';
   if (/name of (?:ot|operation)|\boperation\b|\bot\b|pre.operat|post.operat/.test(label))return 'surgery';
   if (/newborn|baby [12]|baby note/.test(label))return 'newborn';

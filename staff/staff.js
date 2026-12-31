@@ -126,7 +126,7 @@ function staffChoiceField(key,current){
  select.addEventListener('input',sync);
  select.addEventListener('change',()=>{sync();if(select.value==='other')other.focus();});
  other.addEventListener('input',sync);
- connectChoiceSearch({search,select,status,results,options:options.map(o=>({...o,label:expandDataverseAbbreviations(o.label)})),consumeEnter:true});
+ connectChoiceSearch({search,select,status,results,options:options.map(o=>({...o,label:expandDataverseAbbreviations(o.label)}))});
  sync();
  row.append(label,status,results,selectLabel,otherLabel,value);
  if(['designation','award'].includes(key))addWritingAssist(other,key==='designation'?'designation':'programme',otherLabel,'afterend');

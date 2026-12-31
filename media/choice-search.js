@@ -1,9 +1,9 @@
 'use strict';
 
-function connectChoiceSearch({search,select,status,results,options,consumeEnter=false}){
+function connectChoiceSearch({search,select,status,results,options}){
  function refresh(){
-  const terms=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matches=terms.length?options.filter(option=>terms.every(term=>option.label.toLowerCase().includes(term))):[];
+  const terms=search.value.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches=terms.length?options.filter(option=>terms.every(term=>option.label.normalize('NFKC').toLowerCase().includes(term))):[];
   results.replaceChildren(...matches.map(option=>{
    const button=document.createElement('button');
    button.textContent=option.label;
@@ -13,34 +13,37 @@ function connectChoiceSearch({search,select,status,results,options,consumeEnter=
     search.value='';
     refresh();
     select.dispatchEvent(new Event('input',{bubbles:true}));
+    select.dispatchEvent(new Event('change',{bubbles:true}));
     select.focus();
    };
    return button;
   }));
   results.hidden=!matches.length;
-  status.textContent=terms.length?(matches.length?matches.length+' matches':'No matches.'):'';
+  status.textContent=terms.length?(matches.length?matches.length+(matches.length===1?' match':' matches'):'No matches.'):'';
   status.hidden=!terms.length;
+ }
+ function clearSearch(){
+  search.value='';
+  refresh();
  }
  search.addEventListener('input',refresh);
  search.addEventListener('keydown',event=>{
   if(event.isComposing)return;
-  if(event.key==='Enter'&&consumeEnter)event.preventDefault();
-  if(results.hidden)return;
   if(event.key==='ArrowDown'||event.key==='Enter'){
    event.preventDefault();
-   results.firstElementChild?.focus();
+   (results.firstElementChild||select).focus();
   }
-  if(event.key==='Escape'){
+  if(event.key==='Escape'&&search.value){
+   event.preventDefault();
    event.stopPropagation();
-   results.hidden=true;
-   status.hidden=true;
+   clearSearch();
   }
  });
  results.addEventListener('keydown',event=>{
   if(event.key==='Escape'){
+   event.preventDefault();
    event.stopPropagation();
-   results.hidden=true;
-   status.hidden=true;
+   clearSearch();
    search.focus();
   }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
    event.preventDefault();
@@ -48,6 +51,6 @@ function connectChoiceSearch({search,select,status,results,options,consumeEnter=
    next.focus();
   }
  });
- select.addEventListener('change',()=>{search.value='';refresh();});
+ select.addEventListener('change',clearSearch);
  refresh();
 }

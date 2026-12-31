@@ -2,8 +2,8 @@
 
 const filterValues=new Map();
 const joiningMonthLabel=new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',timeZone:'UTC'});
-const filterText=value=>String(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-const isCoxCity=value=>['coxsbazar','coxbazar','coxsbazartown','coxsbazarcity','ককসবজর'].includes(filterText(value));
+const filterText=value=>String(value).normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+const isCoxCity=value=>['coxsbazar','coxbazar','coxsbazartown','coxsbazarcity','কক্সবাজার','ককসবজর'].includes(filterText(value));
 const filterLabel=value=>value||'(Blank)';
 
 function filterButton(key,scope){

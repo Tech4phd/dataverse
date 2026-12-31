@@ -170,6 +170,11 @@ function mountLocationPicker(fields, enabled, notify, {levels, labels, formats, 
         const first = matches.querySelector('button');
         if (first) first.focus();
         else select.focus();
+      } else if (event.target.matches('button') && ['ArrowDown','ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        const row = event.target.parentElement;
+        const next = event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+        (next?.firstElementChild || (event.key === 'ArrowDown' ? select : search)).focus();
       }
     });
     select.addEventListener('change', () => {

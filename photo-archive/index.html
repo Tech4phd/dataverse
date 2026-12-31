@@ -237,6 +237,75 @@ summary { cursor:pointer; font-weight:750 }
   max-block-size: calc(100% - 2px);
 }
 
+/* Clinical names, roles and custom answers can be much longer than one line. */
+:where(form, label, dialog) select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+}
+:where(form, label, dialog) :is(legend, label, small, .search-matches button, .camp-matches button) {
+  overflow-wrap: anywhere;
+}
+:where(form, dialog) :is(.search-matches, .option-results, .camp-matches) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overscroll-behavior: contain;
+}
+/* Keep the platform picker where customizable selects aren't supported.
+   The native select still owns the value, validation and keyboard focus. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  :where(form, label, dialog) select:not([multiple], [size], [hidden]),
+  :where(form, label, dialog) select:not([multiple], [size], [hidden])::picker(select) {
+    appearance: base-select;
+  }
+  :where(form, label, dialog) select:not([multiple], [size], [hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5em;
+    height: auto;
+    line-height: 1.35;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :where(form, label, dialog) select::picker-icon {
+    flex: none;
+    font-size: .75em;
+    color: currentColor;
+  }
+  :where(form, label, dialog) select::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    max-width: calc(100vw - 16px);
+    max-height: min(42dvh, 20rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 3px;
+    margin-block: 3px;
+    background: light-dark(#fff, #102c3b);
+    color: light-dark(#142c3e, #f3fafc);
+    border: 1px solid light-dark(#9fb6c3, #527387);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px #02111d38;
+  }
+  :where(form, label, dialog) select:not([multiple], [size]) option {
+    padding: .45em .6em;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 5px;
+  }
+  :where(form, label, dialog) select:not([multiple], [size]) option:checked {
+    background-color: light-dark(#ddf5ef, #164c4e);
+    color: light-dark(#05473d, #befff2);
+  }
+  :where(form, label, dialog) select:not([multiple], [size]) option:enabled:is(:hover, :focus-visible) {
+    background-color: light-dark(#e6effb, #214c69);
+    color: light-dark(#112b40, #fff);
+  }
+}
+
 .card.donor-sent { border: 2px solid #5bde90; box-shadow: 0 0 0 2px #5bde9030; }
 .donor-sent-label { color: #9df4b7; font-weight: 700; overflow-wrap: anywhere; }
 .donor-submission-form { display: grid; gap: .65rem; }
@@ -678,7 +747,9 @@ function clinicalWritingTopic(field, register={}) {
   if (/anaesthe|anesthe/.test(label))return 'anaesthesia';
   if (/ultrasound|ultrason|\busg\b|imaging|radiograph/.test(label))return 'imaging';
   if (/urine analysis|urinalysis|rdt assay|lab investigation|laboratory|examination findings/.test(label))return 'laboratory';
-  if(register.department==='lab'&&/result|sample|specimen|test|remarks|reason/.test(label)&&!/identifier|sample id|sample code|test name/.test(label))return 'laboratory';
+  if(register.department==='lab'&&/result|sample|specimen|test|remarks|reason/.test(label)&&!/identifier|sample id|sample code|test name/.test(label)){
+    return domain==='transfusion'||domain==='hepatitis'?'laboratory:'+domain:'laboratory';
+  }
   if (/exact component|blood component|blood transfusion/.test(label))return 'transfusion';
   if (/name of (?:ot|operation)|\boperation\b|\bot\b|pre.operat|post.operat/.test(label))return 'surgery';
   if (/newborn|baby [12]|baby note/.test(label))return 'newborn';
@@ -1417,6 +1488,11 @@ function mountLocationPicker(fields, enabled, notify, {levels, labels, formats, 
         const first = matches.querySelector('button');
         if (first) first.focus();
         else select.focus();
+      } else if (event.target.matches('button') && ['ArrowDown','ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        const row = event.target.parentElement;
+        const next = event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+        (next?.firstElementChild || (event.key === 'ArrowDown' ? select : search)).focus();
       }
     });
     select.addEventListener('change', () => {

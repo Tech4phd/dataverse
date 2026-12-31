@@ -64,6 +64,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <link rel="stylesheet" href="../forms/form-appearance.css">
 
 <link rel="stylesheet" href="dashboard.css?v=6">
+<link rel="stylesheet" href="../media/form-controls.css?v=1">
 </head>
 <body>
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
@@ -203,10 +204,10 @@ addWritingAssist(document.getElementById('roleCustom'),'designation',document.ge
 <script src="../media/vendor/fflate.js"></script>
 <script src="../media/simple-workbook.js"></script>
 <script src="participants-export.js?v=3"></script>
-<script src="table-filters.js?v=1"></script>
+<script src="table-filters.js?v=2"></script>
 <script src="dashboard-counts.js?v=1"></script>
-<script src="../media/directory-search.js?v=2"></script>
-<script src="../media/choice-search.js?v=1"></script>
+<script src="../media/directory-search.js?v=3"></script>
+<script src="../media/choice-search.js?v=2"></script>
 <script>
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -563,8 +564,10 @@ async function refreshWorkspace(){
  options('batchFilter',state.trainings.map(e=>[e.id,e.topic+' · '+e.start]));
  const batchOptions=state.trainings.map(event=>({value:event.id,label:event.topic+' · '+event.start}));
  invitationBatchChoices.splice(0,invitationBatchChoices.length,...batchOptions);
+ const previousBatch=el('invitationBatch').value;
  options('invitationBatch',batchOptions.map(({value,label})=>[value,label]));
  el('invitationBatch').options[0].text='Select a training batch';
+ if(el('invitationBatch').value!==previousBatch)loadInvitationDuration();
  el('invitationBatchSearch').dispatchEvent(new Event('input'));
  options('posting',distinct(state.records.map(r=>r.posting)).map(x=>[x]));
  options('titleFilter',distinct(state.trainings.map(e=>e.topic)).map(x=>[x]));
@@ -603,10 +606,19 @@ async function getParticipantMatches(field,type,query){
 }
 let directorySelection = null;
 const searchFields = {};
-function resetIdentity(){
+let suggestedCamp='';
+el('camp').addEventListener('change',()=>{suggestedCamp='';});
+function clearDirectorySelection(){
+ // Only clear values supplied by the previous directory match.
+ if(suggestedCamp&&el('camp').value===suggestedCamp)el('camp').value='';
+ if(directorySelection&&searchFields.role.value()===directorySelection.role)searchFields.role.reset();
+ suggestedCamp='';
  directorySelection=null;
- for(const field of Object.values(searchFields))field.reset();
  el('confirm').checked=false;
+}
+function resetIdentity(){
+ clearDirectorySelection();
+ for(const field of Object.values(searchFields))field.reset();
 }
 function trainingDirectoryField(field,label,callbacks={}){
  const [input,choice,status,customLabel,custom,other,suggestions]=
@@ -618,13 +630,17 @@ function trainingDirectoryField(field,label,callbacks={}){
   reportError:error=>notify(error.message,true),...callbacks});
 }
 searchFields.name=trainingDirectoryField('name','name',{
- onClear:()=>{directorySelection=null;},
+ onClear:clearDirectorySelection,
  onSelect:person=>{
+  clearDirectorySelection();
   directorySelection=person;
   if(!person)return;
   searchFields.role.selectDesignation(person.role);
   const camp=String(person.posting||'').match(/^camp[ -]*0?(21|4|5|12)$/i);
-  if(camp&&!el('camp').value)el('camp').value='Camp '+camp[1];
+  if(camp&&!el('camp').value){
+   suggestedCamp='Camp '+camp[1];
+   el('camp').value=suggestedCamp;
+  }
  }
 });
 searchFields.role=trainingDirectoryField('role','designation');
@@ -687,9 +703,19 @@ el('create').onsubmit=e=>{e.preventDefault();const f=e.currentTarget;run(f.query
  const id=await api('createTraining',details);await refresh();
  const status=el('trainingLink');status.hidden=false;status.textContent='Training created.';
  const button=component('button','Create training invitation');
- button.type='button';button.onclick=()=>{el('invitationBatch').value=id;el('invitationBatch').dispatchEvent(new Event('change'));loadInvitationDuration();visit('invitations');};
+ button.type='button';button.onclick=()=>{el('invitationBatch').value=id;el('invitationBatch').dispatchEvent(new Event('change'));visit('invitations');};
  status.append(component('br'),button);
 });};
+function clearInvitation(){
+ activeInvitation=null;
+ el('inviteResult').hidden=true;
+ el('inviteLink').value='';
+ el('inviteExpiry').textContent='';
+ el('openInviteLink').removeAttribute('href');
+ el('downloadQr').removeAttribute('href');
+ const canvas=el('inviteQr');
+ canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+}
 function renderInvite(invite){
  const url=new URL(location.pathname,location.origin);
  if(!live)url.searchParams.set('demo','1');
@@ -703,6 +729,7 @@ function renderInvite(invite){
  el('downloadQr').href=renderQr(el('inviteQr'),url.href);
 }
 function loadInvitationDuration(){
+ clearInvitation();
  const event=state.trainings.find(item=>item.id===el('invitationBatch').value);
  const fields=el('generateInvitation').elements;
  fields.amount.value=event?.invitationAmount||'2';
@@ -717,16 +744,19 @@ const invitationBatchChoices=[];
 connectChoiceSearch({
  search:el('invitationBatchSearch'),select:el('invitationBatch'),
  status:el('invitationBatchStatus'),results:el('invitationBatchMatches'),
- options:invitationBatchChoices,consumeEnter:true
+ options:invitationBatchChoices
 });
-el('invitationBatch').addEventListener('input',loadInvitationDuration);
+el('invitationBatch').addEventListener('change',loadInvitationDuration);
 el('generateInvitation').onsubmit=e=>{
  e.preventDefault();
  const form=e.currentTarget;
  run(el('generateInvitationSubmit'),async()=>{
   const {amount,unit}=Object.fromEntries(new FormData(form));
   checkExpirySupport(amount,unit);
-  renderInvite(await api('createInvitation',el('invitationBatch').value,{amount,unit}));
+  const batch=el('invitationBatch').value;
+  clearInvitation();
+  const invitation=await api('createInvitation',batch,{amount,unit});
+  if(el('invitationBatch').value===batch)renderInvite(invitation);
  });
 };
 el('copyInvite').onclick=async()=>{
@@ -740,8 +770,7 @@ setInterval(()=>{
   if(!el('participant').hidden)notify('This invitation has expired. Ask the organizer for a new link.',true);
  }
  if(activeInvitation&&Date.parse(activeInvitation.expiresAt)<=Date.now()){
-  activeInvitation=null;el('inviteResult').hidden=true;
-  el('inviteLink').value='';el('openInviteLink').removeAttribute('href');el('downloadQr').removeAttribute('href');
+  clearInvitation();
   if(!el('invitations').hidden)notify('Invitation expired. Generate a new link and QR code.');
  }
 },1000);

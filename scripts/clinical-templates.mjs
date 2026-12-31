@@ -36,6 +36,7 @@ function workbook(register,fields) {
   const last=col(fields.length-1);
   const get = id => {const i=fields.findIndex(f=>f.id===id);return i<0?'':'$'+col(i)+'2';};
   const loc=register.clinicalLocation||{community:'',refugee:{},host:{}}, ident=register.clinicalIdentity||{}, age=fields.find(f=>f.id===register.ageField);
+  const allowsDays=age.ageUnit==='days'||age.ageUnits?.includes('days');
   const community=get(loc.community), ageCell=get(age.id), dob=get('dob'), service=get(register.serviceDateField), unit=age.ageUnit?quote(age.ageUnit):get(age.id+'unit');
   const allCamp=unique(Object.values(campAreas).flat()), allArea=Object.keys(hostLocations);
   const list=(label,values)=>{
@@ -102,7 +103,9 @@ function workbook(register,fields) {
     const parent=get(f.when); if(parent)active.push(f.whenContains?'ISNUMBER(SEARCH('+quote(';'+f.whenContains+';')+',";"&SUBSTITUTE('+parent+',"; ",";")&";"))':parent+'='+quote(f.whenValue||'Yes'));
     const condition=active.length?active.length===1?active[0]:'AND('+active.join(',')+')':'TRUE';
     let required=f.required||(f.when&&!f.whenValue), hint='', type, f1, f2, style='stop', extra=[];
-    const ageMissing=ageCell?ageCell+'=""':'TRUE'; const ageMonths='IF('+unit+'="years",'+ageCell+'*12,IF('+unit+'="days",'+ageCell+'/30.4375,'+ageCell+'))';
+    const ageMissing=ageCell?ageCell+'=""':'TRUE';
+    const months=allowsDays?'IF('+unit+'="days",'+ageCell+'/30.4375,'+ageCell+')':ageCell;
+    const ageMonths='IF('+unit+'="years",'+ageCell+'*12,'+months+')';
     const disability=['OPD','NCD'].includes(register.tab)&&f.id==='c14';
     if(disability){required=true;active.push(get('c13')+'="Yes"');}
     if([ident.nid,ident.birthRegistration].includes(f.id))required=true;
@@ -133,7 +136,10 @@ function workbook(register,fields) {
     }else if(f.type==='time'){type='time';f1='0';f2='TIME(23,59,59)';hint='Enter 24-hour time, HH:MM.';}
     else if(f.type==='number'||f.type==='age'){
       type=f.type==='age'||f.integer?'whole':'decimal';f1=String(f.min??0);f2=String(f.max??1000000);
-      if(f.type==='age'&&!f.ageUnit)f2='IF('+unit+'="months",1500,IF('+unit+'="days",45750,'+f2+'))';
+      if(f.type==='age'&&!f.ageUnit){
+        if(allowsDays)f2='IF('+unit+'="days",45750,'+f2+')';
+        f2='IF('+unit+'="months",1500,'+f2+')';
+      }
       hint=(type==='whole'?'Enter a whole number. ':'Enter a number. ')+'Minimum '+f1+'; '+(f.type==='age'&&!f.ageUnit?'maximum depends on selected age unit.':'maximum '+f2+'.');
       extra.push('AND('+x+'<>"",OR(NOT(ISNUMBER('+x+')),'+x+'<'+f1+','+x+'>'+f2+'))');
     }else if([ident.nid,ident.birthRegistration].includes(f.id)){
