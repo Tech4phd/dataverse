@@ -169,10 +169,8 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .database-launchers{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
 .database-launchers>.register-tree:has(.register-collection[open]){width:100%;order:1}
 .staff-database{--tree-node-width:11rem;--tree-edge:#75b8fc;max-width:100%;padding:8px}
-.database-launchers>.staff-database[open]{display:block}
-.staff-database-links{display:grid;gap:8px;margin-top:10px;width:var(--tree-node-width);max-width:100%}
-.staff-database-links a{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;background:#102c3b;color:var(--ink);font-weight:700}
-.staff-database-links a:hover{border-color:#75b8fc}
+
+.staff-database-links>.card{text-decoration:none}
 @media(max-width:560px){.database-launchers{gap:8px}}
 /* Form Creator launcher */
 .form-creator-launcher{display:block;cursor:pointer}

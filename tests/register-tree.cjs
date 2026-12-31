@@ -54,12 +54,51 @@ const base='https://tech4phd.github.io/dataverse/';
    assert.ok(!result.overflow,JSON.stringify(result));
    return result;
  }
+ async function staffGeometry(desktop,expected){
+   const staff=page.locator('#staff-database');
+   await page.waitForFunction(expected=>document.querySelectorAll('#staff-database .register-tree-edges path').length===expected+1,expected);
+   const result=await staff.evaluate((tree,{desktop,expected})=>{
+     const origin=tree.getBoundingClientRect(),source=tree.querySelector('summary').getBoundingClientRect();
+     const links=Array.from(tree.querySelectorAll('.staff-database-links a')).filter(a=>a.getClientRects().length);
+     const paths=Array.from(tree.querySelectorAll('.register-tree-edges path')).map(p=>({d:p.getAttribute('d'),end:p.getPointAtLength(p.getTotalLength())}));
+     const anchors=links.map(a=>{
+       const rect=a.getBoundingClientRect(),x=rect.left-origin.left,y=rect.top+rect.height/2-origin.top;
+       return {gap:desktop?rect.left-source.right:rect.left-source.left,matched:paths.some(p=>Math.abs(p.end.x-x)<1&&Math.abs(p.end.y-y)<1),href:a.href};
+     });
+     return {links:links.length,anchors,curves:paths.filter(p=>p.d.includes(' Q ')).length,overflow:document.documentElement.scrollWidth>innerWidth};
+   },{desktop,expected});
+   assert.equal(result.links,expected);
+   assert.ok(result.anchors.every(a=>a.matched&&a.gap>=(desktop?40:20)),JSON.stringify(result));
+   assert.ok(!result.overflow,JSON.stringify(result));
+   if(expected===2)assert.ok(result.curves>=2,JSON.stringify(result));
+   assert.equal(result.anchors[0].href,base+'staff/');
+   if(expected===2)assert.equal(result.anchors[1].href,base+'staff/?view=enrol');
+   return result;
+ }
  try{
    await page.goto(base,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('#login-form');
    await page.waitForFunction(()=>document.getElementById('login-status')?.textContent==='');
    await page.locator('#user-id').fill('demo');await page.locator('#password').fill('synthetic');
    await page.locator('#password').press('Enter');
+   await page.locator('#staff-database > summary').click();
+   const staffDesktop=await staffGeometry(true,2);
+   if(process.env.SHOTS)await page.locator('#staff-database').screenshot({path:resolve(process.env.SHOTS,'staff-desktop.png')});
+   await page.setViewportSize({width:390,height:842});
+   await page.waitForTimeout(100);
+   const staffMobile=await staffGeometry(false,2);
+   if(process.env.SHOTS)await page.locator('#staff-database').screenshot({path:resolve(process.env.SHOTS,'staff-mobile.png')});
+   await page.setViewportSize({width:1350,height:900});
+   // Real role activation must not draw a phantom link for a hidden enrolment action.
+   await page.evaluate(()=>activateStaffSession({...operator,tools:['staff'],canManageRecords:false,role:'program-team'}));
+   await staffGeometry(true,1);
+   assert.equal(await page.locator('#staff-enrol-link').isVisible(),false);
+   await page.evaluate(()=>activateStaffSession({...operator,tools:[],canManageRecords:false,role:'custom-read',managedRole:true}));
+   assert.equal(await page.locator('#staff-tree').isVisible(),false);
+   await page.evaluate(s=>activateStaffSession(s),session);
+   if(await page.locator('#staff-database').evaluate(el=>el.open))await page.locator('#staff-database > summary').click();
+   await page.waitForFunction(()=>document.querySelectorAll('#staff-database .register-tree-edges path').length===0);
+   console.log('PASS Staff Database curved desktop and mobile links, enrolment permissions and collapse',staffDesktop,staffMobile);
    await page.locator('#register-collection > summary').click();
    await page.getByText('OPD',{exact:true}).click();
    await page.getByText('General OPD',{exact:true}).click();

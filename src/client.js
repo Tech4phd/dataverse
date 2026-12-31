@@ -303,7 +303,7 @@ function connectRegisterTree(collection) {
       const source = summary.getBoundingClientRect();
       const x1 = (desktop ? source.right : source.left + 8) - origin.left;
       const y1 = (desktop ? source.top + source.height / 2 : source.bottom) - origin.top;
-      const targets = Array.from(children.children, child => {
+      const targets = Array.from(children.children).filter(child => !child.hidden && child.getClientRects().length).map(child => {
         const target = child.matches('details') ? child.querySelector(':scope > summary') : child;
         const rect = target.getBoundingClientRect();
         return { child, x: rect.left - origin.left, y: rect.top + rect.height / 2 - origin.top };
@@ -359,6 +359,7 @@ function connectRegisterTree(collection) {
 }
 
 connectRegisterTree(byId('register-collection'));
+connectRegisterTree(byId('staff-database'));
 
 function renderRegisterSections(session) {
   function renderSection(section, order) {
@@ -1748,6 +1749,7 @@ function endSession(message) {
   byId('open-role-creator').hidden=true;
   clearMyProfile();
   byId('sheet-connector').close();
+  byId('staff-tree').hidden = true;
   byId('staff-database').hidden = true;
   byId('register-collection').hidden = false;
   byId('guide-link').hidden = false;
@@ -1910,7 +1912,8 @@ function activateStaffSession(session) {
   const hr = session.role === 'hr';
   const admin = adminWorkflowReady && session.canManageRecords === true;
   byId('photo-admin').hidden = !adminWorkflowReady || !staffToolAvailable(session,'photo');
-  byId('staff-database').hidden = !staffToolAvailable(session,'staff');
+  byId('staff-tree').hidden = !staffToolAvailable(session,'staff');
+  byId('staff-database').hidden = byId('staff-tree').hidden;
   byId('staff-enrol-link').hidden = !staffToolAvailable(session,'staffEdit');
   trainingLink.hidden = !staffToolAvailable(session,'training');
   byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);
