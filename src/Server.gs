@@ -16,10 +16,13 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true }; break;
       case 'accountCreatorRoles': data = accountCreatorRoles(args[0], args[1]); break;
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
+      case 'accountAdminList': data = accountAdminList(args[0]); break;
+      case 'removeAccount': data = removeAccount(args[0], args[1]); break;
+      case 'removeRole': data = removeRole(args[0], args[1]); break;
       case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1]); break;
       case 'login': data = login(args[0], args[1]); break;
       case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
@@ -63,7 +66,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',

@@ -8,6 +8,22 @@
 <button type="submit" class="button primary">Create account</button>
 <p id="account-creator-status" role="status"></p>
 </form>
+<details id="account-access-manager" class="access-manager">
+<summary>Manage existing accounts / Remove access</summary>
+<p class="muted">Permanently remove a Dataverse sign-in account without deleting clinical, staff or historical records. Protected accounts cannot be removed.</p>
+<div class="identity-fields">
+  <label class="field">Search accounts<input type="search" id="account-access-search" autocomplete="off" spellcheck="false" placeholder="User ID, name or role"></label>
+  <label class="field">Select account<select id="account-access-select" disabled><option value="">Select an account</option></select></label>
+</div>
+<p id="account-access-note" class="muted" role="status"></p>
+<div class="actions"><button type="button" class="button" id="refresh-account-access">Refresh accounts</button><button type="button" class="button access-danger" id="remove-account-access" disabled>Remove account / access</button></div>
+<div id="account-access-confirm" class="access-confirm" hidden>
+  <p id="account-access-confirm-text"></p>
+  <label class="field">Type the exact User ID to confirm<input id="account-access-confirm-id" autocomplete="off" spellcheck="false"></label>
+  <div class="actions"><button type="button" class="button access-danger" id="confirm-account-access" disabled>Remove permanently</button><button type="button" class="button" id="cancel-account-access">Cancel</button></div>
+</div>
+<p id="account-access-status" role="status" aria-live="polite"></p>
+</details>
 </dialog>
 <dialog id="role-creator" class="panel records-dialog" aria-labelledby="role-creator-title">
 <div class="records-dialog-header"><h2 id="role-creator-title">Role Creator</h2><form method="dialog"><button class="button">Close</button></form></div>
@@ -19,9 +35,17 @@
 </div>
 <p class="muted">Choose an existing role to change its permissions, or select New role to create one.</p>
 <fieldset><legend>Dataverse tools</legend><div id="role-tools" class="identity-fields"></div></fieldset>
-<fieldset><legend>Clinical registers</legend><div id="role-registers" class="role-registers"></div></fieldset>
+<fieldset><legend>Clinical registers</legend>
+<label class="role-check role-registers-master"><input type="checkbox" id="role-registers-all" aria-controls="role-registers" disabled> <strong>Select all (View &amp; Enter)</strong></label>
+<div id="role-registers" class="role-registers"></div></fieldset>
 <p class="muted">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Built-in full-access and HR roles are fixed. Delegated edit review applies to general clinical registers.</p>
-<button type="submit" class="button primary">Save role</button>
+<div class="actions"><button type="submit" class="button primary">Save role</button><button type="button" class="button access-danger" id="remove-role" disabled>Remove role</button></div>
+<p id="role-remove-note" class="muted" role="status"></p>
+<div id="role-remove-confirm" class="access-confirm" hidden>
+  <p id="role-remove-confirm-text"></p>
+  <label class="field">Type the exact role key to confirm<input id="role-remove-confirm-key" autocomplete="off" spellcheck="false"></label>
+  <div class="actions"><button type="button" class="button access-danger" id="confirm-role-remove" disabled>Remove role permanently</button><button type="button" class="button" id="cancel-role-remove">Cancel</button></div>
+</div>
 <p id="role-creator-status" role="status"></p>
 </form></dialog>
 <dialog id="my-profile" class="panel records-dialog" aria-labelledby="my-profile-title">

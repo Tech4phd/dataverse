@@ -2377,7 +2377,7 @@ function propertyJson_(name) {
 
 function account_(userId) {
   const account = propertyJson_('USER.' + userId);
-  return account?.enabled === true &&
+  return account?.removed !== true && account?.enabled === true &&
     typeof account.role === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(account.role) &&
     typeof account.hash === 'string' && /^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(account.hash)
     ? account : null;
@@ -2402,7 +2402,7 @@ function rolePermissions_(name) {
       register.tab, { read: entry ? 'none' : 'all', write: entry }
     ]));
   }
-  if (!role || typeof role.registers !== 'object' || !role.registers) return Object.create(null);
+  if (!role || role.removed === true || typeof role.registers !== 'object' || !role.registers) return Object.create(null);
   const permissions = Object.create(null);
   for (const register of schema.registers) {
     const rule = role.registers[register.tab];
@@ -2423,6 +2423,7 @@ function toolPermissions_(role) {
   if (hasFullAccess_(role)) return Object.keys(assignableTools_);
   if (role === 'hr') return ['staff','staffEdit','forms'];
   const config = propertyJson_('ROLE.' + role);
+  if (config?.removed === true) return [];
   if (!Array.isArray(config?.tools)) return role.startsWith('custom-') ? [] : ['staff'];
   return config.tools.filter(tool => Object.prototype.hasOwnProperty.call(assignableTools_, tool));
 }
@@ -2436,21 +2437,149 @@ function hasRoleAccess_(role) {
     Object.values(rolePermissions_(role)).some(rule => rule.write || rule.read !== 'none');
 }
 
+// Access removal reserves the historical ID without retaining its password hash,
+// profile or role permissions. These private tombstones also preserve who
+// revoked the credential/role and when, in the same atomic property write.
+const accessUserIdPattern_ = /^[a-z0-9][a-z0-9._@-]{2,63}$/;
+const accessRoleKeyPattern_ = /^[a-z][a-z0-9_-]{0,39}$/;
+const accessRemovalErrors_ = {
+  accountMissing:'That account is unavailable or has already been removed.',
+  accountProtected:'This account is protected and cannot be removed here.',
+  roleProtected:'Only administrator-created custom roles can be removed here.',
+  roleMissing:'That custom role is unavailable or has already been removed.',
+  roleAssigned:'This role is assigned to one or more accounts. Remove those accounts before removing the role.',
+  directoryInvalid:'An account configuration could not be verified. Ask a Dataverse deployment administrator to review the configuration.'
+};
+
+// Read the directory in one snapshot. Never expose raw property data. A
+// malformed account is not safely removable or proof of an unassigned role.
+function accessDirectory_(settings) {
+  const snapshot = settings.getProperties();
+  const accounts = [];
+  let invalid = false;
+  for (const key of Object.keys(snapshot)) {
+    if (!key.startsWith('USER.')) continue;
+    const userId = key.slice(5);
+    let account;
+    try { account = JSON.parse(snapshot[key]); } catch {}
+    if (!accessUserIdPattern_.test(userId) || !account || typeof account !== 'object' || Array.isArray(account) ||
+        typeof account.role !== 'string' || !accessRoleKeyPattern_.test(account.role)) {
+      invalid = true;
+      continue;
+    }
+    if (account.removed === true) {
+      // Valid tombstones neither authenticate nor count as assigned accounts.
+      if (account.enabled !== false || Object.prototype.hasOwnProperty.call(account,'hash') ||
+          Object.prototype.hasOwnProperty.call(account,'profile')) invalid = true;
+      continue;
+    }
+    accounts.push({userId,account});
+  }
+  return {accounts,invalid};
+}
+
+function protectedAccessAccount_(userId, role, actorId) {
+  // HR is a fixed role, but an individual HR account is not a system admin.
+  return userId === actorId || hasFullAccess_(role) ||
+    /^(?:chw-|photo-admin-)/.test(userId);
+}
+
+function accessRoleLabel_(role) {
+  if (role === 'admin') return 'Administrator (full access)';
+  if (role === 'project-coordinator') return 'Project Coordinator (full access)';
+  if (role === 'hr') return 'HR (staff records)';
+  const label = propertyJson_('ROLE.' + role)?.label;
+  return typeof label === 'string' && label.length <= 80 ? label : standardRoles_[role] || role;
+}
+
+function accountAdminList(token) {
+  const actor = operator_(token, '', 'admin-edit');
+  const directory = accessDirectory_(PropertiesService.getScriptProperties());
+  if (directory.invalid) throw new Error(accessRemovalErrors_.directoryInvalid);
+  const roleLabels = new Map();
+  return {accounts:directory.accounts.map(({userId,account})=>{
+    if (!roleLabels.has(account.role)) roleLabels.set(account.role,accessRoleLabel_(account.role));
+    const removable = !protectedAccessAccount_(userId,account.role,actor.userId);
+    const fullName = typeof account.profile?.fullName === 'string' ? account.profile.fullName.slice(0,160) : '';
+    return {userId,fullName,role:account.role,roleLabel:roleLabels.get(account.role),
+      enabled:account.enabled === true,removable,reason:removable?'':accessRemovalErrors_.accountProtected};
+  }).sort((a,b)=>a.userId.localeCompare(b.userId))};
+}
+
+function removeAccount(token, userId) {
+  operator_(token, '', 'admin-edit');
+  if (typeof userId !== 'string' || !accessUserIdPattern_.test(userId)) throw new Error('Invalid request.');
+  return locked_(()=>{
+    const actor = operator_(token, '', 'admin-edit');
+    const settings = PropertiesService.getScriptProperties();
+    const key = 'USER.' + userId;
+    const raw = settings.getProperty(key);
+    if (!raw) throw new Error(accessRemovalErrors_.accountMissing);
+    let previous;
+    try { previous = JSON.parse(raw); } catch {}
+    if (!previous || typeof previous !== 'object' || Array.isArray(previous) ||
+        typeof previous.role !== 'string' || !accessRoleKeyPattern_.test(previous.role)) {
+      throw new Error(accessRemovalErrors_.directoryInvalid);
+    }
+    if (previous.removed === true) {
+      // A retried successful removal is idempotent; no credential can reappear.
+      if (previous.enabled !== false || Object.prototype.hasOwnProperty.call(previous,'hash') ||
+          Object.prototype.hasOwnProperty.call(previous,'profile')) throw new Error(accessRemovalErrors_.directoryInvalid);
+      return {userId,removed:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
+    }
+    if (protectedAccessAccount_(userId,previous.role,actor.userId)) throw new Error(accessRemovalErrors_.accountProtected);
+    settings.setProperty(key, JSON.stringify({enabled:false,removed:true,role:previous.role,
+      removedAt:new Date().toISOString(),removedBy:actor.userId}));
+    // All main sessions consult account_ for each authenticated request. Older
+    // separately issued IYCF/Photo bridge credentials are time bounded by their
+    // receiver and cannot be revoked remotely by this deployment alone.
+    return {userId,removed:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
+  });
+}
+
+function removeRole(token, roleKey) {
+  operator_(token, '', 'admin-edit');
+  if (typeof roleKey !== 'string' || !accessRoleKeyPattern_.test(roleKey) || !roleKey.startsWith('custom-')) {
+    throw new Error(accessRemovalErrors_.roleProtected);
+  }
+  return locked_(()=>{
+    const actor = operator_(token, '', 'admin-edit');
+    const settings = PropertiesService.getScriptProperties();
+    const key = 'ROLE.'+roleKey;
+    const previous = propertyJson_(key);
+    if (!previous) throw new Error(accessRemovalErrors_.roleMissing);
+    if (previous.removed === true) return {key:roleKey,removed:true};
+    const directory = accessDirectory_(settings);
+    if (directory.invalid) throw new Error(accessRemovalErrors_.directoryInvalid);
+    if (directory.accounts.some(({account})=>account.role===roleKey)) throw new Error(accessRemovalErrors_.roleAssigned);
+    settings.setProperty(key, JSON.stringify({removed:true,removedAt:new Date().toISOString(),removedBy:actor.userId}));
+    return {key:roleKey,removed:true};
+  });
+}
+
 function roleCreator(token, input) {
   operator_(token, '', 'admin-edit');
   const settings = PropertiesService.getScriptProperties();
-  if (input == null) return {
-    tools:assignableTools_,
-    registers:schema.registers.map(({tab,title}) => ({tab,title})),
-    includesStandardRoles:true,
-    roles:[...new Set([
+  if (input == null) {
+    const directory = accessDirectory_(settings);
+    const assignments = new Map();
+    for (const {account} of directory.accounts) assignments.set(account.role,(assignments.get(account.role)||0)+1);
+    const roles = [...new Set([
       ...Object.keys(standardRoles_),
       ...settings.getKeys().filter(key => /^ROLE\.[a-z][a-z0-9_-]{0,39}$/.test(key)).map(key => key.slice(5))
     ])].sort().filter(name => !hasFullAccess_(name) && name!=='hr')
-      .map(key => ({key, id:key.startsWith('custom-') ? key.slice(7) : key,
-        label:propertyJson_('ROLE.' + key)?.label || (isStandardRole_(key) ? standardRoles_[key] : key),
-        tools:toolPermissions_(key), registers:rolePermissions_(key)}))
-  };
+      .map(key=>({key,config:propertyJson_('ROLE.'+key)})).filter(({config})=>config?.removed!==true)
+      .map(({key,config})=>{
+        const assignedCount = assignments.get(key)||0;
+        const removable = key.startsWith('custom-') && !assignedCount && !directory.invalid;
+        const removeReason = removable?'':!key.startsWith('custom-')?accessRemovalErrors_.roleProtected:
+          directory.invalid?accessRemovalErrors_.directoryInvalid:accessRemovalErrors_.roleAssigned;
+        return {key, id:key.startsWith('custom-') ? key.slice(7) : key,
+          label:config?.label || (isStandardRole_(key) ? standardRoles_[key] : key),
+          tools:toolPermissions_(key), registers:rolePermissions_(key), assignedCount, removable, removeReason};
+      });
+    return {tools:assignableTools_,registers:schema.registers.map(({tab,title})=>({tab,title})),includesStandardRoles:true,roles};
+  }
   const id = typeof input.id === 'string' ? input.id.trim().toLowerCase() : '';
   const label = typeof input.label === 'string' ? input.label.trim() : '';
   const existing = input.update === true ? input.key ?? 'custom-' + id : null;
@@ -2476,9 +2605,14 @@ function roleCreator(token, input) {
   return locked_(() => {
     operator_(token, '', 'admin-edit');
     const previous = propertyJson_(key);
-    if (Boolean(previous || isStandardRole_(name)) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
+    if (previous?.removed === true || Boolean(previous || isStandardRole_(name)) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
+    const directory = accessDirectory_(settings);
+    const assignedCount = directory.accounts.filter(({account})=>account.role===name).length;
+    const removable = name.startsWith('custom-') && !assignedCount && !directory.invalid;
+    const removeReason = removable?'':!name.startsWith('custom-')?accessRemovalErrors_.roleProtected:
+      directory.invalid?accessRemovalErrors_.directoryInvalid:accessRemovalErrors_.roleAssigned;
     settings.setProperty(key, JSON.stringify({...previous,label,tools,registers}));
-    return {key:name,id,label,tools,registers};
+    return {key:name,id,label,tools,registers,assignedCount,removable,removeReason};
   });
 }
 
@@ -2705,6 +2839,8 @@ function createDataverseAccount(token, input) {
   try {
     operator_(token, '', 'admin-edit');
     if (settings.getProperty(key) !== null) throw new Error(accountCreatorErrors[4]);
+    // The role may have been removed while bcrypt was running. Revalidate in the same lock.
+    if (!manageableRoles_().some(item => item.value === role)) throw new Error(accountCreatorErrors[2]);
     settings.setProperty(key, JSON.stringify({ enabled:true, role, hash, profile, createdBy:actor.userId, createdAt:new Date().toISOString() }));
     return { userId, role };
   } finally {
@@ -3361,6 +3497,20 @@ const dataverseHtml = [
   "  margin: 0;",
   "  padding: 4px;",
   "}",
+  "",
+  "/* Permission selection and irreversible administrative actions remain separate",
+  "   from the individual register rows, with responsive, explicit confirmation. */",
+  ".role-registers-master{display:flex;align-items:center;gap:8px;padding:6px 0 10px;margin-bottom:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}",
+  ".access-manager{margin-block-start:20px;padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0}",
+  ".access-manager summary{cursor:pointer;font-weight:700;color:var(--mint);overflow-wrap:anywhere}",
+  ".access-manager :is(.identity-fields,.actions,.field),.access-confirm{min-width:0;max-width:100%;overflow-wrap:anywhere}",
+  ".access-manager .identity-fields{margin-block:10px}",
+  ".access-manager p,.access-confirm p{margin:8px 0;overflow-wrap:anywhere}",
+  ".access-confirm{border:1px solid #b85e67;background:#40252d;border-radius:9px;padding:12px;color:#ffe2e5}",
+  ".button.access-danger{color:#ffd6dc;border-color:#ae5965;background:#492c35;white-space:normal}",
+  ".button.access-danger:hover:not(:disabled){background:#693840}",
+  ".access-confirm .actions,.access-manager .actions,#role-creator-form .actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}",
+  ".access-confirm .actions button,.access-manager .actions button,#role-creator-form .actions button{max-width:100%;white-space:normal}",
   "</style>",
   "</head>",
   "<body>",
@@ -3405,6 +3555,22 @@ const dataverseHtml = [
   "<button type=\"submit\" class=\"button primary\">Create account</button>",
   "<p id=\"account-creator-status\" role=\"status\"></p>",
   "</form>",
+  "<details id=\"account-access-manager\" class=\"access-manager\">",
+  "<summary>Manage existing accounts / Remove access</summary>",
+  "<p class=\"muted\">Permanently remove a Dataverse sign-in account without deleting clinical, staff or historical records. Protected accounts cannot be removed.</p>",
+  "<div class=\"identity-fields\">",
+  "  <label class=\"field\">Search accounts<input type=\"search\" id=\"account-access-search\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"User ID, name or role\"></label>",
+  "  <label class=\"field\">Select account<select id=\"account-access-select\" disabled><option value=\"\">Select an account</option></select></label>",
+  "</div>",
+  "<p id=\"account-access-note\" class=\"muted\" role=\"status\"></p>",
+  "<div class=\"actions\"><button type=\"button\" class=\"button\" id=\"refresh-account-access\">Refresh accounts</button><button type=\"button\" class=\"button access-danger\" id=\"remove-account-access\" disabled>Remove account / access</button></div>",
+  "<div id=\"account-access-confirm\" class=\"access-confirm\" hidden>",
+  "  <p id=\"account-access-confirm-text\"></p>",
+  "  <label class=\"field\">Type the exact User ID to confirm<input id=\"account-access-confirm-id\" autocomplete=\"off\" spellcheck=\"false\"></label>",
+  "  <div class=\"actions\"><button type=\"button\" class=\"button access-danger\" id=\"confirm-account-access\" disabled>Remove permanently</button><button type=\"button\" class=\"button\" id=\"cancel-account-access\">Cancel</button></div>",
+  "</div>",
+  "<p id=\"account-access-status\" role=\"status\" aria-live=\"polite\"></p>",
+  "</details>",
   "</dialog>",
   "<dialog id=\"role-creator\" class=\"panel records-dialog\" aria-labelledby=\"role-creator-title\">",
   "<div class=\"records-dialog-header\"><h2 id=\"role-creator-title\">Role Creator</h2><form method=\"dialog\"><button class=\"button\">Close</button></form></div>",
@@ -3416,9 +3582,17 @@ const dataverseHtml = [
   "</div>",
   "<p class=\"muted\">Choose an existing role to change its permissions, or select New role to create one.</p>",
   "<fieldset><legend>Dataverse tools</legend><div id=\"role-tools\" class=\"identity-fields\"></div></fieldset>",
-  "<fieldset><legend>Clinical registers</legend><div id=\"role-registers\" class=\"role-registers\"></div></fieldset>",
+  "<fieldset><legend>Clinical registers</legend>",
+  "<label class=\"role-check role-registers-master\"><input type=\"checkbox\" id=\"role-registers-all\" aria-controls=\"role-registers\" disabled> <strong>Select all (View &amp; Enter)</strong></label>",
+  "<div id=\"role-registers\" class=\"role-registers\"></div></fieldset>",
   "<p class=\"muted\">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Built-in full-access and HR roles are fixed. Delegated edit review applies to general clinical registers.</p>",
-  "<button type=\"submit\" class=\"button primary\">Save role</button>",
+  "<div class=\"actions\"><button type=\"submit\" class=\"button primary\">Save role</button><button type=\"button\" class=\"button access-danger\" id=\"remove-role\" disabled>Remove role</button></div>",
+  "<p id=\"role-remove-note\" class=\"muted\" role=\"status\"></p>",
+  "<div id=\"role-remove-confirm\" class=\"access-confirm\" hidden>",
+  "  <p id=\"role-remove-confirm-text\"></p>",
+  "  <label class=\"field\">Type the exact role key to confirm<input id=\"role-remove-confirm-key\" autocomplete=\"off\" spellcheck=\"false\"></label>",
+  "  <div class=\"actions\"><button type=\"button\" class=\"button access-danger\" id=\"confirm-role-remove\" disabled>Remove role permanently</button><button type=\"button\" class=\"button\" id=\"cancel-role-remove\">Cancel</button></div>",
+  "</div>",
   "<p id=\"role-creator-status\" role=\"status\"></p>",
   "</form></dialog>",
   "<dialog id=\"my-profile\" class=\"panel records-dialog\" aria-labelledby=\"my-profile-title\">",
@@ -8470,10 +8644,130 @@ const dataverseHtml = [
   "const createAccountButton=accountForm.querySelector('button[type=submit]');",
   "let accountDialogVersion=0;",
   "",
+  "// Account access management is independent of the create-account form.",
+  "// Only a minimal admin-only list is requested, and credentials are never shown.",
+  "const accountAccessDetails=byId('account-access-manager');",
+  "const accountAccessSearch=byId('account-access-search');",
+  "const accountAccessSelect=byId('account-access-select');",
+  "const accountAccessNote=byId('account-access-note');",
+  "const accountAccessStatus=byId('account-access-status');",
+  "const accountAccessRefresh=byId('refresh-account-access');",
+  "const accountAccessRemove=byId('remove-account-access');",
+  "const accountAccessConfirm=byId('account-access-confirm');",
+  "const accountAccessConfirmId=byId('account-access-confirm-id');",
+  "const accountAccessConfirmButton=byId('confirm-account-access');",
+  "let accountAccessEntries=[],accountAccessRequest=0,accountAccessBusy=false,accountRemovalTarget='';",
+  "const accessSelected=()=>accountAccessEntries.find(account=>account.userId===accountAccessSelect.value);",
+  "function cancelAccountRemoval(){",
+  "  accountRemovalTarget='';",
+  "  accountAccessConfirmId.value='';",
+  "  accountAccessConfirm.hidden=true;",
+  "  accountAccessConfirmButton.disabled=true;",
+  "}",
+  "function refreshAccountAccessSelection(){",
+  "  const selected=accessSelected();",
+  "  accountAccessRemove.disabled=accountAccessBusy||selected?.removable!==true;",
+  "  accountAccessNote.textContent=!selected?'Choose an existing account.':",
+  "    selected.removable===true?'Selected: '+selected.userId+' · '+(selected.roleLabel||selected.role)+",
+  "      (selected.enabled===false?' · already disabled':'') : (selected.reason||'This account is protected.');",
+  "  if(accountRemovalTarget&&accountRemovalTarget!==selected?.userId)cancelAccountRemoval();",
+  "}",
+  "function renderAccountAccessList(preferred=''){",
+  "  const term=accountAccessSearch.value.trim().toLowerCase();",
+  "  const filtered=accountAccessEntries.filter(account=>[account.userId,account.fullName,account.role,account.roleLabel]",
+  "    .some(value=>String(value||'').toLowerCase().includes(term)));",
+  "  accountAccessSelect.replaceChildren(new Option('Select an account',''),...filtered.map(account=>{",
+  "    const label=[account.userId,account.fullName,account.roleLabel||account.role,",
+  "      account.enabled===false?'Disabled':'',account.removable!==true?'Protected':''].filter(Boolean).join(' · ');",
+  "    return new Option(label,account.userId);",
+  "  }));",
+  "  accountAccessSelect.value=filtered.some(account=>account.userId===preferred)?preferred:'';",
+  "  accountAccessSelect.disabled=accountAccessBusy||!filtered.length;",
+  "  refreshAccountAccessSelection();",
+  "}",
+  "function setAccountAccessBusy(busy){",
+  "  accountAccessBusy=busy;",
+  "  accountAccessRefresh.disabled=busy;",
+  "  accountAccessSearch.disabled=busy;",
+  "  accountAccessSelect.disabled=busy||accountAccessSelect.options.length<=1;",
+  "  accountAccessConfirmId.disabled=busy;",
+  "  byId('cancel-account-access').disabled=busy;",
+  "  accountAccessConfirmButton.disabled=busy||!accountRemovalTarget||accountAccessConfirmId.value!==accountRemovalTarget;",
+  "  refreshAccountAccessSelection();",
+  "}",
+  "async function loadAccountAccessList(message=''){",
+  "  const session=operator,version=accountDialogVersion,request=++accountAccessRequest;",
+  "  if(!session?.canManageRecords||!accountDialog.open||!accountAccessDetails.open)return;",
+  "  const preferred=accountAccessSelect.value;",
+  "  cancelAccountRemoval();",
+  "  setAccountAccessBusy(true);",
+  "  accountAccessStatus.textContent=message||'Loading existing accounts…';",
+  "  try{",
+  "    const catalog=await callBackend('accountAdminList',session.token);",
+  "    if(session!==operator||version!==accountDialogVersion||request!==accountAccessRequest)return;",
+  "    if(!Array.isArray(catalog?.accounts))throw Error('Deploy the updated Dataverse Apps Script to manage accounts.');",
+  "    accountAccessEntries=catalog.accounts.filter(account=>typeof account.userId==='string');",
+  "    renderAccountAccessList(preferred);",
+  "    accountAccessStatus.textContent=message||accountAccessEntries.length+' accounts available.';",
+  "  }catch(error){",
+  "    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest){",
+  "      accountAccessEntries=[];",
+  "      renderAccountAccessList();",
+  "      accountAccessStatus.textContent=message?message+' Account list refresh failed: '+error.message:error.message+' Deploy the latest Apps Script if this feature is unavailable.';",
+  "    }",
+  "  }finally{",
+  "    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest)setAccountAccessBusy(false);",
+  "  }",
+  "}",
+  "accountAccessDetails.addEventListener('toggle',()=>{",
+  "  if(accountAccessDetails.open&&accountDialog.open)loadAccountAccessList();",
+  "  else if(!accountAccessBusy)cancelAccountRemoval();",
+  "});",
+  "accountAccessRefresh.onclick=()=>loadAccountAccessList();",
+  "accountAccessSearch.oninput=()=>{cancelAccountRemoval();renderAccountAccessList(accountAccessSelect.value);};",
+  "accountAccessSelect.onchange=()=>{cancelAccountRemoval();refreshAccountAccessSelection();};",
+  "accountAccessRemove.onclick=()=>{",
+  "  const selected=accessSelected();",
+  "  if(accountAccessBusy||selected?.removable!==true||!operator?.canManageRecords)return;",
+  "  accountRemovalTarget=selected.userId;",
+  "  accountAccessConfirmId.value='';",
+  "  byId('account-access-confirm-text').textContent='Permanently remove '+selected.userId+' ('+(selected.roleLabel||selected.role)+')? This revokes the Dataverse sign-in. Existing records are retained. Previously issued separate-tool sessions may expire after a short delay.';",
+  "  accountAccessConfirm.hidden=false;",
+  "  accountAccessConfirmButton.disabled=true;",
+  "  accountAccessConfirmId.focus();",
+  "};",
+  "accountAccessConfirmId.oninput=()=>{accountAccessConfirmButton.disabled=accountAccessBusy||!accountRemovalTarget||accountAccessConfirmId.value!==accountRemovalTarget;};",
+  "accountAccessConfirmId.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!accountAccessConfirmButton.disabled)accountAccessConfirmButton.click();}});",
+  "byId('cancel-account-access').onclick=cancelAccountRemoval;",
+  "accountAccessConfirmButton.onclick=async()=>{",
+  "  const session=operator,version=accountDialogVersion,request=++accountAccessRequest,target=accountRemovalTarget;",
+  "  if(!session?.canManageRecords||accountAccessBusy||!target||accountAccessConfirmId.value!==target||accessSelected()?.userId!==target||accessSelected()?.removable!==true)return;",
+  "  setAccountAccessBusy(true);",
+  "  accountAccessStatus.textContent='Removing access for '+target+'…';",
+  "  try{",
+  "    const result=await callBackend('removeAccount',session.token,target);",
+  "    if(session!==operator||version!==accountDialogVersion||request!==accountAccessRequest)return;",
+  "    if(result?.removed!==true||result.userId!==target)throw Error('Removal could not be confirmed. Refresh accounts before retrying.');",
+  "    accountAccessEntries=accountAccessEntries.filter(account=>account.userId!==target);",
+  "    cancelAccountRemoval();",
+  "    renderAccountAccessList();",
+  "    const ttl=Math.max(Number(result.legacyIycfSessionMaxSeconds)||0,Number(result.photoBridgeSessionMaxSeconds)||0);",
+  "    const delayed=ttl?' Existing separately issued bridge sessions expire within '+Math.ceil(ttl/60)+' minutes.':'';",
+  "    accountAccessStatus.textContent='Account '+target+' permanently removed. Historical records are retained.'+delayed;",
+  "  }catch(error){",
+  "    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest)accountAccessStatus.textContent='Removal not confirmed: '+error.message;",
+  "  }finally{",
+  "    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest)setAccountAccessBusy(false);",
+  "  }",
+  "};",
+  "",
   "byId('open-account-creator').addEventListener('click',async()=>{",
   "  const session=operator;",
   "  if(!session?.canManageRecords)return;",
   "  const version=++accountDialogVersion;",
+  "  ++accountAccessRequest;",
+  "  accountAccessEntries=[];accountAccessSearch.value='';accountAccessStatus.textContent='';",
+  "  accountAccessDetails.open=false;cancelAccountRemoval();setAccountAccessBusy(false);renderAccountAccessList();",
   "  accountForm.reset();",
   "  accountRole.replaceChildren(new Option('Select a role',''));",
   "  accountStatus.textContent='Loading roles…';",
@@ -8497,7 +8791,9 @@ const dataverseHtml = [
   "});",
   "",
   "accountDialog.addEventListener('close',()=>{",
-  "  ++accountDialogVersion;",
+  "  ++accountDialogVersion;++accountAccessRequest;",
+  "  accountAccessDetails.open=false;accountAccessEntries=[];accountAccessSearch.value='';accountAccessStatus.textContent='';",
+  "  cancelAccountRemoval();setAccountAccessBusy(false);renderAccountAccessList();",
   "  accountForm.reset();",
   "});",
   "",
@@ -8515,6 +8811,7 @@ const dataverseHtml = [
   "    if(session!==operator||version!==accountDialogVersion)return;",
   "    accountForm.reset();",
   "    accountStatus.textContent='Account created for '+result.userId+'.';",
+  "    if(accountAccessDetails.open)loadAccountAccessList();",
   "  } catch(error) {",
   "    if(session===operator&&version===accountDialogVersion)accountStatus.textContent=error.message;",
   "  } finally {",
@@ -8531,7 +8828,74 @@ const dataverseHtml = [
   "const roleStatus=byId('role-creator-status');",
   "const roleSelect=byId('role-existing');",
   "const roleSave=roleForm.querySelector('[type=submit]');",
-  "let roleCatalog,roleRequest=0;",
+  "let roleCatalog,roleRequest=0,roleRemovalKey='',roleRemoving=false;",
+  "const roleRegisterList=byId('role-registers'),roleRegisterAll=byId('role-registers-all');",
+  "const roleRemove=byId('remove-role'),roleRemoveNote=byId('role-remove-note'),roleRemoveConfirm=byId('role-remove-confirm');",
+  "const roleRemoveKey=byId('role-remove-confirm-key'),roleRemoveFinal=byId('confirm-role-remove');",
+  "const roleRegisterInputs=()=>[...roleRegisterList.querySelectorAll('input[type=checkbox]:not(:disabled)')];",
+  "function syncRoleRegisterAll(){",
+  "  const inputs=roleRegisterInputs(),selected=inputs.filter(input=>input.checked).length;",
+  "  roleRegisterAll.disabled=!inputs.length||roleRemoving;",
+  "  roleRegisterAll.checked=inputs.length>0&&selected===inputs.length;",
+  "  roleRegisterAll.indeterminate=selected>0&&selected<inputs.length;",
+  "}",
+  "roleRegisterAll.onchange=()=>{",
+  "  if(roleRegisterAll.disabled)return;",
+  "  const checked=roleRegisterAll.checked;",
+  "  for(const input of roleRegisterInputs())input.checked=checked;",
+  "  syncRoleRegisterAll();",
+  "};",
+  "roleRegisterList.addEventListener('change',event=>{",
+  "  if(event.target.matches('input[type=checkbox]'))syncRoleRegisterAll();",
+  "});",
+  "function cancelRoleRemoval(){",
+  "  roleRemovalKey='';roleRemoveKey.value='';roleRemoveConfirm.hidden=true;roleRemoveFinal.disabled=true;",
+  "}",
+  "function refreshRoleRemoval(){",
+  "  const selected=roleCatalog?.roles?.find(role=>roleOptionValue(role)===roleSelect.value);",
+  "  roleRemove.disabled=roleRemoving||roleSave.disabled||selected?.removable!==true;",
+  "  roleRemoveNote.textContent=selected?",
+  "    selected.removable===true?'This custom role can be permanently removed. Assigned accounts must be removed or reassigned first.':",
+  "    selected.removeReason||'This role is protected, assigned to accounts, or requires the updated Apps Script.':'Select an existing custom role to remove it.';",
+  "  if(roleRemovalKey&&roleRemovalKey!==roleOptionValue(selected||{}))cancelRoleRemoval();",
+  "}",
+  "roleRemove.onclick=()=>{",
+  "  const selected=roleCatalog?.roles?.find(role=>roleOptionValue(role)===roleSelect.value);",
+  "  if(roleRemoving||roleSave.disabled||selected?.removable!==true||!operator?.canManageRecords)return;",
+  "  roleRemovalKey=roleOptionValue(selected);",
+  "  roleRemoveKey.value='';",
+  "  byId('role-remove-confirm-text').textContent='Permanently remove '+selected.label+' ('+roleRemovalKey+')? This role will no longer be available. Historical records remain intact.';",
+  "  roleRemoveConfirm.hidden=false;roleRemoveFinal.disabled=true;roleRemoveKey.focus();",
+  "};",
+  "roleRemoveKey.oninput=()=>{roleRemoveFinal.disabled=roleRemoving||!roleRemovalKey||roleRemoveKey.value!==roleRemovalKey;};",
+  "roleRemoveKey.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(!roleRemoveFinal.disabled)roleRemoveFinal.click();}});",
+  "byId('cancel-role-remove').onclick=cancelRoleRemoval;",
+  "roleRemoveFinal.onclick=async()=>{",
+  "  const session=operator,request=roleRequest,key=roleRemovalKey;",
+  "  const selected=roleCatalog?.roles?.find(role=>roleOptionValue(role)===roleSelect.value);",
+  "  if(!session?.canManageRecords||roleRemoving||roleSave.disabled||!key||roleRemoveKey.value!==key||selected?.removable!==true||roleOptionValue(selected)!==key)return;",
+  "  roleRemoving=true;",
+  "  roleSave.disabled=true;roleSelect.disabled=true;roleRemove.disabled=true;roleRemoveFinal.disabled=true;",
+  "  roleRemoveKey.disabled=true;byId('cancel-role-remove').disabled=true;syncRoleRegisterAll();",
+  "  roleStatus.textContent='Removing role…';",
+  "  try{",
+  "    const result=await callBackend('removeRole',session.token,key);",
+  "    if(session!==operator||request!==roleRequest)return;",
+  "    if(result?.removed!==true||result.key!==key)throw Error('Role removal could not be confirmed. Close and reopen Role Creator before retrying.');",
+  "    roleCatalog.roles=roleCatalog.roles.filter(role=>roleOptionValue(role)!==key);",
+  "    cancelRoleRemoval();renderRoleOptions();",
+  "    roleStatus.textContent='Role '+key+' permanently removed.';",
+  "  }catch(error){",
+  "    if(session===operator&&request===roleRequest)roleStatus.textContent='Removal not confirmed: '+error.message;",
+  "  }finally{",
+  "    if(session===operator&&request===roleRequest){",
+  "      roleRemoving=false;roleSave.disabled=false;roleSelect.disabled=false;",
+  "      roleRemoveKey.disabled=false;byId('cancel-role-remove').disabled=false;",
+  "      roleRemoveFinal.disabled=!roleRemovalKey||roleRemoveKey.value!==roleRemovalKey;",
+  "      syncRoleRegisterAll();refreshRoleRemoval();",
+  "    }",
+  "  }",
+  "};",
   "",
   "function roleCheck(label,value,checked) {",
   "  const container=node('label',null,'role-check');",
@@ -8553,7 +8917,7 @@ const dataverseHtml = [
   "  roleForm.elements.label.value=selected?.label||'';",
   "  byId('role-tools').replaceChildren(...Object.entries(roleCatalog.tools).map(([key,label])=>",
   "    roleCheck(label,key,selected?.tools?.includes(key))));",
-  "  byId('role-registers').replaceChildren(...roleCatalog.registers.map(({tab,title})=>{",
+  "  roleRegisterList.replaceChildren(...roleCatalog.registers.map(({tab,title})=>{",
   "    const row=node('div');",
   "    row.dataset.tab=tab;",
   "    const read=selected?.registers?.[tab]?.read;",
@@ -8565,6 +8929,7 @@ const dataverseHtml = [
   "    row.append(node('span',title),view,enter);",
   "    return row;",
   "  }));",
+  "  cancelRoleRemoval();syncRoleRegisterAll();refreshRoleRemoval();",
   "}",
   "",
   "function renderRoleOptions(id='') {",
@@ -8577,8 +8942,10 @@ const dataverseHtml = [
   "  const session=operator;",
   "  if(!session?.canManageRecords)return;",
   "  const request=++roleRequest;",
-  "  roleForm.reset();",
-  "  roleSave.disabled=true;",
+  "  roleRemoving=false;roleCatalog=null;roleSelect.disabled=true;",
+  "  roleRemoveKey.disabled=false;byId('cancel-role-remove').disabled=false;cancelRoleRemoval();",
+  "  roleRegisterList.replaceChildren();byId('role-tools').replaceChildren();",
+  "  roleForm.reset();roleSave.disabled=true;syncRoleRegisterAll();refreshRoleRemoval();",
   "  roleStatus.textContent='Loading permissions…';",
   "  roleDialog.showModal();",
   "  try {",
@@ -8586,20 +8953,21 @@ const dataverseHtml = [
   "    if(request!==roleRequest||session!==operator)return;",
   "    roleCatalog=catalog;",
   "    renderRoleOptions();",
-  "    roleSave.disabled=false;",
+  "    roleSave.disabled=false;roleSelect.disabled=false;refreshRoleRemoval();",
   "    roleStatus.textContent=catalog.includesStandardRoles||catalog.roles.length?'':'Update the Dataverse Apps Script deployment to list existing standard roles.';",
   "  } catch(error) {",
   "    if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;",
   "  }",
   "};",
-  "roleDialog.addEventListener('close',()=>{++roleRequest;});",
+  "roleDialog.addEventListener('close',()=>{++roleRequest;roleRemoving=false;cancelRoleRemoval();roleCatalog=null;roleRegisterList.replaceChildren();byId('role-tools').replaceChildren();syncRoleRegisterAll();refreshRoleRemoval();});",
   "roleSelect.onchange=()=>{if(roleCatalog)renderRoleForm();};",
   "",
   "roleForm.onsubmit=async event=>{",
   "  event.preventDefault();",
   "  const session=operator,request=roleRequest;",
-  "  if(!session?.canManageRecords||roleSave.disabled)return;",
-  "  roleSave.disabled=true;",
+  "  if(!session?.canManageRecords||roleSave.disabled||roleRemoving)return;",
+  "  if(roleRemovalKey){roleStatus.textContent='Finish or cancel the removal before saving permissions.';return;}",
+  "  roleSave.disabled=true;roleRemove.disabled=true;roleSelect.disabled=true;",
   "  roleStatus.textContent='Saving role…';",
   "  try {",
   "    const tools=[...byId('role-tools').querySelectorAll('input:checked')].map(input=>input.value);",
@@ -8612,12 +8980,13 @@ const dataverseHtml = [
   "    });",
   "    if(request!==roleRequest||session!==operator)return;",
   "    roleCatalog.roles=roleCatalog.roles.filter(item=>roleOptionValue(item)!==roleOptionValue(role)).concat(role);",
+  "    try{const catalog=await callBackend('roleCreator',session.token);if(request!==roleRequest||session!==operator)return;if(catalog?.roles)roleCatalog=catalog;}catch{/* Save succeeded; removal remains server-authoritative. */}",
   "    renderRoleOptions(roleOptionValue(role));",
   "    roleStatus.textContent='Role saved. Existing accounts keep this role. Users can sign in again to refresh their menus.';",
   "  } catch(error) {",
   "    if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;",
   "  } finally {",
-  "    if(request===roleRequest&&session===operator)roleSave.disabled=false;",
+  "    if(request===roleRequest&&session===operator){roleSave.disabled=false;roleSelect.disabled=false;refreshRoleRemoval();}",
   "  }",
   "};",
   "",
@@ -9663,7 +10032,7 @@ function customFormLink_(amount,unit) {
   return {token,expiresAt};
 }
 
-function publishCustomForm_(input,userId) {
+function publishCustomForm_(input,userId,authorize=()=>{}) {
   const definition = normalizeFormDefinition(input);
   const serialized = JSON.stringify(definition);
   if (serialized.length > 45000) throw new Error(formSetupError);
@@ -9672,6 +10041,7 @@ function publishCustomForm_(input,userId) {
   if (typeof spreadsheetId !== 'string' || !/^[\w-]{20,100}$/.test(spreadsheetId) ||
       [CUSTOM_FORMS_SHEET,FORMS_STAFF_DIRECTORY].includes(tab) || !tab || tab.length>100 || /[:\\/?*\[\]]/.test(tab)) throw new Error(formDestinationError);
   return locked_(()=>{
+    authorize();
     const invite = customFormLink_(input.amount,input.unit);
     let book;
     try { book=SpreadsheetApp.openById(spreadsheetId); } catch { throw new Error(formDestinationError); }
@@ -9693,8 +10063,9 @@ function publishCustomForm_(input,userId) {
   });
 }
 
-function renewCustomForm_(id,amount,unit) {
+function renewCustomForm_(id,amount,unit,authorize=()=>{}) {
   return locked_(()=>{
+    authorize();
     const sheet=customFormsSheet_();
     const index=sheet?.getDataRange().getDisplayValues().findIndex((row,i)=>i>0&&row[0]===id);
     if (!(index>0)) throw new Error(formExpiredError);
@@ -9802,7 +10173,7 @@ function getCustomFormEditor_(id) {
     spreadsheetUrl:'https://docs.google.com/spreadsheets/d/'+row[2]+'/edit', tab:sheet.getName(),expiresAt:row[5]};
 }
 
-function updateCustomForm_(id, revision, input) {
+function updateCustomForm_(id, revision, input,authorize=()=>{}) {
   const definition = normalizeFormDefinition(input);
   const serialized = JSON.stringify(definition);
   if (serialized.length > 45000) throw new Error(formSetupError);
@@ -9813,6 +10184,7 @@ function updateCustomForm_(id, revision, input) {
   const fingerprint=requestId?invitationDigest_(JSON.stringify([revision,serialized,input.spreadsheet??null,input.tab??null,
     input.changeExpiry===true,input.amount??null,input.unit??null])):'';
   return locked_(() => {
+    authorize();
     const {catalog,index,row} = customFormEntry_(id);
     const previous = JSON.parse(row[1]);
     const {sheet,ids} = customResponseSheet_(row,previous);
@@ -9877,8 +10249,9 @@ function dashboardAnswers_(value) {
 
 const formResponseConflictError = 'This response was changed. Reload the dashboard before editing it again.';
 
-function updateCustomResponse_(formId, edit) {
+function updateCustomResponse_(formId, edit,authorize=()=>{}) {
   return locked_(() => {
+    authorize();
     const {row}=customFormEntry_(formId);
     const definition=JSON.parse(row[1]);
     const {sheet,ids}=customResponseSheet_(row,definition);
@@ -9900,8 +10273,8 @@ function updateCustomResponse_(formId, edit) {
   });
 }
 
-function customFormDashboard_(id, query = {}) {
-  if(query?.edit&&typeof query.edit==='object')return updateCustomResponse_(id,query.edit);
+function customFormDashboard_(id, query = {}, authorize=()=>{}) {
+  if(query?.edit&&typeof query.edit==='object')return updateCustomResponse_(id,query.edit,authorize);
   const {row} = customFormEntry_(id);
   const definition = JSON.parse(row[1]);
   const {sheet,ids,headers} = customResponseSheet_(row,definition);
@@ -10069,9 +10442,10 @@ function formsStaffMatches_(kind,query) {
   return rows.filter(row=>matches(row[0])).slice(0,8).map(([name,role,posting])=>({name,role,posting}));
 }
 
-function importLegacyForms_(value) {
+function importLegacyForms_(value,authorize=()=>{}) {
   const sourceId=connectorSpreadsheetId_(value);
   return locked_(()=>{
+    authorize();
     const target=formsCatalogBook_();
     if(sourceId===target.getId())throw new Error(formImportError);
     const source=connectorOpen_(sourceId);
@@ -10123,16 +10497,17 @@ function importLegacyForms_(value) {
 }
 
 function formsAdmin(token,action,args) {
-  const admin=operator_(token,'',action==='importCustomForms'?'admin-edit':'form-creator');
+  const authorize=()=>operator_(token,'',action==='importCustomForms'?'admin-edit':'form-creator');
+  const admin=authorize();
   if(!Array.isArray(args))throw new Error('Invalid request.');
   switch(action){
     case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));
-    case 'publishCustomForm': return publishCustomForm_(args[0],admin.userId);
-    case 'renewCustomForm': return renewCustomForm_(args[0],args[1],args[2]);
+    case 'publishCustomForm': return publishCustomForm_(args[0],admin.userId,authorize);
+    case 'renewCustomForm': return renewCustomForm_(args[0],args[1],args[2],authorize);
     case 'getCustomFormEditor': return getCustomFormEditor_(args[0]);
-    case 'updateCustomForm': return updateCustomForm_(args[0],args[1],args[2]);
-    case 'customFormDashboard': return customFormDashboard_(args[0],args[1]);
-    case 'importCustomForms': return importLegacyForms_(args[0]);
+    case 'updateCustomForm': return updateCustomForm_(args[0],args[1],args[2],authorize);
+    case 'customFormDashboard': return customFormDashboard_(args[0],args[1],authorize);
+    case 'importCustomForms': return importLegacyForms_(args[0],authorize);
     default: throw new Error('Invalid request.');
   }
 }
@@ -10375,6 +10750,8 @@ function staffDirectory(token,action,input) {
     if(!canRemove)throw new Error(staffDirectoryErrors[11]);
     if(typeof input?.id!=='string'||!input.id||typeof input.revision!=='string')throw new Error('Invalid request.');
     return locked_(()=>{
+      const current=operator_(token,'','staff-directory');
+      if(!['admin','hr'].includes(current.role))throw new Error(staffDirectoryErrors[11]);
       const active=staffDirectorySheet_(settings.getProperty(key));
       const rows=staffDirectoryRows_(active);
       const index=rows.findIndex(row=>row[0]===input.id);
@@ -10389,6 +10766,8 @@ function staffDirectory(token,action,input) {
     if(!edit)throw new Error(staffDirectoryErrors[2]);
     if(!input||typeof input!=='object')throw new Error('Invalid request.');
     return locked_(()=>{
+      const current=operator_(token,'','staff-directory');
+      if(!(current.admin||current.role==='hr'||current.tools?.includes('staffEdit')))throw new Error(staffDirectoryErrors[2]);
       const active=staffDirectorySheet_(settings.getProperty(key));
       const rows=staffDirectoryRows_(active);
       const index=input.id?rows.findIndex(row=>row[0]===input.id):-1;
@@ -10501,10 +10880,13 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true }; break;
+      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true }; break;
       case 'accountCreatorRoles': data = accountCreatorRoles(args[0], args[1]); break;
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
+      case 'accountAdminList': data = accountAdminList(args[0]); break;
+      case 'removeAccount': data = removeAccount(args[0], args[1]); break;
+      case 'removeRole': data = removeRole(args[0], args[1]); break;
       case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1]); break;
       case 'login': data = login(args[0], args[1]); break;
       case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
@@ -10548,7 +10930,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -11208,7 +11590,7 @@ function submittedRow_(workbook, tab, receipt, userId) {
 }
 
 function requestRecordEdit(token, tab, receipt, reason, details) {
-  const operator = operator_(token, tab, 'write');
+  operator_(token, tab, 'write');
   if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) return { error: 'Enter a reason of up to 500 characters.' };
   const person = editPerson_(details);
   const phone = typeof details?.phone === 'string' ? details.phone.trim() : '';
@@ -11219,6 +11601,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const operator = operator_(token, tab, 'write');
     const books = clinicalBooks_(operator);
     const workbook = clinicalBaseBook_(books,register);
     const record = submittedRow_(requiredRegisterBook_(books,register), tab, receipt, operator.userId);
@@ -11275,11 +11658,12 @@ function listEditRequests(token, review, before) {
 }
 
 function reviewRecordEdit(token, id, decision, details) {
-  const operator = operator_(token, null, 'edit-review');
+  operator_(token, null, 'edit-review');
   if (!isReceipt_(id) || !['Approved', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const operator = operator_(token, null, 'edit-review');
     const books = clinicalBooks_(operator);
     const { workbook: workspace, queue, number } = findEditRequest_(books, id);
     const request = editRow_(queue, number);
@@ -11342,11 +11726,12 @@ function editPayload_(request, record) {
 }
 
 function openAdminEdit(token, tab, receipt) {
-  const operator = operator_(token, tab, 'admin-edit');
+  operator_(token, tab, 'admin-edit');
   const register = schema.registers.find(item => item.tab === tab);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const operator = operator_(token, tab, 'admin-edit');
     const books = clinicalBooks_(operator);
     const workbook = clinicalBaseBook_(books,register);
     const record = submittedRow_(requiredRegisterBook_(books,register), tab, receipt, null);
@@ -12127,6 +12512,8 @@ function processClinicalEntries_(token,tab,entries,mode,bulk) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw new Error(entryErrors_[3]);
   try {
+    // An account/role may have been revoked while validation was waiting for the lock.
+    clinicalOperator_(token,tab);
     const checkedAt = Date.now();
     const index = entryIndex_(books,register);
     const ready = prepareEntries_(register,items,index,mode==='submit');

@@ -8,10 +8,130 @@ const accountStatus=byId('account-creator-status');
 const createAccountButton=accountForm.querySelector('button[type=submit]');
 let accountDialogVersion=0;
 
+// Account access management is independent of the create-account form.
+// Only a minimal admin-only list is requested, and credentials are never shown.
+const accountAccessDetails=byId('account-access-manager');
+const accountAccessSearch=byId('account-access-search');
+const accountAccessSelect=byId('account-access-select');
+const accountAccessNote=byId('account-access-note');
+const accountAccessStatus=byId('account-access-status');
+const accountAccessRefresh=byId('refresh-account-access');
+const accountAccessRemove=byId('remove-account-access');
+const accountAccessConfirm=byId('account-access-confirm');
+const accountAccessConfirmId=byId('account-access-confirm-id');
+const accountAccessConfirmButton=byId('confirm-account-access');
+let accountAccessEntries=[],accountAccessRequest=0,accountAccessBusy=false,accountRemovalTarget='';
+const accessSelected=()=>accountAccessEntries.find(account=>account.userId===accountAccessSelect.value);
+function cancelAccountRemoval(){
+  accountRemovalTarget='';
+  accountAccessConfirmId.value='';
+  accountAccessConfirm.hidden=true;
+  accountAccessConfirmButton.disabled=true;
+}
+function refreshAccountAccessSelection(){
+  const selected=accessSelected();
+  accountAccessRemove.disabled=accountAccessBusy||selected?.removable!==true;
+  accountAccessNote.textContent=!selected?'Choose an existing account.':
+    selected.removable===true?'Selected: '+selected.userId+' · '+(selected.roleLabel||selected.role)+
+      (selected.enabled===false?' · already disabled':'') : (selected.reason||'This account is protected.');
+  if(accountRemovalTarget&&accountRemovalTarget!==selected?.userId)cancelAccountRemoval();
+}
+function renderAccountAccessList(preferred=''){
+  const term=accountAccessSearch.value.trim().toLowerCase();
+  const filtered=accountAccessEntries.filter(account=>[account.userId,account.fullName,account.role,account.roleLabel]
+    .some(value=>String(value||'').toLowerCase().includes(term)));
+  accountAccessSelect.replaceChildren(new Option('Select an account',''),...filtered.map(account=>{
+    const label=[account.userId,account.fullName,account.roleLabel||account.role,
+      account.enabled===false?'Disabled':'',account.removable!==true?'Protected':''].filter(Boolean).join(' · ');
+    return new Option(label,account.userId);
+  }));
+  accountAccessSelect.value=filtered.some(account=>account.userId===preferred)?preferred:'';
+  accountAccessSelect.disabled=accountAccessBusy||!filtered.length;
+  refreshAccountAccessSelection();
+}
+function setAccountAccessBusy(busy){
+  accountAccessBusy=busy;
+  accountAccessRefresh.disabled=busy;
+  accountAccessSearch.disabled=busy;
+  accountAccessSelect.disabled=busy||accountAccessSelect.options.length<=1;
+  accountAccessConfirmId.disabled=busy;
+  byId('cancel-account-access').disabled=busy;
+  accountAccessConfirmButton.disabled=busy||!accountRemovalTarget||accountAccessConfirmId.value!==accountRemovalTarget;
+  refreshAccountAccessSelection();
+}
+async function loadAccountAccessList(message=''){
+  const session=operator,version=accountDialogVersion,request=++accountAccessRequest;
+  if(!session?.canManageRecords||!accountDialog.open||!accountAccessDetails.open)return;
+  const preferred=accountAccessSelect.value;
+  cancelAccountRemoval();
+  setAccountAccessBusy(true);
+  accountAccessStatus.textContent=message||'Loading existing accounts…';
+  try{
+    const catalog=await callBackend('accountAdminList',session.token);
+    if(session!==operator||version!==accountDialogVersion||request!==accountAccessRequest)return;
+    if(!Array.isArray(catalog?.accounts))throw Error('Deploy the updated Dataverse Apps Script to manage accounts.');
+    accountAccessEntries=catalog.accounts.filter(account=>typeof account.userId==='string');
+    renderAccountAccessList(preferred);
+    accountAccessStatus.textContent=message||accountAccessEntries.length+' accounts available.';
+  }catch(error){
+    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest){
+      accountAccessEntries=[];
+      renderAccountAccessList();
+      accountAccessStatus.textContent=message?message+' Account list refresh failed: '+error.message:error.message+' Deploy the latest Apps Script if this feature is unavailable.';
+    }
+  }finally{
+    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest)setAccountAccessBusy(false);
+  }
+}
+accountAccessDetails.addEventListener('toggle',()=>{
+  if(accountAccessDetails.open&&accountDialog.open)loadAccountAccessList();
+  else if(!accountAccessBusy)cancelAccountRemoval();
+});
+accountAccessRefresh.onclick=()=>loadAccountAccessList();
+accountAccessSearch.oninput=()=>{cancelAccountRemoval();renderAccountAccessList(accountAccessSelect.value);};
+accountAccessSelect.onchange=()=>{cancelAccountRemoval();refreshAccountAccessSelection();};
+accountAccessRemove.onclick=()=>{
+  const selected=accessSelected();
+  if(accountAccessBusy||selected?.removable!==true||!operator?.canManageRecords)return;
+  accountRemovalTarget=selected.userId;
+  accountAccessConfirmId.value='';
+  byId('account-access-confirm-text').textContent='Permanently remove '+selected.userId+' ('+(selected.roleLabel||selected.role)+')? This revokes the Dataverse sign-in. Existing records are retained. Previously issued separate-tool sessions may expire after a short delay.';
+  accountAccessConfirm.hidden=false;
+  accountAccessConfirmButton.disabled=true;
+  accountAccessConfirmId.focus();
+};
+accountAccessConfirmId.oninput=()=>{accountAccessConfirmButton.disabled=accountAccessBusy||!accountRemovalTarget||accountAccessConfirmId.value!==accountRemovalTarget;};
+accountAccessConfirmId.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!accountAccessConfirmButton.disabled)accountAccessConfirmButton.click();}});
+byId('cancel-account-access').onclick=cancelAccountRemoval;
+accountAccessConfirmButton.onclick=async()=>{
+  const session=operator,version=accountDialogVersion,request=++accountAccessRequest,target=accountRemovalTarget;
+  if(!session?.canManageRecords||accountAccessBusy||!target||accountAccessConfirmId.value!==target||accessSelected()?.userId!==target||accessSelected()?.removable!==true)return;
+  setAccountAccessBusy(true);
+  accountAccessStatus.textContent='Removing access for '+target+'…';
+  try{
+    const result=await callBackend('removeAccount',session.token,target);
+    if(session!==operator||version!==accountDialogVersion||request!==accountAccessRequest)return;
+    if(result?.removed!==true||result.userId!==target)throw Error('Removal could not be confirmed. Refresh accounts before retrying.');
+    accountAccessEntries=accountAccessEntries.filter(account=>account.userId!==target);
+    cancelAccountRemoval();
+    renderAccountAccessList();
+    const ttl=Math.max(Number(result.legacyIycfSessionMaxSeconds)||0,Number(result.photoBridgeSessionMaxSeconds)||0);
+    const delayed=ttl?' Existing separately issued bridge sessions expire within '+Math.ceil(ttl/60)+' minutes.':'';
+    accountAccessStatus.textContent='Account '+target+' permanently removed. Historical records are retained.'+delayed;
+  }catch(error){
+    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest)accountAccessStatus.textContent='Removal not confirmed: '+error.message;
+  }finally{
+    if(session===operator&&version===accountDialogVersion&&request===accountAccessRequest)setAccountAccessBusy(false);
+  }
+};
+
 byId('open-account-creator').addEventListener('click',async()=>{
   const session=operator;
   if(!session?.canManageRecords)return;
   const version=++accountDialogVersion;
+  ++accountAccessRequest;
+  accountAccessEntries=[];accountAccessSearch.value='';accountAccessStatus.textContent='';
+  accountAccessDetails.open=false;cancelAccountRemoval();setAccountAccessBusy(false);renderAccountAccessList();
   accountForm.reset();
   accountRole.replaceChildren(new Option('Select a role',''));
   accountStatus.textContent='Loading roles…';
@@ -35,7 +155,9 @@ accountRole.addEventListener('change',()=>{
 });
 
 accountDialog.addEventListener('close',()=>{
-  ++accountDialogVersion;
+  ++accountDialogVersion;++accountAccessRequest;
+  accountAccessDetails.open=false;accountAccessEntries=[];accountAccessSearch.value='';accountAccessStatus.textContent='';
+  cancelAccountRemoval();setAccountAccessBusy(false);renderAccountAccessList();
   accountForm.reset();
 });
 
@@ -53,6 +175,7 @@ accountForm.addEventListener('submit',async event=>{
     if(session!==operator||version!==accountDialogVersion)return;
     accountForm.reset();
     accountStatus.textContent='Account created for '+result.userId+'.';
+    if(accountAccessDetails.open)loadAccountAccessList();
   } catch(error) {
     if(session===operator&&version===accountDialogVersion)accountStatus.textContent=error.message;
   } finally {
@@ -69,7 +192,74 @@ attachWritingFields(roleForm,{'input[name=label]':'designation'});
 const roleStatus=byId('role-creator-status');
 const roleSelect=byId('role-existing');
 const roleSave=roleForm.querySelector('[type=submit]');
-let roleCatalog,roleRequest=0;
+let roleCatalog,roleRequest=0,roleRemovalKey='',roleRemoving=false;
+const roleRegisterList=byId('role-registers'),roleRegisterAll=byId('role-registers-all');
+const roleRemove=byId('remove-role'),roleRemoveNote=byId('role-remove-note'),roleRemoveConfirm=byId('role-remove-confirm');
+const roleRemoveKey=byId('role-remove-confirm-key'),roleRemoveFinal=byId('confirm-role-remove');
+const roleRegisterInputs=()=>[...roleRegisterList.querySelectorAll('input[type=checkbox]:not(:disabled)')];
+function syncRoleRegisterAll(){
+  const inputs=roleRegisterInputs(),selected=inputs.filter(input=>input.checked).length;
+  roleRegisterAll.disabled=!inputs.length||roleRemoving;
+  roleRegisterAll.checked=inputs.length>0&&selected===inputs.length;
+  roleRegisterAll.indeterminate=selected>0&&selected<inputs.length;
+}
+roleRegisterAll.onchange=()=>{
+  if(roleRegisterAll.disabled)return;
+  const checked=roleRegisterAll.checked;
+  for(const input of roleRegisterInputs())input.checked=checked;
+  syncRoleRegisterAll();
+};
+roleRegisterList.addEventListener('change',event=>{
+  if(event.target.matches('input[type=checkbox]'))syncRoleRegisterAll();
+});
+function cancelRoleRemoval(){
+  roleRemovalKey='';roleRemoveKey.value='';roleRemoveConfirm.hidden=true;roleRemoveFinal.disabled=true;
+}
+function refreshRoleRemoval(){
+  const selected=roleCatalog?.roles?.find(role=>roleOptionValue(role)===roleSelect.value);
+  roleRemove.disabled=roleRemoving||roleSave.disabled||selected?.removable!==true;
+  roleRemoveNote.textContent=selected?
+    selected.removable===true?'This custom role can be permanently removed. Assigned accounts must be removed or reassigned first.':
+    selected.removeReason||'This role is protected, assigned to accounts, or requires the updated Apps Script.':'Select an existing custom role to remove it.';
+  if(roleRemovalKey&&roleRemovalKey!==roleOptionValue(selected||{}))cancelRoleRemoval();
+}
+roleRemove.onclick=()=>{
+  const selected=roleCatalog?.roles?.find(role=>roleOptionValue(role)===roleSelect.value);
+  if(roleRemoving||roleSave.disabled||selected?.removable!==true||!operator?.canManageRecords)return;
+  roleRemovalKey=roleOptionValue(selected);
+  roleRemoveKey.value='';
+  byId('role-remove-confirm-text').textContent='Permanently remove '+selected.label+' ('+roleRemovalKey+')? This role will no longer be available. Historical records remain intact.';
+  roleRemoveConfirm.hidden=false;roleRemoveFinal.disabled=true;roleRemoveKey.focus();
+};
+roleRemoveKey.oninput=()=>{roleRemoveFinal.disabled=roleRemoving||!roleRemovalKey||roleRemoveKey.value!==roleRemovalKey;};
+roleRemoveKey.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(!roleRemoveFinal.disabled)roleRemoveFinal.click();}});
+byId('cancel-role-remove').onclick=cancelRoleRemoval;
+roleRemoveFinal.onclick=async()=>{
+  const session=operator,request=roleRequest,key=roleRemovalKey;
+  const selected=roleCatalog?.roles?.find(role=>roleOptionValue(role)===roleSelect.value);
+  if(!session?.canManageRecords||roleRemoving||roleSave.disabled||!key||roleRemoveKey.value!==key||selected?.removable!==true||roleOptionValue(selected)!==key)return;
+  roleRemoving=true;
+  roleSave.disabled=true;roleSelect.disabled=true;roleRemove.disabled=true;roleRemoveFinal.disabled=true;
+  roleRemoveKey.disabled=true;byId('cancel-role-remove').disabled=true;syncRoleRegisterAll();
+  roleStatus.textContent='Removing role…';
+  try{
+    const result=await callBackend('removeRole',session.token,key);
+    if(session!==operator||request!==roleRequest)return;
+    if(result?.removed!==true||result.key!==key)throw Error('Role removal could not be confirmed. Close and reopen Role Creator before retrying.');
+    roleCatalog.roles=roleCatalog.roles.filter(role=>roleOptionValue(role)!==key);
+    cancelRoleRemoval();renderRoleOptions();
+    roleStatus.textContent='Role '+key+' permanently removed.';
+  }catch(error){
+    if(session===operator&&request===roleRequest)roleStatus.textContent='Removal not confirmed: '+error.message;
+  }finally{
+    if(session===operator&&request===roleRequest){
+      roleRemoving=false;roleSave.disabled=false;roleSelect.disabled=false;
+      roleRemoveKey.disabled=false;byId('cancel-role-remove').disabled=false;
+      roleRemoveFinal.disabled=!roleRemovalKey||roleRemoveKey.value!==roleRemovalKey;
+      syncRoleRegisterAll();refreshRoleRemoval();
+    }
+  }
+};
 
 function roleCheck(label,value,checked) {
   const container=node('label',null,'role-check');
@@ -91,7 +281,7 @@ function renderRoleForm() {
   roleForm.elements.label.value=selected?.label||'';
   byId('role-tools').replaceChildren(...Object.entries(roleCatalog.tools).map(([key,label])=>
     roleCheck(label,key,selected?.tools?.includes(key))));
-  byId('role-registers').replaceChildren(...roleCatalog.registers.map(({tab,title})=>{
+  roleRegisterList.replaceChildren(...roleCatalog.registers.map(({tab,title})=>{
     const row=node('div');
     row.dataset.tab=tab;
     const read=selected?.registers?.[tab]?.read;
@@ -103,6 +293,7 @@ function renderRoleForm() {
     row.append(node('span',title),view,enter);
     return row;
   }));
+  cancelRoleRemoval();syncRoleRegisterAll();refreshRoleRemoval();
 }
 
 function renderRoleOptions(id='') {
@@ -115,8 +306,10 @@ byId('open-role-creator').onclick=async()=>{
   const session=operator;
   if(!session?.canManageRecords)return;
   const request=++roleRequest;
-  roleForm.reset();
-  roleSave.disabled=true;
+  roleRemoving=false;roleCatalog=null;roleSelect.disabled=true;
+  roleRemoveKey.disabled=false;byId('cancel-role-remove').disabled=false;cancelRoleRemoval();
+  roleRegisterList.replaceChildren();byId('role-tools').replaceChildren();
+  roleForm.reset();roleSave.disabled=true;syncRoleRegisterAll();refreshRoleRemoval();
   roleStatus.textContent='Loading permissions…';
   roleDialog.showModal();
   try {
@@ -124,20 +317,21 @@ byId('open-role-creator').onclick=async()=>{
     if(request!==roleRequest||session!==operator)return;
     roleCatalog=catalog;
     renderRoleOptions();
-    roleSave.disabled=false;
+    roleSave.disabled=false;roleSelect.disabled=false;refreshRoleRemoval();
     roleStatus.textContent=catalog.includesStandardRoles||catalog.roles.length?'':'Update the Dataverse Apps Script deployment to list existing standard roles.';
   } catch(error) {
     if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;
   }
 };
-roleDialog.addEventListener('close',()=>{++roleRequest;});
+roleDialog.addEventListener('close',()=>{++roleRequest;roleRemoving=false;cancelRoleRemoval();roleCatalog=null;roleRegisterList.replaceChildren();byId('role-tools').replaceChildren();syncRoleRegisterAll();refreshRoleRemoval();});
 roleSelect.onchange=()=>{if(roleCatalog)renderRoleForm();};
 
 roleForm.onsubmit=async event=>{
   event.preventDefault();
   const session=operator,request=roleRequest;
-  if(!session?.canManageRecords||roleSave.disabled)return;
-  roleSave.disabled=true;
+  if(!session?.canManageRecords||roleSave.disabled||roleRemoving)return;
+  if(roleRemovalKey){roleStatus.textContent='Finish or cancel the removal before saving permissions.';return;}
+  roleSave.disabled=true;roleRemove.disabled=true;roleSelect.disabled=true;
   roleStatus.textContent='Saving role…';
   try {
     const tools=[...byId('role-tools').querySelectorAll('input:checked')].map(input=>input.value);
@@ -150,12 +344,13 @@ roleForm.onsubmit=async event=>{
     });
     if(request!==roleRequest||session!==operator)return;
     roleCatalog.roles=roleCatalog.roles.filter(item=>roleOptionValue(item)!==roleOptionValue(role)).concat(role);
+    try{const catalog=await callBackend('roleCreator',session.token);if(request!==roleRequest||session!==operator)return;if(catalog?.roles)roleCatalog=catalog;}catch{/* Save succeeded; removal remains server-authoritative. */}
     renderRoleOptions(roleOptionValue(role));
     roleStatus.textContent='Role saved. Existing accounts keep this role. Users can sign in again to refresh their menus.';
   } catch(error) {
     if(request===roleRequest&&session===operator)roleStatus.textContent=error.message;
   } finally {
-    if(request===roleRequest&&session===operator)roleSave.disabled=false;
+    if(request===roleRequest&&session===operator){roleSave.disabled=false;roleSelect.disabled=false;refreshRoleRemoval();}
   }
 };
 

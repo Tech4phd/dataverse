@@ -8,7 +8,7 @@ function propertyJson_(name) {
 
 function account_(userId) {
   const account = propertyJson_('USER.' + userId);
-  return account?.enabled === true &&
+  return account?.removed !== true && account?.enabled === true &&
     typeof account.role === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(account.role) &&
     typeof account.hash === 'string' && /^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(account.hash)
     ? account : null;
@@ -33,7 +33,7 @@ function rolePermissions_(name) {
       register.tab, { read: entry ? 'none' : 'all', write: entry }
     ]));
   }
-  if (!role || typeof role.registers !== 'object' || !role.registers) return Object.create(null);
+  if (!role || role.removed === true || typeof role.registers !== 'object' || !role.registers) return Object.create(null);
   const permissions = Object.create(null);
   for (const register of schema.registers) {
     const rule = role.registers[register.tab];
@@ -54,6 +54,7 @@ function toolPermissions_(role) {
   if (hasFullAccess_(role)) return Object.keys(assignableTools_);
   if (role === 'hr') return ['staff','staffEdit','forms'];
   const config = propertyJson_('ROLE.' + role);
+  if (config?.removed === true) return [];
   if (!Array.isArray(config?.tools)) return role.startsWith('custom-') ? [] : ['staff'];
   return config.tools.filter(tool => Object.prototype.hasOwnProperty.call(assignableTools_, tool));
 }
@@ -67,21 +68,149 @@ function hasRoleAccess_(role) {
     Object.values(rolePermissions_(role)).some(rule => rule.write || rule.read !== 'none');
 }
 
+// Access removal reserves the historical ID without retaining its password hash,
+// profile or role permissions. These private tombstones also preserve who
+// revoked the credential/role and when, in the same atomic property write.
+const accessUserIdPattern_ = /^[a-z0-9][a-z0-9._@-]{2,63}$/;
+const accessRoleKeyPattern_ = /^[a-z][a-z0-9_-]{0,39}$/;
+const accessRemovalErrors_ = {
+  accountMissing:'That account is unavailable or has already been removed.',
+  accountProtected:'This account is protected and cannot be removed here.',
+  roleProtected:'Only administrator-created custom roles can be removed here.',
+  roleMissing:'That custom role is unavailable or has already been removed.',
+  roleAssigned:'This role is assigned to one or more accounts. Remove those accounts before removing the role.',
+  directoryInvalid:'An account configuration could not be verified. Ask a Dataverse deployment administrator to review the configuration.'
+};
+
+// Read the directory in one snapshot. Never expose raw property data. A
+// malformed account is not safely removable or proof of an unassigned role.
+function accessDirectory_(settings) {
+  const snapshot = settings.getProperties();
+  const accounts = [];
+  let invalid = false;
+  for (const key of Object.keys(snapshot)) {
+    if (!key.startsWith('USER.')) continue;
+    const userId = key.slice(5);
+    let account;
+    try { account = JSON.parse(snapshot[key]); } catch {}
+    if (!accessUserIdPattern_.test(userId) || !account || typeof account !== 'object' || Array.isArray(account) ||
+        typeof account.role !== 'string' || !accessRoleKeyPattern_.test(account.role)) {
+      invalid = true;
+      continue;
+    }
+    if (account.removed === true) {
+      // Valid tombstones neither authenticate nor count as assigned accounts.
+      if (account.enabled !== false || Object.prototype.hasOwnProperty.call(account,'hash') ||
+          Object.prototype.hasOwnProperty.call(account,'profile')) invalid = true;
+      continue;
+    }
+    accounts.push({userId,account});
+  }
+  return {accounts,invalid};
+}
+
+function protectedAccessAccount_(userId, role, actorId) {
+  // HR is a fixed role, but an individual HR account is not a system admin.
+  return userId === actorId || hasFullAccess_(role) ||
+    /^(?:chw-|photo-admin-)/.test(userId);
+}
+
+function accessRoleLabel_(role) {
+  if (role === 'admin') return 'Administrator (full access)';
+  if (role === 'project-coordinator') return 'Project Coordinator (full access)';
+  if (role === 'hr') return 'HR (staff records)';
+  const label = propertyJson_('ROLE.' + role)?.label;
+  return typeof label === 'string' && label.length <= 80 ? label : standardRoles_[role] || role;
+}
+
+function accountAdminList(token) {
+  const actor = operator_(token, '', 'admin-edit');
+  const directory = accessDirectory_(PropertiesService.getScriptProperties());
+  if (directory.invalid) throw new Error(accessRemovalErrors_.directoryInvalid);
+  const roleLabels = new Map();
+  return {accounts:directory.accounts.map(({userId,account})=>{
+    if (!roleLabels.has(account.role)) roleLabels.set(account.role,accessRoleLabel_(account.role));
+    const removable = !protectedAccessAccount_(userId,account.role,actor.userId);
+    const fullName = typeof account.profile?.fullName === 'string' ? account.profile.fullName.slice(0,160) : '';
+    return {userId,fullName,role:account.role,roleLabel:roleLabels.get(account.role),
+      enabled:account.enabled === true,removable,reason:removable?'':accessRemovalErrors_.accountProtected};
+  }).sort((a,b)=>a.userId.localeCompare(b.userId))};
+}
+
+function removeAccount(token, userId) {
+  operator_(token, '', 'admin-edit');
+  if (typeof userId !== 'string' || !accessUserIdPattern_.test(userId)) throw new Error('Invalid request.');
+  return locked_(()=>{
+    const actor = operator_(token, '', 'admin-edit');
+    const settings = PropertiesService.getScriptProperties();
+    const key = 'USER.' + userId;
+    const raw = settings.getProperty(key);
+    if (!raw) throw new Error(accessRemovalErrors_.accountMissing);
+    let previous;
+    try { previous = JSON.parse(raw); } catch {}
+    if (!previous || typeof previous !== 'object' || Array.isArray(previous) ||
+        typeof previous.role !== 'string' || !accessRoleKeyPattern_.test(previous.role)) {
+      throw new Error(accessRemovalErrors_.directoryInvalid);
+    }
+    if (previous.removed === true) {
+      // A retried successful removal is idempotent; no credential can reappear.
+      if (previous.enabled !== false || Object.prototype.hasOwnProperty.call(previous,'hash') ||
+          Object.prototype.hasOwnProperty.call(previous,'profile')) throw new Error(accessRemovalErrors_.directoryInvalid);
+      return {userId,removed:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
+    }
+    if (protectedAccessAccount_(userId,previous.role,actor.userId)) throw new Error(accessRemovalErrors_.accountProtected);
+    settings.setProperty(key, JSON.stringify({enabled:false,removed:true,role:previous.role,
+      removedAt:new Date().toISOString(),removedBy:actor.userId}));
+    // All main sessions consult account_ for each authenticated request. Older
+    // separately issued IYCF/Photo bridge credentials are time bounded by their
+    // receiver and cannot be revoked remotely by this deployment alone.
+    return {userId,removed:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
+  });
+}
+
+function removeRole(token, roleKey) {
+  operator_(token, '', 'admin-edit');
+  if (typeof roleKey !== 'string' || !accessRoleKeyPattern_.test(roleKey) || !roleKey.startsWith('custom-')) {
+    throw new Error(accessRemovalErrors_.roleProtected);
+  }
+  return locked_(()=>{
+    const actor = operator_(token, '', 'admin-edit');
+    const settings = PropertiesService.getScriptProperties();
+    const key = 'ROLE.'+roleKey;
+    const previous = propertyJson_(key);
+    if (!previous) throw new Error(accessRemovalErrors_.roleMissing);
+    if (previous.removed === true) return {key:roleKey,removed:true};
+    const directory = accessDirectory_(settings);
+    if (directory.invalid) throw new Error(accessRemovalErrors_.directoryInvalid);
+    if (directory.accounts.some(({account})=>account.role===roleKey)) throw new Error(accessRemovalErrors_.roleAssigned);
+    settings.setProperty(key, JSON.stringify({removed:true,removedAt:new Date().toISOString(),removedBy:actor.userId}));
+    return {key:roleKey,removed:true};
+  });
+}
+
 function roleCreator(token, input) {
   operator_(token, '', 'admin-edit');
   const settings = PropertiesService.getScriptProperties();
-  if (input == null) return {
-    tools:assignableTools_,
-    registers:schema.registers.map(({tab,title}) => ({tab,title})),
-    includesStandardRoles:true,
-    roles:[...new Set([
+  if (input == null) {
+    const directory = accessDirectory_(settings);
+    const assignments = new Map();
+    for (const {account} of directory.accounts) assignments.set(account.role,(assignments.get(account.role)||0)+1);
+    const roles = [...new Set([
       ...Object.keys(standardRoles_),
       ...settings.getKeys().filter(key => /^ROLE\.[a-z][a-z0-9_-]{0,39}$/.test(key)).map(key => key.slice(5))
     ])].sort().filter(name => !hasFullAccess_(name) && name!=='hr')
-      .map(key => ({key, id:key.startsWith('custom-') ? key.slice(7) : key,
-        label:propertyJson_('ROLE.' + key)?.label || (isStandardRole_(key) ? standardRoles_[key] : key),
-        tools:toolPermissions_(key), registers:rolePermissions_(key)}))
-  };
+      .map(key=>({key,config:propertyJson_('ROLE.'+key)})).filter(({config})=>config?.removed!==true)
+      .map(({key,config})=>{
+        const assignedCount = assignments.get(key)||0;
+        const removable = key.startsWith('custom-') && !assignedCount && !directory.invalid;
+        const removeReason = removable?'':!key.startsWith('custom-')?accessRemovalErrors_.roleProtected:
+          directory.invalid?accessRemovalErrors_.directoryInvalid:accessRemovalErrors_.roleAssigned;
+        return {key, id:key.startsWith('custom-') ? key.slice(7) : key,
+          label:config?.label || (isStandardRole_(key) ? standardRoles_[key] : key),
+          tools:toolPermissions_(key), registers:rolePermissions_(key), assignedCount, removable, removeReason};
+      });
+    return {tools:assignableTools_,registers:schema.registers.map(({tab,title})=>({tab,title})),includesStandardRoles:true,roles};
+  }
   const id = typeof input.id === 'string' ? input.id.trim().toLowerCase() : '';
   const label = typeof input.label === 'string' ? input.label.trim() : '';
   const existing = input.update === true ? input.key ?? 'custom-' + id : null;
@@ -107,9 +236,14 @@ function roleCreator(token, input) {
   return locked_(() => {
     operator_(token, '', 'admin-edit');
     const previous = propertyJson_(key);
-    if (Boolean(previous || isStandardRole_(name)) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
+    if (previous?.removed === true || Boolean(previous || isStandardRole_(name)) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
+    const directory = accessDirectory_(settings);
+    const assignedCount = directory.accounts.filter(({account})=>account.role===name).length;
+    const removable = name.startsWith('custom-') && !assignedCount && !directory.invalid;
+    const removeReason = removable?'':!name.startsWith('custom-')?accessRemovalErrors_.roleProtected:
+      directory.invalid?accessRemovalErrors_.directoryInvalid:accessRemovalErrors_.roleAssigned;
     settings.setProperty(key, JSON.stringify({...previous,label,tools,registers}));
-    return {key:name,id,label,tools,registers};
+    return {key:name,id,label,tools,registers,assignedCount,removable,removeReason};
   });
 }
 
@@ -336,6 +470,8 @@ function createDataverseAccount(token, input) {
   try {
     operator_(token, '', 'admin-edit');
     if (settings.getProperty(key) !== null) throw new Error(accountCreatorErrors[4]);
+    // The role may have been removed while bcrypt was running. Revalidate in the same lock.
+    if (!manageableRoles_().some(item => item.value === role)) throw new Error(accountCreatorErrors[2]);
     settings.setProperty(key, JSON.stringify({ enabled:true, role, hash, profile, createdBy:actor.userId, createdAt:new Date().toISOString() }));
     return { userId, role };
   } finally {

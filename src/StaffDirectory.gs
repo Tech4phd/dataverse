@@ -99,6 +99,8 @@ function staffDirectory(token,action,input) {
     if(!canRemove)throw new Error(staffDirectoryErrors[11]);
     if(typeof input?.id!=='string'||!input.id||typeof input.revision!=='string')throw new Error('Invalid request.');
     return locked_(()=>{
+      const current=operator_(token,'','staff-directory');
+      if(!['admin','hr'].includes(current.role))throw new Error(staffDirectoryErrors[11]);
       const active=staffDirectorySheet_(settings.getProperty(key));
       const rows=staffDirectoryRows_(active);
       const index=rows.findIndex(row=>row[0]===input.id);
@@ -113,6 +115,8 @@ function staffDirectory(token,action,input) {
     if(!edit)throw new Error(staffDirectoryErrors[2]);
     if(!input||typeof input!=='object')throw new Error('Invalid request.');
     return locked_(()=>{
+      const current=operator_(token,'','staff-directory');
+      if(!(current.admin||current.role==='hr'||current.tools?.includes('staffEdit')))throw new Error(staffDirectoryErrors[2]);
       const active=staffDirectorySheet_(settings.getProperty(key));
       const rows=staffDirectoryRows_(active);
       const index=input.id?rows.findIndex(row=>row[0]===input.id):-1;

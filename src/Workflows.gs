@@ -273,7 +273,7 @@ function submittedRow_(workbook, tab, receipt, userId) {
 }
 
 function requestRecordEdit(token, tab, receipt, reason, details) {
-  const operator = operator_(token, tab, 'write');
+  operator_(token, tab, 'write');
   if (typeof reason !== 'string' || !reason.trim() || reason.length > 500) return { error: 'Enter a reason of up to 500 characters.' };
   const person = editPerson_(details);
   const phone = typeof details?.phone === 'string' ? details.phone.trim() : '';
@@ -284,6 +284,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const operator = operator_(token, tab, 'write');
     const books = clinicalBooks_(operator);
     const workbook = clinicalBaseBook_(books,register);
     const record = submittedRow_(requiredRegisterBook_(books,register), tab, receipt, operator.userId);
@@ -340,11 +341,12 @@ function listEditRequests(token, review, before) {
 }
 
 function reviewRecordEdit(token, id, decision, details) {
-  const operator = operator_(token, null, 'edit-review');
+  operator_(token, null, 'edit-review');
   if (!isReceipt_(id) || !['Approved', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const operator = operator_(token, null, 'edit-review');
     const books = clinicalBooks_(operator);
     const { workbook: workspace, queue, number } = findEditRequest_(books, id);
     const request = editRow_(queue, number);
@@ -407,11 +409,12 @@ function editPayload_(request, record) {
 }
 
 function openAdminEdit(token, tab, receipt) {
-  const operator = operator_(token, tab, 'admin-edit');
+  operator_(token, tab, 'admin-edit');
   const register = schema.registers.find(item => item.tab === tab);
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const operator = operator_(token, tab, 'admin-edit');
     const books = clinicalBooks_(operator);
     const workbook = clinicalBaseBook_(books,register);
     const record = submittedRow_(requiredRegisterBook_(books,register), tab, receipt, null);

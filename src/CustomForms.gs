@@ -31,7 +31,7 @@ function customFormLink_(amount,unit) {
   return {token,expiresAt};
 }
 
-function publishCustomForm_(input,userId) {
+function publishCustomForm_(input,userId,authorize=()=>{}) {
   const definition = normalizeFormDefinition(input);
   const serialized = JSON.stringify(definition);
   if (serialized.length > 45000) throw new Error(formSetupError);
@@ -40,6 +40,7 @@ function publishCustomForm_(input,userId) {
   if (typeof spreadsheetId !== 'string' || !/^[\w-]{20,100}$/.test(spreadsheetId) ||
       [CUSTOM_FORMS_SHEET,FORMS_STAFF_DIRECTORY].includes(tab) || !tab || tab.length>100 || /[:\\/?*\[\]]/.test(tab)) throw new Error(formDestinationError);
   return locked_(()=>{
+    authorize();
     const invite = customFormLink_(input.amount,input.unit);
     let book;
     try { book=SpreadsheetApp.openById(spreadsheetId); } catch { throw new Error(formDestinationError); }
@@ -61,8 +62,9 @@ function publishCustomForm_(input,userId) {
   });
 }
 
-function renewCustomForm_(id,amount,unit) {
+function renewCustomForm_(id,amount,unit,authorize=()=>{}) {
   return locked_(()=>{
+    authorize();
     const sheet=customFormsSheet_();
     const index=sheet?.getDataRange().getDisplayValues().findIndex((row,i)=>i>0&&row[0]===id);
     if (!(index>0)) throw new Error(formExpiredError);
@@ -170,7 +172,7 @@ function getCustomFormEditor_(id) {
     spreadsheetUrl:'https://docs.google.com/spreadsheets/d/'+row[2]+'/edit', tab:sheet.getName(),expiresAt:row[5]};
 }
 
-function updateCustomForm_(id, revision, input) {
+function updateCustomForm_(id, revision, input,authorize=()=>{}) {
   const definition = normalizeFormDefinition(input);
   const serialized = JSON.stringify(definition);
   if (serialized.length > 45000) throw new Error(formSetupError);
@@ -181,6 +183,7 @@ function updateCustomForm_(id, revision, input) {
   const fingerprint=requestId?invitationDigest_(JSON.stringify([revision,serialized,input.spreadsheet??null,input.tab??null,
     input.changeExpiry===true,input.amount??null,input.unit??null])):'';
   return locked_(() => {
+    authorize();
     const {catalog,index,row} = customFormEntry_(id);
     const previous = JSON.parse(row[1]);
     const {sheet,ids} = customResponseSheet_(row,previous);
@@ -245,8 +248,9 @@ function dashboardAnswers_(value) {
 
 const formResponseConflictError = 'This response was changed. Reload the dashboard before editing it again.';
 
-function updateCustomResponse_(formId, edit) {
+function updateCustomResponse_(formId, edit,authorize=()=>{}) {
   return locked_(() => {
+    authorize();
     const {row}=customFormEntry_(formId);
     const definition=JSON.parse(row[1]);
     const {sheet,ids}=customResponseSheet_(row,definition);
@@ -268,8 +272,8 @@ function updateCustomResponse_(formId, edit) {
   });
 }
 
-function customFormDashboard_(id, query = {}) {
-  if(query?.edit&&typeof query.edit==='object')return updateCustomResponse_(id,query.edit);
+function customFormDashboard_(id, query = {}, authorize=()=>{}) {
+  if(query?.edit&&typeof query.edit==='object')return updateCustomResponse_(id,query.edit,authorize);
   const {row} = customFormEntry_(id);
   const definition = JSON.parse(row[1]);
   const {sheet,ids,headers} = customResponseSheet_(row,definition);
@@ -437,9 +441,10 @@ function formsStaffMatches_(kind,query) {
   return rows.filter(row=>matches(row[0])).slice(0,8).map(([name,role,posting])=>({name,role,posting}));
 }
 
-function importLegacyForms_(value) {
+function importLegacyForms_(value,authorize=()=>{}) {
   const sourceId=connectorSpreadsheetId_(value);
   return locked_(()=>{
+    authorize();
     const target=formsCatalogBook_();
     if(sourceId===target.getId())throw new Error(formImportError);
     const source=connectorOpen_(sourceId);
@@ -491,16 +496,17 @@ function importLegacyForms_(value) {
 }
 
 function formsAdmin(token,action,args) {
-  const admin=operator_(token,'',action==='importCustomForms'?'admin-edit':'form-creator');
+  const authorize=()=>operator_(token,'',action==='importCustomForms'?'admin-edit':'form-creator');
+  const admin=authorize();
   if(!Array.isArray(args))throw new Error('Invalid request.');
   switch(action){
     case 'listCustomForms': return customForms_().map(row=>({id:row[0],title:JSON.parse(row[1]).title,expiresAt:row[5]}));
-    case 'publishCustomForm': return publishCustomForm_(args[0],admin.userId);
-    case 'renewCustomForm': return renewCustomForm_(args[0],args[1],args[2]);
+    case 'publishCustomForm': return publishCustomForm_(args[0],admin.userId,authorize);
+    case 'renewCustomForm': return renewCustomForm_(args[0],args[1],args[2],authorize);
     case 'getCustomFormEditor': return getCustomFormEditor_(args[0]);
-    case 'updateCustomForm': return updateCustomForm_(args[0],args[1],args[2]);
-    case 'customFormDashboard': return customFormDashboard_(args[0],args[1]);
-    case 'importCustomForms': return importLegacyForms_(args[0]);
+    case 'updateCustomForm': return updateCustomForm_(args[0],args[1],args[2],authorize);
+    case 'customFormDashboard': return customFormDashboard_(args[0],args[1],authorize);
+    case 'importCustomForms': return importLegacyForms_(args[0],authorize);
     default: throw new Error('Invalid request.');
   }
 }

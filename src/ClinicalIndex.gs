@@ -506,6 +506,8 @@ function processClinicalEntries_(token,tab,entries,mode,bulk) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw new Error(entryErrors_[3]);
   try {
+    // An account/role may have been revoked while validation was waiting for the lock.
+    clinicalOperator_(token,tab);
     const checkedAt = Date.now();
     const index = entryIndex_(books,register);
     const ready = prepareEntries_(register,items,index,mode==='submit');

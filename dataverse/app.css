@@ -637,3 +637,17 @@ button.entry-stat:is(:hover,[aria-pressed=true]):not(:disabled){border-color:var
   margin: 0;
   padding: 4px;
 }
+
+/* Permission selection and irreversible administrative actions remain separate
+   from the individual register rows, with responsive, explicit confirmation. */
+.role-registers-master{display:flex;align-items:center;gap:8px;padding:6px 0 10px;margin-bottom:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.access-manager{margin-block-start:20px;padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.access-manager summary{cursor:pointer;font-weight:700;color:var(--mint);overflow-wrap:anywhere}
+.access-manager :is(.identity-fields,.actions,.field),.access-confirm{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.access-manager .identity-fields{margin-block:10px}
+.access-manager p,.access-confirm p{margin:8px 0;overflow-wrap:anywhere}
+.access-confirm{border:1px solid #b85e67;background:#40252d;border-radius:9px;padding:12px;color:#ffe2e5}
+.button.access-danger{color:#ffd6dc;border-color:#ae5965;background:#492c35;white-space:normal}
+.button.access-danger:hover:not(:disabled){background:#693840}
+.access-confirm .actions,.access-manager .actions,#role-creator-form .actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.access-confirm .actions button,.access-manager .actions button,#role-creator-form .actions button{max-width:100%;white-space:normal}
