@@ -304,7 +304,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 
 function editWorkbooks_(books) {
   const workbooks = books.editScope === 'iycf' ? [books.iycf] :
-    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh, books.epi, books.lab, books.scanu, books.rehab] : [books.general, books.iycf, books.emergency, books.ipd, books.srh, books.epi, books.lab, books.scanu, books.rehab];
+    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh, books.epi, books.lab, books.scanu, books.rehab, books.chw] : [books.general, books.iycf, books.emergency, books.ipd, books.srh, books.epi, books.lab, books.scanu, books.rehab, books.chw];
   return [...new Set(workbooks.filter(Boolean))];
 }
 
@@ -575,6 +575,7 @@ function saveApprovedEdit(token, id, input, revision) {
     if(scanuConflict)return {errors:scanuConflict};
     const rehabConflict=rehabEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
     if(rehabConflict)return {errors:rehabConflict};
+    if(register.department==='chw'){const index=entryIndex_(books,register),v=visitSummary(register,{...result.values,patientId:original.patientId});const issue=chwReferralIssue(v,index);if(issue)return {errors:issue};const linked=(index.snapshot.tables[register.tab]?.visits||[]).filter(x=>x.chwPreviousReferral===request.receipt);if(linked.some(x=>v.chwReferralIssued!=='Yes'||x.date<v.date||x.chwReceivedDate&&x.chwReceivedDate<v.date))return {errors:{chwReferralIssued:'A saved follow-up links this referral. Preserve the documented referral and chronology.'}};if(v.chwReferralIssued==='Yes'&&v.chwReferralSlip&&(index.snapshot.tables[register.tab]?.visits||[]).some(x=>x.receipt!==request.receipt&&x.chwReferralIssued==='Yes'&&x.chwReferralSlip===v.chwReferralSlip&&x.chwReferralDestination===v.chwReferralDestination&&x.chwFacility===v.chwFacility))return {errors:{chwReferralSlip:'Referral slip and destination already used.'}};}
     const labConflict=labEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
     if(labConflict)return {errors:labConflict};
     if(register.tab==='Lab Blood Transfusion Issue')result.values.labMonthlySerial=original.labMonthlySerial;

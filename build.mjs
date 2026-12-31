@@ -11,6 +11,7 @@ import { addLabRegisters } from './src/lab-schema.mjs';
 import { addEpiRegister } from './src/epi-schema.mjs';
 import { addSrhRegisters } from './src/srh-schema.mjs';
 import { addScanuRegisters } from './src/scanu-schema.mjs';
+import { addChwRegisters } from './src/chw-schema.mjs';
 import { addRehabRegisters } from './src/rehab-schema.mjs';
 import { addLabExtraRegisters } from './src/lab-extra-schema.mjs';
 
@@ -25,6 +26,7 @@ addEpiRegister(registerSchema);
 addLabRegisters(registerSchema);
 addScanuRegisters(registerSchema);
 addRehabRegisters(registerSchema);
+addChwRegisters(registerSchema);
 addLabExtraRegisters(registerSchema);
 addCvdInputs(registerSchema);
 for (const register of registerSchema.registers) {
@@ -66,7 +68,7 @@ for(const options of Object.values(registerSchema.options))for(const option of o
   option.legacyLabel??=option.label;
   option.label=optionOverrides[option.legacyLabel]||expand(option.legacyLabel);
 }
-const validation = abbreviations + '\n' + read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/scanu-validation.js') + '\n' + read('src/rehab-validation.js') + '\n' + read('src/lab-extra-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
+const validation = abbreviations + '\n' + read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/scanu-validation.js') + '\n' + read('src/rehab-validation.js') + '\n' + read('src/lab-extra-validation.js') + '\n' + read('src/chw-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
 clinicalTemplates(registerSchema, validation);
 buildMhpssOffline();
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
@@ -96,7 +98,7 @@ const writingStyles = read('src/writing-assist.css');
 const formControls = read('media/form-controls.css');
 const whz = 'const whoWhzReference = ' + read('src/who-whz.json').trim() + ';';
 const mhpssShared=read('src/mhpss-catalog.js')+'\n'+read('src/mhpss-model.js');
-const client = [mhpssShared,photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js'),read('src/mhpss-client.js'),read('src/mhpss-bulk.js'),read('src/mhpss-admin.js')].join('\n');
+const client = [mhpssShared,photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js'),read('src/mhpss-client.js'),read('src/mhpss-bulk.js'),read('src/mhpss-admin.js'),read('src/chw-report-client.js')].join('\n');
 const views = ['landing', 'administration', 'live-audit', 'clinical-workspace', 'edit-requests', 'coding-guide'];
 const template = read('src/Index.html');
 const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+read('src/mhpss.css')+'\n'+formControls;
@@ -149,7 +151,7 @@ const pageSource = 'const dataverseHtml = [\n' +
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('staff/pivot-model.js'), read('src/StaffDirectory.gs'), read('src/Server.gs'), read('src/Workflows.gs'), whz, read('src/child-whz.js'), read('src/ClinicalIndex.gs'), read('src/ClinicalQuality.gs'), read('src/LiveAudit.gs'),mhpssShared,read('src/Mhpss.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('staff/pivot-model.js'), read('src/StaffDirectory.gs'), read('src/Server.gs'), read('src/Workflows.gs'), whz, read('src/child-whz.js'), read('src/ClinicalIndex.gs'), read('src/ClinicalQuality.gs'), read('src/LiveAudit.gs'),mhpssShared,read('src/Mhpss.gs'),read('src/ChwReport.gs')].join('\n'));
 
 // The staff contact form uses a separate Apps Script project and spreadsheet.
 write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'), read('src/SheetConnector.gs'),

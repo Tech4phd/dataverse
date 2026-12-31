@@ -24,7 +24,8 @@ function spellingCandidates(word,topic='general') {
   const knownTypo=writingTypos.get(word);
   if(knownTypo)return [knownTypo];
   if(!/^[a-z]{3,42}$/.test(word)||spellingVocabulary.has(word))return null;
-  const words=englishDictionary?.alphabetical||[];
+  const confidential=isMhpssWritingTopic(topic);
+  const words=confidential?[]:(englishDictionary?.alphabetical||[]);
   const contains=candidate=>{
     let low=0,high=words.length;
     while(low<high){const middle=(low+high)>>>1;if(words[middle]<candidate)low=middle+1;else high=middle;}
@@ -32,7 +33,7 @@ function spellingCandidates(word,topic='general') {
   };
   if(contains(word))return null;
   const cacheKey=topic+'\0'+word;
-  if(spellingCache.has(cacheKey))return spellingCache.get(cacheKey);
+  if(!confidential&&spellingCache.has(cacheKey))return spellingCache.get(cacheKey);
   const local=contextIndex(topic).words;
   const distance=word.length>=7?2:1, candidates=new Map();
   // Only complete words with a small edit distance are correction candidates.
@@ -44,7 +45,7 @@ function spellingCandidates(word,topic='general') {
   }
   // Offline's frequent-word list is incomplete. Avoid flagging every rare
   // clinical word; prefer known typos or close context-specific terms there.
-  if(englishDictionary&&!englishDictionary.partial){
+  if(!confidential&&englishDictionary&&!englishDictionary.partial){
     const add=candidate=>{
       if(candidate!==word&&!candidate.startsWith(word)&&(spellingVocabulary.has(candidate)||contains(candidate))&&!candidates.has(candidate))
         candidates.set(candidate,{score:1,context:local.has(candidate)?0:1});
@@ -59,9 +60,8 @@ function spellingCandidates(word,topic='general') {
   const rank=candidate=>englishDictionary?.rank.get(candidate)??Number.MAX_SAFE_INTEGER;
   const results=[...candidates.keys()].sort((a,b)=>candidates.get(a).context-candidates.get(b).context||
     candidates.get(a).score-candidates.get(b).score||rank(a)-rank(b)||a.localeCompare(b)).slice(0,3);
-  if(spellingCache.size>=600)spellingCache.clear();
   const result=results.length?results:null;
-  spellingCache.set(cacheKey,result);
+  if(!confidential){if(spellingCache.size>=600)spellingCache.clear();spellingCache.set(cacheKey,result);}
   return result;
 }
 

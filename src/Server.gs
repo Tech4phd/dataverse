@@ -17,6 +17,7 @@ function doPost(event) {
     let data;
     switch (action) {
       case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
+      case 'chwReport': data=chwReport(args[0],args[1]); break;
       case 'mhpssWorkspace': data=mhpssWorkspace(args[0],args[1],args[2],args[3]); break;
       case 'livePresence': data = livePresence(args[0],args[1]); break;
       case 'livePresenceList': data = livePresenceList(args[0]); break;
@@ -78,7 +79,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...(typeof mhpssSafeErrors_==='undefined'?[]:mhpssSafeErrors_), ...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...(typeof mhpssSafeErrors_==='undefined'?[]:mhpssSafeErrors_), ...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, chwConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -233,6 +234,8 @@ const epiBootstrapId_ = '';
 const labBootstrapId_ = '';
 const scanuBootstrapId_ = '';
 const rehabBootstrapId_ = '';
+const chwBootstrapId_ = '';
+const chwConfigurationError_ = 'Configure CHW_SPREADSHEET_ID with Editor access to the separate CHW workbook.';
 const scanuConfigurationError_ = 'Configure SCANU_SPREADSHEET_ID and give Dataverse Editor access to the separate SCANU workbook.';
 const rehabConfigurationError_ = 'Configure REHAB_SPREADSHEET_ID and give Dataverse Editor access to the separate Rehabilitation workbook.';
 const labConfigurationError_ = 'Configure LAB_SPREADSHEET_ID and give Dataverse Editor access to the separate Lab workbook.';
@@ -255,7 +258,7 @@ function selectedIycfWorkbookId_(operator) {
 function clinicalBooks_(operator,readTarget=null) {
   // Narrow single-register reads only. Entry validation and cross-register
   // searches still open every configured workbook and retain fail-closed DQA.
-  const scope=readTarget?(readTarget.srh?'srh':['iycf','emergency','ipd','epi','lab','scanu','rehab'].includes(readTarget.department)?readTarget.department:'general'):null;
+  const scope=readTarget?(readTarget.srh?'srh':['iycf','emergency','ipd','epi','lab','scanu','rehab','chw'].includes(readTarget.department)?readTarget.department:'general'):null;
   const needs=key=>!scope||scope===key;
   const selectedIycf = selectedIycfWorkbookId_(operator);
   let general = null;
@@ -323,12 +326,20 @@ function clinicalBooks_(operator,readTarget=null) {
      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi,selectedLab,selectedScanu].includes(selectedRehab)){
     try{rehab=SpreadsheetApp.openById(selectedRehab);if(rehabBootstrapId_&&storedRehab!==selectedRehab)settings.setProperty('REHAB_SPREADSHEET_ID',selectedRehab);}catch(e){rehab=null;}
   }
-  return { scanu,scanuConfigured:Boolean(selectedScanu),rehab,rehabConfigured:Boolean(selectedRehab),lab, labConfigured:Boolean(selectedLab), epi, epiConfigured:Boolean(selectedEpi), general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), srh, srhConfigured:Boolean(selectedSrh), editScope:operator.editScope, connected:new Map(), connections:new Map() };
+  const storedChw=settings.getProperty('CHW_SPREADSHEET_ID');
+  const selectedChw=!operator.iycfBridge?(chwBootstrapId_||storedChw||''):'';
+  let chw=null;
+  if(needs('chw')&&selectedChw&&/^[A-Za-z0-9_-]{20,}$/.test(selectedChw)&&
+     ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi,selectedLab,selectedScanu,selectedRehab,settings.getProperty('MHPSS_SPREADSHEET_ID')].includes(selectedChw)){
+    try{chw=SpreadsheetApp.openById(selectedChw);if(chwBootstrapId_&&storedChw!==selectedChw)settings.setProperty('CHW_SPREADSHEET_ID',selectedChw);}catch(e){chw=null;}
+  }
+  return { chw,chwConfigured:Boolean(selectedChw),scanu,scanuConfigured:Boolean(selectedScanu),rehab,rehabConfigured:Boolean(selectedRehab),lab, labConfigured:Boolean(selectedLab), epi, epiConfigured:Boolean(selectedEpi), general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), srh, srhConfigured:Boolean(selectedSrh), editScope:operator.editScope, connected:new Map(), connections:new Map() };
 }
 
 function clinicalBaseBook_(books, register) {
   if(register.department==='scanu')return books.scanu;
   if(register.department==='rehab')return books.rehab;
+  if(register.department==='chw')return books.chw;
   if(register.department==='lab')return books.lab;
   if(register.department==='epi')return books.epi;
   if(register.srh)return books.srh;
@@ -360,6 +371,7 @@ function requiredRegisterBook_(books, register) {
   if (!book && register.department === 'ipd') throw new Error(ipdConfigurationError_);
   if (!book && register.department==='scanu') throw new Error(scanuConfigurationError_);
   if (!book && register.department==='rehab') throw new Error(rehabConfigurationError_);
+  if (!book && register.department==='chw') throw new Error(chwConfigurationError_);
   if (!book && register.department==='lab') throw new Error(labConfigurationError_);
   if (!book && register.department==='epi') throw new Error(epiConfigurationError_);
   if (!book && register.srh) throw new Error(srhConfigurationError_);

@@ -1,5 +1,6 @@
 // MHPSS is session-only in the browser: no localStorage, IndexedDB, cloud
-// spellcheck, generic drafts, or identifiable offline exports.
+// spellcheck, generic drafts, or identifiable offline exports. The optional
+// writing assistant uses embedded local terminology, with user-confirmed edits.
 let mhpssViewVersion=0,mhpssAccess=null;
 const mhpssAvailable=s=>Boolean(s?.tools?.some(t=>['mhpssClinical','mhpssReport'].includes(t))||s?.canManageRecords);
 function clearMhpssWorkspace(){
@@ -31,12 +32,25 @@ async function openMhpssWorkspace(){
  }catch(e){if(ticket===mhpssViewVersion&&operator===session&&!handleExpired(e))message.textContent='MHPSS could not open. Deploy the updated Main Apps Script and check the assigned permissions.';}
 }
 byId('mhpss-back').onclick=()=>backToPrevious(goToRegisters);
+// Explicitly permit assistance only for prose. Names, aliases, addresses,
+// identifiers, facility/agency names, medication names/doses and rating-scale
+// versions/scores remain exact-source fields, not inferred by a dictionary.
+function mhpssWritingTopic(name){return ({
+ note:'mhpssClinical',followOutcome:'mhpssFollowup',medication:'mhpssMedication',
+ correctionReason:'mhpssCorrection'
+ })[name]||'';}
 function mhpssInput(name,label,opts={}){
  const wrap=node('label','','field');if(opts.wide)wrap.classList.add('mhpss-wide');wrap.append(node('span',label+(opts.required?' *':'')));
  let control;
  if(opts.options){control=node('select');control.add(new Option('Select…',''));for(const x of opts.options){const a=Array.isArray(x)?x:[x,x];control.add(new Option(a[1],a[0]));}}
  else {control=node(opts.type==='textarea'?'textarea':'input');if(control.tagName==='INPUT')control.type=opts.type||'text';if(opts.max)control.maxLength=opts.max;if(opts.type==='number'){control.min='0';control.step='1';}control.spellcheck=false;control.autocomplete='off';}
- control.name=name;control.required=Boolean(opts.required);if(opts.value!==undefined)control.value=opts.value;wrap.append(control);return {wrap,control};
+ control.name=name;control.required=Boolean(opts.required);if(opts.value!==undefined)control.value=opts.value;wrap.append(control);
+ const topic=opts.writingTopic??mhpssWritingTopic(name);
+ if(topic&&typeof addWritingAssist==='function'){
+  const block=node('div','','field writing-field-block');if(opts.wide)block.classList.add('mhpss-wide');wrap.classList.remove('mhpss-wide');
+  block.append(wrap);addWritingAssist(control,topic,block);return {wrap:block,control,label};
+ }
+ return {wrap,control,label};
 }
 function mhpssToday(){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
 function mhpssCodeOptions(groups){return groups.flatMap(g=>(mhpssCatalog[g]?.options||[]).filter((o,i)=>!(['2','6'].includes(g)&&[1,3].includes(i)||g==='4'&&i===1)).map(o=>[o.id,['2','4','6'].includes(g)?o.label.replace(/^([0-9.]+)\s*New Participant\s+/i,'$1 Participant '):o.label]));}
@@ -48,7 +62,7 @@ function mhpssRenderEntry(mode){
  function feedback(message,state){notice.hidden=false;notice.textContent=message;notice.dataset.state=state;}
  function panel(title){const p=node('fieldset','','panel');p.append(node('legend',title));const grid=node('div','','fields');p.append(grid);form.append(p);return grid;}
  function add(grid,name,label,opts){const f=mhpssInput(name,label,opts);controls[name]=f;grid.append(f.wrap);return f.control;}
- function hide(name,flag){const f=controls[name];if(!f)return;f.wrap.hidden=flag;f.control.disabled=flag;if(flag)f.control.value='';}
+ function hide(name,flag){const f=controls[name];if(!f)return;f.wrap.hidden=flag;f.control.disabled=flag;if(flag){f.control.value='';for(const panel of f.wrap.querySelectorAll('.writing-assist,.writing-spelling-overlay')){panel.hidden=true;panel.replaceChildren();}}}
  const common=panel('Service context');
  if(access.allFacilities){
   const control=add(common,'facility','Facility / Camp (all facilities)',{max:80,value:access.facilities.length===1?access.facilities[0]:'',required:true});
@@ -82,7 +96,7 @@ function mhpssRenderEntry(mode){
    try{const found=await callBackend('mhpssWorkspace',session.token,'lookup',look.value.trim());if(operator!==session||!form.isConnected)return;if(!found){result.textContent='No exact participant in your assigned facility. Check the ID; do not create a duplicate.';return;}selected=found;if(found.facility)controls.facility.control.value=found.facility;ep.value=found.status==='Closed'?'Relapse / new episode':'Existing episode';
     result.replaceChildren(node('strong',found.name+' · '+found.participantId),node('p',found.unverified?'Existing ID not in this local dataset; the server will verify identity, facility and earlier episode before importing.':found.community+' · '+found.gender+' · '+found.disability+' · Last contact '+found.lastDate+' · '+found.status,'muted'));
     const details=node('details');details.append(node('summary','Recent clinical history (restricted)'));const list=node('div','','mhpss-history');
-    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\n')));if(e.receipt&&typeof mhpssOfflineMode==='undefined'){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';f.control.onchange=()=>{val.control.value=f.control.value==='note'?e.note||'':e[f.control.value]||'';};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);
+    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\n')));if(e.receipt&&typeof mhpssOfflineMode==='undefined'){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';let val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000});f.control.onchange=()=>{const target=f.control.value,old=val.wrap;val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:mhpssCorrectionFields[target]||2000,writingTopic:mhpssWritingTopic(target)});val.control.value=target==='note'?e.note||'':e[target]||'';old.replaceWith(val.wrap);};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);
    }catch(e){if(operator===session&&!handleExpired(e))result.textContent='Lookup not available. Check your assigned access.';}finally{btn.disabled=false;}};
   look.oninput=()=>{selected=null;result.replaceChildren();};
  }
@@ -112,7 +126,7 @@ function mhpssRenderEntry(mode){
   function addRow(){const r=node('div','','mhpss-member-row');for(const [n,l,o] of [['community','Community',mhpssCommunity],['ageBand','Age band',['0–17','18+','Unknown']],['gender','Gender',mhpssGender],['disability','Disability',mhpssDisability],['count','Number',null]]){const f=mhpssInput(n,l,o?{options:o,required:true}:{type:'number',required:true});r.append(f.wrap);}const del=node('button','Remove','button');del.type='button';del.onclick=()=>r.remove();r.append(del);attendanceGrid.append(r);}
   const addButton=node('button','Add demographic count','button');addButton.type='button';addButton.onclick=addRow;anonymous.append(addButton);
  }else {
-  const g=panel('Staff activity');add(g,'primary','Activity type',{options:mhpssCodeOptions(['15']),required:true,wide:true});add(g,'note','Short operational note (no patient identifiers)',{max:300,type:'textarea',wide:true});
+  const g=panel('Staff activity');add(g,'primary','Activity type',{options:mhpssCodeOptions(['15']),required:true,wide:true});add(g,'note','Short operational note (no patient identifiers)',{max:300,type:'textarea',wide:true,writingTopic:'mhpssStaff'});
  }
  const actions=node('div','','actions'),save=node('button',typeof mhpssOfflineMode==='undefined'?'Save & Next':'Save locally & Next','button primary'),clear=node('button','Clear Form','button');save.type='submit';clear.type='button';clear.onclick=()=>{if(!saving&&!uncertain&&confirm('Clear this unsaved form?'))mhpssRenderEntry(mode);};actions.append(save,clear);form.append(actions,notice);parent.append(form);
  function getInput(){const v={action:mode};for(const [k,f] of Object.entries(controls)){if(!f.control.disabled&&k!=='lookup')v[k]=f.control.value;}if(mode==='returning')v.participantId=selected?.participantId||'';
@@ -121,7 +135,7 @@ function mhpssRenderEntry(mode){
   return v;}
  let pending=null;
  form.onsubmit=async(event)=>{event.preventDefault();if(saving||operator!==session)return;const data=uncertain?pending:getInput(),checked=mhValidate(data,mhpssToday(),mhAllowedFacilities(access,data));
-  if(!checked.ok){feedback(Object.entries(checked.errors).map(([k,v])=>(controls[k]?.wrap.firstChild.textContent||k)+': '+v).join(' · '),'error');return;}
+  if(!checked.ok){feedback(Object.entries(checked.errors).map(([k,v])=>(controls[k]?.label||k)+': '+v).join(' · '),'error');return;}
   saving=true;save.disabled=true;clear.disabled=true;pending=data;
   for(const f of form.querySelectorAll('input,select,textarea,button'))if(f!==save&&f!==clear){if(!('mhWasDisabled' in f.dataset))f.dataset.mhWasDisabled=String(f.disabled);f.disabled=true;}
   feedback('Saving securely…','uncertain');

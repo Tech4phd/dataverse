@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>PHD Dataverse MHPSS • Confidential Offline App</title><style>:root{color-scheme:dark;--accent:#7de6d3}*{box-sizing:border-box}body{margin:0;background:#0a1e2b;color:#f1f7fa;font:16px/1.5 system-ui,sans-serif}header{padding:1.2rem 4vw;background:#15364a}header h1{margin:0;font-size:clamp(1.5rem,3vw,2.35rem)}header p{margin:.25rem 0;color:#b4d8df}main{width:min(1300px,95vw);margin:1rem auto}.panel,section,fieldset{border:1px solid #345e70;border-radius:.65rem;background:#102e3c;padding:1rem;margin-bottom:1rem;min-width:0}.notice{padding:.7rem;border:1px solid #ac954b;border-radius:.6rem;background:#3b3320;color:#ffebb4}.button,button{background:#173f4e;color:#eff9fc;border:1px solid #3d7680;border-radius:.55rem;padding:.7rem 1rem;font:inherit;cursor:pointer;font-weight:650}.button.primary,button.primary{background:#7de6d3;color:#08222b}.button:disabled,button:disabled{opacity:.55;cursor:not-allowed}input,select,textarea{background:#0a2331;color:#f4ffff;border:1px solid #436877;border-radius:.5rem;padding:.7rem;font:inherit;max-width:100%}textarea{min-height:5rem}.field{display:grid;gap:.35rem}.field[hidden],[hidden]{display:none!important}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:1rem}.muted{color:#b0cfd7}.actions{display:flex;flex-wrap:wrap;gap:.65rem;margin:.7rem 0}.mhpss-wide{grid-column:1/-1}#setup-fields{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}#vault-status{padding:.7rem;background:#173e4b;border-radius:.5rem}#vault-status[data-state=error]{background:#442432;color:#ffcbcb}#clipboard-fallback{width:100%;min-height:7rem}a{color:#7de6d3}summary{cursor:pointer;font-weight:650}legend{font-weight:750;color:#7de6d3;padding:0 .4rem}.workspace-head h2{margin:.4rem 0}.mhpss-result{color:#effdf8}@media(max-width:600px){header{padding:1rem}main{width:96vw}.panel,section,fieldset{padding:.75rem}}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>PHD Dataverse MHPSS • Confidential Offline App</title><style>:root{color-scheme:dark;--accent:#7de6d3;--mint:#7de6d3;--line:#345e70}*{box-sizing:border-box}body{margin:0;background:#0a1e2b;color:#f1f7fa;font:16px/1.5 system-ui,sans-serif}header{padding:1.2rem 4vw;background:#15364a}header h1{margin:0;font-size:clamp(1.5rem,3vw,2.35rem)}header p{margin:.25rem 0;color:#b4d8df}main{width:min(1300px,95vw);margin:1rem auto}.panel,section,fieldset{border:1px solid #345e70;border-radius:.65rem;background:#102e3c;padding:1rem;margin-bottom:1rem;min-width:0}.notice{padding:.7rem;border:1px solid #ac954b;border-radius:.6rem;background:#3b3320;color:#ffebb4}.button,button{background:#173f4e;color:#eff9fc;border:1px solid #3d7680;border-radius:.55rem;padding:.7rem 1rem;font:inherit;cursor:pointer;font-weight:650}.button.primary,button.primary{background:#7de6d3;color:#08222b}.button:disabled,button:disabled{opacity:.55;cursor:not-allowed}input,select,textarea{background:#0a2331;color:#f4ffff;border:1px solid #436877;border-radius:.5rem;padding:.7rem;font:inherit;max-width:100%}textarea{min-height:5rem}.field{display:grid;gap:.35rem}.field[hidden],[hidden]{display:none!important}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:1rem}.muted{color:#b0cfd7}.actions{display:flex;flex-wrap:wrap;gap:.65rem;margin:.7rem 0}.mhpss-wide{grid-column:1/-1}#setup-fields{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}#vault-status{padding:.7rem;background:#173e4b;border-radius:.5rem}#vault-status[data-state=error]{background:#442432;color:#ffcbcb}#clipboard-fallback{width:100%;min-height:7rem}a{color:#7de6d3}summary{cursor:pointer;font-weight:650}legend{font-weight:750;color:#7de6d3;padding:0 .4rem}.workspace-head h2{margin:.4rem 0}.mhpss-result{color:#effdf8}@media(max-width:600px){header{padding:1rem}main{width:96vw}.panel,section,fieldset{padding:.75rem}}
 .mhpss-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0}
 .mhpss-actions button[aria-pressed=true]{background:var(--accent,#7de6d3);color:#08222b}
 #mhpss-content .panel{margin-bottom:1rem;min-width:0}
@@ -23,6 +23,118 @@
 .mhpss-table th,.mhpss-table td{text-align:left;border-bottom:1px solid #385663;padding:.6rem;vertical-align:top;overflow-wrap:anywhere}
 .mhpss-table-wrap{overflow:auto}
 #mhpss-content [hidden]{display:none!important}
+
+.writing-assist:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-block-start: .45rem;
+}
+.writing-assist small { flex-basis: 100%; color: inherit; }
+.writing-assist button {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: .35rem .65rem;
+  font-size: .875rem;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.writing-grammar {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: 19rem;
+  overflow: auto;
+  border-inline-start: 2px solid var(--mint);
+  padding: .45rem .75rem;
+}
+.writing-grammar-item {
+  padding-block: .5rem;
+  overflow-wrap: anywhere;
+}
+.writing-grammar-item + .writing-grammar-item { border-top: 1px solid var(--line); }
+.writing-grammar-item p { margin: .25rem 0; white-space: pre-wrap; }
+.writing-grammar-item small { color: var(--mint); }
+.writing-spelling-frame { position: relative; width: 100%; min-width: 0; }
+.writing-spelling-frame textarea { display: block; }
+.writing-spelling-overlay {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+}
+.writing-spelling-overlay mark {
+  color: transparent;
+  background: transparent;
+  text-decoration: underline wavy #ff717b;
+  text-decoration-skip-ink: none;
+  text-underline-offset: .13em;
+}
+.writing-spelling-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+  margin-block-start: .4rem;
+}
+.writing-spelling-word {
+  color: #ff9ba2;
+  text-decoration: underline wavy;
+  overflow-wrap: anywhere;
+}
+.writing-spelling-row small { flex-basis: auto; }
+
+/* Suggestions are in the field's normal flow, even in narrow grid columns. */
+.writing-assist {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  align-items: flex-start;
+}
+.writing-assist > * { min-width: 0; max-width: 100%; }
+.writing-assist button { flex: 0 1 auto; }
+.writing-assist .writing-grammar { max-inline-size: 100%; }
+.writing-spelling-frame :is(input, textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.writing-spelling-frame:has(input) .writing-spelling-overlay {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* The overlay only mirrors glyph positions; never covers a clickable suggestion. */
+.writing-spelling-frame .writing-spelling-overlay { border: 0; }
+.writing-spelling-row { min-width: 0; max-width: 100%; }
+.writing-spelling-row > * { min-width: 0; max-width: 100%; }
+
+/* Standalone administrative and non-clinical forms retain label/control layout
+   when a suggestion area is added below the label. */
+.writing-field-block {
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  align-content: start;
+  gap: .25rem;
+}
+.writing-field-block > * { min-width: 0; max-width: 100%; }
+.writing-field-block > label { overflow-wrap: anywhere; }
+.writing-field-block.wide, .writing-field-block.opd-wide { grid-column: 1/-1; }
+
+/* A blurred field may be resized before another focus event. Its previous
+   measured overlay must never extend past the newly narrowed input. */
+.writing-spelling-overlay {
+  max-inline-size: calc(100% - 2px);
+  max-block-size: calc(100% - 2px);
+}
 </style></head><body><header><h1>PHD Dataverse · MHPSS</h1><p>Confidential Mental Health and Psychosocial Support offline entry • Clinical psychologists only</p></header><main><section class="notice"><strong>Offline, not submitted.</strong> Use an approved clinical device and private storage. Browser records are AES-GCM encrypted with your passphrase. The Excel export is readable, so keep it on approved encrypted storage, not ordinary email/cloud sharing. The server revalidates all records and provisional IDs.</section><section id="vault-login"><h2>Secure local workspace</h2><div id="setup-fields"><label class="field">Assigned facility (exact label)<input id="offline-facility" maxlength="80" placeholder="Camp 21" autocomplete="off"></label><label class="field">Repeat passphrase<input id="repeat-password" type="password" autocomplete="new-password"></label></div><label class="field">Local passphrase<input id="password" type="password" autocomplete="off"></label><div class="actions"><button id="unlock" class="primary" type="button">Opening…</button><button id="restore-backup" type="button" hidden>Restore encrypted backup</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div><p class="muted">Use a unique passphrase of at least 12 characters; do not use your Dataverse login password. Keep it separately. Browser/profile and file path may affect storage access; export a secure backup regularly.</p></section><p id="vault-status" role="status" aria-live="polite"></p><section id="vault-tools" hidden><h2>Local dataset</h2><p id="local-count">0 encrypted local records</p><div class="actions"><button id="offline-download" type="button" class="primary" disabled>Download Data in Excel Template</button><button id="offline-copy" disabled>Copy for Bulk Entry</button><button id="offline-backup" disabled>Download encrypted backup</button><button id="offline-lock" disabled>Lock App</button></div><textarea id="clipboard-fallback" readonly hidden></textarea></section><section id="mhpss-workspace" hidden aria-labelledby="mhpss-title"><div class="workspace-head"><button id="mhpss-back" type="button" hidden>Back</button><h2 id="mhpss-title">Offline support services and participants register</h2><p id="mhpss-access-status" role="status"></p></div><div id="mhpss-action" class="mhpss-actions"></div><div id="mhpss-content"></div></section></main><script>!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(f):(typeof self!='undefined'?self:this).fflate=f()}(function(){var _e={};"use strict";var t=(typeof module!='undefined'&&typeof exports=='object'?function(_f){"use strict";var e,t=";var __w=require('worker_threads');__w.parentPort.on('message',function(m){onmessage({data:m})}),postMessage=function(m,t){__w.parentPort.postMessage(m,t)},close=process.exit;self=global";try{e=require("worker_threads").Worker}catch(e){}exports.default=e?function(r,n,o,a,s){var u=!1,i=new e(r+t,{eval:!0}).on("error",(function(e){return s(e,null)})).on("message",(function(e){return s(null,e)})).on("exit",(function(e){e&&!u&&s(Error("exited with code "+e),null)}));return i.postMessage(o,a),i.terminate=function(){return u=!0,e.prototype.terminate.call(i)},i}:function(e,t,r,n,o){setImmediate((function(){return o(Error("async operations unsupported - update to Node 12+ (or Node 10-11 with the --experimental-worker CLI flag)"),null)}));var a=function(){};return{terminate:a,postMessage:a}};return _f}:function(_f){"use strict";var e={};_f.default=function(r,t,s,a,n){var o=new Worker(e[t]||(e[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return o.onmessage=function(e){var r=e.data,t=r.$e$;if(t){var s=Error(t[0]);s.code=t[1],s.stack=t[2],n(s,null)}else n(null,r)},o.postMessage(s,a),o};return _f})({}),n=Uint8Array,r=Uint16Array,e=Int32Array,i=new n([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),o=new n([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),s=new n([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),a=function(t,n){for(var i=new r(31),o=0;o<31;++o)i[o]=n+=1<<t[o-1];var s=new e(i[30]);for(o=1;o<30;++o)for(var a=i[o];a<i[o+1];++a)s[a]=a-i[o]<<5|o;return{b:i,r:s}},u=a(i,2),h=u.b,f=u.r;h[28]=258,f[258]=28;for(var l=a(o,0),c=l.b,p=l.r,v=new r(32768),d=0;d<32768;++d){var g=(43690&d)>>1|(21845&d)<<1;v[d]=((65280&(g=(61680&(g=(52428&g)>>2|(13107&g)<<2))>>4|(3855&g)<<4))>>8|(255&g)<<8)>>1}var y=function(t,n,e){for(var i=t.length,o=0,s=new r(n);o<i;++o)t[o]&&++s[t[o]-1];var a,u=new r(n);for(o=1;o<n;++o)u[o]=u[o-1]+s[o-1]<<1;if(e){a=new r(1<<n);var h=15-n;for(o=0;o<i;++o)if(t[o])for(var f=o<<4|t[o],l=n-t[o],c=u[t[o]-1]++<<l,p=c|(1<<l)-1;c<=p;++c)a[v[c]>>h]=f}else for(a=new r(i),o=0;o<i;++o)t[o]&&(a[o]=v[u[t[o]-1]++]>>15-t[o]);return a},m=new n(288);for(d=0;d<144;++d)m[d]=8;for(d=144;d<256;++d)m[d]=9;for(d=256;d<280;++d)m[d]=7;for(d=280;d<288;++d)m[d]=8;var b=new n(32);for(d=0;d<32;++d)b[d]=5;var w=y(m,9,0),x=y(m,9,1),z=y(b,5,0),k=y(b,5,1),M=function(t){for(var n=t[0],r=1;r<t.length;++r)t[r]>n&&(n=t[r]);return n},S=function(t,n,r){var e=n/8|0;return(t[e]|t[e+1]<<8)>>(7&n)&r},A=function(t,n){var r=n/8|0;return(t[r]|t[r+1]<<8|t[r+2]<<16)>>(7&n)},T=function(t){return(t+7)/8|0},D=function(t,r,e){return(null==r||r<0)&&(r=0),(null==e||e>t.length)&&(e=t.length),new n(t.subarray(r,e))};_e.FlateErrorCode={UnexpectedEOF:0,InvalidBlockType:1,InvalidLengthLiteral:2,InvalidDistance:3,StreamFinished:4,NoStreamHandler:5,InvalidHeader:6,NoCallback:7,InvalidUTF8:8,ExtraFieldTooLong:9,InvalidDate:10,FilenameTooLong:11,StreamFinishing:12,InvalidZipData:13,UnknownCompressionMethod:14};var C=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],I=function(t,n,r){var e=Error(n||C[t]);if(e.code=t,Error.captureStackTrace&&Error.captureStackTrace(e,I),!r)throw e;return e},U=function(t,r,e,a){var u=t.length,f=a?a.length:0;if(!u||r.f&&!r.l)return e||new n(0);var l=!e,p=l||2!=r.i,v=r.i;l&&(e=new n(3*u));var d=function(t){var r=e.length;if(t>r){var i=new n(Math.max(2*r,t));i.set(e),e=i}},g=r.f||0,m=r.p||0,b=r.b||0,w=r.l,z=r.d,C=r.m,U=r.n,F=8*u;do{if(!w){g=S(t,m,1);var E=S(t,m+1,3);if(m+=3,!E){var Z=t[(J=T(m)+4)-4]|t[J-3]<<8,q=J+Z;if(q>u){v&&I(0);break}p&&d(b+Z),e.set(t.subarray(J,q),b),r.b=b+=Z,r.p=m=8*q,r.f=g;continue}if(1==E)w=x,z=k,C=9,U=5;else if(2==E){var O=S(t,m,31)+257,G=S(t,m+10,15)+4,L=O+S(t,m+5,31)+1;m+=14;for(var H=new n(L),j=new n(19),N=0;N<G;++N)j[s[N]]=S(t,m+3*N,7);m+=3*G;var P=M(j),B=(1<<P)-1,Y=y(j,P,1);for(N=0;N<L;){var J,K=Y[S(t,m,B)];if(m+=15&K,(J=K>>4)<16)H[N++]=J;else{var Q=0,R=0;for(16==J?(R=3+S(t,m,3),m+=2,Q=H[N-1]):17==J?(R=3+S(t,m,7),m+=3):18==J&&(R=11+S(t,m,127),m+=7);R--;)H[N++]=Q}}var V=H.subarray(0,O),W=H.subarray(O);C=M(V),U=M(W),w=y(V,C,1),z=y(W,U,1)}else I(1);if(m>F){v&&I(0);break}}p&&d(b+131072);for(var X=(1<<C)-1,$=(1<<U)-1,_=m;;_=m){var tt=(Q=w[A(t,m)&X])>>4;if((m+=15&Q)>F){v&&I(0);break}if(Q||I(2),tt<256)e[b++]=tt;else{if(256==tt){_=m,w=null;break}var nt=tt-254;tt>264&&(nt=S(t,m,(1<<(it=i[N=tt-257]))-1)+h[N],m+=it);var rt=z[A(t,m)&$],et=rt>>4;if(rt||I(3),m+=15&rt,W=c[et],et>3){var it=o[et];W+=A(t,m)&(1<<it)-1,m+=it}if(m>F){v&&I(0);break}p&&d(b+131072);var ot=b+nt;if(b<W){var st=f-W,at=Math.min(W,ot);for(st+b<0&&I(3);b<at;++b)e[b]=a[st+b]}for(;b<ot;++b)e[b]=e[b-W]}}r.l=w,r.p=_,r.b=b,r.f=g,w&&(g=1,r.m=C,r.d=z,r.n=U)}while(!g);return b!=e.length&&l?D(e,0,b):e.subarray(0,b)},F=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8},E=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8,t[e+2]|=r>>16},Z=function(t,e){for(var i=[],o=0;o<t.length;++o)t[o]&&i.push({s:o,f:t[o]});var s=i.length,a=i.slice();if(!s)return{t:N,l:0};if(1==s){var u=new n(i[0].s+1);return u[i[0].s]=1,{t:u,l:1}}i.sort((function(t,n){return t.f-n.f})),i.push({s:-1,f:25001});var h=i[0],f=i[1],l=0,c=1,p=2;for(i[0]={s:-1,f:h.f+f.f,l:h,r:f};c!=s-1;)h=i[i[l].f<i[p].f?l++:p++],f=i[l!=c&&i[l].f<i[p].f?l++:p++],i[c++]={s:-1,f:h.f+f.f,l:h,r:f};var v=a[0].s;for(o=1;o<s;++o)a[o].s>v&&(v=a[o].s);var d=new r(v+1),g=q(i[c-1],d,0);if(g>e){o=0;var y=0,m=g-e,b=1<<m;for(a.sort((function(t,n){return d[n.s]-d[t.s]||t.f-n.f}));o<s;++o){var w=a[o].s;if(!(d[w]>e))break;y+=b-(1<<g-d[w]),d[w]=e}for(y>>=m;y>0;){var x=a[o].s;d[x]<e?y-=1<<e-d[x]++-1:++o}for(;o>=0&&y;--o){var z=a[o].s;d[z]==e&&(--d[z],++y)}g=e}return{t:new n(d),l:g}},q=function(t,n,r){return-1==t.s?Math.max(q(t.l,n,r+1),q(t.r,n,r+1)):n[t.s]=r},O=function(t){for(var n=t.length;n&&!t[--n];);for(var e=new r(++n),i=0,o=t[0],s=1,a=function(t){e[i++]=t},u=1;u<=n;++u)if(t[u]==o&&u!=n)++s;else{if(!o&&s>2){for(;s>138;s-=138)a(32754);s>2&&(a(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(a(o),--s;s>6;s-=6)a(8304);s>2&&(a(s-3<<5|8208),s=0)}for(;s--;)a(o);s=1,o=t[u]}return{c:e.subarray(0,i),n:n}},G=function(t,n){for(var r=0,e=0;e<n.length;++e)r+=t[e]*n[e];return r},L=function(t,n,r){var e=r.length,i=T(n+2);t[i]=255&e,t[i+1]=e>>8,t[i+2]=255^t[i],t[i+3]=255^t[i+1];for(var o=0;o<e;++o)t[i+o+4]=r[o];return 8*(i+4+e)},H=function(t,n,e,a,u,h,f,l,c,p,v){F(n,v++,e),++u[256];for(var d=Z(u,15),g=d.t,x=d.l,k=Z(h,15),M=k.t,S=k.l,A=O(g),T=A.c,D=A.n,C=O(M),I=C.c,U=C.n,q=new r(19),H=0;H<T.length;++H)++q[31&T[H]];for(H=0;H<I.length;++H)++q[31&I[H]];for(var j=Z(q,7),N=j.t,P=j.l,B=19;B>4&&!N[s[B-1]];--B);var Y,J,K,Q,R=p+5<<3,V=G(u,m)+G(h,b)+f,W=G(u,g)+G(h,M)+f+14+3*B+G(q,N)+2*q[16]+3*q[17]+7*q[18];if(c>=0&&R<=V&&R<=W)return L(n,v,t.subarray(c,c+p));if(F(n,v,1+(W<V)),v+=2,W<V){Y=y(g,x,0),J=g,K=y(M,S,0),Q=M;var X=y(N,P,0);for(F(n,v,D-257),F(n,v+5,U-1),F(n,v+10,B-4),v+=14,H=0;H<B;++H)F(n,v+3*H,N[s[H]]);v+=3*B;for(var $=[T,I],_=0;_<2;++_){var tt=$[_];for(H=0;H<tt.length;++H)F(n,v,X[rt=31&tt[H]]),v+=N[rt],rt>15&&(F(n,v,tt[H]>>5&127),v+=tt[H]>>12)}}else Y=w,J=m,K=z,Q=b;for(H=0;H<l;++H){var nt=a[H];if(nt>255){var rt;E(n,v,Y[257+(rt=nt>>18&31)]),v+=J[rt+257],rt>7&&(F(n,v,nt>>23&31),v+=i[rt]);var et=31&nt;E(n,v,K[et]),v+=Q[et],et>3&&(E(n,v,nt>>5&8191),v+=o[et])}else E(n,v,Y[nt]),v+=J[nt]}return E(n,v,Y[256]),v+J[256]},j=new e([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),N=new n(0),P=function(t,s,a,u,h,l){var c=l.z||t.length,v=new n(u+c+5*(1+Math.ceil(c/7e3))+h),d=v.subarray(u,v.length-h),g=l.l,y=7&(l.r||0);if(s){y&&(d[0]=l.r>>3);for(var m=j[s-1],b=m>>13,w=8191&m,x=(1<<a)-1,z=l.p||new r(32768),k=l.h||new r(x+1),M=Math.ceil(a/3),S=2*M,A=function(n){return(t[n]^t[n+1]<<M^t[n+2]<<S)&x},C=new e(25e3),I=new r(288),U=new r(32),F=0,E=0,Z=l.i||0,q=0,O=l.w||0,G=0;Z+2<c;++Z){var N=A(Z),P=32767&Z,B=k[N];if(z[P]=B,k[N]=P,O<=Z){var Y=c-Z;if((F>7e3||q>24576)&&(Y>423||!g)){y=H(t,d,0,C,I,U,E,q,G,Z-G,y),q=F=E=0,G=Z;for(var J=0;J<286;++J)I[J]=0;for(J=0;J<30;++J)U[J]=0}var K=2,Q=0,R=w,V=P-B&32767;if(Y>2&&N==A(Z-V))for(var W=Math.min(b,Y)-1,X=Math.min(32767,Z),$=Math.min(258,Y);V<=X&&--R&&P!=B;){if(t[Z+K]==t[Z+K-V]){for(var _=0;_<$&&t[Z+_]==t[Z+_-V];++_);if(_>K){if(K=_,Q=V,_>W)break;var tt=Math.min(V,_-2),nt=0;for(J=0;J<tt;++J){var rt=Z-V+J&32767,et=rt-z[rt]&32767;et>nt&&(nt=et,B=rt)}}}V+=(P=B)-(B=z[P])&32767}if(Q){C[q++]=268435456|f[K]<<18|p[Q];var it=31&f[K],ot=31&p[Q];E+=i[it]+o[ot],++I[257+it],++U[ot],O=Z+K,++F}else C[q++]=t[Z],++I[t[Z]]}}for(Z=Math.max(Z,O);Z<c;++Z)C[q++]=t[Z],++I[t[Z]];y=H(t,d,g,C,I,U,E,q,G,Z-G,y),g||(l.r=7&y|d[y/8|0]<<3,y-=7,l.h=k,l.p=z,l.i=Z,l.w=O)}else{for(Z=l.w||0;Z<c+g;Z+=65535){var st=Z+65535;st>=c&&(d[y/8|0]=g,st=c),y=L(d,y+1,t.subarray(Z,st))}l.i=c}return D(v,0,u+T(y)+h)},B=function(){for(var t=new Int32Array(256),n=0;n<256;++n){for(var r=n,e=9;--e;)r=(1&r&&-306674912)^r>>>1;t[n]=r}return t}(),Y=function(){var t=-1;return{p:function(n){for(var r=t,e=0;e<n.length;++e)r=B[255&r^n[e]]^r>>>8;t=r},d:function(){return~t}}},J=function(){var t=1,n=0;return{p:function(r){for(var e=t,i=n,o=0|r.length,s=0;s!=o;){for(var a=Math.min(s+2655,o);s<a;++s)i+=e+=r[s];e=(65535&e)+15*(e>>16),i=(65535&i)+15*(i>>16)}t=e,n=i},d:function(){return(255&(t%=65521))<<24|(65280&t)<<8|(255&(n%=65521))<<8|n>>8}}},K=function(t,r,e,i,o){if(!o&&(o={l:1},r.dictionary)){var s=r.dictionary.subarray(-32768),a=new n(s.length+t.length);a.set(s),a.set(t,s.length),t=a,o.w=s.length}return P(t,null==r.level?6:r.level,null==r.mem?o.l?Math.ceil(1.5*Math.max(8,Math.min(13,Math.log(t.length)))):20:12+r.mem,e,i,o)},Q=function(t,n){var r={};for(var e in t)r[e]=t[e];for(var e in n)r[e]=n[e];return r},R=function(t,n,r){for(var e=t(),i=""+t,o=i.slice(i.indexOf("[")+1,i.lastIndexOf("]")).replace(/\s+/g,"").split(","),s=0;s<e.length;++s){var a=e[s],u=o[s];if("function"==typeof a){n+=";"+u+"=";var h=""+a;if(a.prototype)if(-1!=h.indexOf("[native code]")){var f=h.indexOf(" ",8)+1;n+=h.slice(f,h.indexOf("(",f))}else for(var l in n+=h,a.prototype)n+=";"+u+".prototype."+l+"="+a.prototype[l];else n+=h}else r[u]=a}return n},V=[],W=function(t){var n=[];for(var r in t)t[r].buffer&&n.push((t[r]=new t[r].constructor(t[r])).buffer);return n},X=function(n,r,e,i){if(!V[e]){for(var o="",s={},a=n.length-1,u=0;u<a;++u)o=R(n[u],o,s);V[e]={c:R(n[a],o,s),e:s}}var h=Q({},V[e].e);return(0,t.default)(V[e].c+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];onmessage="+r+"}",e,h,W(h),i)},$=function(){return[n,r,e,i,o,s,h,c,x,k,v,C,y,M,S,A,T,D,I,U,Tt,it,ot]},_=function(){return[n,r,e,i,o,s,f,p,w,m,z,b,v,j,N,y,F,E,Z,q,O,G,L,H,T,D,P,K,kt,it]},tt=function(){return[pt,gt,ct,Y,B]},nt=function(){return[vt,dt]},rt=function(){return[yt,ct,J]},et=function(){return[mt]},it=function(t){return postMessage(t,[t.buffer])},ot=function(t){return t&&{out:t.size&&new n(t.size),dictionary:t.dictionary}},st=function(t,n,r,e,i,o){var s=X(r,e,i,(function(t,n){s.terminate(),o(t,n)}));return s.postMessage([t,n],n.consume?[t.buffer]:[]),function(){s.terminate()}},at=function(t){return t.ondata=function(t,n){return postMessage([t,n],[t.buffer])},function(n){n.data.length?(t.push(n.data[0],n.data[1]),postMessage([n.data[0].length])):t.flush()}},ut=function(t,n,r,e,i,o,s){var a,u=X(t,e,i,(function(t,r){t?(u.terminate(),n.ondata.call(n,t)):Array.isArray(r)?1==r.length?(n.queuedSize-=r[0],n.ondrain&&n.ondrain(r[0])):(r[1]&&u.terminate(),n.ondata.call(n,t,r[0],r[1])):s(r)}));u.postMessage(r),n.queuedSize=0,n.push=function(t,r){n.ondata||I(5),a&&n.ondata(I(4,0,1),null,!!r),n.queuedSize+=t.length,u.postMessage([t,a=r],[t.buffer])},n.terminate=function(){u.terminate()},o&&(n.flush=function(){u.postMessage([])})},ht=function(t,n){return t[n]|t[n+1]<<8},ft=function(t,n){return(t[n]|t[n+1]<<8|t[n+2]<<16|t[n+3]<<24)>>>0},lt=function(t,n){return ft(t,n)+4294967296*ft(t,n+4)},ct=function(t,n,r){for(;r;++n)t[n]=r,r>>>=8},pt=function(t,n){var r=n.filename;if(t[0]=31,t[1]=139,t[2]=8,t[8]=n.level<2?4:9==n.level?2:0,t[9]=3,0!=n.mtime&&ct(t,4,Math.floor(new Date(n.mtime||Date.now())/1e3)),r){t[3]=8;for(var e=0;e<=r.length;++e)t[e+10]=r.charCodeAt(e)}},vt=function(t){31==t[0]&&139==t[1]&&8==t[2]||I(6,"invalid gzip data");var n=t[3],r=10;4&n&&(r+=2+(t[10]|t[11]<<8));for(var e=(n>>3&1)+(n>>4&1);e>0;e-=!t[r++]);return r+(2&n)},dt=function(t){var n=t.length;return(t[n-4]|t[n-3]<<8|t[n-2]<<16|t[n-1]<<24)>>>0},gt=function(t){return 10+(t.filename?t.filename.length+1:0)},yt=function(t,n){var r=n.level,e=0==r?0:r<6?1:9==r?3:2;if(t[0]=120,t[1]=e<<6|(n.dictionary&&32),t[1]|=31-(t[0]<<8|t[1])%31,n.dictionary){var i=J();i.p(n.dictionary),ct(t,2,i.d())}},mt=function(t,n){return(8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31)&&I(6,"invalid zlib data"),(t[1]>>5&1)==+!n&&I(6,"invalid zlib data: "+(32&t[1]?"need":"unexpected")+" dictionary"),2+(t[1]>>3&4)};function bt(t,n){return"function"==typeof t&&(n=t,t={}),this.ondata=n,t}var wt=function(){function t(t,r){if("function"==typeof t&&(r=t,t={}),this.ondata=r,this.o=t||{},this.s={l:0,i:32768,w:32768,z:32768},this.b=new n(98304),this.o.dictionary){var e=this.o.dictionary.subarray(-32768);this.b.set(e,32768-e.length),this.s.i=32768-e.length}}return t.prototype.p=function(t,n){this.ondata(K(t,this.o,0,0,this.s),n)},t.prototype.push=function(t,r){this.ondata||I(5),this.s.l&&I(4);var e=t.length+this.s.z;if(e>this.b.length){if(e>2*this.b.length-32768){var i=new n(-32768&e);i.set(this.b.subarray(0,this.s.z)),this.b=i}var o=this.b.length-this.s.z;this.b.set(t.subarray(0,o),this.s.z),this.s.z=this.b.length,this.p(this.b,!1),this.b.set(this.b.subarray(-32768)),this.b.set(t.subarray(o),32768),this.s.z=t.length-o+32768,this.s.i=32766,this.s.w=32768}else this.b.set(t,this.s.z),this.s.z+=t.length;this.s.l=1&r,(this.s.z>this.s.w+8191||r)&&(this.p(this.b,r||!1),this.s.w=this.s.i,this.s.i-=2)},t.prototype.flush=function(){this.ondata||I(5),this.s.l&&I(4),this.p(this.b,!1),this.s.w=this.s.i,this.s.i-=2},t}();_e.Deflate=wt;var xt=function(){return function(t,n){ut([_,function(){return[at,wt]}],this,bt.call(this,t,n),(function(t){var n=new wt(t.data);onmessage=at(n)}),6,1)}}();function zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_],(function(t){return it(kt(t.data[0],t.data[1]))}),0,r)}function kt(t,n){return K(t,n||{},0,0)}_e.AsyncDeflate=xt,_e.deflate=zt,_e.deflateSync=kt;var Mt=function(){function t(t,r){"function"==typeof t&&(r=t,t={}),this.ondata=r;var e=t&&t.dictionary&&t.dictionary.subarray(-32768);this.s={i:0,b:e?e.length:0},this.o=new n(32768),this.p=new n(0),e&&this.o.set(e)}return t.prototype.e=function(t){if(this.ondata||I(5),this.d&&I(4),this.p.length){if(t.length){var r=new n(this.p.length+t.length);r.set(this.p),r.set(t,this.p.length),this.p=r}}else this.p=t},t.prototype.c=function(t){this.s.i=+(this.d=t||!1);var n=this.s.b,r=U(this.p,this.s,this.o);this.ondata(D(r,n,this.s.b),this.d),this.o=D(r,this.s.b-32768),this.s.b=this.o.length,this.p=D(this.p,this.s.p/8|0),this.s.p&=7},t.prototype.push=function(t,n){this.e(t),this.c(n)},t}();_e.Inflate=Mt;var St=function(){return function(t,n){ut([$,function(){return[at,Mt]}],this,bt.call(this,t,n),(function(t){var n=new Mt(t.data);onmessage=at(n)}),7,0)}}();function At(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$],(function(t){return it(Tt(t.data[0],ot(t.data[1])))}),1,r)}function Tt(t,n){return U(t,{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncInflate=St,_e.inflate=At,_e.inflateSync=Tt;var Dt=function(){function t(t,n){this.c=Y(),this.l=0,this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),this.l+=t.length,wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&gt(this.o),n&&8,this.s);this.v&&(pt(r,this.o),this.v=0),n&&(ct(r,r.length-8,this.c.d()),ct(r,r.length-4,this.l)),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Gzip=Dt,_e.Compress=Dt;var Ct=function(){return function(t,n){ut([_,tt,function(){return[at,wt,Dt]}],this,bt.call(this,t,n),(function(t){var n=new Dt(t.data);onmessage=at(n)}),8,1)}}();function It(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,tt,function(){return[Ut]}],(function(t){return it(Ut(t.data[0],t.data[1]))}),2,r)}function Ut(t,n){n||(n={});var r=Y(),e=t.length;r.p(t);var i=K(t,n,gt(n),8),o=i.length;return pt(i,n),ct(i,o-8,r.d()),ct(i,o-4,e),i}_e.AsyncGzip=Ct,_e.AsyncCompress=Ct,_e.gzip=It,_e.compress=It,_e.gzipSync=Ut,_e.compressSync=Ut;var Ft=function(){function t(t,n){this.v=1,this.r=0,Mt.call(this,t,n)}return t.prototype.push=function(t,r){if(Mt.prototype.e.call(this,t),this.r+=t.length,this.v){var e=this.p.subarray(this.v-1),i=e.length>3?vt(e):4;if(i>e.length){if(!r)return}else this.v>1&&this.onmember&&this.onmember(this.r-e.length);this.p=e.subarray(i),this.v=0}Mt.prototype.c.call(this,r),!this.s.f||this.s.l||r||(this.v=T(this.s.p)+9,this.s={i:0},this.o=new n(0),this.push(new n(0),r))},t}();_e.Gunzip=Ft;var Et=function(){return function(t,n){var r=this;ut([$,nt,function(){return[at,Mt,Ft]}],this,bt.call(this,t,n),(function(t){var n=new Ft(t.data);n.onmember=function(t){return postMessage(t)},onmessage=at(n)}),9,0,(function(t){return r.onmember&&r.onmember(t)}))}}();function Zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,nt,function(){return[qt]}],(function(t){return it(qt(t.data[0],t.data[1]))}),3,r)}function qt(t,r){var e=vt(t);return e+8>t.length&&I(6,"invalid gzip data"),U(t.subarray(e,-8),{i:2},r&&r.out||new n(dt(t)),r&&r.dictionary)}_e.AsyncGunzip=Et,_e.gunzip=Zt,_e.gunzipSync=qt;var Ot=function(){function t(t,n){this.c=J(),this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&(this.o.dictionary?6:2),n&&4,this.s);this.v&&(yt(r,this.o),this.v=0),n&&ct(r,r.length-4,this.c.d()),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Zlib=Ot;var Gt=function(){return function(t,n){ut([_,rt,function(){return[at,wt,Ot]}],this,bt.call(this,t,n),(function(t){var n=new Ot(t.data);onmessage=at(n)}),10,1)}}();function Lt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,rt,function(){return[Ht]}],(function(t){return it(Ht(t.data[0],t.data[1]))}),4,r)}function Ht(t,n){n||(n={});var r=J();r.p(t);var e=K(t,n,n.dictionary?6:2,4);return yt(e,n),ct(e,e.length-4,r.d()),e}_e.AsyncZlib=Gt,_e.zlib=Lt,_e.zlibSync=Ht;var jt=function(){function t(t,n){Mt.call(this,t,n),this.v=t&&t.dictionary?2:1}return t.prototype.push=function(t,n){if(Mt.prototype.e.call(this,t),this.v){if(this.p.length<6&&!n)return;this.p=this.p.subarray(mt(this.p,this.v-1)),this.v=0}n&&(this.p.length<4&&I(6,"invalid zlib data"),this.p=this.p.subarray(0,-4)),Mt.prototype.c.call(this,n)},t}();_e.Unzlib=jt;var Nt=function(){return function(t,n){ut([$,et,function(){return[at,Mt,jt]}],this,bt.call(this,t,n),(function(t){var n=new jt(t.data);onmessage=at(n)}),11,0)}}();function Pt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,et,function(){return[Bt]}],(function(t){return it(Bt(t.data[0],ot(t.data[1])))}),5,r)}function Bt(t,n){return U(t.subarray(mt(t,n&&n.dictionary),-4),{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncUnzlib=Nt,_e.unzlib=Pt,_e.unzlibSync=Bt;var Yt=function(){function t(t,n){this.o=bt.call(this,t,n)||{},this.G=Ft,this.I=Mt,this.Z=jt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r){t.ondata(n,r)}},t.prototype.push=function(t,r){if(this.ondata||I(5),this.s)this.s.push(t,r);else{if(this.p&&this.p.length){var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length)}else this.p=t;this.p.length>2&&(this.s=31==this.p[0]&&139==this.p[1]&&8==this.p[2]?new this.G(this.o):8!=(15&this.p[0])||this.p[0]>>4>7||(this.p[0]<<8|this.p[1])%31?new this.I(this.o):new this.Z(this.o),this.i(),this.s.push(this.p,r),this.p=null)}},t}();_e.Decompress=Yt;var Jt=function(){function t(t,n){Yt.call(this,t,n),this.queuedSize=0,this.G=Et,this.I=St,this.Z=Nt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r,e){t.ondata(n,r,e)},this.s.ondrain=function(n){t.queuedSize-=n,t.ondrain&&t.ondrain(n)}},t.prototype.push=function(t,n){this.queuedSize+=t.length,Yt.prototype.push.call(this,t,n)},t}();function Kt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),31==t[0]&&139==t[1]&&8==t[2]?Zt(t,n,r):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?At(t,n,r):Pt(t,n,r)}function Qt(t,n){return 31==t[0]&&139==t[1]&&8==t[2]?qt(t,n):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?Tt(t,n):Bt(t,n)}_e.AsyncDecompress=Jt,_e.decompress=Kt,_e.decompressSync=Qt;var Rt=function(t,r,e,i){for(var o in t){var s=t[o],a=r+o,u=i;Array.isArray(s)&&(u=Q(i,s[1]),s=s[0]),s instanceof n?e[a]=[s,u]:(e[a+="/"]=[new n(0),u],Rt(s,a,e,i))}},Vt="undefined"!=typeof TextEncoder&&new TextEncoder,Wt="undefined"!=typeof TextDecoder&&new TextDecoder,Xt=0;try{Wt.decode(N,{stream:!0}),Xt=1}catch(t){}var $t=function(t){for(var n="",r=0;;){var e=t[r++],i=(e>127)+(e>223)+(e>239);if(r+i>t.length)return{s:n,r:D(t,r-1)};i?3==i?(e=((15&e)<<18|(63&t[r++])<<12|(63&t[r++])<<6|63&t[r++])-65536,n+=String.fromCharCode(55296|e>>10,56320|1023&e)):n+=String.fromCharCode(1&i?(31&e)<<6|63&t[r++]:(15&e)<<12|(63&t[r++])<<6|63&t[r++]):n+=String.fromCharCode(e)}},_t=function(){function t(t){this.ondata=t,Xt?this.t=new TextDecoder:this.p=N}return t.prototype.push=function(t,r){if(this.ondata||I(5),r=!!r,this.t)return this.ondata(this.t.decode(t,{stream:!0}),r),void(r&&(this.t.decode().length&&I(8),this.t=null));this.p||I(4);var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length);var i=$t(e),o=i.s,s=i.r;r?(s.length&&I(8),this.p=null):this.p=s,this.ondata(o,r)},t}();_e.DecodeUTF8=_t;var tn=function(){function t(t){this.ondata=t}return t.prototype.push=function(t,n){this.ondata||I(5),this.d&&I(4),this.ondata(nn(t),this.d=n||!1)},t}();function nn(t,r){if(r){for(var e=new n(t.length),i=0;i<t.length;++i)e[i]=t.charCodeAt(i);return e}if(Vt)return Vt.encode(t);var o=t.length,s=new n(t.length+(t.length>>1)),a=0,u=function(t){s[a++]=t};for(i=0;i<o;++i){if(a+5>s.length){var h=new n(a+8+(o-i<<1));h.set(s),s=h}var f=t.charCodeAt(i);f<128||r?u(f):f<2048?(u(192|f>>6),u(128|63&f)):f>55295&&f<57344?(u(240|(f=65536+(1047552&f)|1023&t.charCodeAt(++i))>>18),u(128|f>>12&63),u(128|f>>6&63),u(128|63&f)):(u(224|f>>12),u(128|f>>6&63),u(128|63&f))}return D(s,0,a)}function rn(t,n){if(n){for(var r="",e=0;e<t.length;e+=16384)r+=String.fromCharCode.apply(null,t.subarray(e,e+16384));return r}if(Wt)return Wt.decode(t);var i=$t(t),o=i.s;return(r=i.r).length&&I(8),o}_e.EncodeUTF8=tn,_e.strToU8=nn,_e.strFromU8=rn;var en=function(t){return 1==t?3:t<6?2:9==t?1:0},on=function(t,n){return n+30+ht(t,n+26)+ht(t,n+28)},sn=function(t,n,r){var e=ht(t,n+28),i=rn(t.subarray(n+46,n+46+e),!(2048&ht(t,n+8))),o=n+46+e,s=ft(t,n+20),a=r&&4294967295==s?an(t,o):[s,ft(t,n+24),ft(t,n+42)],u=a[0],h=a[1],f=a[2];return[ht(t,n+10),u,h,i,o+ht(t,n+30)+ht(t,n+32),f]},an=function(t,n){for(;1!=ht(t,n);n+=4+ht(t,n+2));return[lt(t,n+12),lt(t,n+4),lt(t,n+20)]},un=function(t){var n=0;if(t)for(var r in t){var e=t[r].length;e>65535&&I(9),n+=e+4}return n},hn=function(t,n,r,e,i,o,s,a){var u=e.length,h=r.extra,f=a&&a.length,l=un(h);ct(t,n,null!=s?33639248:67324752),n+=4,null!=s&&(t[n++]=20,t[n++]=r.os),t[n]=20,n+=2,t[n++]=r.flag<<1|(o<0&&8),t[n++]=i&&8,t[n++]=255&r.compression,t[n++]=r.compression>>8;var c=new Date(null==r.mtime?Date.now():r.mtime),p=c.getFullYear()-1980;if((p<0||p>119)&&I(10),ct(t,n,p<<25|c.getMonth()+1<<21|c.getDate()<<16|c.getHours()<<11|c.getMinutes()<<5|c.getSeconds()>>1),n+=4,-1!=o&&(ct(t,n,r.crc),ct(t,n+4,o<0?-o-2:o),ct(t,n+8,r.size)),ct(t,n+12,u),ct(t,n+14,l),n+=16,null!=s&&(ct(t,n,f),ct(t,n+6,r.attrs),ct(t,n+10,s),n+=14),t.set(e,n),n+=u,l)for(var v in h){var d=h[v],g=d.length;ct(t,n,+v),ct(t,n+2,g),t.set(d,n+4),n+=4+g}return f&&(t.set(a,n),n+=f),n},fn=function(t,n,r,e,i){ct(t,n,101010256),ct(t,n+8,r),ct(t,n+10,r),ct(t,n+12,e),ct(t,n+16,i)},ln=function(){function t(t){this.filename=t,this.c=Y(),this.size=0,this.compression=0}return t.prototype.process=function(t,n){this.ondata(null,t,n)},t.prototype.push=function(t,n){this.ondata||I(5),this.c.p(t),this.size+=t.length,n&&(this.crc=this.c.d()),this.process(t,n||!1)},t}();_e.ZipPassThrough=ln;var cn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new wt(n,(function(t,n){r.ondata(null,t,n)})),this.compression=8,this.flag=en(n.level)}return t.prototype.process=function(t,n){try{this.d.push(t,n)}catch(t){this.ondata(t,null,n)}},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.ZipDeflate=cn;var pn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new xt(n,(function(t,n,e){r.ondata(t,n,e)})),this.compression=8,this.flag=en(n.level),this.terminate=this.d.terminate}return t.prototype.process=function(t,n){this.d.push(t,n)},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.AsyncZipDeflate=pn;var vn=function(){function t(t){this.ondata=t,this.u=[],this.d=1}return t.prototype.add=function(t){var r=this;if(this.ondata||I(5),2&this.d)this.ondata(I(4+8*(1&this.d),0,1),null,!1);else{var e=nn(t.filename),i=e.length,o=t.comment,s=o&&nn(o),a=i!=t.filename.length||s&&o.length!=s.length,u=i+un(t.extra)+30;i>65535&&this.ondata(I(11,0,1),null,!1);var h=new n(u);hn(h,0,t,e,a,-1);var f=[h],l=function(){for(var t=0,n=f;t<n.length;t++)r.ondata(null,n[t],!1);f=[]},c=this.d;this.d=0;var p=this.u.length,v=Q(t,{f:e,u:a,o:s,t:function(){t.terminate&&t.terminate()},r:function(){if(l(),c){var t=r.u[p+1];t?t.r():r.d=1}c=1}}),d=0;t.ondata=function(e,i,o){if(e)r.ondata(e,i,o),r.terminate();else if(d+=i.length,f.push(i),o){var s=new n(16);ct(s,0,134695760),ct(s,4,t.crc),ct(s,8,d),ct(s,12,t.size),f.push(s),v.c=d,v.b=u+d+16,v.crc=t.crc,v.size=t.size,c&&v.r(),c=1}else c&&l()},this.u.push(v)}},t.prototype.end=function(){var t=this;2&this.d?this.ondata(I(4+8*(1&this.d),0,1),null,!0):(this.d?this.e():this.u.push({r:function(){1&t.d&&(t.u.splice(-1,1),t.e())},t:function(){}}),this.d=3)},t.prototype.e=function(){for(var t=0,r=0,e=0,i=0,o=this.u;i<o.length;i++)e+=46+(h=o[i]).f.length+un(h.extra)+(h.o?h.o.length:0);for(var s=new n(e+22),a=0,u=this.u;a<u.length;a++){var h;hn(s,t,h=u[a],h.f,h.u,-h.c-2,r,h.o),t+=46+h.f.length+un(h.extra)+(h.o?h.o.length:0),r+=h.b}fn(s,t,this.u.length,e,r),this.ondata(null,s,!0),this.d=2},t.prototype.terminate=function(){for(var t=0,n=this.u;t<n.length;t++)n[t].t();this.d=2},t}();function dn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i={};Rt(t,"",i,r);var o=Object.keys(i),s=o.length,a=0,u=0,h=s,f=Array(s),l=[],c=function(){for(var t=0;t<l.length;++t)l[t]()},p=function(t,n){xn((function(){e(t,n)}))};xn((function(){p=e}));var v=function(){var t=new n(u+22),r=a,e=u-a;u=0;for(var i=0;i<h;++i){var o=f[i];try{var s=o.c.length;hn(t,u,o,o.f,o.u,s);var l=30+o.f.length+un(o.extra),c=u+l;t.set(o.c,c),hn(t,a,o,o.f,o.u,s,u,o.m),a+=16+l+(o.m?o.m.length:0),u=c+s}catch(t){return p(t,null)}}fn(t,a,f.length,e,r),p(null,t)};s||v();for(var d=function(t){var n=o[t],r=i[n],e=r[0],h=r[1],d=Y(),g=e.length;d.p(e);var y=nn(n),m=y.length,b=h.comment,w=b&&nn(b),x=w&&w.length,z=un(h.extra),k=0==h.level?0:8,M=function(r,e){if(r)c(),p(r,null);else{var i=e.length;f[t]=Q(h,{size:g,crc:d.d(),c:e,f:y,m:w,u:m!=n.length||w&&b.length!=x,compression:k}),a+=30+m+z+i,u+=76+2*(m+z)+(x||0)+i,--s||v()}};if(m>65535&&M(I(11,0,1),null),k)if(g<16e4)try{M(null,kt(e,h))}catch(t){M(t,null)}else l.push(zt(e,h,M));else M(null,e)},g=0;g<h;++g)d(g);return c}function gn(t,r){r||(r={});var e={},i=[];Rt(t,"",e,r);var o=0,s=0;for(var a in e){var u=e[a],h=u[0],f=u[1],l=0==f.level?0:8,c=(M=nn(a)).length,p=f.comment,v=p&&nn(p),d=v&&v.length,g=un(f.extra);c>65535&&I(11);var y=l?kt(h,f):h,m=y.length,b=Y();b.p(h),i.push(Q(f,{size:h.length,crc:b.d(),c:y,f:M,m:v,u:c!=a.length||v&&p.length!=d,o:o,compression:l})),o+=30+c+g+m,s+=76+2*(c+g)+(d||0)+m}for(var w=new n(s+22),x=o,z=s-o,k=0;k<i.length;++k){var M;hn(w,(M=i[k]).o,M,M.f,M.u,M.c.length);var S=30+M.f.length+un(M.extra);w.set(M.c,M.o+S),hn(w,o,M,M.f,M.u,M.c.length,M.o,M.m),o+=16+S+(M.m?M.m.length:0)}return fn(w,o,i.length,z,x),w}_e.Zip=vn,_e.zip=dn,_e.zipSync=gn;var yn=function(){function t(){}return t.prototype.push=function(t,n){this.ondata(null,t,n)},t.compression=0,t}();_e.UnzipPassThrough=yn;var mn=function(){function t(){var t=this;this.i=new Mt((function(n,r){t.ondata(null,n,r)}))}return t.prototype.push=function(t,n){try{this.i.push(t,n)}catch(t){this.ondata(t,null,n)}},t.compression=8,t}();_e.UnzipInflate=mn;var bn=function(){function t(t,n){var r=this;n<32e4?this.i=new Mt((function(t,n){r.ondata(null,t,n)})):(this.i=new St((function(t,n,e){r.ondata(t,n,e)})),this.terminate=this.i.terminate)}return t.prototype.push=function(t,n){this.i.terminate&&(t=D(t,0)),this.i.push(t,n)},t.compression=8,t}();_e.AsyncUnzipInflate=bn;var wn=function(){function t(t){this.onfile=t,this.k=[],this.o={0:yn},this.p=N}return t.prototype.push=function(t,r){var e=this;if(this.onfile||I(5),this.p||I(4),this.c>0){var i=Math.min(this.c,t.length),o=t.subarray(0,i);if(this.c-=i,this.d?this.d.push(o,!this.c):this.k[0].push(o),(t=t.subarray(i)).length)return this.push(t,r)}else{var s=0,a=0,u=void 0,h=void 0;this.p.length?t.length?((h=new n(this.p.length+t.length)).set(this.p),h.set(t,this.p.length)):h=this.p:h=t;for(var f=h.length,l=this.c,c=l&&this.d,p=function(){var t,n=ft(h,a);if(67324752==n){s=1,u=a,v.d=null,v.c=0;var r=ht(h,a+6),i=ht(h,a+8),o=2048&r,c=8&r,p=ht(h,a+26),d=ht(h,a+28);if(f>a+30+p+d){var g=[];v.k.unshift(g),s=2;var y,m=ft(h,a+18),b=ft(h,a+22),w=rn(h.subarray(a+30,a+=30+p),!o);4294967295==m?(t=c?[-2]:an(h,a),m=t[0],b=t[1]):c&&(m=-1),a+=d,v.c=m;var x={name:w,compression:i,start:function(){if(x.ondata||I(5),m){var t=e.o[i];t||x.ondata(I(14,"unknown compression type "+i,1),null,!1),(y=m<0?new t(w):new t(w,m,b)).ondata=function(t,n,r){x.ondata(t,n,r)};for(var n=0,r=g;n<r.length;n++)y.push(r[n],!1);e.k[0]==g&&e.c?e.d=y:y.push(N,!0)}else x.ondata(null,N,!0)},terminate:function(){y&&y.terminate&&y.terminate()}};m>=0&&(x.size=m,x.originalSize=b),v.onfile(x)}return"break"}if(l){if(134695760==n)return u=a+=12+(-2==l&&8),s=3,v.c=0,"break";if(33639248==n)return u=a-=4,s=3,v.c=0,"break"}},v=this;a<f-4&&"break"!==p();++a);if(this.p=N,l<0){var d=h.subarray(0,s?u-12-(-2==l&&8)-(134695760==ft(h,u-16)&&4):a);c?c.push(d,!!s):this.k[+(2==s)].push(d)}if(2&s)return this.push(h.subarray(a),r);this.p=h.subarray(a)}r&&(this.c&&I(13),this.p=null)},t.prototype.register=function(t){this.o[t.compression]=t},t}();_e.Unzip=wn;var xn="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(t){t()};function zn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=[],o=function(){for(var t=0;t<i.length;++t)i[t]()},s={},a=function(t,n){xn((function(){e(t,n)}))};xn((function(){a=e}));for(var u=t.length-22;101010256!=ft(t,u);--u)if(!u||t.length-u>65558)return a(I(13,0,1),null),o;var h=ht(t,u+8);if(h){var f=h,l=ft(t,u+16),c=4294967295==l||65535==f;if(c){var p=ft(t,u-12);(c=101075792==ft(t,p))&&(f=h=ft(t,p+32),l=ft(t,p+48))}for(var v=r&&r.filter,d=function(r){var e=sn(t,l,c),u=e[0],f=e[1],p=e[2],d=e[3],g=e[4],y=on(t,e[5]);l=g;var m=function(t,n){t?(o(),a(t,null)):(n&&(s[d]=n),--h||a(null,s))};if(!v||v({name:d,size:f,originalSize:p,compression:u}))if(u)if(8==u){var b=t.subarray(y,y+f);if(p<524288||f>.8*p)try{m(null,Tt(b,{out:new n(p)}))}catch(t){m(t,null)}else i.push(At(b,{size:p},m))}else m(I(14,"unknown compression type "+u,1),null);else m(null,D(t,y,y+f));else m(null,null)},g=0;g<f;++g)d()}else a(null,{});return o}function kn(t,r){for(var e={},i=t.length-22;101010256!=ft(t,i);--i)(!i||t.length-i>65558)&&I(13);var o=ht(t,i+8);if(!o)return{};var s=ft(t,i+16),a=4294967295==s||65535==o;if(a){var u=ft(t,i-12);(a=101075792==ft(t,u))&&(o=ft(t,u+32),s=ft(t,u+48))}for(var h=r&&r.filter,f=0;f<o;++f){var l=sn(t,s,a),c=l[0],p=l[1],v=l[2],d=l[3],g=l[4],y=on(t,l[5]);s=g,h&&!h({name:d,size:p,originalSize:v,compression:c})||(c?8==c?e[d]=Tt(t.subarray(y,y+p),{out:new n(v)}):I(14,"unknown compression type "+c):e[d]=D(t,y,y+p))}return e}_e.unzip=zn,_e.unzipSync=kn;return _e});</script><script>const mhpssCatalog = {
   "1": {
     "title": "01.New Participant Referred to MHPSS: Participants Flow",
@@ -819,6 +931,770 @@ function mhXlsx(records){
  return fflate.zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,fflate.strToU8(v)])),{level:6,mtime:new Date(2021,0,1)});
 }
 
+// Rules operate on prose locally. Keep replacements narrow so that clinical facts,
+// names, units, abbreviations and quoted text are not rewritten by inference.
+const grammarRules = [
+  [/\b(I) (is|are)\b/gi, '$1 am', 'Use “am” with “I”.'],
+  [/^(he|she|it|(?:the|this) (?:patient|child|participant|clinician|photo)) (are|were|have|do)\b/gi,
+    (_, subject, verb) => subject + ' ' + ({are:'is', were:'was', have:'has', do:'does'})[verb.toLowerCase()],
+    'Use a singular verb for this subject.'],
+  [/^(we|they|you|the (?:patients|children|participants|photos)) (is|was|has|does)\b/gi,
+    (_, subject, verb) => subject + ' ' + ({is:'are', was:'were', has:'have', does:'do'})[verb.toLowerCase()],
+    'Use the verb form that agrees with this subject.'],
+  [/^(he|she|it|(?:the|this) (?:patient|child|participant|clinician|photo)) (report|show|need|receive|require)\b/gi,
+    '$1 $2s', 'Add “s” to the present-tense verb for this singular subject.'],
+  [/\b(I|we|they|you) (?:goes|reports|shows|needs|receives)\b/gi,
+    match => match.slice(0, -1).replace(/goe$/i, 'go'), 'Use the base verb with this subject.'],
+  [/\b(does|did) (has|goes|went)\b/gi, (_, auxiliary, verb) =>
+    auxiliary + ' ' + (verb.toLowerCase() === 'has' ? 'have' : 'go'), 'Use the base verb after “does” or “did”.'],
+  [/\b(this|that) (patients|children|participants|photos)\b/gi, (_, word, noun) =>
+    (word.toLowerCase() === 'this' ? 'these' : 'those') + ' ' + noun, 'Use “these” or “those” before a plural noun.'],
+  [/\b(a) (appointment|assessment|example|event|injury|interview|observation|operation|outreach)\b/gi, '$1n $2',
+    'Use “an” before this vowel sound.'],
+  [/\ban (child|clinic|facility|hospital|patient|photo|referral|service|visit)\b/gi, 'a $1',
+    'Use “a” before this consonant sound.'],
+  [/\b(could|might|must|should|would) of\b/gi, '$1 have', 'Use “have” after this modal verb.'],
+  [/\b(the|and|of|to|with) +\1\b/gi, '$1', 'Remove the repeated word.'],
+  [/ +([,!?;])/g, '$1', 'Remove the space before punctuation.'],
+  [/([,;!?])(?=[a-zA-Z])/g, '$1 ', 'Add a space after punctuation.'],
+  [/(?<=\p{L}) {2,}(?=\p{L})/gu, ' ', 'Use one space between words.']
+];
+
+function reviewWritingSentence(sentence) {
+  const reasons = [];
+  // Skip protected spans when applying language rules, while keeping the exact text.
+  const protectedSpan = /("(?:[^"\n])*"|“[^”\n]*”|\b(?:https?:\/\/|www\.)\S+|\S+@\S+|\b\w*[\d_]\w*(?:[./:-]\w+)*)/gu;
+  const parts = sentence.split(protectedSpan);
+  for (let index = 0; index < parts.length; index += 2) {
+    let text = parts[index];
+    for (const [pattern, replacement, reason] of grammarRules) {
+      const revised = text.replace(pattern, replacement);
+      if (revised !== text && !reasons.includes(reason)) reasons.push(reason);
+      text = revised;
+    }
+    parts[index] = text;
+  }
+
+  let corrected = parts.join('');
+  if (/^[a-z]{2,}\s+[a-z]{2,}\s+[a-z]{2,}/.test(corrected)) {
+    corrected = corrected[0].toUpperCase() + corrected.slice(1);
+    reasons.push('Start the sentence with a capital letter.');
+  }
+  return {corrected, reasons};
+}
+
+function reviewWritingGrammar(value) {
+  const suggestions = [];
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', {granularity:'sentence'}) : null;
+  for (const paragraph of value.matchAll(/[^\r\n]+/g)) {
+    const segments = segmenter ? segmenter.segment(paragraph[0]) : [{index:0, segment:paragraph[0]}];
+    const sentenceEdits = [];
+    for (const {index, segment} of segments) {
+      const original = segment.trim();
+      if (!original || !/[a-z]/i.test(original)) continue;
+      const {corrected, reasons} = reviewWritingSentence(original);
+      if (original === corrected) continue;
+      const start = paragraph.index + index + segment.indexOf(original);
+      sentenceEdits.push({label:'Use corrected sentence', original, text:corrected, reasons, start, end:start + original.length});
+    }
+    suggestions.push(...sentenceEdits);
+    if (sentenceEdits.length > 1) {
+      const start = paragraph.index;
+      let text = paragraph[0];
+      for (const edit of [...sentenceEdits].reverse()) {
+        text = text.slice(0, edit.start - start) + edit.text + text.slice(edit.end - start);
+      }
+      suggestions.push({label:'Use corrected paragraph', original:paragraph[0], text,
+        reasons:[...new Set(sentenceEdits.flatMap(edit => edit.reasons))], start, end:start + paragraph[0].length});
+    }
+  }
+  return suggestions;
+}
+
+const writingStarters = {
+  general: [],
+  mhpssClinical: ['The participant reported ', 'The clinical observations recorded were ', 'The session focused on ', 'অংশগ্রহণকারী জানান যে '],
+  mhpssFollowup: ['During the follow-up, ', 'The participant reported ', 'The follow-up observations were ', 'পরবর্তী সাক্ষাতে '],
+  mhpssMedication: ['Medication information as documented: ', 'The reported medication information was '],
+  mhpssStaff: ['The activity focused on ', 'The operational observations were ', 'কার্যক্রমের বিষয় ছিল '],
+  mhpssCorrection: ['The original record should be corrected because ', 'The source record documents '],
+  complaint: ['Patient reports ', 'The symptoms began ', 'রোগী জানান যে '],
+  history: ['Relevant medical history includes ', 'Family history includes ', 'পূর্বের চিকিৎসার ইতিহাসে '],
+  followup: ['At follow-up, the patient reported ', 'The next review is scheduled for ', 'ফলো-আপে রোগী জানান যে '],
+  findings: ['On examination, ', 'Investigation results showed ', 'পরীক্ষায় দেখা গেছে যে '],
+  provisionalDiagnosis: ['Suspected ', 'Provisional diagnosis: '],
+  additionalDiagnosis: ['Additional diagnosis: ', 'Associated condition: '],
+  differentialDiagnosis: ['Consider ', 'Differential diagnoses include '],
+  emergencyManagement: ['Emergency care provided: ', 'Wound care included ', 'On reassessment, ', 'জরুরি বিভাগে দেওয়া সেবা: '],
+  referral: ['The patient was referred for ', 'Services provided included ', 'রোগীকে রেফার করা হয়েছে '],
+  notes: ['Additional observations include ', 'অতিরিক্ত পর্যবেক্ষণ '],
+  caption: ['The photo shows ', 'ছবিতে দেখা যাচ্ছে '],
+  story: ['The team conducted ', 'The photo was taken during ', 'এই ছবির পেছনের গল্প হলো ']
+};
+
+const diagnosisTopics = new Set(['provisionalDiagnosis','additionalDiagnosis','differentialDiagnosis']);
+const diagnosisTerms = [
+  'Acute abdominal pain','Acute bloody diarrhoea','Acute gastroenteritis','Acute watery diarrhoea',
+  'Allergic reaction','Anaemia','Asthma exacerbation','Burn injury','Cellulitis','Chest pain',
+  'Community-acquired pneumonia','Dehydration','Dengue fever','Epistaxis','Febrile illness',
+  'Fracture','Gastroenteritis','Head injury','Hypertension','Hypoglycaemia','Laceration',
+  'Lower respiratory tract infection','Musculoskeletal pain','Otitis media','Pneumonia',
+  'Skin abscess','Soft tissue injury','Upper respiratory tract infection','Urinary tract infection',
+  'Viral upper respiratory tract infection','Wound infection'
+];
+
+const emergencyManagementTerms = [
+  'Aseptic dressing','Burn wound dressing','Capillary blood glucose measurement','Direct pressure applied',
+  'Dressing change','Emergency referral arranged','Haemostasis achieved','Immobilisation',
+  'Incision and drainage','Local anaesthesia administered','Medication administered',
+  'Neurovascular status reassessed','Non-adherent dressing applied','Oxygen saturation monitored',
+  'Patient observed','Referral handover completed','Sterile dressing applied','Sutures placed',
+  'Vital signs reassessed','Wound cleaned','Wound dressing','Wound irrigation','Wound reassessed'
+];
+
+// Vocabulary is a local, manually curated terminology aid, not a clinical
+// decision engine. No lookups of user-entered text leave the browser.
+// A "|" separates phrases, not records. Actual values are only inserted
+// when a user selects a suggestion; existing validation remains authoritative.
+const contextualVocabulary = Object.fromEntries(Object.entries({
+  general: 'Documentation|Information|Communication|Coordination|Assessment|Observation|Verification|Confirmation|Available|Unavailable|Completed|Pending|Scheduled|Participant|Community|Programme|Service|Follow-up',
+  complaint: 'Abdominal pain|Chest pain|Cough|Dry cough|Productive cough|Fever|Headache|Dizziness|Nausea|Vomiting|Diarrhoea|Constipation|Shortness of breath|Wheezing|Palpitations|Fatigue|Weakness|Loss of appetite|Sore throat|Runny nose|Rash|Itching|Swelling|Joint pain|Back pain|Painful urination|Frequent urination|Bleeding|Earache|Visual disturbance|Difficulty swallowing|Decreased urine output|Difficulty breathing|Reported symptoms|Duration of symptoms',
+  diagnosis: 'Acute respiratory infection|Acute upper respiratory tract infection|Acute lower respiratory tract infection|Acute diarrhoeal disease|Acute gastroenteritis|Acute watery diarrhoea|Acute bloody diarrhoea|Anaemia|Anemia|Asthma|Bronchitis|Cellulitis|Conjunctivitis|Dermatitis|Dehydration|Dental caries|Dengue fever|Diabetes mellitus|Dysentery|Gastritis|Gastroenteritis|Hepatitis|Hypertension|Hypoglycaemia|Influenza|Intestinal parasitosis|Malaria|Measles|Meningitis|Migraine|Otitis media|Pneumonia|Pulmonary tuberculosis|Scabies|Sepsis|Sinusitis|Skin infection|Tonsillitis|Urinary tract infection|Viral infection|Wound infection|Not yet established|Differential diagnosis|Provisional diagnosis|Confirmed diagnosis',
+  history: 'Past medical history|Family history|Surgical history|Medication history|Allergy history|Previous admission|Previous diagnosis|Previous surgery|Previous treatment|Chronic disease|Known allergy|Drug allergy|Immunization history|Smoking history|Occupational history|Social history|Previous consultation|Reported history|Duration|Onset|Recurrence|Comorbidity',
+  findings: 'Physical examination|General appearance|Clinical observation|Vital signs|Blood pressure|Pulse rate|Respiratory rate|Body temperature|Oxygen saturation|Capillary refill|Hydration status|Level of consciousness|Abdominal examination|Chest examination|Cardiovascular examination|Neurological examination|Respiratory examination|Skin examination|Tenderness|Swelling|Oedema|Pallor|Jaundice|Auscultation|Palpation|Inspection|Percussion|Laboratory investigation|Investigation result|Recorded finding|Reference range',
+  laboratory: 'Complete blood count|Haemoglobin|Hemoglobin|White blood cell count|Platelet count|Blood glucose|Random blood sugar|Fasting blood glucose|Serum creatinine|Serum electrolytes|Blood urea|Liver function test|Bilirubin|Alanine aminotransferase|Aspartate aminotransferase|C-reactive protein|Erythrocyte sedimentation rate|Blood culture|Urine culture|Urinalysis|Urine dipstick|Urine microscopy|Proteinuria|Glycosuria|Ketones|Nitrite|Leukocytes|Specific gravity|Red blood cells|White blood cells|Microscopic examination|Rapid diagnostic test|Antigen test|Antibody test|Microscopy|Specimen|Sample collection|Laboratory report|Reference range|Reactive|Non-reactive|Inconclusive|Pending result',
+  imaging: 'Ultrasonography|Ultrasound|Abdominal ultrasound|Pelvic ultrasound|Obstetric ultrasound|Transabdominal ultrasound|Transvaginal ultrasound|Chest radiograph|Radiography|X-ray|Electrocardiogram|Echocardiography|Computed tomography|Magnetic resonance imaging|Imaging report|Recorded findings|Image quality|Radiological finding',
+  management: 'Clinical assessment|Observation|Monitoring|Counselling|Nursing care|Wound care|Dressing|Aseptic technique|Infection prevention|Medication administration|Fluid balance|Oral rehydration|Patient education|Care documented|Treatment recorded|Referral arranged|Discharge planning|Follow-up appointment|Procedure documented|Clinical review|Investigation requested|Medication reconciliation',
+  referral: 'Referral documentation|Referral form|Referring facility|Receiving facility|Referral hospital|Medical service|Surgical service|Diagnostic testing|Specialist consultation|Emergency referral|Inpatient admission|Outpatient consultation|Further assessment|Continuity of care|Referral acknowledgment|Transfer documentation|Clinical handover|Referral status|Follow-up outcome|Transport arrangement|Referral feedback',
+  facility: 'Health facility|Hospital|Primary health care centre|Primary healthcare centre|Community clinic|Outpatient department|Inpatient department|Emergency department|Emergency unit|Maternity unit|Operation theatre|Laboratory|Diagnostic centre|Referral hospital|Community health service|Health post|Specialist clinic|Medical college hospital|Healthcare facility',
+  followup: 'Follow-up appointment|Follow-up consultation|Follow-up assessment|Patient contacted|Clinical review|Review scheduled|Referral feedback|Referral completed|Follow-up pending|Unable to contact|Appointment scheduled|Appointment missed|Follow-up date|Treatment follow-up|Monitoring|Outcome documented|Discharge summary|Continuity of care',
+  notes: 'Clinical documentation|Additional observation|Additional information|Clinical review|Service documentation|Recorded outcome|Attendance|Verification pending|Follow-up|Documentation completed|Source record|Not documented|Not available|Reported by patient|Reported by caregiver',
+  counselling: 'Health education|Information sharing|Individual counselling|Group counselling|Caregiver counselling|Nutrition counselling|Breastfeeding counselling|Infant feeding|Family planning counselling|Antenatal counselling|Postnatal counselling|Hygiene education|Handwashing|Infection prevention|Immunization counselling|Responsive feeding|Complementary feeding|Supportive communication|Referral information|Follow-up information',
+  nutrition: 'Breastfeeding|Exclusive breastfeeding|Complementary feeding|Responsive feeding|Infant and young child feeding|Lactation|Breast milk|Colostrum|Attachment|Positioning|Breastfeeding difficulties|Food diversity|Meal frequency|Minimum dietary diversity|Growth monitoring|Anthropometry|Mid-upper arm circumference|Weight-for-height|Weight-for-age|Length-for-age|Oedema|Bilateral pitting oedema|Wasting|Stunting|Underweight|Malnutrition|Severe acute malnutrition|Moderate acute malnutrition|Maternal nutrition|Nutrition assessment|Dietary intake|Feeding frequency|Caregiver support|Growth chart',
+  maternal: 'Antenatal care|Postnatal care|Obstetric history|Gravidity|Parity|Gestational age|Last menstrual period|Estimated date of delivery|Fetal movement|Fetal heart rate|Fundal height|Cephalic presentation|Breech presentation|Placenta|Amniotic fluid|Pregnancy-induced hypertension|Gestational diabetes|Pre-eclampsia|Eclampsia|Antepartum haemorrhage|Postpartum haemorrhage|Premature rupture of membranes|Prolonged labour|Obstructed labour|Preterm labour|Anaemia in pregnancy|Vaginal bleeding|Abdominal tenderness|Obstetric complication|Perineal tear|Episiotomy|Caesarean section|Spontaneous vaginal delivery|Assisted vaginal delivery|Retained placenta|Postpartum infection|Maternal observation|Maternal referral|Uterine contractions|Postpartum care|Recorded danger signs',
+  newborn: 'Newborn assessment|Neonatal assessment|Birth weight|Gestational age|Apgar score|Breastfeeding initiation|Low birth weight|Prematurity|Neonatal jaundice|Neonatal sepsis|Birth asphyxia|Respiratory distress|Hypothermia|Poor feeding|Umbilical cord|Congenital anomaly|Newborn examination|Newborn observation|Skin-to-skin contact|Kangaroo mother care|Neonatal referral|Newborn follow-up|Newborn resuscitation|Neonatal respiratory distress',
+  familyPlanning: 'Family planning|Contraception|Contraceptive counselling|Oral contraceptive|Injectable contraceptive|Contraceptive implant|Intrauterine device|Condom|Barrier method|Emergency contraception|Method continuation|Method discontinuation|Method switching|Contraceptive side effect|Menstrual irregularity|Post-abortion care|Reproductive health|Informed choice|Counselling|Follow-up',
+  surgery: 'Operation theatre|Surgical procedure|Pre-operative assessment|Post-operative assessment|Surgical consent|Surgical indication|Surgical site|Operating team|General anaesthesia|Regional anaesthesia|Spinal anaesthesia|Local anaesthesia|Sedation|Anaesthetic assessment|Airway assessment|Monitoring|Sterile preparation|Aseptic technique|Wound dressing|Suture|Incision|Excision|Drainage|Debridement|Circumcision|Caesarean section|Surgical repair|Post-operative observation|Recovery room|Surgical complication|Surgical-site infection|Operative findings|Post-operative review',
+  anaesthesia: 'General anaesthesia|Local anaesthesia|Regional anaesthesia|Spinal anaesthesia|Epidural anaesthesia|Sedation|Pre-anaesthetic assessment|Anaesthetic history|Airway assessment|Anaesthetic record|Anaesthetic technique|Intraoperative monitoring|Recovery observation|Anaesthetic complication',
+  immunization: 'Immunization|Immunisation|Vaccination|Vaccine|Vaccination card|Immunization history|Vaccination session|Routine immunization|Catch-up vaccination|Vaccine eligibility|Vaccination deferred|Caregiver absent|Vaccination status|Adverse event following immunization|Vaccine cold chain|Vaccine batch|Bacille Calmette-Guérin|Oral polio vaccine|Inactivated polio vaccine|Pentavalent vaccine|Pneumococcal conjugate vaccine|Measles-rubella vaccine|Tetanus-diphtheria vaccine|Immunization follow-up|Vaccine stock|Vaccination record',
+  transfusion: 'Blood transfusion|Blood group|ABO grouping|Rh typing|Crossmatch|Compatibility testing|Compatibility report|Packed red blood cells|Whole blood|Fresh frozen plasma|Platelet concentrate|Cryoprecipitate|Blood component|Blood unit|Blood bag|Blood bank|Blood issue register|Blood sample|Transfusion documentation|Transfusion reaction|Transfusion-associated circulatory overload|Febrile non-haemolytic transfusion reaction|Haemolytic transfusion reaction|Blood unit identification|Expiry date|Cold chain|Temperature monitoring|Documented discrepancy',
+  ncd: 'Diabetes mellitus|Type 1 diabetes mellitus|Type 2 diabetes mellitus|Hypertension|Cardiovascular disease|Coronary artery disease|Ischaemic heart disease|Heart failure|Stroke|Dyslipidaemia|Chronic kidney disease|Chronic obstructive pulmonary disease|Bronchial asthma|Obesity|Body mass index|Blood glucose|Blood pressure|Cholesterol|Tobacco use|Physical activity|Cardiovascular risk|Glycaemic control|Hyperglycaemia|Hypoglycaemia|Risk assessment|Medication adherence',
+  emergency: 'Emergency assessment|Triage|Trauma|Laceration|Abrasion|Contusion|Fracture|Dislocation|Soft tissue injury|Burn injury|Head injury|Acute abdominal pain|Acute chest pain|Respiratory distress|Altered consciousness|Seizure|Syncope|Shock|Dehydration|Emergency observation|Vital signs|Injury mechanism|Neurovascular assessment|Emergency transfer|Clinical handover|Resuscitation|Referral documentation',
+  inpatient: 'Inpatient admission|Admission assessment|Admission diagnosis|Discharge diagnosis|Discharge summary|Length of stay|Ward round|Clinical progress|Observation unit|Inpatient observation|Nursing observation|Fluid balance|Patient transfer|Clinical handover|Hospital stay|Bed allocation|Discharge plan|Discharge outcome|Readmission|Referral outcome|Medical ward|Surgical ward|Observation chart',
+  disability: 'Functional assessment|Mobility difficulty|Hearing difficulty|Visual impairment|Physical disability|Communication difficulty|Assistive device|Rehabilitation|Physiotherapy|Occupational therapy|Accessibility|Functional limitation|Disability assessment|Assistive technology',
+  hepatitis: 'Hepatitis C|Hepatitis B|Chronic hepatitis|Hepatitis C antibody|Hepatitis C RNA|Liver function test|Hepatobiliary disease|Cirrhosis|Viral load|Serological testing|Antiviral treatment|Hepatitis follow-up',
+  training: 'Capacity building|Orientation|Refresher training|Training of trainers|Workshop|Learning objectives|Training materials|Session facilitation|Attendance|Participant feedback|Skills development|Data quality assurance|Monitoring and evaluation|Information management|Health information system|Clinical documentation|Infection prevention and control|Community engagement|Safeguarding|Data protection|Nutrition|Maternal and child health|Sexual and reproductive health|Public health|Immunization|Emergency preparedness|Referral pathways',
+  programme: 'Health programme|Clinical services|Community health|Nutrition programme|Maternal and child health|Sexual and reproductive health|Immunization programme|Health information management|Monitoring and evaluation|Data quality assurance|Human resources|Administration|Logistics|Operations|Emergency response|Health education|Outreach|Programme coordination|Reporting',
+  designation: 'Medical officer|Medical assistant|Nurse|Midwife|Community health worker|Health educator|Laboratory technician|Pharmacist|Nutritionist|Counsellor|Clinical supervisor|Information management officer|Management information system officer|Data entry operator|Registrar|Programme officer|Project coordinator|Project manager|Human resources officer|Administrative officer|Monitoring and evaluation officer|Logistics officer|Field officer|Volunteer',
+  department: 'Outpatient department|Inpatient department|Emergency unit|Maternity department|Operation theatre|Laboratory|Nutrition unit|Immunization unit|Community health|Mental health and psychosocial support|Administration|Human resources|Information management|Medical records|Pharmacy|Logistics',
+  documentation: 'Source documentation|Source record|Previous register|Referral form|Registration record|Record unavailable|Form unavailable|Reference not documented|Pending verification|Copy unavailable|Recorded discrepancy|Documentation incomplete|Documented exception|Record verified|Additional documentation|Data verification',
+  photo: 'Community activity|Health education|Awareness session|Group discussion|Training workshop|Field activity|Community outreach|Health facility|Service delivery|Participant engagement|Programme activity|Community consultation|Capacity building|Maternal and child health|Nutrition counselling|Health promotion|Consent documentation|Photo caption',
+  ward: 'Medical ward|Surgical ward|Maternity ward|Paediatric ward|Emergency unit|Observation unit|Intensive care unit|Newborn unit|Operation theatre|Inpatient department|Outpatient department|Laboratory',
+  chw: 'Community health|Household visit|Home visit|Community outreach|Health education|Health promotion|Community engagement|Reported health concern|Reported symptoms|Reported disease|Reported noncommunicable disease|Screening|Health assessment|Service need|Health care access|Barriers to care|Health information|Referral service|Referral documentation|Referral follow-up|Health facility|Appointment|Follow-up contact|Follow-up visit|Continuity of care|Immunization|Nutrition counselling|Maternal and child health|Hygiene education|Handwashing|Infection prevention|Community awareness|Visit outcome|Participant feedback|Source record|Community health worker|কমিউনিটি স্বাস্থ্য|বাড়ি পরিদর্শন|স্বাস্থ্য শিক্ষা|রেফারাল|পরবর্তী সাক্ষাৎ',
+  mhpssClinical: 'Mental health and psychosocial support|Psychosocial support|Presenting concern|Reported concern|Clinical observation|Psychosocial assessment|Supportive listening|Supportive communication|Emotional wellbeing|Psychological wellbeing|Psychosocial wellbeing|Psychological distress|Emotional distress|Reported stress|Coping skills|Coping strategies|Sleep difficulties|Sleep pattern|Daily functioning|Social support|Family support|Peer support|Social connection|Community support|Protective factors|Barriers to care|Accessibility|Participant preference|Informed consent|Confidentiality|Safeguarding|Psychological first aid|Psychoeducation|Individual counselling|Group counselling|Counselling session|Support session|Referral pathway|Service access|Follow-up assessment|Attendance|Reported experience|Participant feedback|Documented observations|Self-reported concerns|মনোসামাজিক সহায়তা|মানসিক স্বাস্থ্য|পরামর্শদান|অনুভূতি|মানসিক চাপ|ঘুমের সমস্যা|সামাজিক সহায়তা|গোপনীয়তা|পর্যবেক্ষণ',
+  mhpssFollowup: 'Follow-up appointment|Follow-up assessment|Follow-up contact|Follow-up observations|Home visit|Participant contact|Reported progress|Reported concerns|Self-reported change|Participant feedback|Daily functioning|Social support|Coping strategies|Barriers to care|Referral status|Continuity of support|Next contact|Unable to contact|Appointment scheduled|Attendance|Outcome documented|Support requested|পরবর্তী সাক্ষাৎ|বাড়ি পরিদর্শন|যোগাযোগ|পর্যবেক্ষণ',
+  mhpssMedication: 'Medication documentation|Medication history|Medication review|Medication information|Reported medication|Documented prescription|Reported side effects|Reported adherence|Medication reconciliation|Source record|Prescriber documentation|Medication information unavailable|Clinical review|ওষুধের তথ্য|নথিভুক্ত ওষুধ',
+  mhpssStaff: 'Awareness session|Community awareness|Community engagement|Group facilitation|Peer support|Staff meeting|Clinical supervision|Case discussion|Capacity building|Training session|Psychoeducation|Service coordination|Referral coordination|Documentation|Safeguarding|Confidentiality|Data protection|Wellbeing activity|Attendance|Monitoring|Service delivery|Operational observation|Logistics|Schedule|Coordination|Reporting|সচেতনতা|প্রশিক্ষণ|কার্যক্রম|সমন্বয়',
+  mhpssCorrection: 'Source record|Source documentation|Documented observation|Transcription error|Spelling correction|Incomplete documentation|Recorded discrepancy|Incorrect date|Verification pending|Record verification|Data quality|Correction requested|Previous entry|Verified information|নথি যাচাই|সংশোধন',
+  bengali: 'স্বাস্থ্য|হাসপাতাল|চিকিৎসা|চিকিৎসক|স্বাস্থ্যকর্মী|রোগী|পরামর্শ|উপসর্গ|লক্ষণ|পরীক্ষা|পর্যবেক্ষণ|ডায়রিয়া|মাথাব্যথা|কাশি|জ্বর|বমি|পেটব্যথা|রক্তচাপ|ওষুধ|টিকাদান|পুষ্টি|সেবা|কার্যক্রম|অংশগ্রহণকারী|সম্মতি|পরিবার|শিশু|গর্ভকালীন|মাতৃস্বাস্থ্য|কমিউনিটি|সচেতনতা|যোগাযোগ|পরবর্তী পর্যবেক্ষণ|প্রশিক্ষণ|নথিভুক্ত|তথ্য যাচাই'
+}).map(([key, terms]) => [key, terms.split('|')]));
+
+const writingTopicLabels = {
+  general:'General writing', complaint:'Symptoms and complaints', diagnosis:'Disease and diagnosis terminology',
+  provisionalDiagnosis:'Provisional diagnosis terminology', additionalDiagnosis:'Additional diagnosis terminology',
+  differentialDiagnosis:'Differential diagnosis terminology', history:'Medical history', findings:'Examination findings',
+  laboratory:'Laboratory investigations', imaging:'Imaging and investigations', management:'Recorded treatment and care',
+  emergencyManagement:'Emergency care terminology', referral:'Referral terminology', facility:'Health facility terminology',
+  followup:'Follow-up and outcomes', notes:'Documentation and remarks', counselling:'Counselling and health education',
+  nutrition:'Nutrition and feeding', maternal:'Maternal and obstetric health', newborn:'Newborn and neonatal health',
+  familyPlanning:'Family planning and reproductive health', surgery:'Surgical terminology', anaesthesia:'Anaesthesia terminology',
+  immunization:'Immunization terminology', transfusion:'Laboratory and blood transfusion',
+  ncd:'Noncommunicable disease terminology', emergency:'Emergency health', inpatient:'Inpatient care',
+  disability:'Disability and rehabilitation', hepatitis:'Hepatitis terminology', training:'Training and capacity building',
+  programme:'Programmes and administration', designation:'Professional designations', department:'Clinical and support departments',
+  documentation:'Documentation terminology', caption:'Photo caption', story:'Activity description', photo:'Photo and activity terminology',
+  ward:'Hospital wards and units',
+  chw:'Community health and outreach',
+  mhpssClinical:'Mental health and psychosocial support documentation',
+  mhpssFollowup:'Psychosocial follow-up and home-visit documentation',
+  mhpssMedication:'Documented medication information (not prescribing guidance)',
+  mhpssStaff:'MHPSS operational documentation',
+  mhpssCorrection:'Source-record correction documentation'
+};
+const domainNames = new Set(['nutrition','maternal','newborn','familyPlanning','surgery','immunization','transfusion','ncd','emergency','inpatient','disability','hepatitis','laboratory','chw']);
+const primaryWritingTopic = topic => (topic || 'general').split(':')[0];
+// Sensitive MHPSS prose uses only embedded terminology. Never load an
+// external lexicon or retain typed words in the shared spelling cache.
+const isMhpssWritingTopic = topic => /^mhpss[A-Z]/.test(primaryWritingTopic(topic));
+function contextTerms(topic) {
+  const [key, domain] = (topic || 'general').split(':');
+  const base = diagnosisTopics.has(key) ? 'diagnosis' : key === 'emergencyManagement' ? 'management' :
+    ['caption','story'].includes(key) ? 'photo' : key;
+  const primary = contextualVocabulary[base] || [];
+  const supplemental = domainNames.has(domain) && domain !== base ? contextualVocabulary[domain] : [];
+  // Domain terms lead in disease/complication notes, while explicit field
+  // categories (e.g. imaging, facility) retain the first places.
+  const domainFirst = ['diagnosis','notes','complaint','history','counselling','management','findings','followup'].includes(base);
+  return [...new Set([...(domainFirst ? supplemental : primary), ...(domainFirst ? primary : supplemental),
+    ...(diagnosisTopics.has(key) || key==='diagnosis' ? diagnosisTerms : []),
+    ...(key==='emergencyManagement' ? emergencyManagementTerms : [])])];
+}
+const contextualWritingIndex = new Map();
+function contextIndex(topic) {
+  if (!contextualWritingIndex.has(topic)) {
+    const terms=contextTerms(topic).map(term=>({term,normalized:term.toLowerCase().normalize('NFC')}));
+    const words=new Set(terms.flatMap(({normalized})=>normalized.match(/[\p{L}\p{M}]+/gu)||[]));
+    contextualWritingIndex.set(topic,{terms,words});
+  }
+  return contextualWritingIndex.get(topic);
+}
+function registerWritingDomain(register={}) {
+  const s=[register.department,register.tab,register.title].filter(Boolean).join(' ').toLowerCase();
+  if (/community health worker|\bchw\b/.test(s)) return 'chw';
+  if (/blood transfusion/.test(s)) return 'transfusion';
+  if (/hepatitis|hep-c|hepc/.test(s)) return 'hepatitis';
+  if (/\blab\b|laboratory/.test(s)) return 'laboratory';
+  if (/immuni[sz]ation|\bepi\b|vaccin/.test(s)) return 'immunization';
+  if (/iycf|nutrition|growth monitoring|cimami/.test(s)) return 'nutrition';
+  if (/newborn|neonat/.test(s)) return 'newborn';
+  if (/family planning|post.abortion|\bfp\b|\bpac\b|\basrh\b/.test(s)) return 'familyPlanning';
+  if (/operation theatre|pre.operat|post.operat|circumcision|\bot\b/.test(s)) return 'surgery';
+  if (/maternity|delivery|antenatal|postnatal|\banc\b|\bpnc\b|\bsrh\b/.test(s)) return 'maternal';
+  if (/emergency/.test(s)) return 'emergency';
+  if (/\bipd\b|inpatient|observation|\becg\b/.test(s)) return 'inpatient';
+  if (/\bncd\b|noncommunicable/.test(s)) return 'ncd';
+  if (/rehabilitation|disabilit|\bpwd\b/.test(s)) return 'disability';
+  if(/scanu|special care newborn|neonatal/.test(s))return 'newborn';
+  if (/hepatitis|hep-c/.test(s)) return 'hepatitis';
+  return '';
+}
+function clinicalWritingTopic(field, register={}) {
+  if (!['text','textarea','paragraph'].includes(field.type)||field.medicationPicker||field.multiChoices||field.derivedOnly||field.fixed||field.readOnly||field.options||
+      ['numeric','decimal','tel','email'].includes(field.inputMode)) return '';
+  const id=field.id||'', label=(field.entryLabel||field.label||field.displayLabel||'').toLowerCase();
+  const domain=registerWritingDomain(register);
+  // Explicit CHW fields protect household/staff identifiers while preserving
+  // relevant recorded disease, referral and outreach documentation vocabulary.
+  if(/^chw/i.test(id)){
+    if(/householdref|majhi|staff|name|(?:^chw.*id$)|code|phone|contact/i.test(id))return '';
+    const chwTopic={chwOtherNcd:'diagnosis:ncd',chwOtherDisease:'diagnosis:chw',
+      chwNeedOther:'notes:chw',chwReferralReason:'referral:chw',chwReferralDestination:'facility',
+      chwFollowupNotes:'followup:chw',chwRemarks:'notes:chw'}[id];
+    if(chwTopic)return chwTopic;
+  }
+  const locations=register.clinicalLocation||{}, identities=register.clinicalIdentity||{};
+  if([...Object.values(locations.host||{}),...Object.values(locations.refugee||{}),...Object.values(identities),locations.legacySubBlock].includes(id))return '';
+  const use=topic=>domain&&['diagnosis','provisionalDiagnosis','additionalDiagnosis','differentialDiagnosis','complaint','history','findings','management','emergencyManagement','referral','followup','notes','counselling'].includes(topic) ? topic+':'+domain : topic;
+  // Identity, contact, coded and exact-reference values must never be
+  // autocorrected or populated with guessed content. Existing searchable
+  // directory/location/controlled-field pickers are left intact.
+  if (/^srhG/.test(id)||register.sensitive) return id==='srhGRemarks'?'general':'';
+  if (/reason.*(?:form|number).*unavailable|why referral form/.test(label)) return 'documentation';
+  if (/\b(?:referral|referring|receiving|referred|refer)\b.*\b(?:facility|hospital|destination|from|to)\b|^(?:received from|from \/ originating|referring facility)|^hospital|^referred (?:from|to)|^referral destination|^refer hospital/.test(label)&&!/diagnos|reason|summary|service received/.test(label))return 'facility';
+  if (/\b(?:name|initials)\b/.test(label)&&!/name of (?:operation|ot|kit)|name \/ type of usg|facility name/.test(label))return '';
+  if (/\b(?:phone|contact|email|address|location details|village|sub.block|block|ward number|camp|upazila|union|municipality|holding|household|nid|fcn|progres|birth registration|birth certificate|password|username|serial|registration number|number|identifier|client code|client id|reference|delivery ref|session id|referral form|provider initials)\b/.test(label)&&!/reason|remarks/.test(label))return '';
+  if (/^(?:bp|blood pressure|bp \/ muac|ward|clinical site)|\b(?:responsible person|transferring responsible|receiving responsible|conducted by|attended by|issued by|received by|out doctor|out nurse|receiving doctor|receiving nurse|physician|clinician on duty|duty person|anaesthesiologist|anesthesiologist|surgeon|assistant surgeon)\b/.test(label))return '';
+  if (/anaesthe|anesthe/.test(label))return 'anaesthesia';
+  if (/ultrasound|ultrason|\busg\b|imaging|radiograph/.test(label))return 'imaging';
+  if (/urine analysis|urinalysis|rdt assay|lab investigation|laboratory|examination findings/.test(label))return 'laboratory';
+  if(register.department==='lab'&&/result|sample|specimen|test|remarks|reason/.test(label)&&!/identifier|sample id|sample code|test name/.test(label)){
+    return domain==='transfusion'||domain==='hepatitis'?'laboratory:'+domain:'laboratory';
+  }
+  if (/exact component|blood component|blood transfusion/.test(label))return 'transfusion';
+  if (/name of (?:ot|operation)|\boperation\b|\bot\b|pre.operat|post.operat/.test(label))return 'surgery';
+  if (/newborn|baby [12]|baby note/.test(label))return 'newborn';
+  if (/maternal|obstetric|pregnancy|delivery comments|danger sign|high.risk findings/.test(label))return 'maternal';
+  if (/vaccin|immuni[sz]ation/.test(label))return 'immunization';
+  if (/counsell?ing|counsel/.test(label))return use('counselling');
+  if (/differential diagnosis/.test(label))return use('differentialDiagnosis');
+  if (/provisional diagnosis/.test(label))return use('provisionalDiagnosis');
+  if (/secondary diagnosis|additional diagnosis/.test(label))return use('additionalDiagnosis');
+  if (/diagnos|disease|condition|complication/.test(label))return use('diagnosis');
+  if (/complain|symptom/.test(label))return use('complaint');
+  if (/history/.test(label))return use('history');
+  if (/follow[ -]?up|f\/u|outcome|exit reason/.test(label))return use('followup');
+  if (/examination|finding|vitals/.test(label))return use('findings');
+  if (/referral|referred/.test(label))return use('referral');
+  if (/management|care recorded|treatment|service received|received service|recorded advice|other emergency service/.test(label))return use(field.writingTopic==='emergencyManagement'?'emergencyManagement':'management');
+  if (/ward|unit/.test(label))return 'ward';
+  if (/department/.test(label))return 'department';
+  if (/designation|job title|role name/.test(label))return 'designation';
+  if (/programme|program|project|award/.test(label))return 'programme';
+  if (/session topic/.test(label)&&domain==='familyPlanning')return 'familyPlanning';
+  if (/training|session topic/.test(label))return 'training';
+  if (/reason|remarks|comments|notes?|details|plan|indication|case|kit|documented mode|recorded category/.test(label))return use('notes');
+  return use(field.writingTopic||'general');
+}
+
+const writingWords = [...new Set([
+  ...[...diagnosisTerms,...emergencyManagementTerms].join(' ').toLowerCase().match(/[a-z]+/g),
+  ...Object.values(contextualVocabulary).flat().join(' ').toLowerCase().match(/[\p{L}\p{M}]+/gu),
+  ...Object.values(writingStarters).flat().join(' ').match(/[\p{L}\p{M}]+/gu).map(word => word.toLowerCase()),
+  ...('assessment examination consultation diagnosis diarrhoea diarrheal dizziness headache vomiting nausea fever cough abdominal follow-up symptoms medication prescribed treatment referral referred respiratory hypertension diabetes blood pressure outreach community participant consent photograph photography education vaccination immunization nutrition antenatal postnatal counselling clinic facility caregiver maternal neonatal pediatric paediatric hospital temperature breathing fatigue swelling bleeding improved appointment attendance received provided completed discharge monitoring screening pain history pregnancy service rehabilitation coordination distribution activity children families household awareness followup observation observations').split(' '),
+  ...('স্বাস্থ্য হাসপাতাল চিকিৎসা চিকিৎসক স্বাস্থ্যকর্মী রোগীর পরামর্শ উপসর্গ লক্ষণ পরীক্ষা পর্যবেক্ষণ ডায়রিয়া মাথাব্যথা কাশি জ্বর বমি পেটব্যথা রক্তচাপ ওষুধ টিকাদান পুষ্টি সেবা কার্যক্রম অংশগ্রহণকারী সম্মতি পরিবার শিশু গর্ভকালীন মাতৃস্বাস্থ্য কমিউনিটি কর্মী সচেতনতা যোগাযোগ পরবর্তী অবস্থান ছবিটি তোলা অনুষ্ঠিত হয়েছে').split(' ')
+])];
+
+const writingTypos = new Map(Object.entries({
+  pateint: 'patient', patinet: 'patient', symtoms: 'symptoms', symtom: 'symptom',
+  feaver: 'fever', diarhoea: 'diarrhoea', diarhea: 'diarrhea', nausia: 'nausea',
+  vomitting: 'vomiting', referal: 'referral', refered: 'referred', treatement: 'treatment',
+  assesment: 'assessment', examinaton: 'examination', recieved: 'received',
+  temparature: 'temperature', comunity: 'community', participent: 'participant',
+  vaccinatoin: 'vaccination', activty: 'activity', neccessary: 'necessary',
+  সাস্থ্য়: 'স্বাস্থ্য', স্বাস্থ: 'স্বাস্থ্য', পরিক্ষা: 'পরীক্ষা', চিকিত্সা: 'চিকিৎসা',
+  সন্মতি: 'সম্মতি', জ়্বর: 'জ্বর', পুস্টি: 'পুষ্টি', সচেতনা: 'সচেতনতা'
+}));
+
+let englishDictionary;
+let englishDictionaryRequest;
+
+function loadEnglishDictionary(){return Promise.resolve(false);}
+function completeWritingWord(prefix, limit, topic = 'general') {
+  const matches = new Set();
+  const collect = words => {
+    for (const word of words) {
+      if (matches.size >= limit) break;
+      if (word !== prefix && word.startsWith(prefix)) matches.add(word);
+    }
+  };
+  const frequent = isMhpssWritingTopic(topic)?[]:(englishDictionary?.byFirstLetter.get(prefix[0]) ?? []);
+  collect(contextIndex(topic).words);
+  collect(contextualVocabulary.bengali.map(term=>term.toLowerCase()));
+  collect(contextIndex('general').words);
+  collect(frequent);
+
+  const words = isMhpssWritingTopic(topic)?null:englishDictionary?.alphabetical;
+  if (words && matches.size < limit) {
+    let start = 0;
+    let end = words.length;
+    while (start < end) {
+      const middle = Math.floor((start + end) / 2);
+      if (words[middle] < prefix) start = middle + 1;
+      else end = middle;
+    }
+    for (let index = start; words[index]?.startsWith(prefix) && matches.size < limit; index++) {
+      if (words[index] !== prefix) matches.add(words[index]);
+    }
+  }
+  return matches;
+}
+
+function writingSuggestions(value, caret, topic) {
+  const base=primaryWritingTopic(topic);
+  const starters=writingStarters[base] || [];
+  if (!value.trim()) {
+    return starters.map(text => ({label: text.trim() + '…', text, start: 0, end: value.length}));
+  }
+
+  const before = value.slice(0, caret);
+  const after = value.slice(caret);
+  const word = before.match(/[\p{L}\p{M}]+$/u)?.[0];
+  const previous = before.match(/([\p{L}\p{M}]+)([ \t.,!?।]+)$/u);
+  const token = word || previous?.[1];
+  const items = [];
+  const add = (label, text, start, end) => items.push({label, text, start, end});
+  const typed = before.toLowerCase().normalize('NFC');
+  if (!after && typed.length >= 4) {
+    for (const starter of starters) {
+      if (starter.toLowerCase().startsWith(typed) && starter.length > before.length) {
+        add(starter.trim() + '…', starter, 0, caret);
+      }
+    }
+  }
+  // Match the longest typed phrase suffix rather than the full note. This
+  // permits phrase completion midway through a sentence without altering it.
+  // Only the matching suffix is replaced, from the caret backwards.
+  if (!/^[\p{L}\p{M}\d@_-]/u.test(after) && word) {
+    const suffix=before.match(/[\p{L}\p{M}]+(?:[ -]+[\p{L}\p{M}]+){0,5}$/u)?.[0]||'';
+    const positions=[0,...Array.from(suffix.matchAll(/ +/g),m=>m.index+m[0].length)];
+    for (const offset of positions) {
+      const phrase=suffix.slice(offset), key=phrase.toLowerCase().normalize('NFC');
+      const matches=contextIndex(topic).terms.filter(({normalized})=>normalized.startsWith(key)&&normalized!==key);
+      if(key.length<2||!matches.length) continue;
+      for(const {term} of matches.slice(0,5-items.length)) {
+        const start=caret-phrase.length;
+        const text=start===0||/^[A-Z]/.test(phrase) ? term : term[0].toLowerCase()+term.slice(1);
+        add(text,text,start,caret);
+      }
+      break;
+    }
+  }
+  const repeated = before.match(/(?:^|[^\p{L}\p{M}])(the|and|of|to|in|with|এবং|এর)( +)(\1)( *[.,!?।]?)$/iu);
+  if (repeated && !/^[\p{L}\p{M}]/u.test(after)) {
+    const [, , spacing, duplicate, tail] = repeated;
+    const start = caret - spacing.length - duplicate.length - tail.length;
+    add('Remove repeated “' + duplicate + '”', '', start, caret - tail.length);
+  }
+  const punctuation = before.match(/ {2,}$| +[!?।]$/u);
+  if (punctuation) {
+    const text = /[!?।]/u.test(punctuation[0]) ? punctuation[0].trim() : ' ';
+    add('Fix spacing', text, punctuation.index, caret);
+  }
+  if (token && !/^[\p{L}\p{M}\d@_-]/u.test(after)) {
+    const key = token.toLowerCase().normalize('NFC');
+    const end = word ? caret : caret - previous[2].length;
+    const start = end - token.length;
+    const preceding = value.slice(0, start);
+    if (/[\p{L}\p{M}\d@_/'’.-]$/u.test(preceding)) return items;
+    const originalCase = text => /^[A-Z]/.test(token) ? text[0].toUpperCase() + text.slice(1) : text;
+    const correction = writingTypos.get(key);
+    if (correction) add('Spelling: ' + originalCase(correction), originalCase(correction), start, end);
+    if (!correction && word && (/^[a-z]+$/.test(key) || Array.from(key).length >= 2)) {
+      for (const match of completeWritingWord(key, 5 - items.length, topic)) {
+        add(originalCase(match), originalCase(match), start, end);
+      }
+    }
+  }
+  return [...new Map(items.map(item=>[item.start+':'+item.end+':'+item.text.toLowerCase(),item])).values()].slice(0,7);
+}
+
+let writingPointerDown=false, writingPointerGuardInstalled=false;
+function ensureWritingPointerGuard(){
+  if(writingPointerGuardInstalled)return;
+  writingPointerGuardInstalled=true;
+  document.addEventListener('pointerdown',()=>{writingPointerDown=true;},true);
+  for(const event of ['pointerup','pointercancel'])document.addEventListener(event,()=>{writingPointerDown=false;},true);
+  window.addEventListener('blur',()=>{writingPointerDown=false;});
+}
+function addWritingAssist(control, topic, anchor, position = 'beforeend') {
+  if (!control || control.dataset.writingAssist || !topic || !anchor || !['INPUT','TEXTAREA'].includes(control.tagName) || (control.tagName==='INPUT'&&control.type!=='text')) return;
+  control.dataset.writingAssist = topic;
+  ensureWritingPointerGuard();
+  const panel = document.createElement('div');
+  panel.className = 'writing-assist';
+  panel.hidden = true;
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', (writingTopicLabels[primaryWritingTopic(topic)] || 'Writing') + ' suggestions');
+  anchor.insertAdjacentElement(position, panel);
+
+  // Spellcheck runs through this local assistant, including on browsers with enhanced online spellcheck.
+  const markSpelling = makeSpellingOverlay(control);
+  control.spellcheck = false;
+  control.setAttribute('autocorrect', 'off');
+  let composing = false;
+  let dismissed = false;
+  let reviewedValue;
+  let grammarEdits = [];
+  let spellingTimer, hideTimer;
+
+  const hide = () => {
+    panel.hidden = true;
+    panel.replaceChildren();
+  };
+  // Keep the target of a pointer click stationary until its click fires.
+  // Hiding a panel on pointer-induced blur can resize/recenter a dialog
+  // before the click lands on Save, Close or the next field.
+  const deferHide=()=>{
+    clearTimeout(hideTimer);
+    const close=()=>{
+      if(!control.isConnected)return;
+      if(document.activeElement===control||panel.contains(document.activeElement))return;
+      if(writingPointerDown){hideTimer=setTimeout(close,80);return;}
+      hide();
+    };
+    hideTimer=setTimeout(close,100);
+  };
+  const refresh = (includeActiveWord = false) => {
+    if (document.activeElement !== control) return;
+    clearTimeout(hideTimer);
+    hide();
+    if (composing || control.disabled || control.readOnly || control.selectionStart !== control.selectionEnd) return;
+    const value = control.value;
+    const suggestions = writingSuggestions(value, control.selectionStart, topic);
+    if (value !== reviewedValue) {
+      reviewedValue = value;
+      grammarEdits = control.tagName==='TEXTAREA' ? reviewWritingGrammar(value).slice(0,8) : [];
+    }
+    const spellingIssues = reviewWritingSpelling(value, includeActiveWord ? -1 : control.selectionStart, topic);
+    markSpelling(value, spellingIssues);
+    if (!suggestions.length && !grammarEdits.length && !spellingIssues.length) return;
+    const title = document.createElement('small');
+    const name=writingTopicLabels[primaryWritingTopic(topic)] || 'Writing';
+    title.textContent = value.trim() ? name+' · suggestions' : name+' · sentence starters';
+    if (suggestions.length) panel.append(title);
+    const grammar = document.createElement('div');
+    grammar.className = 'writing-grammar';
+    grammar.setAttribute('role', 'group');
+    grammar.setAttribute('aria-label', 'English grammar review');
+    const makeChoice = ({label, text, start, end}, keepOpen = false) => {
+      if (control.maxLength >= 0 && value.length - (end - start) + text.length > control.maxLength) return null;
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.textContent = label;
+      choice.addEventListener('pointerdown', event => event.preventDefault());
+      choice.addEventListener('click', () => {
+        if (control.disabled || control.readOnly || control.value !== value || !control.getClientRects().length) {
+          hide();
+          return;
+        }
+        control.setRangeText(text, start, end, 'end');
+        control.focus();
+        control.dispatchEvent(new Event('input', {bubbles: true}));
+        if (keepOpen) refresh(true);
+        else hide();
+      });
+      return choice;
+    };
+    const spelling = document.createElement('div');
+    if (spellingIssues.length) {
+      spelling.className = 'writing-grammar writing-spelling';
+      spelling.setAttribute('role', 'group');
+      spelling.setAttribute('aria-label', 'Spelling review');
+      const heading = document.createElement('strong');
+      heading.textContent = 'Spelling review';
+      spelling.append(heading);
+      for (const issue of spellingIssues) {
+        const row = document.createElement('div');
+        row.className = 'writing-spelling-row';
+        const original = document.createElement('span');
+        original.textContent = issue.original;
+        original.className = 'writing-spelling-word';
+        row.append(original);
+        for (const text of issue.corrections) {
+          const choice = makeChoice({...issue, text, label: text}, true);
+          if (!choice) continue;
+          choice.setAttribute('aria-label', 'Replace ' + issue.original + ' with ' + text);
+          row.append(choice);
+        }
+        if (row.childElementCount === 1) {
+          const note = document.createElement('small');
+          note.textContent = 'No close match';
+          row.append(note);
+        }
+        spelling.append(row);
+      }
+    }
+    for (const suggestion of [...suggestions, ...grammarEdits]) {
+      const choice = makeChoice(suggestion);
+      if (!choice) continue;
+      const {text} = suggestion;
+      if (!suggestion.reasons) {
+        panel.append(choice);
+        continue;
+      }
+      const review = document.createElement('div');
+      review.className = 'writing-grammar-item';
+      const reason = document.createElement('small');
+      reason.textContent = suggestion.reasons.join(' ');
+      const original = document.createElement('p');
+      original.textContent = 'Original: ' + suggestion.original;
+      const preview = document.createElement('p');
+      preview.textContent = 'Suggested: ' + text;
+      review.append(reason, original, preview, choice);
+      grammar.append(review);
+    }
+    if (grammar.childElementCount) {
+      const heading = document.createElement('strong');
+      heading.textContent = 'English grammar review';
+      grammar.prepend(heading);
+      panel.append(grammar);
+    }
+    if (spellingIssues.length) panel.append(spelling);
+    panel.hidden = !spellingIssues.length && !panel.querySelector('button');
+  };
+
+  control.addEventListener('focus', () => {
+    if (englishDictionary || isMhpssWritingTopic(topic)) return;
+    loadEnglishDictionary().then(loaded => {
+      if (loaded && !dismissed && document.activeElement === control) refresh();
+    });
+  });
+  for (const event of ['focus', 'input', 'click', 'select', 'keyup']) {
+    control.addEventListener(event, e => {
+      if (event !== 'keyup' || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+        dismissed = false;
+        refresh();
+        clearTimeout(spellingTimer);
+        spellingTimer = setTimeout(() => { if (!dismissed) refresh(true); }, 500);
+      }
+    });
+  }
+  control.addEventListener('compositionstart', () => { composing = true; hide(); markSpelling('', []); });
+  control.addEventListener('compositionend', () => { composing = false; refresh(true); });
+  control.addEventListener('blur', event => {
+    if (!panel.contains(event.relatedTarget)) {
+      deferHide();
+      if(isMhpssWritingTopic(topic)){
+        clearTimeout(spellingTimer);reviewedValue=undefined;grammarEdits=[];
+        markSpelling('',[]);
+      }else markSpelling(control.value, reviewWritingSpelling(control.value, -1, topic));
+    }
+  });
+  panel.addEventListener('focusout', event => {
+    if (event.relatedTarget !== control && !panel.contains(event.relatedTarget)) deferHide();
+  });
+  const dismiss = event => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      event.preventDefault();
+      control.focus();
+      dismissed = true;
+      hide();
+    }
+  };
+  control.addEventListener('keydown', dismiss);
+  panel.addEventListener('keydown', dismiss);
+  control.form?.addEventListener('reset', () => { hide(); markSpelling('', []); });
+}
+
+// Static tool forms share the same locally processed writing interface.
+function attachWritingFields(root, fields) {
+  for (const [selector,topic] of Object.entries(fields)) {
+    const control=root.querySelector(selector);
+    const anchor=control?.closest('label') || control?.parentElement;
+    if(!anchor||control.dataset.writingAssist)continue;
+    if(anchor.tagName==='LABEL'){
+      // Keep label and suggestions together as ONE grid item. The label still
+      // owns the control; buttons remain outside its interactive region.
+      const block=document.createElement('div');block.className='writing-field-block';
+      for(const name of ['wide','opd-wide','full-width'])if(anchor.classList.contains(name))block.classList.add(name);
+      anchor.before(block);block.append(anchor);
+      addWritingAssist(control,topic,block);
+    }else addWritingAssist(control,topic,anchor);
+  }
+}
+
+const spellingAlphabet = 'abcdefghijklmnopqrstuvwxyz';
+const spellingVocabulary = new Set(writingWords);
+const spellingCache = new Map();
+
+// Bounded Damerau-Levenshtein distance for longer clinical words. The
+// comparison operates only on local vocabulary and never changes the input.
+function writingEditDistance(a,b,max) {
+  if(Math.abs(a.length-b.length)>max)return max+1;
+  let older=null, previous=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const current=[i];
+    let minimum=i;
+    for(let j=1;j<=b.length;j++){
+      current[j]=Math.min(current[j-1]+1,previous[j]+1,previous[j-1]+(a[i-1]!==b[j-1]));
+      if(older&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])current[j]=Math.min(current[j],older[j-2]+1);
+      minimum=Math.min(minimum,current[j]);
+    }
+    if(minimum>max)return max+1;
+    older=previous;previous=current;
+  }
+  return previous[b.length];
+}
+function spellingCandidates(word,topic='general') {
+  const knownTypo=writingTypos.get(word);
+  if(knownTypo)return [knownTypo];
+  if(!/^[a-z]{3,42}$/.test(word)||spellingVocabulary.has(word))return null;
+  const confidential=isMhpssWritingTopic(topic);
+  const words=confidential?[]:(englishDictionary?.alphabetical||[]);
+  const contains=candidate=>{
+    let low=0,high=words.length;
+    while(low<high){const middle=(low+high)>>>1;if(words[middle]<candidate)low=middle+1;else high=middle;}
+    return words[low]===candidate;
+  };
+  if(contains(word))return null;
+  const cacheKey=topic+'\0'+word;
+  if(!confidential&&spellingCache.has(cacheKey))return spellingCache.get(cacheKey);
+  const local=contextIndex(topic).words;
+  const distance=word.length>=7?2:1, candidates=new Map();
+  // Only complete words with a small edit distance are correction candidates.
+  // The context vocabulary is small enough to scan and is cached by topic.
+  if(word.length>=4)for(const candidate of local){
+    if(!/^[a-z]+$/.test(candidate)||Math.abs(candidate.length-word.length)>distance||candidate.startsWith(word))continue;
+    const score=writingEditDistance(word,candidate,distance);
+    if(score<=distance)candidates.set(candidate,{score,context:0});
+  }
+  // Offline's frequent-word list is incomplete. Avoid flagging every rare
+  // clinical word; prefer known typos or close context-specific terms there.
+  if(!confidential&&englishDictionary&&!englishDictionary.partial){
+    const add=candidate=>{
+      if(candidate!==word&&!candidate.startsWith(word)&&(spellingVocabulary.has(candidate)||contains(candidate))&&!candidates.has(candidate))
+        candidates.set(candidate,{score:1,context:local.has(candidate)?0:1});
+    };
+    for(let index=0;index<=word.length;index++){
+      const prefix=word.slice(0,index),suffix=word.slice(index);
+      if(suffix)add(prefix+suffix.slice(1));
+      if(suffix.length>=2)add(prefix+suffix[1]+suffix[0]+suffix.slice(2));
+      for(const letter of spellingAlphabet){add(prefix+letter+suffix);if(suffix)add(prefix+letter+suffix.slice(1));}
+    }
+  }
+  const rank=candidate=>englishDictionary?.rank.get(candidate)??Number.MAX_SAFE_INTEGER;
+  const results=[...candidates.keys()].sort((a,b)=>candidates.get(a).context-candidates.get(b).context||
+    candidates.get(a).score-candidates.get(b).score||rank(a)-rank(b)||a.localeCompare(b)).slice(0,3);
+  const result=results.length?results:null;
+  if(!confidential){if(spellingCache.size>=600)spellingCache.clear();spellingCache.set(cacheKey,result);}
+  return result;
+}
+
+function reviewWritingSpelling(value, activePosition = -1, topic = 'general') {
+  const issues = [];
+  const medicationWords = typeof medicationNames === 'undefined' ? null : clinicalSpellingWords();
+  const tokens = /https?:\/\/\S+|www\.\S+|[\p{L}\p{M}\p{N}_@]+(?:[.'’@/-][\p{L}\p{M}\p{N}_@]+)*/gu;
+  for (const match of value.matchAll(tokens)) {
+    const original = match[0];
+    const start = match.index;
+    const end = start + original.length;
+    if (activePosition > start && activePosition <= end) continue;
+    const key = original.toLowerCase().normalize('NFC');
+    const knownTypo = writingTypos.has(key);
+    // Preserve acronyms, mixed-case clinical codes and source-recorded names.
+    if (!knownTypo && (/[A-Z]/.test(original.slice(1)) || medicationWords?.has(key))) continue;
+    if(!knownTypo&&original[0]!==original[0].toLowerCase()&&!contextIndex(topic).terms.some(({normalized})=>normalized.split(/[^a-z]+/).some(term=>term.length>=4&&writingEditDistance(key,term,key.length>=7?2:1)<=(key.length>=7?2:1))))continue;
+    const corrections = spellingCandidates(key, topic);
+    if (!corrections) continue;
+    issues.push({original, start, end, corrections: corrections.map(text =>
+      /^[A-Z]/.test(original) ? text[0].toUpperCase() + text.slice(1) : text)});
+    if(issues.length>=10)break;
+  }
+  return issues;
+}
+
+let clinicalSpellingVocabulary;
+function clinicalSpellingWords() {
+  clinicalSpellingVocabulary ??= new Set(medicationNames.join(' ').toLowerCase().match(/[a-z]+/g));
+  return clinicalSpellingVocabulary;
+}
+
+function makeSpellingOverlay(control) {
+  const frame = document.createElement('div');
+  frame.className = 'writing-spelling-frame'+(control.tagName==='INPUT'?' writing-single-line':'');
+  control.before(frame);
+  const overlay = document.createElement('div');
+  overlay.className = 'writing-spelling-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  frame.append(control, overlay);
+  const sync = () => {
+    if (overlay.hidden || !control.isConnected) return;
+    const style = getComputedStyle(control);
+    for (const property of ['font', 'lineHeight', 'letterSpacing', 'wordSpacing', 'textAlign', 'direction',
+      'padding', 'tabSize', 'textIndent', 'textTransform', 'fontKerning', 'fontFeatureSettings']) {
+      overlay.style[property] = style[property];
+    }
+    if(control.tagName==='INPUT')overlay.style.lineHeight=Math.max(0,control.clientHeight-parseFloat(style.paddingTop||0)-parseFloat(style.paddingBottom||0))+'px';
+    overlay.style.insetInlineStart = control.clientLeft + 'px';
+    overlay.style.top = control.clientTop + 'px';
+    overlay.style.width = control.clientWidth + 'px';
+    overlay.style.height = control.clientHeight + 'px';
+    overlay.scrollTop = control.scrollTop;
+    overlay.scrollLeft = control.scrollLeft;
+  };
+  control.addEventListener('scroll', sync);
+  if(typeof ResizeObserver==='function'){
+    const observer=new ResizeObserver(sync);
+    control.addEventListener('focus',()=>observer.observe(control));
+    control.addEventListener('blur',()=>observer.unobserve(control));
+  }
+  overlay.hidden = true;
+  return (value, issues) => {
+    overlay.replaceChildren();
+    overlay.hidden = !issues.length;
+    if (overlay.hidden) return;
+    let offset = 0;
+    for (const issue of issues) {
+      const mark = document.createElement('mark');
+      mark.textContent = issue.original;
+      overlay.append(value.slice(offset, issue.start), mark);
+      offset = issue.end;
+    }
+    overlay.append(value.slice(offset) + '\u200b');
+    sync();
+  };
+}
+
 // Executed only in the standalone offline HTML. The embedded app contains no
 // access token, patient records, destination workbook ID, external resources.
 const mhpssOfflineMode=true;
@@ -918,7 +1794,8 @@ byId('restore-file').onchange=async()=>{const file=byId('restore-file').files[0]
 };
 
 // MHPSS is session-only in the browser: no localStorage, IndexedDB, cloud
-// spellcheck, generic drafts, or identifiable offline exports.
+// spellcheck, generic drafts, or identifiable offline exports. The optional
+// writing assistant uses embedded local terminology, with user-confirmed edits.
 let mhpssViewVersion=0,mhpssAccess=null;
 const mhpssAvailable=s=>Boolean(s?.tools?.some(t=>['mhpssClinical','mhpssReport'].includes(t))||s?.canManageRecords);
 function clearMhpssWorkspace(){
@@ -950,12 +1827,25 @@ async function openMhpssWorkspace(){
  }catch(e){if(ticket===mhpssViewVersion&&operator===session&&!handleExpired(e))message.textContent='MHPSS could not open. Deploy the updated Main Apps Script and check the assigned permissions.';}
 }
 byId('mhpss-back').onclick=()=>backToPrevious(goToRegisters);
+// Explicitly permit assistance only for prose. Names, aliases, addresses,
+// identifiers, facility/agency names, medication names/doses and rating-scale
+// versions/scores remain exact-source fields, not inferred by a dictionary.
+function mhpssWritingTopic(name){return ({
+ note:'mhpssClinical',followOutcome:'mhpssFollowup',medication:'mhpssMedication',
+ correctionReason:'mhpssCorrection'
+ })[name]||'';}
 function mhpssInput(name,label,opts={}){
  const wrap=node('label','','field');if(opts.wide)wrap.classList.add('mhpss-wide');wrap.append(node('span',label+(opts.required?' *':'')));
  let control;
  if(opts.options){control=node('select');control.add(new Option('Select…',''));for(const x of opts.options){const a=Array.isArray(x)?x:[x,x];control.add(new Option(a[1],a[0]));}}
  else {control=node(opts.type==='textarea'?'textarea':'input');if(control.tagName==='INPUT')control.type=opts.type||'text';if(opts.max)control.maxLength=opts.max;if(opts.type==='number'){control.min='0';control.step='1';}control.spellcheck=false;control.autocomplete='off';}
- control.name=name;control.required=Boolean(opts.required);if(opts.value!==undefined)control.value=opts.value;wrap.append(control);return {wrap,control};
+ control.name=name;control.required=Boolean(opts.required);if(opts.value!==undefined)control.value=opts.value;wrap.append(control);
+ const topic=opts.writingTopic??mhpssWritingTopic(name);
+ if(topic&&typeof addWritingAssist==='function'){
+  const block=node('div','','field writing-field-block');if(opts.wide)block.classList.add('mhpss-wide');wrap.classList.remove('mhpss-wide');
+  block.append(wrap);addWritingAssist(control,topic,block);return {wrap:block,control,label};
+ }
+ return {wrap,control,label};
 }
 function mhpssToday(){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
 function mhpssCodeOptions(groups){return groups.flatMap(g=>(mhpssCatalog[g]?.options||[]).filter((o,i)=>!(['2','6'].includes(g)&&[1,3].includes(i)||g==='4'&&i===1)).map(o=>[o.id,['2','4','6'].includes(g)?o.label.replace(/^([0-9.]+)\s*New Participant\s+/i,'$1 Participant '):o.label]));}
@@ -967,7 +1857,7 @@ function mhpssRenderEntry(mode){
  function feedback(message,state){notice.hidden=false;notice.textContent=message;notice.dataset.state=state;}
  function panel(title){const p=node('fieldset','','panel');p.append(node('legend',title));const grid=node('div','','fields');p.append(grid);form.append(p);return grid;}
  function add(grid,name,label,opts){const f=mhpssInput(name,label,opts);controls[name]=f;grid.append(f.wrap);return f.control;}
- function hide(name,flag){const f=controls[name];if(!f)return;f.wrap.hidden=flag;f.control.disabled=flag;if(flag)f.control.value='';}
+ function hide(name,flag){const f=controls[name];if(!f)return;f.wrap.hidden=flag;f.control.disabled=flag;if(flag){f.control.value='';for(const panel of f.wrap.querySelectorAll('.writing-assist,.writing-spelling-overlay')){panel.hidden=true;panel.replaceChildren();}}}
  const common=panel('Service context');
  if(access.allFacilities){
   const control=add(common,'facility','Facility / Camp (all facilities)',{max:80,value:access.facilities.length===1?access.facilities[0]:'',required:true});
@@ -1001,7 +1891,7 @@ function mhpssRenderEntry(mode){
    try{const found=await callBackend('mhpssWorkspace',session.token,'lookup',look.value.trim());if(operator!==session||!form.isConnected)return;if(!found){result.textContent='No exact participant in your assigned facility. Check the ID; do not create a duplicate.';return;}selected=found;if(found.facility)controls.facility.control.value=found.facility;ep.value=found.status==='Closed'?'Relapse / new episode':'Existing episode';
     result.replaceChildren(node('strong',found.name+' · '+found.participantId),node('p',found.unverified?'Existing ID not in this local dataset; the server will verify identity, facility and earlier episode before importing.':found.community+' · '+found.gender+' · '+found.disability+' · Last contact '+found.lastDate+' · '+found.status,'muted'));
     const details=node('details');details.append(node('summary','Recent clinical history (restricted)'));const list=node('div','','mhpss-history');
-    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\n')));if(e.receipt&&typeof mhpssOfflineMode==='undefined'){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';f.control.onchange=()=>{val.control.value=f.control.value==='note'?e.note||'':e[f.control.value]||'';};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);
+    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\n')));if(e.receipt&&typeof mhpssOfflineMode==='undefined'){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';let val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000});f.control.onchange=()=>{const target=f.control.value,old=val.wrap;val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:mhpssCorrectionFields[target]||2000,writingTopic:mhpssWritingTopic(target)});val.control.value=target==='note'?e.note||'':e[target]||'';old.replaceWith(val.wrap);};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);
    }catch(e){if(operator===session&&!handleExpired(e))result.textContent='Lookup not available. Check your assigned access.';}finally{btn.disabled=false;}};
   look.oninput=()=>{selected=null;result.replaceChildren();};
  }
@@ -1031,7 +1921,7 @@ function mhpssRenderEntry(mode){
   function addRow(){const r=node('div','','mhpss-member-row');for(const [n,l,o] of [['community','Community',mhpssCommunity],['ageBand','Age band',['0–17','18+','Unknown']],['gender','Gender',mhpssGender],['disability','Disability',mhpssDisability],['count','Number',null]]){const f=mhpssInput(n,l,o?{options:o,required:true}:{type:'number',required:true});r.append(f.wrap);}const del=node('button','Remove','button');del.type='button';del.onclick=()=>r.remove();r.append(del);attendanceGrid.append(r);}
   const addButton=node('button','Add demographic count','button');addButton.type='button';addButton.onclick=addRow;anonymous.append(addButton);
  }else {
-  const g=panel('Staff activity');add(g,'primary','Activity type',{options:mhpssCodeOptions(['15']),required:true,wide:true});add(g,'note','Short operational note (no patient identifiers)',{max:300,type:'textarea',wide:true});
+  const g=panel('Staff activity');add(g,'primary','Activity type',{options:mhpssCodeOptions(['15']),required:true,wide:true});add(g,'note','Short operational note (no patient identifiers)',{max:300,type:'textarea',wide:true,writingTopic:'mhpssStaff'});
  }
  const actions=node('div','','actions'),save=node('button',typeof mhpssOfflineMode==='undefined'?'Save & Next':'Save locally & Next','button primary'),clear=node('button','Clear Form','button');save.type='submit';clear.type='button';clear.onclick=()=>{if(!saving&&!uncertain&&confirm('Clear this unsaved form?'))mhpssRenderEntry(mode);};actions.append(save,clear);form.append(actions,notice);parent.append(form);
  function getInput(){const v={action:mode};for(const [k,f] of Object.entries(controls)){if(!f.control.disabled&&k!=='lookup')v[k]=f.control.value;}if(mode==='returning')v.participantId=selected?.participantId||'';
@@ -1040,7 +1930,7 @@ function mhpssRenderEntry(mode){
   return v;}
  let pending=null;
  form.onsubmit=async(event)=>{event.preventDefault();if(saving||operator!==session)return;const data=uncertain?pending:getInput(),checked=mhValidate(data,mhpssToday(),mhAllowedFacilities(access,data));
-  if(!checked.ok){feedback(Object.entries(checked.errors).map(([k,v])=>(controls[k]?.wrap.firstChild.textContent||k)+': '+v).join(' · '),'error');return;}
+  if(!checked.ok){feedback(Object.entries(checked.errors).map(([k,v])=>(controls[k]?.label||k)+': '+v).join(' · '),'error');return;}
   saving=true;save.disabled=true;clear.disabled=true;pending=data;
   for(const f of form.querySelectorAll('input,select,textarea,button'))if(f!==save&&f!==clear){if(!('mhWasDisabled' in f.dataset))f.dataset.mhWasDisabled=String(f.disabled);f.disabled=true;}
   feedback('Saving securely…','uncertain');

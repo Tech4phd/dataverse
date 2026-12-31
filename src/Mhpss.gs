@@ -27,7 +27,7 @@ function mhpssAccess_(token){
 }
 function mhpssBook_(actor){
  const prop=PropertiesService.getScriptProperties(),id=mhpssBootstrapId_||prop.getProperty('MHPSS_SPREADSHEET_ID')||'';
- if(!/^[A-Za-z0-9_-]{20,}$/.test(id)||[actor.spreadsheetId,iycfWorkbookId,emergencyWorkbookId,...['IYCF','IPD','SRH','EPI','LAB','SCANU','REHAB'].map(k=>prop.getProperty(k+'_SPREADSHEET_ID'))].includes(id))throw Error(mhpssConfigError_);
+ if(!/^[A-Za-z0-9_-]{20,}$/.test(id)||[actor.spreadsheetId,iycfWorkbookId,emergencyWorkbookId,...['IYCF','IPD','SRH','EPI','LAB','SCANU','REHAB','CHW'].map(k=>prop.getProperty(k+'_SPREADSHEET_ID'))].includes(id))throw Error(mhpssConfigError_);
  try{const b=SpreadsheetApp.openById(id);if(mhpssBootstrapId_&&prop.getProperty('MHPSS_SPREADSHEET_ID')!==id)prop.setProperty('MHPSS_SPREADSHEET_ID',id);return b;}catch{throw Error(mhpssConfigError_);}
 }
 function mhpssSheet_(book,name,headers=mhpssHeaders){

@@ -1,6 +1,6 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v10-registers';
+const entryIndexVersion_ = 'clinical-index-v11-chw';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',
@@ -28,7 +28,7 @@ function clinicalEditRevision_(books, register, busy) {
 function entryEpoch_(books) {
   const remote = books.iycf.getSheetByName(entryEpochTab_)?.getRange(1,1).getValue() || '';
   if (String(remote).startsWith('editing:') && Date.now()-Number(remote.split(':')[1])<420000) throw new Error(entryErrors_[2]);
-  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', books.srh?.getId()||'srh-not-configured', books.epi?.getId()||'epi-not-configured', books.lab?.getId()||'lab-not-configured',books.scanu?.getId()||'scanu-not-configured',books.rehab?.getId()||'rehab-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
+  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', books.srh?.getId()||'srh-not-configured', books.epi?.getId()||'epi-not-configured', books.lab?.getId()||'lab-not-configured',books.scanu?.getId()||'scanu-not-configured',books.rehab?.getId()||'rehab-not-configured',books.chw?.getId()||'chw-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
 }
 
 // Bound key length and remove superseded projections. Thousands of small
@@ -125,6 +125,7 @@ function entryIndex_(books, target) {
   if((books.ipdConfigured||target?.department==='ipd')&&!books.ipd)throw new Error(ipdConfigurationError_);
   if((books.scanuConfigured||target?.department==='scanu')&&!books.scanu)throw new Error(scanuConfigurationError_);
   if((books.rehabConfigured||target?.department==='rehab')&&!books.rehab)throw new Error(rehabConfigurationError_);
+  if((books.chwConfigured||target?.department==='chw')&&!books.chw)throw new Error(chwConfigurationError_);
   if((books.labConfigured||target?.department==='lab')&&!books.lab)throw new Error(labConfigurationError_);
   if((books.epiConfigured||target?.department==='epi')&&!books.epi)throw new Error(epiConfigurationError_);
   if((books.srhConfigured||target?.srh)&&!books.srh)throw new Error(srhConfigurationError_);
@@ -139,6 +140,7 @@ function entryIndex_(books, target) {
     if(register.department==='epi'&&!books.epi)continue;
     if(register.department==='scanu'&&!books.scanu)continue;
     if(register.department==='rehab'&&!books.rehab)continue;
+    if(register.department==='chw'&&!books.chw)continue;
     if(register.department==='lab'&&!books.lab)continue;
     const table = snapshot.tables[register.tab];
     if (table && register !== target) continue;
@@ -451,6 +453,8 @@ function prepareEntries_(register,items,index,commit) {
     }
   }
   const ready = [];
+  const chwSlipKey=v=>v.chwReferralIssued==='Yes'&&v.chwReferralSlip?JSON.stringify([v.chwFacility,v.chwReferralDestination,v.chwReferralSlip]):'';
+  const chwSlips=register.department==='chw'?new Set((index.snapshot.tables[register.tab]?.visits||[]).map(chwSlipKey).filter(Boolean)):null;
   // When a service date has many earlier records, reuse an indexed same-visit
   // matcher for that date within this locked request instead of a per-row scan.
   const dateMatches=new Map();
@@ -495,6 +499,7 @@ function prepareEntries_(register,items,index,commit) {
     if(register.scanuKind==='admission'){const issue=scanuAdmissionIssue_(index.scanu,visit,null);if(issue){item.result=entryReview_('conflict',issue);continue;}
       const earlier=new Set([...(index.scanu.byPatient.get(visit.patient)||[]),...(index.scanu.byKey.get(visit.key)||[])]);
       if([...earlier].some(v=>v.scanuExitDate===visit.date&&!v.scanuExitTime||visit.scanuExitDate===v.date&&!visit.scanuExitTime))item.warnings.push('A same-day exit and admission have missing exit time. Verify the distinct episodes.');}
+    if(register.department==='chw'){const issue=chwReferralIssue(visit,index);if(issue){item.result=entryReview_('conflict',issue);continue;}if(chwSlipKey(visit)&&chwSlips.has(chwSlipKey(visit))){item.result=entryReview_('conflict',{chwReferralSlip:'This referral slip and destination already have a saved or pending referral. Check the receipt.'});continue;}}
     if(register.department==='rehab'){const issue=rehabRegistrationIssue_(index.rehab,visit,null);if(issue){item.result=entryReview_('conflict',issue);continue;}}
     if(register.ipdKind==='admission'&&ipdOverlap_(index.ipd,visit,null)){
       item.result=entryReview_('conflict',{c2:'This admission overlaps an earlier or pending admission. Verify and record the earlier discharge before creating another admission.'});
@@ -520,6 +525,7 @@ function prepareEntries_(register,items,index,commit) {
     if (visit.key && !sibling) assigned.set(visit.key,visit);
     item.result = {state:'ready',warnings:item.warnings,link:history.length?'Existing patient':sibling?'Same batch':'New patient'};
     ready.push(item);
+    if(chwSlips&&chwSlipKey(visit))chwSlips.add(chwSlipKey(visit));
     if(register.scanuKind==='admission')index.scanu.put(visit);
     if(register.department==='rehab')index.rehab.put(visit);
     if(register.department==='epi')index.epi.put(visit);

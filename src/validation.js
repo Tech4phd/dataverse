@@ -112,6 +112,7 @@ function applyRegisterCalculations(register, values, errors, dobValid, serviceDa
       if(output!==undefined)values[field.id]=output;
       continue;
     }
+    if(field.calculation.startsWith('chw')){const output=chwCalculate(field,values,dobValid,serviceDate);if(output!==undefined)values[field.id]=output;continue;}
     if(field.calculation.startsWith('rehab')){
       const output=rehabCalculate(field,values,dobValid,serviceDate);
       if(output!==undefined)values[field.id]=output;
@@ -348,6 +349,7 @@ function checkRecord(register, input, today) {
   scanuRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   rehabRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   labExtraRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
+  if(register.department==='chw')chwRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

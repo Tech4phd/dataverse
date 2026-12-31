@@ -1,5 +1,10 @@
 const writingStarters = {
   general: [],
+  mhpssClinical: ['The participant reported ', 'The clinical observations recorded were ', 'The session focused on ', 'অংশগ্রহণকারী জানান যে '],
+  mhpssFollowup: ['During the follow-up, ', 'The participant reported ', 'The follow-up observations were ', 'পরবর্তী সাক্ষাতে '],
+  mhpssMedication: ['Medication information as documented: ', 'The reported medication information was '],
+  mhpssStaff: ['The activity focused on ', 'The operational observations were ', 'কার্যক্রমের বিষয় ছিল '],
+  mhpssCorrection: ['The original record should be corrected because ', 'The source record documents '],
   complaint: ['Patient reports ', 'The symptoms began ', 'রোগী জানান যে '],
   history: ['Relevant medical history includes ', 'Family history includes ', 'পূর্বের চিকিৎসার ইতিহাসে '],
   followup: ['At follow-up, the patient reported ', 'The next review is scheduled for ', 'ফলো-আপে রোগী জানান যে '],
@@ -72,6 +77,12 @@ const contextualVocabulary = Object.fromEntries(Object.entries({
   documentation: 'Source documentation|Source record|Previous register|Referral form|Registration record|Record unavailable|Form unavailable|Reference not documented|Pending verification|Copy unavailable|Recorded discrepancy|Documentation incomplete|Documented exception|Record verified|Additional documentation|Data verification',
   photo: 'Community activity|Health education|Awareness session|Group discussion|Training workshop|Field activity|Community outreach|Health facility|Service delivery|Participant engagement|Programme activity|Community consultation|Capacity building|Maternal and child health|Nutrition counselling|Health promotion|Consent documentation|Photo caption',
   ward: 'Medical ward|Surgical ward|Maternity ward|Paediatric ward|Emergency unit|Observation unit|Intensive care unit|Newborn unit|Operation theatre|Inpatient department|Outpatient department|Laboratory',
+  chw: 'Community health|Household visit|Home visit|Community outreach|Health education|Health promotion|Community engagement|Reported health concern|Reported symptoms|Reported disease|Reported noncommunicable disease|Screening|Health assessment|Service need|Health care access|Barriers to care|Health information|Referral service|Referral documentation|Referral follow-up|Health facility|Appointment|Follow-up contact|Follow-up visit|Continuity of care|Immunization|Nutrition counselling|Maternal and child health|Hygiene education|Handwashing|Infection prevention|Community awareness|Visit outcome|Participant feedback|Source record|Community health worker|কমিউনিটি স্বাস্থ্য|বাড়ি পরিদর্শন|স্বাস্থ্য শিক্ষা|রেফারাল|পরবর্তী সাক্ষাৎ',
+  mhpssClinical: 'Mental health and psychosocial support|Psychosocial support|Presenting concern|Reported concern|Clinical observation|Psychosocial assessment|Supportive listening|Supportive communication|Emotional wellbeing|Psychological wellbeing|Psychosocial wellbeing|Psychological distress|Emotional distress|Reported stress|Coping skills|Coping strategies|Sleep difficulties|Sleep pattern|Daily functioning|Social support|Family support|Peer support|Social connection|Community support|Protective factors|Barriers to care|Accessibility|Participant preference|Informed consent|Confidentiality|Safeguarding|Psychological first aid|Psychoeducation|Individual counselling|Group counselling|Counselling session|Support session|Referral pathway|Service access|Follow-up assessment|Attendance|Reported experience|Participant feedback|Documented observations|Self-reported concerns|মনোসামাজিক সহায়তা|মানসিক স্বাস্থ্য|পরামর্শদান|অনুভূতি|মানসিক চাপ|ঘুমের সমস্যা|সামাজিক সহায়তা|গোপনীয়তা|পর্যবেক্ষণ',
+  mhpssFollowup: 'Follow-up appointment|Follow-up assessment|Follow-up contact|Follow-up observations|Home visit|Participant contact|Reported progress|Reported concerns|Self-reported change|Participant feedback|Daily functioning|Social support|Coping strategies|Barriers to care|Referral status|Continuity of support|Next contact|Unable to contact|Appointment scheduled|Attendance|Outcome documented|Support requested|পরবর্তী সাক্ষাৎ|বাড়ি পরিদর্শন|যোগাযোগ|পর্যবেক্ষণ',
+  mhpssMedication: 'Medication documentation|Medication history|Medication review|Medication information|Reported medication|Documented prescription|Reported side effects|Reported adherence|Medication reconciliation|Source record|Prescriber documentation|Medication information unavailable|Clinical review|ওষুধের তথ্য|নথিভুক্ত ওষুধ',
+  mhpssStaff: 'Awareness session|Community awareness|Community engagement|Group facilitation|Peer support|Staff meeting|Clinical supervision|Case discussion|Capacity building|Training session|Psychoeducation|Service coordination|Referral coordination|Documentation|Safeguarding|Confidentiality|Data protection|Wellbeing activity|Attendance|Monitoring|Service delivery|Operational observation|Logistics|Schedule|Coordination|Reporting|সচেতনতা|প্রশিক্ষণ|কার্যক্রম|সমন্বয়',
+  mhpssCorrection: 'Source record|Source documentation|Documented observation|Transcription error|Spelling correction|Incomplete documentation|Recorded discrepancy|Incorrect date|Verification pending|Record verification|Data quality|Correction requested|Previous entry|Verified information|নথি যাচাই|সংশোধন',
   bengali: 'স্বাস্থ্য|হাসপাতাল|চিকিৎসা|চিকিৎসক|স্বাস্থ্যকর্মী|রোগী|পরামর্শ|উপসর্গ|লক্ষণ|পরীক্ষা|পর্যবেক্ষণ|ডায়রিয়া|মাথাব্যথা|কাশি|জ্বর|বমি|পেটব্যথা|রক্তচাপ|ওষুধ|টিকাদান|পুষ্টি|সেবা|কার্যক্রম|অংশগ্রহণকারী|সম্মতি|পরিবার|শিশু|গর্ভকালীন|মাতৃস্বাস্থ্য|কমিউনিটি|সচেতনতা|যোগাযোগ|পরবর্তী পর্যবেক্ষণ|প্রশিক্ষণ|নথিভুক্ত|তথ্য যাচাই'
 }).map(([key, terms]) => [key, terms.split('|')]));
 
@@ -89,10 +100,19 @@ const writingTopicLabels = {
   disability:'Disability and rehabilitation', hepatitis:'Hepatitis terminology', training:'Training and capacity building',
   programme:'Programmes and administration', designation:'Professional designations', department:'Clinical and support departments',
   documentation:'Documentation terminology', caption:'Photo caption', story:'Activity description', photo:'Photo and activity terminology',
-  ward:'Hospital wards and units'
+  ward:'Hospital wards and units',
+  chw:'Community health and outreach',
+  mhpssClinical:'Mental health and psychosocial support documentation',
+  mhpssFollowup:'Psychosocial follow-up and home-visit documentation',
+  mhpssMedication:'Documented medication information (not prescribing guidance)',
+  mhpssStaff:'MHPSS operational documentation',
+  mhpssCorrection:'Source-record correction documentation'
 };
-const domainNames = new Set(['nutrition','maternal','newborn','familyPlanning','surgery','immunization','transfusion','ncd','emergency','inpatient','disability','hepatitis']);
+const domainNames = new Set(['nutrition','maternal','newborn','familyPlanning','surgery','immunization','transfusion','ncd','emergency','inpatient','disability','hepatitis','laboratory','chw']);
 const primaryWritingTopic = topic => (topic || 'general').split(':')[0];
+// Sensitive MHPSS prose uses only embedded terminology. Never load an
+// external lexicon or retain typed words in the shared spelling cache.
+const isMhpssWritingTopic = topic => /^mhpss[A-Z]/.test(primaryWritingTopic(topic));
 function contextTerms(topic) {
   const [key, domain] = (topic || 'general').split(':');
   const base = diagnosisTopics.has(key) ? 'diagnosis' : key === 'emergencyManagement' ? 'management' :
@@ -117,6 +137,7 @@ function contextIndex(topic) {
 }
 function registerWritingDomain(register={}) {
   const s=[register.department,register.tab,register.title].filter(Boolean).join(' ').toLowerCase();
+  if (/community health worker|\bchw\b/.test(s)) return 'chw';
   if (/blood transfusion/.test(s)) return 'transfusion';
   if (/hepatitis|hep-c|hepc/.test(s)) return 'hepatitis';
   if (/\blab\b|laboratory/.test(s)) return 'laboratory';
@@ -139,6 +160,15 @@ function clinicalWritingTopic(field, register={}) {
       ['numeric','decimal','tel','email'].includes(field.inputMode)) return '';
   const id=field.id||'', label=(field.entryLabel||field.label||field.displayLabel||'').toLowerCase();
   const domain=registerWritingDomain(register);
+  // Explicit CHW fields protect household/staff identifiers while preserving
+  // relevant recorded disease, referral and outreach documentation vocabulary.
+  if(/^chw/i.test(id)){
+    if(/householdref|majhi|staff|name|(?:^chw.*id$)|code|phone|contact/i.test(id))return '';
+    const chwTopic={chwOtherNcd:'diagnosis:ncd',chwOtherDisease:'diagnosis:chw',
+      chwNeedOther:'notes:chw',chwReferralReason:'referral:chw',chwReferralDestination:'facility',
+      chwFollowupNotes:'followup:chw',chwRemarks:'notes:chw'}[id];
+    if(chwTopic)return chwTopic;
+  }
   const locations=register.clinicalLocation||{}, identities=register.clinicalIdentity||{};
   if([...Object.values(locations.host||{}),...Object.values(locations.refugee||{}),...Object.values(identities),locations.legacySubBlock].includes(id))return '';
   const use=topic=>domain&&['diagnosis','provisionalDiagnosis','additionalDiagnosis','differentialDiagnosis','complaint','history','findings','management','emergencyManagement','referral','followup','notes','counselling'].includes(topic) ? topic+':'+domain : topic;
@@ -242,13 +272,13 @@ function completeWritingWord(prefix, limit, topic = 'general') {
       if (word !== prefix && word.startsWith(prefix)) matches.add(word);
     }
   };
-  const frequent = englishDictionary?.byFirstLetter.get(prefix[0]) ?? [];
+  const frequent = isMhpssWritingTopic(topic)?[]:(englishDictionary?.byFirstLetter.get(prefix[0]) ?? []);
   collect(contextIndex(topic).words);
   collect(contextualVocabulary.bengali.map(term=>term.toLowerCase()));
   collect(contextIndex('general').words);
   collect(frequent);
 
-  const words = englishDictionary?.alphabetical;
+  const words = isMhpssWritingTopic(topic)?null:englishDictionary?.alphabetical;
   if (words && matches.size < limit) {
     let start = 0;
     let end = words.length;
@@ -479,7 +509,7 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
   };
 
   control.addEventListener('focus', () => {
-    if (englishDictionary) return;
+    if (englishDictionary || isMhpssWritingTopic(topic)) return;
     loadEnglishDictionary().then(loaded => {
       if (loaded && !dismissed && document.activeElement === control) refresh();
     });
@@ -499,7 +529,10 @@ function addWritingAssist(control, topic, anchor, position = 'beforeend') {
   control.addEventListener('blur', event => {
     if (!panel.contains(event.relatedTarget)) {
       deferHide();
-      markSpelling(control.value, reviewWritingSpelling(control.value, -1, topic));
+      if(isMhpssWritingTopic(topic)){
+        clearTimeout(spellingTimer);reviewedValue=undefined;grammarEdits=[];
+        markSpelling('',[]);
+      }else markSpelling(control.value, reviewWritingSpelling(control.value, -1, topic));
     }
   });
   panel.addEventListener('focusout', event => {

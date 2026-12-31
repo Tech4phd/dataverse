@@ -66,7 +66,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -310,7 +310,7 @@ const registerSections = [
   { title: 'OT', department: 'ot', myEditRequests: true, description: 'Operation theatre procedures and perioperative care.' },
   { title: 'Maternity Department', department: 'maternity', myEditRequests: true, description: 'Antenatal care, labour, delivery and postnatal care.' },
   { title: 'MHPSS', mhpss:true, description: 'Mental health and psychosocial support, including counselling and referrals.' },
-  { title: 'CHW', description: 'Community health worker outreach, household visits and referrals.' },
+  { title: 'CHW', department:'chw', myEditRequests:true, description: 'Community health worker outreach, household visits and referrals.' },
   { title: 'Lab', department:'lab', myEditRequests:true, description: 'Laboratory test requests, specimen collection and results.' }
 ];
 
@@ -503,6 +503,7 @@ function renderRegisterSections(session) {
       }
       if (actions.childElementCount) details.append(actions);
     }
+    if(section.department==='chw'&&tabs.some(tab=>session.permissions[tab]?.read!=='none'&&session.permissions[tab]?.read)){const report=node('button','','card');report.type='button';report.append(node('strong','CHW indicator reports'),node('span','Donor reporting: unique people, issued referrals and verified follow-up','muted'));report.style.setProperty('--branch-order',cards.childElementCount);report.onclick=()=>{if(session===operator)openChwReport();};cards.append(report);}
     if (section.department === 'emergency' && cards.childElementCount) {
       const guide = node('button', '', 'card');
       guide.type = 'button';
@@ -1780,6 +1781,7 @@ async function restorePage(entry) {
 }
 
 window.addEventListener('popstate', event => {
+  if(typeof closeChwReport==='function')closeChwReport();
   if (!operator) return;
   for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'account-dashboard', 'live-audit-dialog', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
   restorePage(event.state?.dataverse);
@@ -1825,6 +1827,7 @@ window.addEventListener('message', async event => {
 });
 
 function endSession(message) {
+  if(typeof closeChwReport==='function')closeChwReport();
   if(typeof cancelAdminVerification==='function')cancelAdminVerification();
   const token = operator?.token;
   const iycfToken = iycfSession?.token;

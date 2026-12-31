@@ -14,7 +14,7 @@ for (const {tab,fields} of results) {
  enabled+=count; protectedFields+=fields.length-count;
  console.log(tab+': '+count+' aided / '+(fields.length-count)+' exact or controlled');
 }
-assert.equal(results.length,46);
+assert.equal(results.length,47);
 const t=(label,register={},extra={})=>vm.runInContext('clinicalWritingTopic('+JSON.stringify({id:'test',label,type:'text',...extra})+','+JSON.stringify(register)+')',c);
 assert.equal(t('Primary Diagnosis'),'diagnosis');
 assert.equal(t('Primary Diagnosis',{tab:'NCD'}),'diagnosis:ncd');

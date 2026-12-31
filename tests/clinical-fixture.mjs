@@ -38,7 +38,7 @@ export function fixture() {
       return range;
     }
   }
-  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map([['IPD_SPREADSHEET_ID','ipd_test_workbook_0123456789'],['SRH_SPREADSHEET_ID','srh_test_workbook_0123456789'],['EPI_SPREADSHEET_ID','epi_test_workbook_0123456789'],['LAB_SPREADSHEET_ID','lab_test_workbook_0123456789'],['SCANU_SPREADSHEET_ID','scanu_test_workbook_0123456789'],['REHAB_SPREADSHEET_ID','rehab_test_workbook_0123456789']]);
+  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map([['IPD_SPREADSHEET_ID','ipd_test_workbook_0123456789'],['SRH_SPREADSHEET_ID','srh_test_workbook_0123456789'],['EPI_SPREADSHEET_ID','epi_test_workbook_0123456789'],['LAB_SPREADSHEET_ID','lab_test_workbook_0123456789'],['SCANU_SPREADSHEET_ID','scanu_test_workbook_0123456789'],['REHAB_SPREADSHEET_ID','rehab_test_workbook_0123456789'],['CHW_SPREADSHEET_ID','chw_test_workbook_0123456789']]);
   const permissions=Object.fromEntries(schema.registers.map(r=>[r.tab,{write:true,read:'all'}]));
   const accounts={admin:{userId:'demo',admin:true,permissions},writer:{userId:'writer',permissions:{OPD:{write:true,read:'own'}}},
     reader:{userId:'reader',permissions:{OPD:{write:false,read:'all'}}}};
@@ -63,7 +63,7 @@ export function fixture() {
     digest_:s=>createHash('sha256').update(s).digest('hex'),
     whoWhzReference:JSON.parse(read('src/who-whz.json'))
   });
-  for(const file of ['abbreviations.js','who-cvd-south-asia.js','ipd-validation.js','srh-validation.js','epi-validation.js','lab-validation.js','scanu-validation.js','rehab-validation.js','lab-extra-validation.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
+  for(const file of ['abbreviations.js','who-cvd-south-asia.js','ipd-validation.js','srh-validation.js','epi-validation.js','lab-validation.js','scanu-validation.js','rehab-validation.js','lab-extra-validation.js','chw-validation.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
     vm.runInContext(read('src/'+file),context,{filename:file});
   return {api:context,permissions,sheets,sheetOwners,ops,cache,props};
 }
@@ -93,6 +93,7 @@ export function sample(register,n=1) {
   if(register.department==='epi'){data.epiRegistration='EPI-SYNTH-'+n;data.c4='12';data.c4unit='months';data.c5='Girl';data.epiBcg='1';}
   if(register.ipdKind==='referral-in'||register.ipdKind==='referral-out')data.ipdMissingFormReason='Synthetic case: form unavailable';
   if(register.ipdKind==='ecg')data.ipdEcgDepartment='OPD';
+  if(register.department==='chw'){Object.assign(data,{chwPermission:'Documented consent',chwAction:'Household / individual outreach',chwContactMode:'Household visit',chwMaternal:'Neither / not applicable',chwPwd:'No',chwNcd:'No',chwCardAvailable:'Yes',chwCardNeed:'No',chwSpecificNeed:'No',chwReferralIssued:'No',chwFacility:'Camp 21',chwWorker:'Synthetic worker'});}
   if(register.sensitive){data.c3='GBV-SYNTH-'+n;return data;}
   if(register.srhKind==='referral-in'||register.srhKind==='referral-out')data.srhReferralMissing='Synthetic case: no form';
   if(register.srhKind==='delivery')data.srhDeliveryDate='2025-05-01';
