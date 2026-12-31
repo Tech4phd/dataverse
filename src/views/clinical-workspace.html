@@ -1,5 +1,5 @@
 <section id="workspace" hidden aria-labelledby="form-title">
-<div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p></div>
+<div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p><button type="button" class="button" id="open-register-dashboard" hidden>Register Dashboard</button></div>
 <div id="next-receipt" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <div id="save-error-banner" role="alert" aria-atomic="true" hidden></div>
 <div id="entry-tools" class="entry-bar" hidden>
@@ -53,7 +53,7 @@
 <aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
 <button type="button" class="button" id="open-records" hidden>View saved records</button>
 <dialog class="panel records-dialog" id="record-dialog" aria-labelledby="records-title">
-<div class="records-dialog-header"><h2 id="records-title">Saved records</h2><form method="dialog"><button class="button" autofocus>Close</button></form></div>
+<div class="records-dialog-header"><h2 id="records-title">Saved records</h2><button type="button" class="button" id="open-register-dashboard-records" hidden>Register Dashboard</button><form method="dialog"><button class="button" autofocus>Close</button></form></div>
 <form id="patient-search-form" class="actions"><label class="field">Find visits by Patient ID<input id="patient-search" type="search" placeholder="Type a Patient ID…" maxlength="36" autocomplete="off"></label><button class="button" type="submit">Search</button></form>
 <p id="records-status" role="status"></p>
 <div class="records-list" id="records-list"></div><button type="button" class="button" id="load-records">Load records</button>
@@ -91,7 +91,7 @@
  <p role="status" id="quality-message"></p>
  <div id="quality-report"></div>
  <details><summary>How to read this report</summary>
-  <p>Visits use the service date. Unique patients are counted once across the selected registers by Patient ID. New and follow-up counts use the recorded consultation type. Missing covers incomplete IDs, names and dates. Flags are warnings on saved visits.</p>
+  <p>Saved rows use the service date; not every register row represents a consultation or service. Distinct valid Patient IDs are counted once across the selected registers by Patient ID. Individual register dashboards distinguish record units and operational service counts. New and follow-up counts use the recorded consultation type. Missing covers incomplete IDs, names and dates. Flags are warnings on saved visits.</p>
   <p>Pending includes checked bulk rows without a confirmed receipt, by last check date. Initial error % counts bulk rows with validation errors or identity conflicts on their first check in the selected period. Rechecking the same row does not add another attempt. Unchecked drafts stay on the entry device. Weeks start Monday.</p>
   <button class="button" id="quality-rebuild" type="button" hidden>Rebuild patient index</button>
  </details>

@@ -17,6 +17,7 @@ let syncClinicalIdentity = () => {};
 let syncClinicalCamp = () => {};
 let clinicalEntryReady = appsScriptFrame;
 let cvdChartReady = appsScriptFrame;
+let donorCoverageReady = appsScriptFrame;
 let centralClinical = false;
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
@@ -66,7 +67,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -945,6 +946,7 @@ async function renderRegister(register, restore = true, edit = null) {
   byId('lookup-status').textContent = '';
   byId('entry-layout').hidden = !permission.write;
   byId('open-records').hidden = permission.read === 'none';
+  if(typeof updateRegisterDashboardButton==='function')updateRegisterDashboardButton(register,permission,edit);
   byId('records-list').replaceChildren();
   byId('records-status').textContent = '';
   byId('patient-search').disabled=Boolean(register.sensitive);
@@ -1519,6 +1521,9 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   if (saving || submitted || restoringDraft || backendVersion < 3 || !byId('bulk-panel').hidden) return;
   if(!cvdChartReady&&byId('cvdMethod')?.value){showClinicalSaveError('Deploy the updated Apps Script before submitting WHO chart inputs.');return;}
+  if((!donorCoverageReady||active.department==='iycf'&&!centralClinical)&&fieldsFor(active).some(f=>f.donorExtension&&byId(f.id)?.value&&!byId(f.id)?.disabled)){
+    showClinicalSaveError('Deploy the updated Apps Script before submitting the new donor-reporting fields.');return;
+  }
   const result = refresh(true);
   const firstError = Object.keys(result.errors)[0];
   if (firstError) {
@@ -1782,6 +1787,7 @@ async function restorePage(entry) {
 
 window.addEventListener('popstate', event => {
   if(typeof closeChwReport==='function')closeChwReport();
+  if(typeof closeRegisterDashboard==='function')closeRegisterDashboard();
   if (!operator) return;
   for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'account-dashboard', 'live-audit-dialog', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
   restorePage(event.state?.dataverse);
@@ -1828,6 +1834,7 @@ window.addEventListener('message', async event => {
 
 function endSession(message) {
   if(typeof closeChwReport==='function')closeChwReport();
+  if(typeof closeRegisterDashboard==='function')closeRegisterDashboard();
   if(typeof cancelAdminVerification==='function')cancelAdminVerification();
   const token = operator?.token;
   const iycfToken = iycfSession?.token;
@@ -1855,6 +1862,7 @@ function endSession(message) {
   lastSubmission = null;
   clearBatchView();
   clearClinicalQuality();
+  if(typeof donorCoverageDialog!=='undefined'&&donorCoverageDialog?.open)donorCoverageDialog.close();
   saveSamples.length=0;
   lastBatchTiming='';
   byId('entry-timing-summary').textContent='';
@@ -1936,6 +1944,7 @@ else {
     backendVersion = status.version;
     clinicalEntryReady = status.clinicalEntry === true;
     cvdChartReady = status.cvdChart2019 === true;
+    donorCoverageReady = status.donorCoverage === true;
     centralClinical = status.centralClinical === true;
     campHierarchyReady = status.campHierarchy === true;
     separatedLocationsReady = status.separatedClinicalLocations === true;

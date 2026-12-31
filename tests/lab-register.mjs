@@ -33,6 +33,14 @@ const wrongPerson=run({...issue,labBagNo:'BAG-DIFF',c3:'Different person'});asse
 const reverse=api.ipdEditRelations_(api.clinicalBooks_({spreadsheetId:'general'}),adm,{...api.checkRecord(adm,{...prior,ipdExitRecorded:'Yes',ipdExitDate:'2025-05-01',ipdExitTime:'09:00',ipdExitReason:'Discharged'},'2026-12-31').values,patientId:admission.patientId},admission.id,admission.serial);
 assert.ok(reverse?.ipdExitDate,'IPD exit edit must not precede a linked Lab issue');
 const lookup=api.lookupPatient('admin',r.tab,'patientId',admission.patientId);assert.equal(lookup.matches[0].ipdAdmissions[0].serial,String(admission.serial));
+const journey=lookup.matches[0].journey;
+assert.ok(journey.events.some(e=>e.tab===adm.tab&&e.serial===String(admission.serial)));
+assert.ok(journey.events.some(e=>e.tab===r.tab&&e.serial===String(linked.serial)));
+assert.ok(journey.links.some(e=>e.field==='ipdAdmissionRef'&&e.value===String(admission.serial)));
+const ownOnly=api.lookupPatient('writer','OPD','patientId',admission.patientId);
+assert.equal(ownOnly.matches.length,0,'Unpermitted records are never returned');
+assert.ok(!JSON.stringify(journey).includes(prior.c3),'No patient names in journey metadata');
+
 let combos=0;
 for(const bag of schema.options.labBloodGroup)for(const patient of schema.options.labBloodGroup)for(const comp of schema.options.labComponent)for(const compatibility of schema.options.labCompatibility){
  const input={...data,labBagGroup:bag.value,labPatientGroup:patient.value,labComponent:comp.value,labOtherComponent:comp.value==='Other'?'Documented test component':'',labCompatibility:compatibility.value,labRemarks:'Synthetic documentation'};

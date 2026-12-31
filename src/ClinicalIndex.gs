@@ -1,6 +1,6 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v11-chw';
+const entryIndexVersion_ = 'clinical-index-v12-donor-coverage';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',

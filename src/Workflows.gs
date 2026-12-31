@@ -115,6 +115,32 @@ function copyPatientIdentity_(target, identity, community, data) {
   }
 }
 
+// Authorized journey metadata is derived only from the exact selected Patient ID.
+ // Do not fold separate encounters into one record or expose confidential GBV/MHPSS data.
+function patientJourneyEvent_(register, record) {
+  const raw=record.values[register.serviceDateField];
+  const date=raw instanceof Date?Utilities.formatDate(raw,'Asia/Dhaka','yyyy-MM-dd'):String(raw||'');
+  const serial=String(record.values.c1||'');
+  if(!validDate(date))return null;
+  return {tab:register.tab,date,serial:/^[1-9]\d{0,14}$/.test(serial)?serial:'',
+    ...(register.department==='chw'&&record.values.chwReferralIssued==='Yes'&&isReceipt_(record.receipt)
+      ?{referralReceipt:record.receipt}: {})};
+}
+function journeyLinks_(target,events) {
+  const rules={...srhReferenceRules(target)};
+  const fields=fieldsFor(target);
+  if(fields.some(f=>f.id==='ipdAdmissionRef'))rules.ipdAdmissionRef='IPD Register';
+  if(fields.some(f=>f.id==='scanuAdmissionRef'))rules.scanuAdmissionRef='SCANU Admission';
+  if(fields.some(f=>f.id==='chwPreviousReferral'))rules.chwPreviousReferral='CHW Outreach and Referral';
+  const links=[];
+  for(const [field,source] of Object.entries(rules)){
+    const list=events.filter(e=>e.tab===source&&(field==='chwPreviousReferral'?e.referralReceipt:e.serial));
+    for(const e of list.slice(0,10))links.push({field,tab:e.tab,date:e.date,
+      value:field==='chwPreviousReferral'?e.referralReceipt:e.serial,serial:e.serial});
+  }
+  return links;
+}
+
 function patientMatches_(books, method, value, readable = null) {
   const patients = new Map();
   let unlinked = false;
@@ -147,6 +173,11 @@ function patientMatches_(books, method, value, readable = null) {
       const time = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
       const previous = patients.get(record.values.patientId);
       const ipdAdmissions=previous?.ipdAdmissions||[];
+      const journey=previous?.journey||{total:0,events:[]};
+      if(readable&&method==='patientId'){
+        const event=patientJourneyEvent_(register,record);
+        if(event){journey.total++;journey.events.push(event);}
+      }
       if(register.ipdKind==='admission'&&Number.isSafeInteger(Number(record.values.c1))){
         const iso=v=>v instanceof Date?Utilities.formatDate(v,'Asia/Dhaka','yyyy-MM-dd'):String(v||'');
         const date=iso(record.values[register.serviceDateField]),exit=iso(record.values.ipdExitDate);
@@ -170,7 +201,7 @@ function patientMatches_(books, method, value, readable = null) {
           for (const [key, value] of Object.entries(previous.details)) if (!details[key]) details[key] = value;
         }
         patients.set(record.values.patientId, { id: record.values.patientId, time, details,
-          location: location || previous?.location, locationTime: location ? time : previous?.locationTime, identityByMode, ipdAdmissions });
+          location: location || previous?.location, locationTime: location ? time : previous?.locationTime, identityByMode, ipdAdmissions, journey });
       }
     }
   }
@@ -197,7 +228,7 @@ function lookupPatient(token, tab, method, value) {
   if (patients.size > 12) return { error: 'Several patients share this identifier. Search by Patient ID or Progress ID instead.' };
   const target = schema.registers.find(register => register.tab === tab);
   const mapped = patientFields_(target);
-  const matches = Array.from(patients.values(), ({ id, details, location, identityByMode, ipdAdmissions }) => {
+  const matches = Array.from(patients.values(), ({ id, details, location, identityByMode, ipdAdmissions, journey }) => {
     const data = { patientId: id };
     for (const [key, targetId] of Object.entries(mapped)) {
       if (details[key]) data[targetId] = details[key];
@@ -205,7 +236,9 @@ function lookupPatient(token, tab, method, value) {
     copyPatientLocation_(target, location, data);
     copyPatientIdentity_(target, identityByMode[location?.mode]?.identity, location?.mode, data);
     if (details.dob) data.dob = details.dob;
+    const events=(journey?.events||[]).sort((a,b)=>b.date.localeCompare(a.date)||a.tab.localeCompare(b.tab)||Number(b.serial)-Number(a.serial));
     return { id, name: details.name || '', dob: details.dob || '', data,
+      ...(method==='patientId'?{journey:{total:journey?.total||0,events:events.slice(0,80).map(({tab,date,serial})=>({tab,date,serial})),links:journeyLinks_(target,events)}}:{}),
       ...(['ipd','lab'].includes(target.department)&&target.ipdKind!=='admission'?{ipdAdmissions:(ipdAdmissions||[]).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.serial)-Number(a.serial)).slice(0,20)}:{}) };
   });
   return { matches, unlinked };

@@ -1,0 +1,284 @@
+{
+  "OPD": {
+    "dbLength": 56,
+    "dbHash": "ad8a81b19c0f71435a3fe34a9b5650db38855bab6443d71b4d3a1708b163d3fd",
+    "entryLength": 53,
+    "entryHash": "0bb008639c4bc6511af308d1ff4a6cca601f471a7ad1caa0b9f0f34d11badca6"
+  },
+  "NCD": {
+    "dbLength": 66,
+    "dbHash": "68acf70d6f940b2520a489701e9745b39cc600271a326635fa3313355df95acf",
+    "entryLength": 62,
+    "entryHash": "e6fd720a3cea4e1d155caf349a44231e67acb05df4e474790c5860d9aaccdfb3"
+  },
+  "Referred In": {
+    "dbLength": 29,
+    "dbHash": "85f39307ae6893d41cda94aeab26512425e3afdedd7de615c4ffafaaeb10e050",
+    "entryLength": 26,
+    "entryHash": "90aa948185efd144395b071a593a152496cf88375bbf34a989614703f1924341"
+  },
+  "Referred Out": {
+    "dbLength": 32,
+    "dbHash": "1047a14cbe5074d4956ad43c007e933711bfd321dac936c63ec6943abc41e96d",
+    "entryLength": 29,
+    "entryHash": "252ea21f92c364b60e967302e01cecca9b1f53c06b025058c1ffb3982bb8356e"
+  },
+  "PWD": {
+    "dbLength": 28,
+    "dbHash": "70634c373a6cc466883edf105081edbffb7f27dbcb5d377b21c54a4b1ae11e1c",
+    "entryLength": 25,
+    "entryHash": "434d01348ae76c4020c64e5493841af079330a830fab7b34c65111928365fbb1"
+  },
+  "Circumcision": {
+    "dbLength": 43,
+    "dbHash": "8f916e0e6309e50add52cc572c8401e4501dc8403166c0f55b751ae656ee302a",
+    "entryLength": 39,
+    "entryHash": "cc23cb61b4fb07e92e4b79fcb4e12cb49725b2bf2e97c37ac6ca1fc723accde4"
+  },
+  "Hep-C": {
+    "dbLength": 62,
+    "dbHash": "77fe09128cfa6a3d8dc4d90dd18345a6969e6d66d6b53662b29ee05c40553c34",
+    "entryLength": 58,
+    "entryHash": "d3b4600861d11dd64d6359290250be1a29a626dcc89ca2d6ff0945bbdb202812"
+  },
+  "IYCF - Pregnant Women": {
+    "dbLength": 57,
+    "dbHash": "4b8e6840f01abf188b83b8430b71efaf32d02d8b7ae474f4c395f766c056b4aa",
+    "entryLength": 48,
+    "entryHash": "4e5c7f6e07ebadf1e37b5995bd3437ac82467737ede4ba486a210f2bdb70a62a"
+  },
+  "IYCF - CIMAMI 0-6 Months": {
+    "dbLength": 67,
+    "dbHash": "139bd836c7fe7ddfd7d06540f3d11886d7eeeb7e9c477258d349eefb8506d773",
+    "entryLength": 57,
+    "entryHash": "229b3323aa4c89b0a6eb76a2846064268f655a18b5518d35e0cac0a5848fd510"
+  },
+  "IYCF - Growth Monitoring 24-59": {
+    "dbLength": 59,
+    "dbHash": "6b67d56b05651b445ea70150b16c7fa67fc0717dc430e5fa3552dc0081f38eab",
+    "entryLength": 51,
+    "entryHash": "763f9826bac6fbd59c34762316d2141e426a4d7f1e946cc6ba8aeeb9cc30ea83"
+  },
+  "IYCF - Child 6-23 Months": {
+    "dbLength": 67,
+    "dbHash": "c0c97a53d99a2ba5cb93b0a6d6c50d09d609b63d91798402816b5ebc3fa37b77",
+    "entryLength": 56,
+    "entryHash": "195d6987f2a3e0ac29f826b82e5b1cf088f1f1cd78fe5b955658764e0ea54c4b"
+  },
+  "IYCF - Referral Out": {
+    "dbLength": 53,
+    "dbHash": "953040de658799da36810d90f88ed18a8ac294fd07dd782e257cacc15521e648",
+    "entryLength": 48,
+    "entryHash": "72e8ea9780216ad917bd9a50e3995e7c8d27df368ba12d8008f2e8eb597b9d8f"
+  },
+  "Emergency Day Shift": {
+    "dbLength": 70,
+    "dbHash": "ff803e130c619fbe7994622d75ad4b8cbd2c60d56ef1d2dae64ad106f6346f40",
+    "entryLength": 65,
+    "entryHash": "c3e7cd09bde9947f104efd76b3d71aa638b1d83f6d8b028c3b3cb6623d60668b"
+  },
+  "Emergency Night Shift": {
+    "dbLength": 70,
+    "dbHash": "ff803e130c619fbe7994622d75ad4b8cbd2c60d56ef1d2dae64ad106f6346f40",
+    "entryLength": 65,
+    "entryHash": "7d6e88af619c3b5c9886088de767f131bffe381c78215894e7e614dc0454c632"
+  },
+  "IPD Register": {
+    "dbLength": 68,
+    "dbHash": "7de19c1628ff3451692a0207b3fe49be58175efc3a2985241e3eb96a9e0e3746",
+    "entryLength": 53,
+    "entryHash": "0f31d3dcc91c7cabbc12235bf29c50a5270ad23006e4c2012a7c0556bd441045"
+  },
+  "IPD Referral In": {
+    "dbLength": 37,
+    "dbHash": "224f347e4b76c3e72b35c1620504d44e00074e6984b9f79ea74b1b98cbea8851",
+    "entryLength": 33,
+    "entryHash": "a323e98e8c64cdddd983d56d3c4687a381c5fea2a7dc57f11d06533db63b0dbd"
+  },
+  "IPD Referral Out": {
+    "dbLength": 41,
+    "dbHash": "0a542101d20442a9009c95077cb2e821e2e2011a1f133dfb1d0622b7e46b420f",
+    "entryLength": 37,
+    "entryHash": "4d2db64462a533d9bb81e87eb20cb726045c4301ba0966d88483265652c1128c"
+  },
+  "IPD Observation": {
+    "dbLength": 35,
+    "dbHash": "32e3572c3c459e9b83f67a6fbe3a22c96dec868a4f1c8947b398f080b239d2d9",
+    "entryLength": 30,
+    "entryHash": "8eeeef6cd196f3a813d6f7610df33713d656ee462493b0790c9bac1d78dd8149"
+  },
+  "ECG": {
+    "dbLength": 34,
+    "dbHash": "de0cee6c627522461392c38025605716c338b97d813d0db0d26e9828f9e694de",
+    "entryLength": 30,
+    "entryHash": "0cc41ff569f54883e72259b3ada72cf836d2e2d921882dce36f03c09a18b74f6"
+  },
+  "SRH ANC": {
+    "dbLength": 72,
+    "dbHash": "7a83715fd7fa190e1622d1b095e079543d49ba462f9672eaded6f5a6cc07829d",
+    "entryLength": 64,
+    "entryHash": "ba7510929e81cb61bc74a67665038b68210ee1fc3468bffc602228b9b741444b"
+  },
+  "SRH PNC": {
+    "dbLength": 59,
+    "dbHash": "03c887c2b896e2460667c1d94813263f95a12b77112eeebaac6cc2b3e6d7b224",
+    "entryLength": 53,
+    "entryHash": "7555b7181c6f4e68b0961428e3bf76d4cf1abfbae32a6bf3fff5ca0fbca64427"
+  },
+  "SRH FP": {
+    "dbLength": 47,
+    "dbHash": "a933e3d266a130a6c47fbd52a9c93c9badc05db555389c3297435985e86c5f96",
+    "entryLength": 44,
+    "entryHash": "7d9bc2f949329961114e148192514f786af7f2060b50999dd4a9d96cb52fd1e1"
+  },
+  "SRH Maternity Admission": {
+    "dbLength": 69,
+    "dbHash": "f18ce741f8d5fd487cb21d46034f1df5087d48a6a3ea1eceacd552cc8818436b",
+    "entryLength": 60,
+    "entryHash": "579571a529cfdd335bb674962c2351ac217a47ea581b8dba5a664ea7acd47b91"
+  },
+  "SRH Normal Delivery": {
+    "dbLength": 74,
+    "dbHash": "28a9368a9d177a24d45a1fdd3bc88fb2fbafd417d985240336bb754e959f5b42",
+    "entryLength": 66,
+    "entryHash": "c8b7e5e4e5a60168321693e1681b02ec804f087bb796c9ee5d04d70cd0047f08"
+  },
+  "SRH Referral In": {
+    "dbLength": 37,
+    "dbHash": "f9748f92040d7377a2e8b89dc885db426afbe997abedfa2271afe3a7657b5932",
+    "entryLength": 34,
+    "entryHash": "9bba306b54c77456d6fb35f835a0cf4b4369de689da22840fa4d741ca34d681f"
+  },
+  "SRH Referral Out": {
+    "dbLength": 37,
+    "dbHash": "2a59c6a80c6fbaf44bc6819caca5a57575ed83c856cf4d14786d1fc2bd2c8eb8",
+    "entryLength": 34,
+    "entryHash": "944063780b1b236157ed3043f0cd75d180f2393a40e2dcfa4d366bb85809eb47"
+  },
+  "SRH Ultrasound": {
+    "dbLength": 30,
+    "dbHash": "216eac62d796def55bfd6ac4a7a75954024dfe0ceb2bac7b02f34a2f73cf8945",
+    "entryLength": 27,
+    "entryHash": "b0247aea74c30eaa6dee4607f8571448564a44645b92a84555ea2d9b59d9adb6"
+  },
+  "SRH PAC": {
+    "dbLength": 43,
+    "dbHash": "aa0bd7ee80c0f7be250c3de9a8562c618f502957a764ac180745444cbd4bef6d",
+    "entryLength": 40,
+    "entryHash": "215e29871276e4742d5d35b3a8051c08fbff0920a2b6f3d86b0e3b4631c5a611"
+  },
+  "SRH ASRH Session": {
+    "dbLength": 35,
+    "dbHash": "45167d239989ceee1b80c9b0977637465247757ed3ef571a224abfe827464106",
+    "entryLength": 32,
+    "entryHash": "0b3c378992df3542a5ae4a398989fea4239ed87217e3632c47ec8f3880193ce7"
+  },
+  "SRH High Risk": {
+    "dbLength": 32,
+    "dbHash": "6452350e726826813022430e389e0f95b880213084a1ac0120114f7e4f9db969",
+    "entryLength": 29,
+    "entryHash": "ec8a27229c113676eacfbc832cfd138065eca6837ba07e50e9e9593aec06d28b"
+  },
+  "SRH Maternity Observation": {
+    "dbLength": 60,
+    "dbHash": "7f439bc0aa76a9829a01b999896b5459de28567b1edcba1fe3836cfe3381a51e",
+    "entryLength": 56,
+    "entryHash": "a73efcae63ee37d3d7499dc16b8809802afd88d84be7dfcf59916092cdaf89a2"
+  },
+  "SRH OT": {
+    "dbLength": 41,
+    "dbHash": "f5ac8dc6aad74780c9a4f3a9f3196b10d0935b01245bca9352e6f6832ae21eb1",
+    "entryLength": 38,
+    "entryHash": "fce0d6bb908eac62ada7b8dca02d06d4a7fbb1cee2e0c877ba99c867355c627b"
+  },
+  "SRH Pre-Operative": {
+    "dbLength": 52,
+    "dbHash": "df1131e05dd981f6529d0f96b41f0f4130eac5ebee5a038463230c2ca3844f68",
+    "entryLength": 49,
+    "entryHash": "de381a6587ecf49126e2f10060d963253044bca4416e717a18df53351169efea"
+  },
+  "SRH Post-Operative": {
+    "dbLength": 61,
+    "dbHash": "e667861a4ea7a00916e6503e18f1d1a0ebe5bae51cd25cadd0807c8d11be01b4",
+    "entryLength": 57,
+    "entryHash": "ad2d4497a743ea919cbeaf036d7561f614475a161c92bea86bed72080089f796"
+  },
+  "SRH GBV Confidential": {
+    "dbLength": 52,
+    "dbHash": "639f830ddcf1e627eb9b66ae3ddc020402ccbf31a9a9692a251b1c3c10e7c975",
+    "entryLength": 46,
+    "entryHash": "04aba0195864152402306e6accd7f44c6058c6be9b015657d089091656eb84c9"
+  },
+  "EPI Immunization": {
+    "dbLength": 68,
+    "dbHash": "a3243b8cc655da5abda30cbcd68465430408d4c38ef62815aa241956de50836f",
+    "entryLength": 56,
+    "entryHash": "14dfc25293ef7ba4dbcbe93d537a33f5f79517a421fb9075c4468614d83357b7"
+  },
+  "Lab Blood Transfusion Issue": {
+    "dbLength": 44,
+    "dbHash": "cec4257f6d221e22f173b30af33ab0ab7ff894c4eb1ebfb4d5ea5349bbcb41c5",
+    "entryLength": 38,
+    "entryHash": "c9a52eae9738bd6e79224469646f0dd5d53d31f87c50dc754820772e80e92405"
+  },
+  "SCANU Admission": {
+    "dbLength": 86,
+    "dbHash": "95c5a91126a761e370ad708696bc0fe6dd9f727711383e09534a48b6bcb3e9ce",
+    "entryLength": 77,
+    "entryHash": "c54f24318892746a6e500fe992cd84ddf188065069ee8e963878c32cef7ba583"
+  },
+  "SCANU Referral Out": {
+    "dbLength": 44,
+    "dbHash": "85e25171570a89a8b54e78e401e5ef16e2d51cd4eae4aaabc07f5ed5ff5f3203",
+    "entryLength": 39,
+    "entryHash": "c430a794be5dbaea27affe30d86c4875bd761a92a45ea4a6263245ae5b5ed21d"
+  },
+  "Rehabilitation Consultation": {
+    "dbLength": 91,
+    "dbHash": "a4c8612c0babed1db9679abb33eff95f5fa550332c9ca11f44f55a46a186846c",
+    "entryLength": 82,
+    "entryHash": "73410b258cd1a94ce7a9fdf33befc652ee2571ca76503f7a5856602a98f1005c"
+  },
+  "CHW Outreach and Referral": {
+    "dbLength": 66,
+    "dbHash": "7ae36d32c5b875b3b39a537f2c2a31ff6edb22fa68cb70e77e3987ac3c91b915",
+    "entryLength": 54,
+    "entryHash": "b8239310c06c2eaa340dc3e73cd1553139e651e9ce3559839d20307d63106c0b"
+  },
+  "Lab General Tests": {
+    "dbLength": 41,
+    "dbHash": "be1108f2ab4fd023282358d6fa0e679710f7c5257fc6e694ba3cc3f530633d3f",
+    "entryLength": 36,
+    "entryHash": "b6df37ade4b51efb336dd130c5c35240933274272507acf825b7ca3080d41b1e"
+  },
+  "Lab HepC Pre Assessment": {
+    "dbLength": 30,
+    "dbHash": "c8d2ecf8c815a70c9bdff3cf7a2b0079c242ab188fabd3214189023d48f66905",
+    "entryLength": 26,
+    "entryHash": "854621e4c77f0e58f484e5d80f2f0eed96d6a37206c4a4d810d4f21413dcd86e"
+  },
+  "Lab HepC Post Assessment": {
+    "dbLength": 32,
+    "dbHash": "8cac00304a0a60fa750f3229ad207f321c0ed8b785dd540f4db4ffe57c1632af",
+    "entryLength": 28,
+    "entryHash": "43736ed60437edea3111cdadf4753938458259097453dafcec24a112c7437de3"
+  },
+  "Lab Cholera RDT Positive": {
+    "dbLength": 32,
+    "dbHash": "5300e3c26dd86eb805e516ea77961700981d5f2d54ed9e7a01ea49ad4fe39e0f",
+    "entryLength": 28,
+    "entryHash": "ef8a7ec9c25ed0d27a2d18fa6cb13f789217d93a09cfd93ca0066160a1dcdb96"
+  },
+  "Lab AMR Sample": {
+    "dbLength": 32,
+    "dbHash": "8652dfb0712d854485b8ae4f9089cb601d878c22056ac0985a954725c118cb2e",
+    "entryLength": 28,
+    "entryHash": "80610d8b09172c668bf8bdc9149aa728c1cb7d68221c2b397bf9b5e88cfda09b"
+  },
+  "Lab Measles Sample": {
+    "dbLength": 30,
+    "dbHash": "ff5208215d8121a0232c3bc006624a3f2ee6c17775f72060bea244820e2c7f01",
+    "entryLength": 26,
+    "entryHash": "7770e984f8868902962dccba12833aea056078f5e60cbf8eb69c919d25bca66f"
+  }
+}

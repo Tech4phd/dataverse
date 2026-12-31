@@ -24,9 +24,9 @@ function entryColumns(register) {
 }
 
 // A previous exact header is accepted only when the missing suffix contains new
-// CVD input fields. Do not silently remap arbitrary or reordered columns.
+// CVD or donor capture fields. Do not silently remap arbitrary or reordered columns.
 function compatibleEntryHeaders(headers,columns){
- return Array.isArray(headers)&&headers.length>0&&headers.length<=columns.length&&headers.every((h,i)=>h===columns[i].header||h===columns[i].legacyHeader)&&columns.slice(headers.length).every(f=>f.cvdExtension);
+ return Array.isArray(headers)&&headers.length>0&&headers.length<=columns.length&&headers.every((h,i)=>h===columns[i].header||h===columns[i].legacyHeader)&&columns.slice(headers.length).every(f=>f.cvdExtension||f.donorExtension);
 }
 function clinicalKey(value) {
   return String(value ?? '').trim().replace(/\s+/g,' ').toLowerCase();

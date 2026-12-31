@@ -148,25 +148,43 @@ function mhpssRenderEntry(mode){
   }finally{saving=false;if(form.isConnected){save.disabled=false;clear.disabled=uncertain;for(const f of form.querySelectorAll('[data-mh-was-disabled]')){f.disabled=uncertain||f.dataset.mhWasDisabled==='true';if(!uncertain)delete f.dataset.mhWasDisabled;}save.textContent=uncertain?'Retry same submission':typeof mhpssOfflineMode==='undefined'?'Save & Next':'Save locally & Next';}}
  };
 }
+function mhpssDemoAggregate_(from,to,facility,today=mhpssToday()){
+ const participants=new Map(),events=[],month=today.slice(0,7),day=Number(today.slice(8,10));
+ const date=i=>month+'-'+String(1+Math.floor(i*Math.max(day-1,0)/14)).padStart(2,'0');
+ const code=g=>mhpssCatalog[g]?.options?.[0]?.id||'';
+ const site=i=>i%2?'Demo facility A':'Demo facility B';
+ for(let i=0;i<8;i++){
+  const participantId='MH-DEMO'+String(i+1).padStart(12,'0');
+  const p={participantId,community:i%3?'Rohingya':'Host',dob:(1990+i*4)+'-01-01',gender:i%2?'Female':'Male',disability:i%4?'Without disability':'With disability'};
+  participants.set(participantId,p);
+  events.push({...p,action:'new',facility:site(i),date:date(i),receipt:'synthetic-'+i,submitted:date(i),primary:code(i%2?'6':'2'),referralSource:code('1'),eventStatus:'Delivered / completed'});
+ }
+ const ids=[...participants.keys()];
+ for(let i=8;i<12;i++)events.push({action:'returning',participantId:ids[i-8],facility:site(i),date:date(i),receipt:'synthetic-'+i,submitted:date(i),primary:code('6'),eventStatus:'Delivered / completed'});
+ for(let i=12;i<14;i++)events.push({action:'group',facility:site(i),date:date(i),receipt:'synthetic-'+i,submitted:date(i),primary:code('13.1'),groupId:'synthetic-group-'+i,attendance:[ids[0],ids[1],ids[2]],anonymous:[{community:'Host',ageBand:'18+',gender:'Female',disability:'Not assessed',count:2}],eventStatus:'Delivered / completed'});
+ events.push({action:'staff',facility:site(14),date:date(14),receipt:'synthetic-14',submitted:date(14),primary:code('15'),eventStatus:'Delivered / completed'});
+ return {...mhAggregate(events,participants,[],from,to,facility),facilities:['Demo facility A','Demo facility B'],demo:true};
+}
 function mhpssRenderReport(){
  const parent=byId('mhpss-content');parent.replaceChildren();const session=operator;
- const form=node('form','','panel');const grid=node('div','','fields');const today=mhpssToday(),from=mhpssInput('from','From',{type:'date',value:today.slice(0,7)+'-01',required:true}),to=mhpssInput('to','To',{type:'date',value:today,required:true}),facility=mhpssInput('facility','Facility',{options:[]});facility.control.options[0].text='All facilities';const b=node('button','Generate report','button primary');b.type='submit';grid.append(from.wrap,to.wrap,facility.wrap,b);form.append(grid);
+ const form=node('form','','panel');const grid=node('div','','fields');const today=mhpssToday(),from=mhpssInput('from','From',{type:'date',value:today.slice(0,7)+'-01',required:true}),to=mhpssInput('to','To',{type:'date',value:today,required:true}),facility=mhpssInput('facility','Facility',{options:[]});facility.control.options[0].text='All facilities';const mode=mhpssInput('mode','Report data source',{options:[['live','Live · permitted aggregates'],['demo','Demo · 15 synthetic events']]});mode.control.value='live';const b=node('button','Generate report','button primary');b.type='submit';grid.append(mode.wrap,from.wrap,to.wrap,facility.wrap,b);form.append(grid);
  const result=node('div'),status=node('p','','muted');status.setAttribute('role','status');parent.append(form,status,result);
- let report=null;
+ let report=null,reportSequence=0;
+ mode.control.onchange=()=>{reportSequence++;b.disabled=false;report=null;result.replaceChildren();facility.control.replaceChildren(new Option('All facilities',''));status.textContent=mode.control.value==='demo'?'DEMO MODE · 15 synthetic events only, no network requests, patient data, submissions, exports or donor actuals.':'Live report selected. Generate a new aggregate report.';};
  function table(headers,rows){const wrap=node('div','','mhpss-table-wrap'),t=node('table','','mhpss-table'),h=node('thead'),hr=node('tr');for(const x of headers)hr.append(node('th',x));h.append(hr);t.append(h);const body=node('tbody');for(const row of rows){const tr=node('tr');for(const x of row)tr.append(node('td',String(x??'')));body.append(tr);}t.append(body);wrap.append(t);return wrap;}
  function breakdown(obj){return Object.entries(obj||{}).map(([k,v])=>[...k.split(' | '),v]);}
- form.onsubmit=async e=>{e.preventDefault();b.disabled=true;status.textContent='Calculating aggregate totals…';result.replaceChildren();
-  try{const r=await callBackend('mhpssWorkspace',session.token,'report',{from:from.control.value,to:to.control.value,facility:facility.control.value});if(operator!==session||!form.isConnected)return;report=r;
+ form.onsubmit=async e=>{e.preventDefault();const ticket=++reportSequence,demo=mode.control.value==='demo';b.disabled=true;status.textContent=demo?'DEMO MODE · Calculating 15 synthetic events locally…':'Calculating aggregate totals…';result.replaceChildren();
+  try{const args={from:from.control.value,to:to.control.value,facility:facility.control.value};if(!mhDate(args.from)||!mhDate(args.to)||args.from>args.to)throw Error('Invalid reporting period.');const r=demo?mhpssDemoAggregate_(args.from,args.to,args.facility):await callBackend('mhpssWorkspace',session.token,'report',args);if(operator!==session||!form.isConnected||ticket!==reportSequence)return;report=r;
    const previous=facility.control.value;facility.control.replaceChildren(new Option('All facilities',''),...(r.facilities||[]).map(x=>new Option(x,x)));facility.control.value=previous;
-   status.textContent='Aggregate internal report. Approved donor definitions are required before export as final donor actuals.';
+   status.textContent=demo?'DEMO MODE · Synthetic aggregated events only. Anonymous attendance is not a unique-person count. Exports and donor actuals disabled.':'Aggregate internal report. Approved donor definitions are required before export as final donor actuals.';
    const cards=node('div','','mhpss-report-grid');const labels={registered:'New registrations',individualContacts:'Individual contacts',sessions:'Delivered sessions',attendance:'Attendances',staffActivities:'Staff activities',referrals:'Referrals',closures:'Closures',anonymousAttendance:'Anonymous attendance',knownUniqueParticipants:'Known unique people',clinicalUnique:'Clinical unique people'};
    for(const [key,val] of Object.entries(r.totals)){const card=node('div','','mhpss-metric');card.append(node('strong',String(val)),node('span',labels[key]||key));cards.append(card);}
    result.append(cards,node('h3','Donor indicator readiness'),table(['Donor','Indicator','Unit','Status','Verified eligible count','Anonymous not deduplicated'],r.donors.map(d=>[d.donor,d.id,d.unit,d.state,d.state.startsWith('Awaiting')?'Not configured':d.total,d.anonymousNotDeduplicated])),node('h3','Known unique participants (deduplicated)'),table(['Community','Age','Gender','Disability','Count'],breakdown(r.uniqueBreakdown)),node('h3','Daily tally categories — selected period'),table(['Component','Source category','Count'],r.tally.map(t=>[t.component,t.label,t.total])));
    const dl=node('button','Download aggregate CSV','button');dl.type='button';dl.onclick=()=>{
     const rows=[['Metric','Category','Community','Age','Gender','Disability','Count','Note'],...Object.entries(report.totals).map(([k,v])=>['Operational',k,'','','','',v,'Internal; not donor actual']),...breakdown(report.uniqueBreakdown).map(x=>['Known unique','All',...x,'Distinct coded people']),...report.tally.flatMap(t=>[[t.component,t.label,'','','','',t.total,'Operational tally'],...breakdown(t.breakdown).map(x=>[t.component,t.label,...x,'Demographic breakdown'])]),...report.donors.map(d=>[d.donor,d.id+' / '+d.unit,'','','','',d.state.startsWith('Awaiting')?'':d.total,d.state+'; review coverage'])];
     const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='MHPSS-aggregate-'+from.control.value+'-'+to.control.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-   result.prepend(dl);
-  }catch(e){if(operator===session&&!handleExpired(e))status.textContent='Report unavailable. Check date range, MHPSS storage and permissions.';}finally{b.disabled=false;}};
+   if(!demo)result.prepend(dl);
+  }catch(e){if(ticket===reportSequence&&operator===session&&!handleExpired(e))status.textContent=demo?'Demo unavailable. Check date range.':'Report unavailable. Check date range, MHPSS storage and permissions.';}finally{if(ticket===reportSequence)b.disabled=false;}};
 }
 
 const mhpssCorrectionLabels={note:'Clinical note',medication:'Medication update',instrument:'Rating instrument',preScore:'Pre-service rating',postScore:'Post-service rating',feedback:'Feedback score',followOutcome:'Follow-up findings',nextContact:'Next contact date',referralStatus:'Referral status'};

@@ -28,6 +28,11 @@ err(delivery,{...d,srhBirthOutcome:'Stillbirth (twins)',srhBaby1Outcome:'Newborn
 const dSaved=run(delivery,d,'submit');assert.equal(dSaved.patientId,aSaved.patientId);
 const p={...person(pnc),c2:'2025-10-11',srhAncRef:String(aSaved.serial),srhDeliveryRef:String(dSaved.serial),srhDeliveryKnown:'Yes',srhDeliveryDate:'2025-10-08',srhPncVisits:'2'};
 assert.equal(check(pnc,p).values.srhPostpartumDays,3);assert.equal(run(pnc,p,'submit').patientId,aSaved.patientId);
+const journey=api.lookupPatient('admin',pnc.tab,'patientId',aSaved.patientId).matches[0].journey;
+assert.ok(journey.links.some(e=>e.field==='srhAncRef'&&e.value===String(aSaved.serial)));
+assert.ok(journey.links.some(e=>e.field==='srhDeliveryRef'&&e.value===String(dSaved.serial)));
+assert.ok(journey.events.every(e=>e.tab!==gbv.tab));
+
 assert.equal(run(pnc,{...p,srhDeliveryDate:'2025-10-07'}).state,'conflict');
 assert.equal(run(hr,{...person(hr),c2:'2025-04-01',srhAncRef:String(aSaved.serial)}).state,'conflict');
 assert.equal(run(hr,{...person(hr),c2:'2025-05-02',srhAncRef:'99999'}).state,'conflict');

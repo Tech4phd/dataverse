@@ -17,6 +17,11 @@ const follow={...base,c2:'2025-05-03',c8:'FC',patientId:first.patientId,chwActio
 assert.equal(save({...follow,chwPreviousReferral:randomUUID()}).state,'conflict');
 assert.equal(save({...follow,chwReceivedDate:'2025-04-30'}).state,'conflict');
 assert.equal(save(follow).state,'saved');
+const journey=api.lookupPatient('admin',tab,'patientId',first.patientId).matches[0].journey;
+assert.ok(journey.links.some(e=>e.field==='chwPreviousReferral'&&e.value===id));
+assert.equal(journey.links.filter(e=>e.field==='chwPreviousReferral').length,1);
+assert.ok(journey.events.every(e=>!e.referralReceipt));
+
 const later=save({...referral,c2:'2025-05-04',c8:'FC',patientId:first.patientId,chwReferralSlip:'SYN-002',chwServices:'Emergency'});assert.equal(later.state,'saved');
 const sheet=sheets.get(tab),records=sheet.rows.slice(1).map(raw=>api.recordFromRow_(r,raw));
 let report=api.chwReportAggregation_(records,[], '2025-05-01','2025-05-31','Camp 21');

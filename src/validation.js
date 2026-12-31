@@ -350,6 +350,10 @@ function checkRecord(register, input, today) {
   rehabRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   labExtraRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   if(register.department==='chw')chwRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
+  if(typeof donorCoverageCheck==='function'){
+    donorCoverageCheck(register,input,errors,today); // reject tampered inactive inputs before normalization
+    donorCoverageCheck(register,values,errors,today);
+  }
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

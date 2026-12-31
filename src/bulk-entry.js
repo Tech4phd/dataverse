@@ -383,6 +383,9 @@ async function runBatch(mode) {
   let sent=false;
   try {
     if(!b.rows.length){b.rows=excelSelection(bulkControl('paste').value,b.columns);bulkIndex(b);b.dirty=true;bulkControl('paste').value='';}
+    if((!donorCoverageReady||b.register.department==='iycf'&&!centralClinical)&&b.rows.some(r=>!isFinished(r)&&b.columns.some(f=>f.donorExtension&&r.data[f.id]))){
+      await storeBatch(b);message.textContent='New donor reporting fields require the updated Apps Script. Deploy it, then reload and resume this encrypted batch.';renderBatch(b);return;
+    }
     if(!cvdChartReady&&b.rows.some(r=>!isFinished(r)&&b.columns.some(f=>f.cvdExtension&&r.data[f.id]))){
       await storeBatch(b);message.textContent='WHO South Asia 2019 inputs require the updated Apps Script. Deploy it, then reload and resume this encrypted batch.';renderBatch(b);return;
     }

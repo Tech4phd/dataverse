@@ -2,7 +2,7 @@ const qualityDialog=byId('clinical-dashboard');
 let qualitySequence=0;
 let reportCsv=[];
 const qualityColumns={
-  visits:'Visits',unique:'Unique patients',newVisits:'New',follow:'Follow-up',missing:'Missing',flags:'Flags',
+  visits:'Saved register rows',unique:'Distinct valid IDs',newVisits:'New',follow:'Follow-up',missing:'Missing',flags:'Flags',
   pending:'Pending',errors:'Errors',conflicts:'ID conflicts',duplicates:'Duplicates',review:'Review',checked:'Checked',firstErrors:'Initial errors',rate:'Initial error %'
 };
 
@@ -74,8 +74,8 @@ async function loadQuality(rebuild=false) {
     report.append(stats,details,qualityBreakdown('Register',data.registers,true),
       qualityBreakdown({day:'Day',week:'Week starting',month:'Month'}[filters.interval],data.periods),
       qualityBreakdown('Operator',data.operators));
-    message.textContent=(data.totals.visits||data.totals.pending?'':'No visits or pending checks in this period. ')+
-      'Saved visits by service date · Pending by last check date.'+
+    message.textContent=(data.totals.visits||data.totals.pending?'':'No saved register rows or pending checks in this period. ')+
+      'Saved register rows by service date · Pending by last check date.'+
       (data.undated?' '+data.undated+' undated records excluded from this date range.':'');
     byId('quality-export').disabled=false;
   } catch(error) {

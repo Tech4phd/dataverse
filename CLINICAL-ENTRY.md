@@ -213,3 +213,54 @@ The source has one active issue register plus a blood-group/compatibility coding
 ### Readability and terminology
 All built-in clinical registers present verified acronym definitions alongside their short forms. The display dictionary covers clinical, nutrition, immunization and identity terms plus common operational acronyms. It is presentation-only: field identifiers, underlying option values, spreadsheet tab names, persisted database header labels, validation and permissions never change. Bulk entry accepts both the exact previous header and expanded header, preserving position, IDs and register identity; the same applies to encrypted drafts and offline workbook imports. Excel dropdowns continue to use canonical stored codes and the expanded field labels and accompanying definitions are visible in Form Entry and Instructions, rather than changing codes inside formulas. The existing Guide includes an alphabetized glossary. Nonclinical built-in form chrome and verified designation choices use display expansions; user-authored custom form questions, names, free text and uncertain medication catalogue/model identifiers are not reinterpreted.
 Terminology reference sources: PHD's hospital name and organization (https://phd-bd.com/); WHO Bangladesh EWARS (https://www.who.int/bangladesh/news/feature-stories/item/rapid-alert-faster-response-who-reviews-ewars-in-refugee-camps); UNHCR Profile Global Registration System (https://www.unhcr.org/blogs/wp-content/uploads/sites/48/2018/03/2018-03-16-PRIMES-Flyer.pdf), family count number (https://www.unhcr.org/my/news/stories/family-count-gives-shape-refugee-population-bangladesh); UNICEF Bangladesh INF (https://www.unicef.org/bangladesh/en/saving-childrens-lives-through-nutrition-services); Save the Children/ENN C-MAMI (https://www.ennonline.net/sites/default/files/FEX_58_MAMI_Rohingya_p54.pdf); source SRH Guiding Code for PP10, PPCS, PP48 and SVD/AVD. No new clinical advice or logic is inferred from full forms.
+
+## Register dashboards, dual theme and donor coverage (2026-12-31)
+
+All online modules, and the single-file encrypted offline apps, support persistent
+Dark and Light appearance. The appearance preference stores no clinical data.
+Use each register's **Dashboard** to review its own date-based recorded rows,
+known unique Patient IDs, data-quality indicators and categorical breakdowns.
+Clickable camp polygons reuse the Staff Database's geographic data; host areas
+without verified geometry and unknown locations are listed rather than invented.
+Filter individual column titles, chart categories, map regions, and table
+breakdowns. Confidently distinct counts are not additive across overlapping
+categories or periods; no dashboard equates a referral or lab sample with a
+completed clinical consultation. Confidential registers suppress granular maps,
+individual details and small sensitive counts.
+
+Choose **Demo** to see 15 deterministic synthetic examples per register,
+calculated through the same dashboard aggregate logic. These examples never
+write to Google Sheets, never become clinical records, and do not enter live
+reports or donor actuals. Select **Live** for the signed-in user's permitted
+records. Demo data is for visualization; the validation/receipt path is
+independently tested with isolated synthetic fixtures.
+
+Patient Lookup continues to reuse common verified identity fields. The selected
+exact Patient ID can now show an authorized cross-register encounter journey
+and selectable existing references for IPD, maternity/ANC, SCANU and CHW.
+Clinical service facts are not copied forward. The server independently checks
+identity, chronology and episode linkage. GBV and MHPSS identities are excluded
+from the ordinary clinical index. A reference is not proof of service receipt.
+
+The private deployment includes a read-only multi-donor indicator catalogue.
+The audit compared five supplied IPTTs/reach workbooks, source units and
+disaggregations against every register. The catalogue identifies source
+coverage, count numerator, denominator, and unresolved definitions; it is not
+a donor actuals report. Site/service eligibility, project period, approved
+clinical outcomes and counting definitions must be confirmed by MEAL/clinical
+lead before official results. Distinct unique people are never calculated by
+summing departmental or monthly uniques. Unknown disability, sex/gender,
+unlinked identities and unverified referral completion remain explicit. Separate
+MEAL outcome surveys and programme/training activities are not inferred from
+clinical records.
+
+Eighteen relevant registers get optional documented service information for
+SAM management/status, OTP referral and verified linkage, caregiver counselling
+and approved pseudonymous caregiver codes, trauma procedure classification,
+obstetric care/high-risk ultrasound and skilled delivery, and otherwise missing
+disability status. These are append-only fields; old spreadsheet headers and
+bulk exports remain compatible. Do not infer recovery, service delivery,
+disability or donor eligibility from clinical diagnoses. The updated backend
+must be deployed before saving any of these new fields. No historical data
+are migrated, overwritten, or automatically backfilled. Keep existing offline
+vault backups; re-download to obtain updated forms.

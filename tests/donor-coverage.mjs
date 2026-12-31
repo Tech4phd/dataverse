@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {fixture,schema,sample} from './clinical-fixture.mjs';
+import {randomUUID} from 'node:crypto';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const {api}=fixture();
+const baseline=JSON.parse(readFileSync(new URL('./donor-baseline-headers.json',import.meta.url),'utf8'));
+const hash=values=>createHash('sha256').update(JSON.stringify(values)).digest('hex');
+const extensions=schema.registers.filter(r=>r.groups.some(g=>g.donorExtension));
+const find=tab=>schema.registers.find(r=>r.tab===tab);
+assert.equal(extensions.length,18);
+assert.ok(!extensions.some(r=>r.sensitive));
+for(const [tab,old] of Object.entries(baseline)){
+ const current=find(tab),db=Array.from(api.sheetFields_(current),f=>f.sheetLabel||f.label),entry=Array.from(api.entryColumns(current),f=>f.header);
+ assert.equal(hash(db.slice(0,old.dbLength)),old.dbHash,tab+' database header prefix');
+ assert.equal(hash(entry.slice(0,old.entryLength)),old.entryHash,tab+' bulk header prefix');
+ assert.equal(api.compatibleEntryHeaders(entry.slice(0,old.entryLength),api.entryColumns(current)),true,tab+' historical workbook compatible');
+}
+const check=(tab,patch={})=>api.entryCheck(find(tab),{...sample(find(tab),73),...patch},'2026-12-31',true);
+let out=check('IPD Register',{donorSamTreatment:'Yes',donorSamEpisodeOutcome:'Treatment completed (outcome not classified)',donorSamOutcomeDate:'2025-05-03'});
+assert.deepEqual(Object.keys(out.errors),[]);
+assert.equal(out.values.donorSamEpisodeOutcome,'Treatment completed (outcome not classified)');
+assert.ok(check('IPD Register',{donorSamTreatment:'No',donorSamOutcomeDate:'2025-05-03'}).errors.donorSamOutcomeDate);
+assert.ok(check('IYCF - Referral Out',{donorOtpReferral:'Yes',donorOtpLinkStatus:'Verified linked to OTP',donorOtpLinkDate:'2025-04-30'}).errors.donorOtpLinkDate);
+assert.ok(check('IYCF - Referral Out',{donorOtpReferral:'Yes',donorOtpLinkStatus:'Verified linked to OTP',donorOtpLinkDate:'2025-05-02'}).errors.donorOtpEvidence);
+assert.ok(check('IYCF - Child 6-23 Months',{donorCaregiverCounselling:'Yes',donorCaregiverCode:'01700000000'}).errors.donorCaregiverCode);
+assert.ok(check('Emergency Day Shift',{donorTraumaProcedure:'No',donorTraumaCategory:'Major trauma surgery'}).errors.donorTraumaCategory);
+const anc=find('SRH ANC'),ultrasound=find('SRH Ultrasound');
+const a={...sample(anc,38),c2:'2025-05-01',c5:'Female'};
+const saved=api.clinicalBatch('admin',anc.tab,[{id:randomUUID(),data:a,confirm:true}],'submit').rows[0];
+assert.equal(saved.state,'saved',JSON.stringify(saved));
+const indata={...sample(ultrasound,38),c2:'2025-05-02',c5:'Female',donorObstetricUltrasound:'Yes',donorUltrasoundHighRisk:'Yes',srhAncRef:String(saved.serial)};
+const us=api.clinicalBatch('admin',ultrasound.tab,[{id:randomUUID(),data:indata,confirm:true}],'submit').rows[0];
+assert.equal(us.state,'saved',JSON.stringify(us));assert.equal(us.patientId,saved.patientId);
+assert.equal(api.clinicalBatch('admin',ultrasound.tab,[{id:randomUUID(),data:{...indata,c2:'2025-04-30'},confirm:true}],'submit').rows[0].state,'conflict');
+console.log('PASS 18 append-only optional donor extensions, all 47 prior workbook/header prefixes, no confidential GBV additions, actual documented SAM/caregiver/OTP/trauma inputs, linked ANC/ultrasound chronology.');

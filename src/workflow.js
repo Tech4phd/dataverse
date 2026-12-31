@@ -1,4 +1,52 @@
 attachWritingFields(document,{'#edit-reason':'documentation'});
+// A Patient ID is not an encounter ID. Offer verified, authorized sources for
+// explicit selection; never copy a diagnosis, result, or treatment forward.
+function renderLinkedPatientJourney(container, journey, session, register, patientId) {
+  const valid=()=>session===operator&&register===active&&!saving&&!submitted&&!activeEdit&&byId('patientId').value===patientId;
+  if(!valid())return;
+  container.replaceChildren();
+  if(!journey){container.append(node('p','Linked journey requires the latest Apps Script deployment.','muted'));return;}
+  const summary=node('p',journey.total+' dated, readable linked encounter(s). New visit details must still be entered.');
+  container.append(summary);
+  const byField=new Map();
+  for(const link of journey.links||[]){
+    const field=fieldsFor(register).find(f=>f.id===link.field);
+    if(!field||!form.elements.namedItem(link.field))continue;
+    if(!byField.has(link.field))byField.set(link.field,{field,links:[]});
+    byField.get(link.field).links.push(link);
+  }
+  for(const [id,{field,links}] of byField){
+    const details=node('details');details.append(node('summary','Link '+(field.displayLabel||field.label)));
+    for(const link of links){
+      const action=node('button',[dataverseRegisterTitle(schema.registers.find(r=>r.tab===link.tab)),link.date,link.serial?'#'+link.serial:'Saved referral'].join(' · '),'button');
+      action.type='button';
+      action.onclick=()=>{
+        if(!valid())return;
+        const control=form.elements.namedItem(id);
+        const message=byId('lookup-status');
+        if(!control||control.disabled||control.readOnly||!recordConditionActive(register,field,readForm())){
+          message.textContent='Select the applicable encounter or referral type before linking this reference.';return;
+        }
+        if(control.value&&control.value!==link.value){
+          message.textContent='A different reference is entered. Clear it first if you intend to replace it.';return;
+        }
+        control.value=link.value;refresh();persistDraft(readForm());
+        message.textContent='Reference linked. Identity and chronology will be verified by the server on save.';
+      };
+      const line=node('div','','actions');line.append(action);details.append(line);
+    }
+    container.append(details);
+  }
+  const history=node('details');
+  history.append(node('summary','Cross-register encounter history (latest '+Math.min(80,journey.total)+')'));
+  const list=node('ul');
+  for(const event of journey.events||[]){
+    const r=schema.registers.find(x=>x.tab===event.tab);
+    list.append(node('li',[r?dataverseRegisterTitle(r):event.tab,event.date,event.serial?'#'+event.serial:''].filter(Boolean).join(' · ')));
+  }
+  history.append(list);container.append(history);
+}
+
 byId('patient-lookup-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!patientWorkflowReady || !operator || !active || saving || submitted || activeEdit) return;
@@ -71,6 +119,29 @@ byId('patient-lookup-form').addEventListener('submit', async event => {
               };item.append(select);results.append(item);
             }
           }else status.textContent='Patient linked. Enter the admission serial from the verified receipt if this visit belongs to IPD.';
+        }
+        // Do not search other identifiers again. Explicitly selected exact ID
+        // is the only key used for the cross-register journey.
+        const linkedItem=node('li');
+        const linkedBox=node('section','','patient-journey');
+        linkedItem.append(linkedBox);results.append(linkedItem);
+        if(method==='patientId'&&match.journey){
+          renderLinkedPatientJourney(linkedBox,match.journey,session,register,match.id);
+        }else{
+          const historyButton=node('button','Show linked encounters & references','button');historyButton.type='button';
+          linkedBox.append(historyButton);
+          historyButton.onclick=async()=>{
+            if(session!==operator||active!==register||byId('patientId').value!==match.id||saving||submitted||activeEdit)return;
+            historyButton.disabled=true;
+            try{
+              const linked=await callRegisterBackend(register.tab,'lookupPatient',session,register.tab,'patientId',match.id);
+              const exact=linked.matches?.find(m=>m.id===match.id);
+              if(linkedBox.isConnected)renderLinkedPatientJourney(linkedBox,exact?.journey,session,register,match.id);
+            }catch(error){
+              if(session===operator&&active===register&&!handleExpired(error))status.textContent='Linked history could not be loaded. Your form data is retained.';
+              historyButton.disabled=false;
+            }
+          };
         }
 
       });
