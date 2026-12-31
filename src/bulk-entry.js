@@ -3,7 +3,7 @@ function excelSelection(text,columns) {
   if (!text.trim()) throw new Error('Paste the Excel header and data rows.');
   const entries=[];
   let line=1, row=[], value='', quoted=false, closed=false, inputWidth=columns.length;
-  const aliases=columns.map(f=>new Map((f.options||[]).flatMap(o=>[[clinicalKey(o.label),o.value],[clinicalKey(o.value),o.value]])));
+  const aliases=columns.map(f=>new Map((f.options||[]).flatMap(o=>[[clinicalKey(o.label),o.value],[clinicalKey(o.legacyLabel||o.label),o.value],[clinicalKey(o.value),o.value]])));
   function add(cells) {
     if (line===1) { if(!compatibleEntryHeaders(cells,columns)) throw new Error('Header mismatch. Use this register’s latest template and include the entire header row from A1.'); inputWidth=cells.length; }
     else if(cells.some(Boolean)) {

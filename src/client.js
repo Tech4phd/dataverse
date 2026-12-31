@@ -354,10 +354,13 @@ function connectRegisterTree(collection) {
     frame = requestAnimationFrame(draw);
   }
   new ResizeObserver(scheduleDraw).observe(collection);
+  // A permission-hidden child may not change the size of the root card.
+  new MutationObserver(scheduleDraw).observe(collection,{subtree:true,attributes:true,attributeFilter:['hidden']});
   collection.addEventListener('toggle', scheduleDraw, true);
   desktopRegisterTree.addEventListener('change', scheduleDraw);
 }
 
+expandStaticDataverseLabels(document);
 connectRegisterTree(byId('register-collection'));
 connectRegisterTree(byId('staff-database'));
 
@@ -366,8 +369,8 @@ function renderRegisterSections(session) {
     const details = node('details', '', 'register-section');
     details.style.setProperty('--branch-order', order);
     const summary = node('summary');
-    summary.append(node('strong', section.title));
-    if (section.description) summary.append(node('span', section.description, 'register-section-description'));
+    summary.append(node('strong',expandDataverseAbbreviations(section.title)));
+    if (section.description) summary.append(node('span', expandDataverseAbbreviations(section.description), 'register-section-description'));
     details.append(summary);
     if (section.sections) {
       const children = node('div', '', 'register-subsections');
@@ -390,8 +393,8 @@ function renderRegisterSections(session) {
       const card = node('button', '', 'card');
       card.type = 'button';
       const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
-      card.append(node('span', tab + ' · ' + access, 'code'), node('strong', register.title),
-        node('span', register.description, 'muted'));
+      card.append(node('span', dataverseRegisterTab(register) + ' · ' + access, 'code'), node('strong', dataverseRegisterTitle(register)),
+        node('span', register.displayDescription||register.description, 'muted'));
       card.addEventListener('click', async () => {
         if (session !== operator) return;
         if (!centralClinical && iycfTabs.has(tab)) {
@@ -533,7 +536,7 @@ function searchOptions(field, select, options, addOption, isAvailable = () => tr
   return section;
 }
 
-const medicationOptions = medicationNames.map(name => ({ label: name, value: name }));
+const medicationOptions = medicationNames.map(name => ({ label: expandDataverseAbbreviations(name), value: name }));
 
 function renderMedicationPicker(field, value, label) {
   const picker = node('div', '', 'medication-picker');
@@ -819,8 +822,8 @@ async function renderRegister(register, restore = true, edit = null) {
   byId('save').disabled = !edit || backendVersion < 3;
   byId('draft-status').textContent = draftKey ? 'Drafts are saved in this browser.' : 'Browser draft storage is unavailable.';
   touched.clear();
-  byId('form-title').textContent = register.title;
-  byId('form-description').textContent = register.description;
+  byId('form-title').textContent = dataverseRegisterTitle(register);
+  byId('form-description').textContent = register.displayDescription||register.description;
   byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
   byId('save').textContent = edit?.direct ? 'Save changes' : 'Submit approved edit';
   byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
@@ -848,7 +851,7 @@ async function renderRegister(register, restore = true, edit = null) {
   let fieldNumber = 0;
   byId('form-fields').replaceChildren(...register.groups.map(group => {
     const panel = node('fieldset', '', 'panel');
-    panel.append(node('legend', group.title));
+    panel.append(node('legend', group.displayTitle||group.title));
     const grid = node('div', '', 'fields');
     grid.append(...group.fields.map(field => renderField(field, ++fieldNumber)));
     panel.append(grid);
@@ -904,13 +907,13 @@ async function renderRegister(register, restore = true, edit = null) {
     syncClinicalIdentity = mountClinicalIdentity(register.clinicalIdentity, byId(register.clinicalLocation.community));
   }
   const methods = byId('lookup-method');
-  methods.replaceChildren(new Option('Unique Patient ID', 'patientId'));
-  methods.add(new Option(communityIdentifiersReady ? 'ProGres ID' : 'Progress ID / NID / Birth Registration Number',
+  methods.replaceChildren(new Option(expandDataverseAbbreviations('Unique Patient ID'), 'patientId'));
+  methods.add(new Option(expandDataverseAbbreviations(communityIdentifiersReady ? 'ProGres ID' : 'Progress ID / NID / Birth Registration Number'),
     communityIdentifiersReady ? 'refugeeProgress' : 'progress'));
-  methods.add(new Option('FCN', 'fcn'));
-  if(register.department==='epi')methods.add(new Option('EPI registration number','epiRegistration'));
+  methods.add(new Option(expandDataverseAbbreviations('FCN'), 'fcn'));
+  if(register.department==='epi')methods.add(new Option(expandDataverseAbbreviations('EPI registration number'),'epiRegistration'));
   if (communityIdentifiersReady) {
-    methods.add(new Option('NID number', 'nid'));
+    methods.add(new Option(expandDataverseAbbreviations('NID number'), 'nid'));
     methods.add(new Option('Birth registration number', 'birthRegistration'));
   }
   const session = operator;
@@ -2010,7 +2013,7 @@ function openRecords() {
   if (!active || !operator || operator.permissions[active.tab]?.read === 'none') return;
   const dialog = byId('record-dialog');
   if (dialog.open) return;
-  byId('records-title').textContent = active.title + ' records';
+  byId('records-title').textContent = dataverseRegisterTitle(active) + ' records';
   byId('patient-search').value = '';
   patientSearch = '';
   dialog.showModal();
@@ -2123,6 +2126,15 @@ for (const [key, title] of Object.entries(guideSections)) {
   const detail = node('details', '', 'panel');
   const list = node('ul');
   list.append(...schema.options[key].map(option => node('li', option.label)));
-  detail.append(node('summary', title), list);
+  detail.append(node('summary', expandDataverseAbbreviations(title)), list);
   byId('guide-data').append(detail);
 }
+
+// Existing Guide also contains one searchable/collapsible terminology reference.
+const glossary = node('details','','panel');
+glossary.append(node('summary','Abbreviations and full forms'));
+const glossaryList=node('ul');
+for(const [short,full] of Object.entries(dataverseAbbreviations).sort(([a],[b])=>a.localeCompare(b))){
+  glossaryList.append(node('li',short+' ('+full+')'));
+}
+glossary.append(glossaryList);byId('guide-data').append(glossary);

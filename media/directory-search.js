@@ -26,7 +26,8 @@ function cachedNameLookup(type,query,cache=staffNameMatches){
 function searchableField(field,label,{input,choice,status,customLabel,custom,other,suggestions,
  lookup,canSearch,cacheLookup,onSelect=()=>{},onClear=()=>{},reportError=()=>{},isRequired=()=>true}){
  let timer,sequence=0,matches=[];
- const optionLabel=item=>field==='name'?[item.name,item.role,item.posting].filter(Boolean).join(' · '):item;
+ const term=v=>typeof expandDataverseAbbreviations==='function'?expandDataverseAbbreviations(v):v;
+ const optionLabel=item=>field==='name'?[item.name,term(item.role),term(item.posting)].filter(Boolean).join(' · '):field==='role'?term(item):item;
  function hideSuggestions(){
   suggestions.hidden=true;
   suggestions.replaceChildren();

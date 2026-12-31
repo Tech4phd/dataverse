@@ -70,7 +70,7 @@ function workbook(register,fields) {
   }
   const medList=fields.some(f=>f.medicationPicker)?list('Searchable medication catalogue',medications):'';
   const instructions=[
-    ['Register',register.tab+' · One record per row. Copy Entry from A1 to the last column of the last completed row, including the original header.'],
+    ['Register',(register.displayTab||register.tab)+' · One record per row. Copy Entry from A1 to the last column of the last completed row, including the entire header. Older unchanged templates are also accepted.'],
     ['Bulk entry','Paste into this register’s Bulk Entry. Validate and correct every flagged row before submit; only confirmed receipts are saved. A workbook permits 1,048,575 data rows, not a 500-row limit.'],
     ['Optional Form Entry','Fill one record vertically using Form Entry. In Copy Row select the entire result row from A2 to the final column; copy and Paste Special → Values into the next blank row of Entry. Clear input cells in column B of Form Entry before starting the next patient. Do not paste formulas. No macro or automatic append is used.'],
     ['Legend','Green * required, amber † conditional. Red cells are missing or conflict with other answers. Blank template rows are not errors. Do not move or rename columns.'],
@@ -146,11 +146,13 @@ function workbook(register,fields) {
     if(disability)extra.push('AND('+get('c13')+'="Yes",'+x+'="Not applicable")');
     if(type&&f1.length<=255&&(!f2||f2.length<=255))validations.push('<dataValidation type="'+type+'"'+(f2?' operator="between"':'')+' allowBlank="1" showInputMessage="1" showErrorMessage="1" errorStyle="'+style+'" promptTitle="'+xml(f.label.slice(0,32))+'" prompt="'+xml(hint.slice(0,255))+'" errorTitle="Check this entry" error="'+xml(hint.slice(0,255))+'"'+(type==='list'?' showDropDown="0"':'')+' sqref="'+range+'"><formula1>'+xml(f1)+'</formula1>'+(f2?'<formula2>'+xml(f2)+'</formula2>':'')+'</dataValidation>');
     if(extra.length){const rule='AND(COUNTA($A2:$'+last+'2)>0,OR('+extra.join(',')+'))';formats.push('<conditionalFormatting sqref="'+range+'"><cfRule type="expression" dxfId="0" priority="'+(++priority)+'"><formula>'+xml(rule)+'</formula></cfRule></conditionalFormatting>');}
-    instructions.push([c+' · '+f.label,hint]);
-    return [i===0?36:Math.min(42,Math.max(19,Math.ceil(f.header.length*0.62))),f.type==='date'?5:f.type==='time'?6:['age','number'].includes(f.type)?7:4];
+    const definitions=(f.options||[]).filter(o=>o.legacyLabel!==o.label || (/^[A-Za-z0-9/.-]{1,12}$/.test(o.value)&&o.label!==o.value)).map(o=>o.label).join('; ');
+    instructions.push([c+' · '+f.label, hint+(definitions?' Definitions: '+definitions:'')]);
+    return [i===0?Math.min(64,Math.max(36,Math.ceil(f.header.length*.42))):Math.min(54,Math.max(19,Math.ceil(f.header.length*0.62))),f.type==='date'?5:f.type==='time'?6:['age','number'].includes(f.type)?7:4];
   });
-  const entry=sheet(freeze+'<sheetFormatPr defaultRowHeight="18"/>'+columns(widths)+'<sheetData>'+row(1,fields.map(f=>cell(f.header,f.when?3:f.required?2:1)).join(''),58)+'</sheetData>'+formats.join('')+'<dataValidations count="'+validations.length+'">'+validations.join('')+'</dataValidations>');
-  const help=sheet(freeze+columns([[38,8],[95,8]])+'<sheetData>'+instructions.map(([k,v],i)=>row(i+1,cell(k,i===0?2:1)+cell(v,8),48)).join('')+'</sheetData>');
+  const headerHeight=Math.max(58,Math.min(180,Math.max(...fields.map((f,i)=>Math.ceil(f.header.length/widths[i][0])*16+20))));
+  const entry=sheet(freeze+'<sheetFormatPr defaultRowHeight="18"/>'+columns(widths)+'<sheetData>'+row(1,fields.map(f=>cell(f.header,f.when?3:f.required?2:1)).join(''),headerHeight)+'</sheetData>'+formats.join('')+'<dataValidations count="'+validations.length+'">'+validations.join('')+'</dataValidations>');
+  const help=sheet(freeze+columns([[38,8],[95,8]])+'<sheetData>'+instructions.map(([k,v],i)=>row(i+1,cell(k,i===0?2:1)+cell(v,8),Math.min(400,Math.max(48,Math.ceil(String(v).length/86)*16+18)))).join('')+'</sheetData>');
   // Reference data uses explicit cell references and only creates actual populated cells (not a rectangular million-row grid).
   const optionRows=new Map();
   lists.forEach(({label,values},i)=>{const ref=col(i);for(const [j,v] of [label,...values].entries()){const n=j+1;let r=optionRows.get(n);if(!r)optionRows.set(n,r=[]);r.push(cell(v,j===0?1:4).replace('<c ','<c r="'+ref+n+'" '));}});
@@ -158,27 +160,28 @@ function workbook(register,fields) {
 
   // Optional one-record vertical form. Entry remains the bulk paste grid.
   const formIndex=new Map(), formRows=[], formNotes=new Map(instructions.slice(-fields.length));
-  const groupOf=new Map(register.groups.flatMap(g=>g.fields.map(f=>[f.id,g.title])));
+  const groupOf=new Map(register.groups.flatMap(g=>g.fields.map(f=>[f.id,g.displayTitle||g.title])));
   let formN=1, group='';
-  formRows.push(row(formN,cell(register.tab+' · one record',2)+cell('Enter answers below',2)+cell('Copy complete record from Copy Row',2),36));
+  formRows.push(row(formN,cell((register.displayTab||register.tab)+' · one record',2)+cell('Enter answers below',2)+cell('Copy complete record from Copy Row',2),36));
   fields.forEach((f,i)=>{
     const nextGroup=groupOf.get(f.id)||group||'Identity';
     if(nextGroup!==group){group=nextGroup;formRows.push(row(++formN,cell(group,1),30));}
     const n=++formN;formIndex.set(col(i),n);
     const s=widths[i][1];
-    formRows.push(row(n,cell(f.label+(f.required?' *':f.when?' †':''),f.when?3:f.required?2:1)+'<c r="B'+n+'" s="'+s+'"/>'+cell(formNotes.get(col(i)+' · '+f.label)||'',8),44));
+    const note=formNotes.get(col(i)+' · '+f.label)||'';
+    formRows.push(row(n,cell(f.label+(f.required?' *':f.when?' †':''),f.when?3:f.required?2:1)+'<c r="B'+n+'" s="'+s+'"/>'+cell(note,8),Math.min(400,Math.max(64,Math.ceil(note.length/88)*16+18))));
   });
   const formRef=source=>source.replace(/\$?([A-Z]{1,3})2\b/g,(match,c)=>formIndex.has(c)?'$B$'+formIndex.get(c):match);
   const formRule=rule=>{
     const m=rule.match(/sqref="([A-Z]+)2:[A-Z]+1048576"/);if(!m||!formIndex.has(m[1]))throw Error('Cannot translate form rule: '+rule);
     return rule.replace(m[0],'sqref="B'+formIndex.get(m[1])+'"').replace(/(<formula[12]?>)(.*?)(<\/formula[12]?>)/g,(_,a,v,b)=>a+formRef(v)+b);
   };
-  const form=sheet(freeze+columns([[42,8],[46,4],[82,8]])+'<sheetData>'+formRows.join('')+'</sheetData>'+formats.map(formRule).join('')+'<dataValidations count="'+validations.length+'">'+validations.map(formRule).join('')+'</dataValidations>');
+  const form=sheet(freeze+columns([[58,8],[46,4],[96,8]])+'<sheetData>'+formRows.join('')+'</sheetData>'+formats.map(formRule).join('')+'<dataValidations count="'+validations.length+'">'+validations.map(formRule).join('')+'</dataValidations>');
   const copyCells=fields.map((f,i)=>{
     const c=col(i),r="'Form Entry'!B"+formIndex.get(c);
     return '<c r="'+c+'2" s="'+widths[i][1]+'"><f>'+xml('IF(ISBLANK('+r+'),"",'+r+')')+'</f><v></v></c>';
   }).join('');
-  const copy=sheet(freeze+columns(widths)+'<sheetData>'+row(1,fields.map(f=>cell(f.header,f.when?3:f.required?2:1)).join(''),58)+row(2,copyCells,30)+'</sheetData>');
+  const copy=sheet(freeze+columns(widths)+'<sheetData>'+row(1,fields.map(f=>cell(f.header,f.when?3:f.required?2:1)).join(''),headerHeight)+row(2,copyCells,30)+'</sheetData>');
 
   const parts=['workbook','worksheets/sheet1','worksheets/sheet2','worksheets/sheet3','worksheets/sheet4','worksheets/sheet5','styles'];
   const files={

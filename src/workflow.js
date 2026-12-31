@@ -183,7 +183,7 @@ function showEditRequests(review, iycf = false, tabs = null) {
   const select = byId('edit-register');
   select.replaceChildren();
   optionList(select, schema.registers.filter(register => inEditRequestScope(register.tab) && operator.permissions[register.tab]?.write)
-    .map(register => ({ value: register.tab, label: register.title })), false);
+    .map(register => ({ value: register.tab, label: dataverseRegisterTitle(register) })), false);
   if (active && inEditRequestScope(active.tab) && operator.permissions[active.tab]?.write) select.value = active.tab;
   if (!review && lastSubmission && inEditRequestScope(lastSubmission.tab) && operator.permissions[lastSubmission.tab]?.write) {
     select.value = lastSubmission.tab;

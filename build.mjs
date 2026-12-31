@@ -1,5 +1,6 @@
 import { clinicalTemplates } from './scripts/clinical-templates.mjs';
 import { createHash } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { addIycfRegisters } from './src/iycf-schema.mjs';
 import { addEmergencyRegisters } from './src/emergency-schema.mjs';
@@ -29,7 +30,36 @@ for (const register of registerSchema.registers) {
     if (f.label === 'BP' || f.displayLabel === 'BP') f.displayLabel = 'Blood pressure (mmHg)';
   }
 }
-const validation = read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
+// Add human-readable labels only; preserve exact storage fields and prior
+// spreadsheet entry headers during the terminology-only upgrade.
+const abbreviations = read('src/abbreviations.js');
+const expand = runInNewContext(abbreviations + '\nexpandDataverseAbbreviations');
+for(const register of registerSchema.registers){
+  register.displayTab=expand(register.tab);
+  register.displayTitle=expand(register.title);
+  register.displayDescription=expand(register.description);
+  for(const group of register.groups){
+    group.displayTitle=expand(group.title);
+    for(const field of group.fields){
+      field.entryLabel??=field.displayLabel||field.label;
+      field.displayLabel=expand(field.entryLabel);
+      if(field.hint)field.hint=expand(field.hint);
+      if(field.fixed&&expand(field.fixed)!==field.fixed&&!field.hint?.includes(expand(field.fixed)))field.hint=[field.hint,expand(field.fixed)].filter(Boolean).join(' · ');
+    }
+  }
+}
+const optionOverrides={
+  'New consultation (NC)':'NC (New Consultation)','Follow-up consultation (FC)':'FC (Follow-up Consultation)',
+  'Rohingya community (RC)':'RC (Rohingya Community)','Host community (HC)':'HC (Host Community)',
+  'Diabetes (DM)':'DM (Diabetes Mellitus)','Hypertension (HTN)':'HTN (Hypertension)',
+  'National ID (NID)':'NID (National Identity)','Severe Acute Malnutrition (SAM)':'SAM (Severe Acute Malnutrition)',
+  'Moderate Acute Malnutrition (MAM)':'MAM (Moderate Acute Malnutrition)'
+};
+for(const options of Object.values(registerSchema.options))for(const option of options){
+  option.legacyLabel??=option.label;
+  option.label=optionOverrides[option.legacyLabel]||expand(option.legacyLabel);
+}
+const validation = abbreviations + '\n' + read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
 clinicalTemplates(registerSchema, validation);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const deployment = JSON.parse(read('deployment.json'));

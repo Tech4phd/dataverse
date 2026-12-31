@@ -4,10 +4,11 @@ function entryColumns(register) {
   const { progress, fcn } = register.clinicalIdentity;
   for (const field of fieldsFor(register)) {
     if (field.fixed || ['serial','calculated'].includes(field.type) || field.id === 'reportingMonth') continue;
-    const label = field.id === progress ? 'ProGres ID (RC)' : field.id === fcn ? 'FCN (RC)' :
+    const legacyLabel = field.id === progress ? 'ProGres ID (RC)' : field.id === fcn ? 'FCN (RC)' :
       field.id === 'patientId' ? (register.sensitive?'GBV record reference (optional)':'Existing Patient ID (optional)') :
-      field.displayLabel || field.label;
-    columns.push({...field, label, options: field.type === 'select' ? schema.options[field.options] : null});
+      field.entryLabel || field.displayLabel || field.label;
+    const label=typeof expandDataverseAbbreviations==='function'?expandDataverseAbbreviations(legacyLabel):legacyLabel;
+    columns.push({...field, label, legacyLabel, options: field.type === 'select' ? schema.options[field.options] : null});
     if (field.type === 'age' && !field.ageUnit) columns.push({
       type:'select',id:field.id+'unit', label:'Age unit', required:true,
       options:['years','months'].map(value => ({value,label:value}))
@@ -15,14 +16,17 @@ function entryColumns(register) {
     if (field.id === 'childWhz') columns.push({type:'select',id:'measurementPosition',label:'Measurement position',
       options:['length','height'].map(value => ({value,label:value}))});
   }
-  return columns.map((field,i) => ({...field, header:(i === 0 ? register.tab+' · ' : '') +
-    field.label + (field.required ? ' *' : field.when ? ' †' : '') + ' [' + field.id + ']'}));
+  return columns.map((field,i) => {
+    const suffix=(field.required ? ' *' : field.when ? ' †' : '')+' ['+field.id+']';
+    return {...field,header:(i===0?(register.displayTab||register.tab)+' · ':'')+field.label+suffix,
+      legacyHeader:(i===0?register.tab+' · ':'')+(field.legacyLabel||field.label)+suffix};
+  });
 }
 
 // A previous exact header is accepted only when the missing suffix contains new
 // CVD input fields. Do not silently remap arbitrary or reordered columns.
 function compatibleEntryHeaders(headers,columns){
- return Array.isArray(headers)&&headers.length>0&&headers.length<=columns.length&&headers.every((h,i)=>h===columns[i].header)&&columns.slice(headers.length).every(f=>f.cvdExtension);
+ return Array.isArray(headers)&&headers.length>0&&headers.length<=columns.length&&headers.every((h,i)=>h===columns[i].header||h===columns[i].legacyHeader)&&columns.slice(headers.length).every(f=>f.cvdExtension);
 }
 function clinicalKey(value) {
   return String(value ?? '').trim().replace(/\s+/g,' ').toLowerCase();

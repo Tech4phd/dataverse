@@ -187,6 +187,10 @@ const base='https://tech4phd.github.io/dataverse/';
    });
    assert.equal(all.length,37);
    for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
+   // All clinical labels and dropdown choices use display expansions only.
+   await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.tab==='NCD'),false));
+   assert.ok(await page.locator('#form-fields label').filter({hasText:'CVD (Cardiovascular Disease)'}).count()>0);
+   assert.ok(await page.locator('option').filter({hasText:'COPD (Chronic Obstructive Pulmonary Disease)'}).count()>0);
    // Lab actual online form: dependent fields and server-issued monthly serial.
    const lab=schema.registers.find(r=>r.department==='lab');
    await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.department==='lab'),false));
@@ -221,9 +225,9 @@ const base='https://tech4phd.github.io/dataverse/';
    // Open the actual IPD branch and test conditional calculations in the online form.
    await page.evaluate(()=>goToRegisters());
    if(!await get('register-collection').evaluate(el=>el.open))await get('register-collection').locator('> summary').click();
-   if(!await page.getByRole('button',{name:/IPD Admission Register/}).isVisible())await page.locator('summary').filter({has:page.getByText('IPD',{exact:true})}).click();
-   await page.getByRole('button',{name:/IPD Admission Register/}).click();
-   await get('form-title').getByText('IPD Admission Register',{exact:true}).waitFor();
+   if(!await page.getByRole('button',{name:/IPD \(Inpatient Department\) Admission Register/}).isVisible())await page.locator('#cards').getByText('IPD (Inpatient Department)',{exact:true}).click();
+   await page.getByRole('button',{name:/IPD \(Inpatient Department\) Admission Register/}).click();
+   await get('form-title').getByText('IPD (Inpatient Department) Admission Register',{exact:true}).waitFor();
    await get('c2').fill('2025-05-01');await get('c4').fill('30');await get('c5').selectOption('Male');
    assert.equal(await get('ipdAgeCategory').inputValue(),'20-50Y');assert.equal(await get('ipdAge18Plus').inputValue(),'1');
    await get('ipdExitRecorded').selectOption('Yes');await get('ipdExitDate').fill('2025-05-03');await get('ipdExitReason').selectOption('Discharged');
@@ -245,10 +249,10 @@ const base='https://tech4phd.github.io/dataverse/';
    await page.evaluate(()=>goToRegisters());
    const iycf = schema.registers.find(r=>r.department==='iycf');
    if (!await get('register-collection').evaluate(el=>el.open)) await get('register-collection').locator('> summary').click();
-   if (!await page.getByText('IYCF-E',{exact:true}).isVisible()) await page.locator('summary').filter({has:page.getByText('OPD',{exact:true})}).click();
-   if (!await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).isVisible()) await page.getByText('IYCF-E',{exact:true}).click();
-   await page.getByRole('button').filter({has:page.getByText(iycf.title,{exact:true})}).click();
-   await get('form-title').getByText(iycf.title,{exact:true}).waitFor();
+   if (!await page.locator('#cards').getByText('IYCF-E (Infant and Young Child Feeding in Emergencies)',{exact:true}).isVisible()) await page.locator('#cards').getByText('OPD (Outpatient Department)',{exact:true}).click();
+   if (!await page.getByRole('button').filter({has:page.getByText(iycf.displayTitle||iycf.title,{exact:true})}).isVisible()) await page.locator('#cards').getByText('IYCF-E (Infant and Young Child Feeding in Emergencies)',{exact:true}).click();
+   await page.getByRole('button').filter({has:page.getByText(iycf.displayTitle||iycf.title,{exact:true})}).click();
+   await get('form-title').getByText(iycf.displayTitle||iycf.title,{exact:true}).waitFor();
    if(iycf.tab==='IYCF - Pregnant Women'){
      await get('c2').fill('2025-05-01');
      assert.equal(await get('reportingMonth').inputValue(),'2025-05');
@@ -263,7 +267,7 @@ const base='https://tech4phd.github.io/dataverse/';
      await get('expectedDelivery').fill('');assert.equal(await get('pregnancyWeeks').inputValue(),'');
    }
    await page.reload({waitUntil:'domcontentloaded'});
-   await get('form-title').getByText(iycf.title,{exact:true}).waitFor();
+   await get('form-title').getByText(iycf.displayTitle||iycf.title,{exact:true}).waitFor();
    assert.equal(await get('workspace').isVisible(),true);
    await get('open-records').click();
    await page.waitForFunction(()=>document.getElementById('records-status').textContent!=='Loading…');

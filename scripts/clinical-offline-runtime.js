@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id), R=offlineRegister, F=offlineFields;
 const loc=R.clinicalLocation||{community:'',host:{},refugee:{}}, ident=R.clinicalIdentity||{}, controls=new Map(), records=[], index=new Map(), referralIndex=new Map();
 let editing=-1, changed=false, formDirty=false, refreshing=false, dobMode='age', whzAuto=false, pregnancyAuto=false;
 const fieldById=new Map(F.map(f=>[f.id,f]));
-const fullFields=fieldsFor(R), groups=new Map(R.groups.flatMap(g=>g.fields.map(f=>[f.id,g.title])));
+const fullFields=fieldsFor(R), groups=new Map(R.groups.flatMap(g=>g.fields.map(f=>[f.id,g.displayTitle||g.title])));
 const age=fieldById.get(R.ageField), service=R.serviceDateField;
 const sourceField=id=>fullFields.find(f=>f.id===id);
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka'}).format(new Date());
@@ -23,8 +23,8 @@ const displayFields=fullFields.flatMap(f=>{
   return [field,fieldById.get(f.id+'unit'),f.id==='childWhz'?fieldById.get('measurementPosition'):null].filter(Boolean);
 });
 const displayUnit=()=>age.ageUnit||val(age.id+'unit');
-$('title').textContent='PHD Dataverse · '+R.tab;
-$('subtitle').textContent=R.title+' • Offline clinical data entry • no network';
+$('title').textContent='PHD Dataverse · '+dataverseRegisterTab(R);
+$('subtitle').textContent=dataverseRegisterTitle(R)+' • Offline clinical data entry • no network';
 let section, grid, group;
 function datalist(label,id,parent){const dl=make('datalist');dl.id='options-'+id;dl.setAttribute('aria-label',label);parent.append(dl);return dl;}
 function setList(dl,items){const signature=JSON.stringify(items);if(dl.dataset.signature===signature)return;dl.dataset.signature=signature;dl.replaceChildren(...items.map(o=>{const item=make('option');item.value=typeof o==='string'?o:o.value; if(typeof o!=='string')item.label=o.label||o.value;return item;}));}
@@ -45,7 +45,7 @@ for(const f of displayFields){
   if(!f.derivedOnly&&input.tagName!=='SELECT'&&(f.options?.length||isLocation(f.id))){dl=datalist(f.label,f.id,box);input.setAttribute('list',dl.id);if(f.options?.length)setList(dl,f.options);}
   if(f.medicationPicker){
     const med=make('input');med.type='text';med.id='med-'+f.id;med.placeholder='Search approved medicine';med.autocomplete='off';med.spellcheck=false;
-    const md=datalist('Medication catalogue','med-'+f.id,box);setList(md,medicationNames);med.setAttribute('list',md.id);
+    const md=datalist('Medication catalogue','med-'+f.id,box);setList(md,medicationNames.map(value=>({value,label:expandDataverseAbbreviations(value)})));med.setAttribute('list',md.id);
     const line=make('div',null,'medrow'), add=make('button','Add','secondary');add.type='button';line.append(med,add);box.append(line);
     const addMed=()=>{const name=medicationNames.find(v=>v===med.value);if(!name){setStatus('Choose an approved medication name from the search suggestions.','warning');return;}const old=input.value.split(';').map(v=>v.trim()).filter(Boolean);if(old.some(v=>v.toLowerCase()===name.toLowerCase()))return;const next=[...old,name].join('; ');if(next.length>input.maxLength){setStatus('Medication list is too long.','error');return;}input.value=next;med.value='';formDirty=true;};
     add.addEventListener('click',addMed);med.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMed();}});

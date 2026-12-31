@@ -191,6 +191,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
  <form method="dialog"><button class="primary" autofocus>Done</button></form>
 </dialog>
 <dialog id="recordDialog"><h2 id="dialogTitle"></h2><p id="dialogInfo"></p><div id="dialogMaterials"></div><p id="reviewMessage" class="status error" role="status" hidden></p><form id="reviewForm"><label>Verification<select name="verification"><option>Submitted</option><option>Verified</option><option>Needs correction</option></select></label><label>Attendance<select name="attendance"><option>Not recorded</option><option>Present</option><option>Partial</option><option>Absent</option></select></label><button class="primary">Save review</button></form><button id="closeDialog">Close</button></dialog>
+<script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script>
 <script src="../media/form-entry.js"></script>
 <script src="../media/vendor/qrcode.js"></script>
 <script src="../src/writing-grammar.js"></script>
@@ -201,7 +202,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <script src="../media/simple-workbook.js"></script>
 <script src="participants-export.js?v=3"></script>
 <script src="table-filters.js?v=1"></script>
-<script src="../media/directory-search.js"></script>
+<script src="../media/directory-search.js?v=2"></script>
 <script src="../media/choice-search.js?v=1"></script>
 <script>
 const el = id => document.getElementById(id);
@@ -557,7 +558,7 @@ async function getParticipantMatches(field,type,query){
   try{
    const roles=eventData?.designations||await loadDesignations();
    const terms=lookupText(query).split(' ').filter(Boolean);
-   return roles.filter(role=>terms.every(term=>lookupText(role).includes(term))).slice(0,8);
+   return roles.filter(role=>terms.every(term=>lookupText(expandDataverseAbbreviations(role)).includes(term))).slice(0,8);
   }catch{
    return api('suggestParticipants',invitationToken,type,field,query);
   }

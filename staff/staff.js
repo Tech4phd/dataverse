@@ -111,7 +111,7 @@ function staffChoiceField(key,current){
  results.className='search-matches';results.setAttribute('role','group');
  results.setAttribute('aria-label','Suggestions for '+title);
  select.required=required;
- select.append(new Option('Select '+title.toLowerCase(),''),...options.map(option=>new Option(option.label,option.value)),new Option('Other','other'));
+ select.append(new Option('Select '+title.toLowerCase(),''),...options.map(option=>new Option(expandDataverseAbbreviations(option.label),option.value)),new Option('Other','other'));
  select.value=options.find(option=>option.label===current)?.value??'';
  selectLabel.append(select);
  other.type='text';other.maxLength=300;otherLabel.append(other);
@@ -125,7 +125,7 @@ function staffChoiceField(key,current){
  select.addEventListener('input',sync);
  select.addEventListener('change',()=>{sync();if(select.value==='other')other.focus();});
  other.addEventListener('input',sync);
- connectChoiceSearch({search,select,status,results,options,consumeEnter:true});
+ connectChoiceSearch({search,select,status,results,options:options.map(o=>({...o,label:expandDataverseAbbreviations(o.label)})),consumeEnter:true});
  sync();
  row.append(label,status,results,selectLabel,otherLabel,value);
  return row;
@@ -151,7 +151,7 @@ function openRecord(row,key){
   : columns().filter(key=>key!=='id'||row);
  for(const key of editFields){
   if(key==='status'&&canEdit){
-   const label=node('label',fields[key]),select=node('select');
+   const label=node('label',expandDataverseAbbreviations(fields[key])),select=node('select');
    select.name=key;
    select.append(new Option('Current','Current'),new Option('Passed','Passed'));
    select.value=row?.status||'Current';
@@ -161,7 +161,7 @@ function openRecord(row,key){
    $('fields').append(staffChoiceField(key,row?.[key]||''));
    continue;
   }
-  const label=node('label',fields[key]),input=node('input');
+  const label=node('label',expandDataverseAbbreviations(fields[key])),input=node('input');
   input.name=key;input.value=row?.[key]||'';input.maxLength=300;
   if(key==='status')input.dataset.staffStatus=input.value;
   if(key==='joining'||key==='resignation')input.type='date';

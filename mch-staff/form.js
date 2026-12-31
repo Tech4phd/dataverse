@@ -1,3 +1,5 @@
+'use strict';
+expandStaticDataverseLabels(document);
 
 const dataverseBack = document.getElementById('dataverse-back');
 if (dataverseBack) dataverseBack.hidden = new URLSearchParams(location.search).get('from') !== 'dataverse';

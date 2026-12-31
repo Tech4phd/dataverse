@@ -38,7 +38,7 @@ byId('open-sheet-connector').addEventListener('click',()=>{
   if(!operator?.canManageRecords)return;
   const clinical=document.createElement('optgroup');
   clinical.label='Clinical Registers';
-  for(const register of schema.registers)clinical.append(new Option(register.title||register.tab,'register:'+register.tab));
+  for(const register of schema.registers)clinical.append(new Option(dataverseRegisterTitle(register)||register.tab,'register:'+register.tab));
   sheetConnectorSelect.replaceChildren(new Option('Choose a form',''),clinical,
     new Option('Staff Contact','staff'),new Option('Training Attendance','training'));
   sheetConnectorForm.reset();
