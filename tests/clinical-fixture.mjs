@@ -7,7 +7,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 export const schema=JSON.parse(read('dataverse/app.js').split('\n')[0].slice('const schema = '.length,-1));
 
 export function fixture() {
-  const ops={reads:0,writes:0,flushes:0};
+  const ops={reads:0,writes:0,flushes:0,bookOpens:0};
   class Sheet {
     constructor(name) {this.name=name;this.rows=[];this.cols=26;this.capacity=1000;}
     getLastRow(){return this.rows.length;}
@@ -48,7 +48,7 @@ export function fixture() {
       if (!user || action==='clinical-write' && !user.permissions[tab]?.write) throw Error('Access denied');
       return {...user,spreadsheetId:'general'};
     },
-    SpreadsheetApp:{openById:id=>({getId:()=>id,getSheets:()=>[...sheets.entries()].filter(([name])=>sheetOwners.get(name)===id).map(([,sheet])=>sheet),getSheetByName:name=>sheetOwners.get(name)===id?sheets.get(name):undefined,insertSheet:name=>{
+    SpreadsheetApp:{openById:id=>(ops.bookOpens++,{getId:()=>id,getSheets:()=>[...sheets.entries()].filter(([name])=>sheetOwners.get(name)===id).map(([,sheet])=>sheet),getSheetByName:name=>sheetOwners.get(name)===id?sheets.get(name):undefined,insertSheet:name=>{
       if (sheets.has(name)) throw Error('Attempt to create an existing tab in another workbook');
       const s=new Sheet(name);sheets.set(name,s);sheetOwners.set(name,id);return s;
     }}),flush:()=>{ops.flushes++;}},

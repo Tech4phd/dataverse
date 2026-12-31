@@ -5,6 +5,8 @@ let staffTrail,staffPosition=0,staffHistoryTimer,restoringStaffView=false;
 const historyControls=['category','size','pivot-measure','pivot-aggregate','pivot-display','pivot-sort','pivot-limit',
  'pivot-value-operator','pivot-value','pivot-chart-type'];
 const dataPanels=['pivot-panel','pivot-chart-panel','staff-records-panel'];
+const restoredPanelToggles=new Map();
+function staffEnteredFromHome(){try{const home=new URL('../',location.href),r=new URL(document.referrer);return r.origin===home.origin&&[home.pathname,home.pathname+'index.html'].includes(r.pathname);}catch{return false;}}
 
 function captureStaffView(){
  return {
@@ -34,7 +36,6 @@ function startStaffNavigation(){
   if(entry&&cached?.id===entry.id&&cached.expires===account.expires&&cached.views[entry.position]){
    staffTrail=cached;staffPosition=entry.position;
    const view=cached.views[staffPosition];
-   view.panels=dataPanels.map(()=>false);
    applyStaffView(view);
    persistStaffNavigation();
    updateStaffNavigation();return true;
@@ -86,7 +87,7 @@ function applyStaffView(view){
    pivotAxisSelect(axis).value=primary;pivotAxes[axis]=additional;
   }
   $('pivot-value-input').hidden=!$('pivot-value-operator').value;
-  dataPanels.forEach((id,i)=>{$(id).open=view.panels[i];});
+  dataPanels.forEach((id,i)=>{if($(id).open!==view.panels[i])restoredPanelToggles.set(id,view.panels[i]);$(id).open=view.panels[i];});
   pivotRecordIds=undefined;page=view.page;
   mountFilters();render();
   if(view.detail){
@@ -107,9 +108,15 @@ addEventListener('popstate',event=>{
 });
 
 document.addEventListener('DOMContentLoaded',()=>{
+ // Closing Staff Database returns to the originating workspace rather
+ // than creating a new duplicate home history entry.
+ for(const link of document.querySelectorAll('header a[href="../"]'))link.addEventListener('click',event=>{
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!(staffTrail?.fromHome??staffEnteredFromHome()))return;
+  event.preventDefault();clearTimeout(staffHistoryTimer);history.go(-1-staffPosition);
+ });
  $('staff-back').onclick=()=>{clearTimeout(staffHistoryTimer);history.back();};
  $('staff-forward').onclick=()=>{clearTimeout(staffHistoryTimer);history.forward();};
- for(const id of dataPanels)$(id).addEventListener('toggle',()=>rememberStaffView());
+ for(const id of dataPanels)$(id).addEventListener('toggle',()=>{const expected=restoredPanelToggles.get(id);restoredPanelToggles.delete(id);if(expected===$(id).open)return;rememberStaffView();});
 });
 
 addEventListener('pageshow',event=>{

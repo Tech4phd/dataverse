@@ -497,3 +497,7 @@ button.entry-stat:is(:hover,[aria-pressed=true]):not(:disabled){border-color:var
 #entry-timing{color:var(--muted);font-size:.83rem;margin:0 0 10px}
 #entry-timing summary{cursor:pointer}
 #entry-timing p{margin:4px 0}
+
+/* A returning signed-in workspace never flashes the password form. */
+#landing[data-restoring] :is(.hero-copy,.login-logo,#login-title,#login-description){display:none}
+#landing[data-restoring] .login{min-height:0}

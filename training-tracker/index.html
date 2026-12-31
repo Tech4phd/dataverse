@@ -109,8 +109,8 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
   <table><thead><tr><th scope="col">Batch</th><th scope="col">Date</th><th scope="col">Target</th><th scope="col">Attended</th><th scope="col">Remaining</th><th scope="col">Coverage</th></tr></thead><tbody id="batchTargets"></tbody></table>
  </div>
 </details>
-<details class="panel history dashboard-fold"><summary>Training history by participant</summary><div class="tablewrap" tabindex="0" role="region" aria-label="Training history by participant"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></details>
-<details class="panel dashboard-fold" id="trainingRecords"><summary>Training records</summary><p id="recordCount"></p><div class="tablewrap" tabindex="0" role="region" aria-label="Training records"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></details></section>
+<details class="panel history dashboard-fold"><summary>Training history by participant</summary><div class="dashboard-actions" id="historyPaging" hidden></div><div class="tablewrap" tabindex="0" role="region" aria-label="Training history by participant"><table><thead><tr><th>Participant</th><th>Designation</th><th>Trainings attended</th><th>Training titles</th></tr></thead><tbody id="historyRows"></tbody></table></div></details>
+<details class="panel dashboard-fold" id="trainingRecords"><summary>Training records</summary><p id="recordCount"></p><div class="dashboard-actions" id="recordsPaging" hidden></div><div class="tablewrap" tabindex="0" role="region" aria-label="Training records"><table><thead><tr><th>Form number</th><th>Training</th><th>Participant</th><th>Verification</th><th>Attendance</th><th></th></tr></thead><tbody id="records"></tbody></table></div></details></section>
 <div id="training-column-filter" popover role="dialog" aria-labelledby="training-facet-title">
  <form id="training-facet-form">
   <h2 id="training-facet-title"></h2>
@@ -202,6 +202,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <script src="../media/simple-workbook.js"></script>
 <script src="participants-export.js?v=3"></script>
 <script src="table-filters.js?v=1"></script>
+<script src="dashboard-counts.js?v=1"></script>
 <script src="../media/directory-search.js?v=2"></script>
 <script src="../media/choice-search.js?v=1"></script>
 <script>
@@ -209,7 +210,12 @@ const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
 const live = params.get('demo') !== '1';
-let endpoint;
+let endpoint,endpointRequest;
+async function ensureTrainingEndpoint(){
+ if(endpoint)return endpoint;
+ endpointRequest ||= fetch('../deployment.json',{cache:'no-store',signal:AbortSignal.timeout(5000)}).then(async response=>{if(!response.ok)throw Error('Training Tracker API is not configured.');const config=await response.json();const url=config.trainingAppsScriptUrl;if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url||''))throw Error('Training Tracker API is not configured.');endpoint=url;return endpoint;}).catch(e=>{endpointRequest=null;throw e;});
+ return endpointRequest;
+}
 const gatewayFrame = live && params.get('gateway') === '1' && window.parent !== window;
 function redirectLegacyForm() {
  const legacy=new URLSearchParams(location.hash.slice(1)).get('form');
@@ -306,7 +312,7 @@ async function api(action,...args){
   if(!gatewayFrame)throw Error('Open PHD Training Database from the main Dataverse gateway.');
   return gatewayRequest(action,args);
  }
- const response = await fetch(endpoint, {
+ const response = await fetch(await ensureTrainingEndpoint(), {
   method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},credentials:'omit',
   referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(25000),
   body:JSON.stringify({action,args})
@@ -388,7 +394,7 @@ function trainingBreakdown(events, rows){
  const participants = new Map(events.map(event=>[event.id,[]]));
  for(const row of rows)participants.get(row.trainingId)?.push(row);
  if(!participants.has(selectedBatch))selectedBatch=events[0]?.id||'';
- const max=Math.max(1,...Array.from(participants.values(),list=>list.length));
+ const max=Array.from(participants.values()).reduce((m,list)=>Math.max(m,list.length),1);
  function selectBatch(event){
   selectedBatch=event?.id||'';
   for(const button of el('trainingList').querySelectorAll('button')){
@@ -459,8 +465,24 @@ function renderBatchTargets(events){
   row.append(cell);el('batchTargets').append(row);
  }
 }
+const trainingPages={records:0,historyRows:0};
+function trainingPagedRows(id,rows){
+ const size=100,pages=Math.max(1,Math.ceil(rows.length/size));
+ trainingPages[id]=Math.min(trainingPages[id],pages-1);
+ const page=trainingPages[id],controls=el(id==='records'?'recordsPaging':'historyPaging');
+ controls.replaceChildren();controls.hidden=pages<=1;
+ if(pages>1){
+  const back=component('button','Previous'),next=component('button','Next');
+  back.disabled=page===0;next.disabled=page===pages-1;
+  back.onclick=()=>{trainingPages[id]--;dashboard();};next.onclick=()=>{trainingPages[id]++;dashboard();};
+  const info=component('span','Page '+(page+1)+' of '+pages+' · '+rows.length+' records');
+  controls.append(back,info,next);
+ }
+ return rows.slice(page*size,(page+1)*size);
+}
 function dashboard(){
- const value=id=>el(id).value;
+ const selection=Object.fromEntries(['project','batchFilter','titleFilter','from','to','typeFilter','posting','verification','designationFilter','campFilter','attendanceFilter','genderFilter','topicFilter','search'].map(id=>[id,el(id).value]));
+ const value=id=>selection[id];
  const topic=value('topicFilter').trim().toLowerCase(),query=value('search').trim().toLowerCase();
  const events=state.trainings.filter(e=>(!value('project')||e.project===value('project'))&&
   (!value('batchFilter')||e.id===value('batchFilter'))&&(!value('titleFilter')||e.topic===value('titleFilter'))&&
@@ -492,7 +514,7 @@ function dashboard(){
   if(key){
    card.type='button';
    card.setAttribute('aria-pressed',String(key===metricFilter));
-   card.onclick=()=>{metricFilter=metricFilter===key?'':key;dashboard();
+   card.onclick=()=>{metricFilter=metricFilter===key?'':key;trainingPages.records=0;dashboard();
     el('metrics').children[index].focus();
     if(metricFilter)el('trainingRecords').open=true;};
   }
@@ -500,21 +522,17 @@ function dashboard(){
  }));
  const months=distinct(matchingEvents.map(e=>e.start.slice(0,7)));
  const statuses=['Present','Partial','Absent','Not recorded'];
- const programmeAttendance=new Map();
- for(const event of matchingEvents){
-  const programme=event.project||'Programme not recorded';
-  programmeAttendance.set(programme,(programmeAttendance.get(programme)||0)+present.filter(row=>row.trainingId===event.id).length);
- }
+ const totals=trainingDashboardCounts(matchingEvents,rows,present);
  el('charts').replaceChildren(
-  pieChart('Attendance status',statuses.map(status=>[status,rows.filter(r=>r.attendance===status).length])),
-  trendChart(months,months.map(m=>present.filter(r=>r.start.startsWith(m)).length)),
-  chart('Training batches by month',months.map(m=>[m,matchingEvents.filter(e=>e.start.startsWith(m)).length])),
-  chart('Attendance by programme',[...programmeAttendance].sort((a,b)=>b[1]-a[1])),
-  chart('Attendance by participant type',['Staff','Volunteer'].map(type=>[type,present.filter(r=>r.type===type).length]))
+  pieChart('Attendance status',statuses.map(status=>[status,totals.status.get(status)||0])),
+  trendChart(months,months.map(m=>totals.presentMonth.get(m)||0)),
+  chart('Training batches by month',months.map(m=>[m,totals.batchesMonth.get(m)||0])),
+  chart('Attendance by programme',[...totals.programme].sort((a,b)=>b[1]-a[1])),
+  chart('Attendance by participant type',['Staff','Volunteer'].map(type=>[type,totals.type.get(type)||0]))
  );
  renderBatchTargets(matchingEvents);
  const historyRows=trainingTableFilters.apply('historyRows',Array.from(history.values()).sort((a,b)=>a.person.name.localeCompare(b.person.name)));
- el('historyRows').replaceChildren(...historyRows.map(({person,trainings})=>{
+ el('historyRows').replaceChildren(...trainingPagedRows('historyRows',historyRows).map(({person,trainings})=>{
   const tr=component('tr');
   for(const item of [person.name,person.role,trainings.size,[...trainings.values()].join(' • ')])tr.append(component('td',item));
   return tr;
@@ -524,13 +542,20 @@ function dashboard(){
  el('downloadParticipants').disabled=!visible.length;
  el('downloadParticipants').onclick=()=>downloadParticipants(visible,events);
  el('recordCount').textContent=visible.length+' matching records';
- el('records').replaceChildren(...visible.map(r=>{const tr=component('tr');
+ el('records').replaceChildren(...trainingPagedRows('records',visible).map(r=>{const tr=component('tr');
   for(const item of [r.form,r.topic,r.name+' · '+r.type,r.verification,r.attendance])tr.append(component('td',item));
   const cell=component('td'),button=component('button','Details');button.onclick=()=>openRecord(r);cell.append(button);tr.append(cell);return tr;
  }));
 }
-async function refresh(){
- state=await api('workspace');
+let lastWorkspaceLoad=0,workspaceRequest=null;
+async function refresh(force=true){
+ if(workspaceRequest){if(!force)return workspaceRequest;await workspaceRequest.catch(()=>{});}
+ if(!force&&Date.now()-lastWorkspaceLoad<15000)return;
+ const request=refreshWorkspace();workspaceRequest=request;
+ try{await request;}finally{if(workspaceRequest===request)workspaceRequest=null;}
+}
+async function refreshWorkspace(){
+ state=await api('workspace');lastWorkspaceLoad=Date.now();
  if(state.role==='participant')return;
  options('project',distinct(state.trainings.map(e=>e.project)).map(x=>[x]));
  options('batchFilter',state.trainings.map(e=>[e.id,e.topic+' · '+e.start]));
@@ -718,7 +743,7 @@ setInterval(()=>{
   if(!el('invitations').hidden)notify('Invitation expired. Generate a new link and QR code.');
  }
 },1000);
-for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';dashboard();});
+for(const field of document.querySelectorAll('.filters input,.filters select'))field.addEventListener('input',()=>{metricFilter='';trainingPages.records=trainingPages.historyRows=0;dashboard();});
 el('refreshDashboard').onclick=event=>run(event.currentTarget,refresh);
 trainingTableFilters.mount(dashboard);
 el('clearFilters').onclick=()=>{
@@ -801,18 +826,13 @@ function visit(key, addHistory=true){
   return;
  }
  show(key);
- if(key==='dashboard')refresh().catch(error=>notify(error.message,true));
+ if(key==='dashboard')refresh(false).catch(error=>notify(error.message,true));
 }
 document.addEventListener('DOMContentLoaded',()=>{
 (async()=>{
  if(redirectLegacyForm())return;
  el('environment').textContent=live?'Training registration and monitoring':'Interactive design preview · sample data';
- if(live){
-  const response=await fetch('../deployment.json',{cache:'no-store'});
-  const config=await response.json();
-  endpoint=config.trainingAppsScriptUrl;
-  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||'')) throw Error('Training Tracker API is not configured.');
- }
+ if(live&&!gatewayFrame)await ensureTrainingEndpoint();
  if(!live||gatewayFrame){
   notify('Loading training workspace…');
   await refresh();
@@ -883,7 +903,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(!history.state?.training)visit('home');
   else {visit(history.state.training.key,false);updateTrainingNavigation();}
  }else show('home');
- if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh().catch(()=>{});},30000);
+ if(live&&state.role!=='participant')setInterval(()=>{if(!el('dashboard').hidden&&!document.hidden)refresh(false).catch(()=>{});},30000);
 })().catch(error=>notify(error.message,true));
 });
 </script>

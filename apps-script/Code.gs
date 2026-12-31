@@ -1808,8 +1808,18 @@ function editableRecordFields(register) {
     !['calculated', 'serial', 'patientId'].includes(field.type));
 }
 
+// Clinical definitions are immutable for the lifetime of this build. Reuse
+// field projections and canonical option sets across repeated DQA checks.
+const clinicalFieldCache=new WeakMap(),clinicalOptionCache=new WeakMap();
 function fieldsFor(register) {
-  return register.groups.flatMap(group => group.fields);
+  let fields=clinicalFieldCache.get(register);
+  if(!fields){fields=register.groups.flatMap(group=>group.fields);clinicalFieldCache.set(register,fields);}
+  return fields;
+}
+function clinicalOptionAllowed(options,value){
+  let values=clinicalOptionCache.get(options);
+  if(!values){values=new Set(options.map(option=>option.value));clinicalOptionCache.set(options,values);}
+  return values.has(value);
 }
 
 function validDate(value) {
@@ -2006,7 +2016,7 @@ function checkRecord(register, input, today) {
     } else if (field.type === 'patientId') {
       values[field.id] = value.toUpperCase();
       if (!patientIdValid(values[field.id])) errors[field.id] = 'Enter a valid Dataverse Patient ID.';
-    } else if (field.type === 'select' && !schema.options[field.options].some(option => option.value === value)) {
+    } else if (field.type === 'select' && !clinicalOptionAllowed(schema.options[field.options],value)) {
       errors[field.id] = 'Choose an option from the list.';
     } else if (field.type === 'number' || field.type === 'age') {
       const number = Number(value);
@@ -3211,6 +3221,10 @@ const dataverseHtml = [
   "#entry-timing{color:var(--muted);font-size:.83rem;margin:0 0 10px}",
   "#entry-timing summary{cursor:pointer}",
   "#entry-timing p{margin:4px 0}",
+  "",
+  "/* A returning signed-in workspace never flashes the password form. */",
+  "#landing[data-restoring] :is(.hero-copy,.login-logo,#login-title,#login-description){display:none}",
+  "#landing[data-restoring] .login{min-height:0}",
   "</style>",
   "</head>",
   "<body>",
@@ -3231,7 +3245,7 @@ const dataverseHtml = [
   "<section class=\"login\" aria-labelledby=\"login-title\">",
   "<img class=\"login-logo\" src=\"https://tech4phd.github.io/dataverse/media/dataverse-icon.png\" width=\"66\" height=\"66\" alt=\"\">",
   "<h2 id=\"login-title\" tabindex=\"-1\">Staff sign-in</h2><p id=\"login-description\">Sign in with your PHD Dataverse account.</p>",
-  "<form id=\"login-form\">",
+  "<form id=\"login-form\" method=\"post\" hidden>",
   "<div class=\"login-fields\">",
   "<label class=\"field\">User ID<input id=\"user-id\" name=\"username\" autocomplete=\"username\" required maxlength=\"64\" autocapitalize=\"none\" spellcheck=\"false\"></label>",
   "<label class=\"field\">Password<input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"72\"></label>",
@@ -4002,8 +4016,18 @@ const dataverseHtml = [
   "    !['calculated', 'serial', 'patientId'].includes(field.type));",
   "}",
   "",
+  "// Clinical definitions are immutable for the lifetime of this build. Reuse",
+  "// field projections and canonical option sets across repeated DQA checks.",
+  "const clinicalFieldCache=new WeakMap(),clinicalOptionCache=new WeakMap();",
   "function fieldsFor(register) {",
-  "  return register.groups.flatMap(group => group.fields);",
+  "  let fields=clinicalFieldCache.get(register);",
+  "  if(!fields){fields=register.groups.flatMap(group=>group.fields);clinicalFieldCache.set(register,fields);}",
+  "  return fields;",
+  "}",
+  "function clinicalOptionAllowed(options,value){",
+  "  let values=clinicalOptionCache.get(options);",
+  "  if(!values){values=new Set(options.map(option=>option.value));clinicalOptionCache.set(options,values);}",
+  "  return values.has(value);",
   "}",
   "",
   "function validDate(value) {",
@@ -4200,7 +4224,7 @@ const dataverseHtml = [
   "    } else if (field.type === 'patientId') {",
   "      values[field.id] = value.toUpperCase();",
   "      if (!patientIdValid(values[field.id])) errors[field.id] = 'Enter a valid Dataverse Patient ID.';",
-  "    } else if (field.type === 'select' && !schema.options[field.options].some(option => option.value === value)) {",
+  "    } else if (field.type === 'select' && !clinicalOptionAllowed(schema.options[field.options],value)) {",
   "      errors[field.id] = 'Choose an option from the list.';",
   "    } else if (field.type === 'number' || field.type === 'age') {",
   "      const number = Number(value);",
@@ -5415,9 +5439,9 @@ const dataverseHtml = [
   "",
   "async function loadBackendUrl() {",
   "  try {",
-  "    const response = await fetch('deployment.json', { cache: 'no-store', signal: AbortSignal.timeout(5000) });",
-  "    if (!response.ok) return;",
-  "    const config = await response.json();",
+  "    const config = window.dataverseBootConfig ? await window.dataverseBootConfig :",
+  "      await fetch('deployment.json',{cache:'no-store',signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():null);",
+  "    if(!config)return;",
   "    const { appsScriptUrl, iycfAppsScriptUrl, trainingAppsScriptUrl } = config;",
   "    if (typeof trainingAppsScriptUrl === 'string' &&",
   "        /^https:\\/\\/script\\.google\\.com\\/macros\\/s\\/[\\w-]+\\/exec$/.test(trainingAppsScriptUrl)) {",
@@ -5510,6 +5534,7 @@ const dataverseHtml = [
   "let submitted = false;",
   "let dobMode = 'age';",
   "let draftKey;",
+  "let draftKeyRestore=null;",
   "let draftWrites = Promise.resolve();",
   "let restoringDraft = false;",
   "let patientSearch = '';",
@@ -5539,7 +5564,8 @@ const dataverseHtml = [
   "const motionControl = byId('background-motion');",
   "const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');",
   "const mobileBackground = matchMedia('(max-width: 600px)');",
-  "let backgroundPaused = false;",
+  "let backgroundPaused = Boolean(navigator.connection?.saveData);",
+  "let backgroundReady = false;",
   "",
   "function syncBackground() {",
   "  if (motionPreference.matches) {",
@@ -5547,7 +5573,7 @@ const dataverseHtml = [
   "    motionControl.hidden = true;",
   "    return;",
   "  }",
-  "  if (currentSection !== 'landing' || backgroundPaused) {",
+  "  if (!backgroundReady || document.hidden || currentSection !== 'landing' || backgroundPaused || byId('training-dialog').open) {",
   "    heroVideo.pause();",
   "    return;",
   "  }",
@@ -5578,6 +5604,7 @@ const dataverseHtml = [
   "  motionControl.hidden = true;",
   "});",
   "motionControl.addEventListener('click', () => {",
+  "  backgroundReady=true;",
   "  backgroundPaused = !heroVideo.paused;",
   "  motionControl.textContent = backgroundPaused ? 'Play background' : 'Pause background';",
   "  syncBackground();",
@@ -5589,26 +5616,70 @@ const dataverseHtml = [
   "  heroVideo.load();",
   "  syncBackground();",
   "});",
+  "document.addEventListener('visibilitychange',syncBackground);",
+  "function startBackgroundWhenIdle(){",
+  "  if(backgroundReady)return;",
+  "  const start=()=>{backgroundReady=true;if(backgroundPaused&&!motionPreference.matches){motionControl.hidden=false;motionControl.textContent='Play background';}syncBackground();};",
+  "  if(window.requestIdleCallback)requestIdleCallback(start,{timeout:1800});",
+  "  else setTimeout(start,1000);",
+  "}",
   "syncBackground();",
   "",
   "const staffSessionKey = 'phd.dataverse.staff-session';",
   "const navigationKey = 'phd.dataverse.navigation';",
   "let furthestPage = 0;",
   "let applyingHistory = false;",
+  "const navigationSessionKey='phd.dataverse.navigation-session';",
+  "let navigationSessionId;",
+  "let historyReplay=Promise.resolve(),historyReplayVersion=0;",
+  "let toolCloseSuppressed=0;",
+  "function currentNavigation(){const entry=history.state?.dataverse;return entry?.sessionId===navigationSessionId?entry:null;}",
+  "function beginNavigationSession(){",
+  " navigationSessionId=crypto.randomUUID();",
+  " try{sessionStorage.setItem(navigationSessionKey,navigationSessionId);sessionStorage.removeItem(navigationKey);}catch{}",
+  " furthestPage=0;",
+  " history.replaceState({...history.state,dataverse:{page:'landing',position:0,sessionId:navigationSessionId}},'');",
+  "}",
+  "function landingSnapshot(){",
+  " return {clinical:byId('register-collection').open,staff:byId('staff-database').open,",
+  "   sections:Array.from(byId('cards').querySelectorAll('details[open]'),d=>d.dataset.sectionKey).filter(Boolean),scroll:window.scrollY};",
+  "}",
+  "function saveLandingSnapshot(){",
+  " const entry=currentNavigation();",
+  " if(!operator||applyingHistory||entry?.page!=='landing'||currentSection!=='landing')return;",
+  " history.replaceState({...history.state,dataverse:{...entry,landingView:landingSnapshot()}},'');",
+  "}",
+  "function restoreLandingSnapshot(view){",
+  " if(!view)return;",
+  " byId('register-collection').open=Boolean(view.clinical)&&!byId('register-collection').hidden;",
+  " byId('staff-database').open=Boolean(view.staff)&&!byId('staff-database').hidden;",
+  " const opened=new Set(view.sections||[]);",
+  " for(const d of byId('cards').querySelectorAll('details'))d.open=opened.has(d.dataset.sectionKey);",
+  " requestAnimationFrame(()=>{if(currentNavigation()?.page==='landing'&&Number.isFinite(view.scroll))window.scrollTo(0,view.scroll);});",
+  "}",
+  "function externalNavigation(){",
+  " saveLandingSnapshot();",
+  " const entry=currentNavigation();",
+  " if(!operator||!entry)return;",
+  " history.replaceState({...history.state,dataverse:{...entry,externalForward:true}},'');",
+  " updateNavigation();",
+  "}",
   "",
   "function updateNavigation() {",
-  "  const position = history.state?.dataverse?.position ?? 0;",
+  "  const entry=currentNavigation();",
+  "  const position = entry?.position ?? 0;",
   "  byId('workspace-navigation').hidden = !operator;",
   "  byId('history-back').disabled = position === 0;",
-  "  byId('history-forward').disabled = position >= furthestPage && !history.state?.dataverse?.externalForward;",
+  "  byId('history-forward').disabled = position >= furthestPage && !entry?.externalForward;",
   "}",
   "",
   "function rememberPage(page, tab, start) {",
   "  if (!operator || applyingHistory) return;",
-  "  const previous = history.state?.dataverse;",
+  "  saveLandingSnapshot();",
+  "  const previous = currentNavigation();",
   "  if (previous?.page === page && previous.tab === tab) return;",
   "  const position = previous ? previous.position + 1 : 0;",
-  "  const entry = { dataverse: { page, tab, position, start } };",
+  "  const entry = { dataverse: { page, tab, position, start, sessionId:navigationSessionId } };",
   "  if (previous) history.pushState(entry, '');",
   "  else history.replaceState(entry, '');",
   "  furthestPage = position;",
@@ -5621,17 +5692,14 @@ const dataverseHtml = [
   "byId('staff-database').addEventListener('click', event => {",
   "  if (!event.target.closest('.staff-database-links a') || event.defaultPrevented ||",
   "      event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;",
-  "  const entry = history.state?.dataverse;",
-  "  if (!operator || !entry) return;",
-  "  history.replaceState({ dataverse: { ...entry, externalForward: true } }, '');",
-  "  updateNavigation();",
+  "  externalNavigation();",
   "});",
   "",
   "",
   "function show(section) {",
   "  if (saving) return;",
-  "  currentSection = section;",
   "  rememberPage(section, section === 'workspace' ? active?.tab : undefined);",
+  "  currentSection=section;",
   "  for (const id of ['landing', 'workspace', 'guide']) byId(id).hidden = id !== section;",
   "  syncBackground();",
   "  if (section === 'workspace') byId('form-title').focus();",
@@ -5752,11 +5820,14 @@ const dataverseHtml = [
   "expandStaticDataverseLabels(document);",
   "connectRegisterTree(byId('register-collection'));",
   "connectRegisterTree(byId('staff-database'));",
+  "byId('register-collection').addEventListener('toggle',saveLandingSnapshot,true);",
+  "byId('staff-database').addEventListener('toggle',saveLandingSnapshot,true);",
   "",
   "function renderRegisterSections(session) {",
   "  function renderSection(section, order) {",
   "    const details = node('details', '', 'register-section');",
   "    details.style.setProperty('--branch-order', order);",
+  "    details.dataset.sectionKey=section.title;",
   "    const summary = node('summary');",
   "    summary.append(node('strong',expandDataverseAbbreviations(section.title)));",
   "    if (section.description) summary.append(node('span', expandDataverseAbbreviations(section.description), 'register-section-description'));",
@@ -6109,6 +6180,8 @@ const dataverseHtml = [
   "",
   "const draftPrefix = 'phd-draft-v1:';",
   "const encoder = new TextEncoder();",
+  "const dhakaDateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka'});",
+  "const pendingFormDrafts=new Map();let draftDrainQueued=false;",
   "",
   "function bytesToText(bytes) {",
   "  return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));",
@@ -6118,16 +6191,40 @@ const dataverseHtml = [
   "  return Uint8Array.from(atob(value), character => character.charCodeAt(0));",
   "}",
   "",
-  "async function unlockDrafts(userId, password) {",
-  "  const storageKey = draftPrefix + 'salt:' + userId;",
-  "  let salt = localStorage.getItem(storageKey);",
-  "  if (!salt) {",
-  "    salt = bytesToText(crypto.getRandomValues(new Uint8Array(16)));",
-  "    localStorage.setItem(storageKey, salt);",
-  "  }",
-  "  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);",
-  "  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: textToBytes(salt), iterations: 600000, hash: 'SHA-256' },",
-  "    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);",
+  "// The password-derived key remains non-extractable in the live document.",
+  "// For same-tab navigation, seal its bytes using the existing high-entropy",
+  "// session token. Only the authenticated, expiring session can unseal it.",
+  "// No password or unwrapped key is stored in localStorage/sessionStorage.",
+  "const draftUnlockSessionKey='phd.dataverse.draft-unlock-v1';",
+  "function sessionWrapBinding(session){return encoder.encode(JSON.stringify(['phd-draft-unlock-v1',session.userId,session.expires]));}",
+  "async function sessionWrapKey(session){",
+  "  if(!/^[A-Za-z0-9_-]{43}$/.test(session?.token||'')||!(session.expires>Date.now()))throw Error('Invalid draft session');",
+  "  const material=await crypto.subtle.digest('SHA-256',encoder.encode('phd-draft-wrap-v1\\0'+session.token));",
+  "  return crypto.subtle.importKey('raw',material,{name:'AES-GCM'},false,['encrypt','decrypt']);",
+  "}",
+  "async function restoreSessionDraftKey(session){",
+  "  try{",
+  "    const sealed=JSON.parse(sessionStorage.getItem(draftUnlockSessionKey)||'null');",
+  "    if(!sealed||sealed.userId!==session.userId||sealed.expires!==session.expires||session.expires<=Date.now())return null;",
+  "    const raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:textToBytes(sealed.iv),additionalData:sessionWrapBinding(session)},await sessionWrapKey(session),textToBytes(sealed.ciphertext)));",
+  "    try{return await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);}finally{raw.fill(0);}",
+  "  }catch{return null;}",
+  "}",
+  "async function unlockDrafts(userId,password,session) {",
+  "  const storageKey=draftPrefix+'salt:'+userId;",
+  "  let salt=localStorage.getItem(storageKey);",
+  "  if(!salt){salt=bytesToText(crypto.getRandomValues(new Uint8Array(16)));localStorage.setItem(storageKey,salt);}",
+  "  const material=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);",
+  "  const raw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:textToBytes(salt),iterations:600000,hash:'SHA-256'},material,256));",
+  "  try{",
+  "    const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);",
+  "    try{",
+  "      const iv=crypto.getRandomValues(new Uint8Array(12));",
+  "      const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:sessionWrapBinding(session)},await sessionWrapKey(session),raw);",
+  "      sessionStorage.setItem(draftUnlockSessionKey,JSON.stringify({userId,expires:session.expires,iv:bytesToText(iv),ciphertext:bytesToText(new Uint8Array(cipher))}));",
+  "    }catch{/* Storage restrictions still permit in-document encrypted drafts. */}",
+  "    return key;",
+  "  }finally{raw.fill(0);}",
   "}",
   "",
   "function draftLocation() {",
@@ -6140,12 +6237,23 @@ const dataverseHtml = [
   "  const location = draftLocation();",
   "  const payload = JSON.stringify({ data, requestId, dobMode, linkedPatient, editRevision: activeEdit?.revision ?? '',",
   "    whzMeasurement: byId('child-whz-measurement')?.value });",
-  "  draftWrites = draftWrites.then(async () => {",
-  "    const iv = crypto.getRandomValues(new Uint8Array(12));",
-  "    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(location) }, key, encoder.encode(payload));",
-  "    localStorage.setItem(location, JSON.stringify({ iv: bytesToText(iv), data: bytesToText(new Uint8Array(encrypted)) }));",
-  "  }).catch(() => {",
-  "    if (operator && draftLocation() === location) byId('draft-status').textContent = 'Draft could not be saved in this browser.';",
+  "  // Coalesce superseded keystroke snapshots, not the last draft. Restore and",
+  "  // delete still wait for the ordered encryption/write queue.",
+  "  pendingFormDrafts.set(location,{key,payload});",
+  "  if(draftDrainQueued)return;",
+  "  draftDrainQueued=true;",
+  "  draftWrites=draftWrites.catch(()=>{}).then(async()=>{",
+  "    try{",
+  "      while(pendingFormDrafts.size){",
+  "        const [target,job]=pendingFormDrafts.entries().next().value;",
+  "        pendingFormDrafts.delete(target);",
+  "        try{",
+  "          const iv=crypto.getRandomValues(new Uint8Array(12));",
+  "          const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(target)},job.key,encoder.encode(job.payload));",
+  "          localStorage.setItem(target,JSON.stringify({iv:bytesToText(iv),data:bytesToText(new Uint8Array(encrypted))}));",
+  "        }catch{if(operator&&active&&draftLocation()===target)byId('draft-status').textContent='Draft could not be saved in this browser.';}",
+  "      }",
+  "    }finally{draftDrainQueued=false;}",
   "  });",
   "}",
   "",
@@ -6198,6 +6306,9 @@ const dataverseHtml = [
   "}",
   "",
   "async function renderRegister(register, restore = true, edit = null) {",
+  "  const openingSession=operator;",
+  "  if(draftKeyRestore)await draftKeyRestore;",
+  "  if(openingSession!==operator)return;",
   "  const permission = operator?.permissions[register.tab];",
   "  if (saving || restoringDraft || !permission || (!permission.write && permission.read === 'none')) return;",
   "  active = register;",
@@ -6356,7 +6467,7 @@ const dataverseHtml = [
   "  else communityField.after(section);",
   "  for (const input of Object.values(inputs)) fields.append(input.closest('.field'));",
   "  for (const [control, name] of [[progress, 'ProGres ID'], [fcn, 'FCN']]) {",
-  "    control.closest('.field').querySelector('label').lastChild.textContent = ' ' + name;",
+  "    control.closest('.field').querySelector('label').lastChild.textContent = ' ' + expandDataverseAbbreviations(name);",
   "  }",
   "",
   "  let lastCommunity = community.value;",
@@ -6388,8 +6499,8 @@ const dataverseHtml = [
   "function mountClinicalLocation(location) {",
   "  const community = byId(location.community);",
   "  for (const option of community.options) {",
-  "    if (option.value === 'RC') option.text = 'Refugee (Rohingya) community';",
-  "    if (option.value === 'HC') option.text = 'Host community';",
+  "    if (option.value === 'RC') option.text = 'RC (Rohingya Community)';",
+  "    if (option.value === 'HC') option.text = 'HC (Host Community)';",
   "  }",
   "  const refugee = {...location.refugee}, host = location.host;",
   "  if (!refugeeUpazilaReady) delete refugee.upazila;",
@@ -6576,7 +6687,7 @@ const dataverseHtml = [
   "      control.closest('.field').hidden=!applicable;control.disabled=!applicable;",
   "    }",
   "  }",
-  "  const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Dhaka' }).format(new Date());",
+  "  const today = dhakaDateFormatter.format(new Date());",
   "  for (const field of fieldsFor(active)) {",
   "    if (!field.when) continue;",
   "    const control = byId(field.id);",
@@ -6700,8 +6811,12 @@ const dataverseHtml = [
   "    }",
   "  }",
   "  if (activeEdit?.direct && !activeEdit.values.patientId) delete result.errors.patientId;",
-  "  const required = fieldsFor(active).filter(field => field.required);",
-  "  const completed = required.filter(field => result.values[field.id] && !result.errors[field.id]).length;",
+  "  const required=fieldsFor(active).filter(field=>{",
+  "    const control=byId(field.id);",
+  "    return (field.required||(field.when&&!field.whenValue))&&control&&!control.disabled&&!control.closest('.field').hidden&&",
+  "      (!activeEdit||activeEdit.direct||activeEdit.approvedFields.includes(field.id));",
+  "  });",
+  "  const completed=required.filter(field=>result.values[field.id]!==''&&result.values[field.id]!=null&&!result.errors[field.id]).length;",
   "  const count = Object.keys(result.errors).length;",
   "  byId('progress').textContent = completed + ' of ' + required.length + ' required fields complete';",
   "  byId('quality-status').textContent = count ? count + ' field' + (count === 1 ? ' needs' : 's need') + ' attention.' : 'Required checks passed.';",
@@ -6989,6 +7104,7 @@ const dataverseHtml = [
   "  const title = formCreator ? 'Form Creator' : 'PHD Training Database';",
   "  byId('training-dialog-title').textContent = title;",
   "  trainingFrame.title = title;",
+  "  rememberPage(formCreator?'forms':'training',formCreator?undefined:'home',(currentNavigation()?.position??0)+1);",
   "  if (trainingFrame.getAttribute('src') !== url.href) {",
   "    const nextFrame = trainingFrame.cloneNode(false);",
   "    nextFrame.src = url.href;",
@@ -6996,9 +7112,7 @@ const dataverseHtml = [
   "    trainingFrame = nextFrame;",
   "  }",
   "  if (!trainingDialog.open) trainingDialog.showModal();",
-  "  rememberPage(formCreator ? 'forms' : 'training', formCreator ? undefined : 'home',",
-  "    (history.state?.dataverse?.position ?? 0) + 1);",
-  "  sendTrainingNavigation();",
+  "  syncBackground();sendTrainingNavigation();",
   "}",
   "",
   "trainingLink.addEventListener('click', event => {",
@@ -7009,6 +7123,8 @@ const dataverseHtml = [
   "byId('open-form-creator').addEventListener('click', () => openTrainingWorkspace(true));",
   "",
   "trainingDialog.addEventListener('close', () => {",
+  "  syncBackground();",
+  "  if(toolCloseSuppressed){toolCloseSuppressed--;return;}",
   "  if (!operator || trainingDialog.open) return;",
   "  const entry = history.state?.dataverse;",
   "  if (entry?.page === 'training' || entry?.page === 'forms') {",
@@ -7018,39 +7134,42 @@ const dataverseHtml = [
   "});",
   "",
   "async function restorePage(entry) {",
-  "  if (!operator || !entry || saving) return;",
-  "  applyingHistory = true;",
-  "  try {",
-  "    if (entry.page === 'training' || entry.page === 'forms') {",
-  "      if (!canOpenStaffWorkspace(entry.page === 'forms')) { goToRegisters(); return; }",
-  "      openTrainingWorkspace(entry.page === 'forms');",
-  "      return;",
-  "    }",
-  "    trainingDialog.close();",
-  "    if (entry.page === 'workspace') {",
-  "      const register = registers.get(entry.tab);",
-  "      const permission = operator.permissions[entry.tab];",
-  "      if (!register || !permission || (!permission.write && permission.read === 'none')) {",
-  "        goToRegisters();",
-  "        return;",
+  "  const revision=++historyReplayVersion,session=operator;",
+  "  const run=async()=>{",
+  "    if(!session||session!==operator||revision!==historyReplayVersion)return;",
+  "    applyingHistory=true;",
+  "    try{",
+  "      while((saving||restoringDraft)&&session===operator&&revision===historyReplayVersion)await new Promise(resolve=>setTimeout(resolve,40));",
+  "      if(session!==operator||revision!==historyReplayVersion)return;",
+  "      if(!entry||entry.sessionId!==navigationSessionId){",
+  "        entry={page:'landing',position:0,sessionId:navigationSessionId};",
+  "        history.replaceState({...history.state,dataverse:entry},'');",
   "      }",
-  "      if (!centralClinical && iycfTabs.has(register.tab)) await getIycfSession(operator);",
-  "      if (active !== register) await renderRegister(register);",
-  "      else show('workspace');",
-  "    } else if (entry.page === 'guide' && operator.role !== 'hr') show('guide');",
-  "    else goToRegisters();",
-  "  } catch (error) {",
-  "    if (!handleExpired(error)) goToRegisters();",
-  "  } finally {",
-  "    applyingHistory = false;",
-  "    updateNavigation();",
-  "  }",
+  "      if(entry.page==='training'||entry.page==='forms'){",
+  "        if(!canOpenStaffWorkspace(entry.page==='forms')){goToRegisters();return;}",
+  "        openTrainingWorkspace(entry.page==='forms');return;",
+  "      }",
+  "      if(trainingDialog.open){toolCloseSuppressed++;trainingDialog.close();}",
+  "      if(entry.page==='workspace'){",
+  "        const register=registers.get(entry.tab),permission=operator.permissions[entry.tab];",
+  "        if(!register||!permission||(!permission.write&&permission.read==='none')){goToRegisters();return;}",
+  "        if(!centralClinical&&iycfTabs.has(register.tab))await getIycfSession(operator);",
+  "        if(session!==operator||revision!==historyReplayVersion)return;",
+  "        if(active!==register||activeEdit)await renderRegister(register);",
+  "        else show('workspace');",
+  "      }else if(entry.page==='guide'&&operator.role!=='hr')show('guide');",
+  "      else{show('landing');restoreLandingSnapshot(entry.landingView);}",
+  "    }catch(error){if(session===operator&&revision===historyReplayVersion&&!handleExpired(error))goToRegisters();}",
+  "    finally{applyingHistory=false;updateNavigation();}",
+  "  };",
+  "  historyReplay=historyReplay.catch(()=>{}).then(run);",
+  "  return historyReplay;",
   "}",
   "",
   "window.addEventListener('popstate', event => {",
   "  if (!operator) return;",
   "  for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();",
-  "  restorePage(event.state?.dataverse ?? { page: 'landing' });",
+  "  restorePage(event.state?.dataverse);",
   "});",
   "window.addEventListener('message', async event => {",
   "  const request = event.data;",
@@ -7099,17 +7218,20 @@ const dataverseHtml = [
   "  try {",
   "    sessionStorage.removeItem(staffSessionKey);",
   "    sessionStorage.removeItem(navigationKey);",
+  "    sessionStorage.removeItem(navigationSessionKey);",
+  "    sessionStorage.removeItem(draftUnlockSessionKey);",
   "    sessionStorage.removeItem('phd.dataverse.staff-navigation');",
   "    sessionStorage.removeItem(photoSessionKey);",
   "    sessionStorage.removeItem('phd.photo-active-session');",
   "  } catch {}",
   "  history.replaceState(null, '');",
+  "  navigationSessionId=undefined;historyReplayVersion++;",
   "  furthestPage = 0;",
   "  updateNavigation();",
   "  iycfSession = null;",
   "  pendingIycfSession = null;",
   "  if (iycfToken) callDeployment(iycfUrl, 'logout', iycfToken).catch(() => {});",
-  "  draftKey = null;",
+  "  draftKey = null;draftKeyRestore=null;",
   "  active = null;",
   "  activeEdit = null;",
   "  lastSubmission = null;",
@@ -7176,16 +7298,17 @@ const dataverseHtml = [
   "  callBackend('clinicalRoutingStatus').then(status => {",
   "    centralClinical = status?.centralClinical === true;",
   "    signInReady = true;",
-  "    restoreStaffSession();",
+  "    if(!restoreStaffSession())byId('login-form').hidden=false;",
+  "    startBackgroundWhenIdle();",
   "  }).catch(() => {",
   "    byId('login-status').textContent = 'Clinical sign-in is unavailable. Reload to retry.';",
   "  });",
   "}",
   "else {",
-  "  byId('login-status').textContent = 'Connecting to staff sign-in…';",
+  "  byId('login-status').textContent = byId('landing').hasAttribute('data-restoring')?'Restoring your workspace…':'Connecting to staff sign-in…';",
   "  loadBackendUrl().then(() => {",
   "    if (!backendUrl) throw new Error('Backend URL required.');",
-  "    return callBackend('status');",
+  "    return Promise.resolve(window.dataverseBootStatus).then(result=>{if(result?.url===backendUrl){if(result.error)throw Error(result.error);return result.data;}return callBackend('status');});",
   "  }).then(status => {",
   "    if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');",
   "    backendVersion = status.version;",
@@ -7203,14 +7326,15 @@ const dataverseHtml = [
   "    scopedEditsReady = status.scopedRecordEdits === true;",
   "    editHistoryReady = status.recordEditHistory === true;",
   "    signInReady = true;",
-  "    byId('login-form').hidden = false;",
-  "    byId('login-status').textContent = '';",
-  "    restoreStaffSession();",
+  "    if(!restoreStaffSession()){byId('landing').removeAttribute('data-restoring');byId('login-form').hidden=false;byId('login-status').textContent='';}",
+  "    startBackgroundWhenIdle();",
   "  }).catch(() => {",
   "    byId('login-status').textContent = backendUrl",
   "      ? 'Clinical sign-in is unavailable. You can open the clinical staff portal.'",
   "      : 'Clinical sign-in will open after the PHD administrator connects Apps Script.';",
   "    byId('login-redirect').hidden = !backendUrl;",
+  "    if(!byId('landing').hasAttribute('data-restoring'))byId('login-form').hidden=false;",
+  "    startBackgroundWhenIdle();",
   "  });",
   "}",
   "byId('login-redirect').addEventListener('click', () => window.location.assign(backendUrl));",
@@ -7218,10 +7342,7 @@ const dataverseHtml = [
   "function enterPhotoWorkspace(session, sessionExpires = Date.now() + 1800000) {",
   "  if (!session?.token) throw new Error('Photo access was not confirmed.');",
   "  sessionStorage.setItem(photoSessionKey, JSON.stringify({ session, expires: Date.now() + 60000, sessionExpires }));",
-  "  const entry = history.state?.dataverse;",
-  "  if (operator && entry) {",
-  "    history.replaceState({ dataverse: { ...entry, externalForward: true } }, '');",
-  "  }",
+  "  externalNavigation();",
   "  window.location.assign(photoArchiveUrl);",
   "}",
   "",
@@ -7296,6 +7417,8 @@ const dataverseHtml = [
   "",
   "function activateStaffSession(session) {",
   "  operator = session;",
+  "  clearTimeout(expiresTimer);",
+  "  byId('landing').removeAttribute('data-restoring');",
   "  expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));",
   "  byId('login-form').hidden = true;",
   "  byId('login-status').textContent = 'Signed in as ' + session.userId + ' · ' + session.role;",
@@ -7327,30 +7450,41 @@ const dataverseHtml = [
   "}",
   "",
   "function restoreStaffSession() {",
-  "  if (operator) return;",
+  "  if(operator)return true;",
   "  let session;",
-  "  try {",
-  "    session = JSON.parse(sessionStorage.getItem(staffSessionKey));",
-  "    furthestPage = Number(sessionStorage.getItem(navigationKey)) || 0;",
-  "  } catch { return; }",
-  "  if (!session?.token || !session.permissions || !(session.expires > Date.now())) return;",
-  "  activateStaffSession(session);",
-  "  const entry = history.state?.dataverse;",
-  "  if (entry) restorePage(entry);",
-  "  else {",
-  "    rememberPage('landing');",
-  "    goToRegisters();",
+  "  try{",
+  "    session=JSON.parse(sessionStorage.getItem(staffSessionKey));",
+  "    furthestPage=Number(sessionStorage.getItem(navigationKey))||0;",
+  "    navigationSessionId=sessionStorage.getItem(navigationSessionKey);",
+  "  }catch{return false;}",
+  "  if(!session?.token||!session.permissions||!(session.expires>Date.now()))return false;",
+  "  let entry=history.state?.dataverse;",
+  "  if(!navigationSessionId){",
+  "    navigationSessionId=crypto.randomUUID();",
+  "    try{sessionStorage.setItem(navigationSessionKey,navigationSessionId);}catch{}",
+  "    if(entry&&!entry.sessionId)entry={...entry,sessionId:navigationSessionId};",
   "  }",
+  "  if(!entry||entry.sessionId!==navigationSessionId)entry={page:'landing',position:0,sessionId:navigationSessionId};",
+  "  history.replaceState({...history.state,dataverse:entry},'');",
+  "  activateStaffSession(session);",
+  "  const pending=restoreSessionDraftKey(session).then(key=>{if(operator===session)draftKey=key;}).finally(()=>{if(draftKeyRestore===pending)draftKeyRestore=null;});",
+  "  draftKeyRestore=pending;",
+  "  restorePage(entry);",
+  "  return true;",
   "}",
   "",
   "const staffLoginForm = byId('login-form');",
   "window.addEventListener('pageshow', event => {",
   "  if (!event.persisted) return;",
   "  if (operator) {",
-  "    let ended = operator.expires <= Date.now();",
-  "    try { ended ||= JSON.parse(sessionStorage.getItem(staffSessionKey))?.token !== operator.token; } catch {}",
-  "    if (ended) endSession('Your session ended. Sign in again.');",
-  "    else updateNavigation();",
+  "    let cached;",
+  "    try{cached=JSON.parse(sessionStorage.getItem(staffSessionKey));}catch{}",
+  "    if(cached?.token!==operator.token){",
+  "      // Do not clear or revoke a newer session from an older cached document.",
+  "      byId('dataverse-shell')?.setAttribute('inert','');location.reload();return;",
+  "    }",
+  "    if(operator.expires<=Date.now())endSession('Your session ended. Sign in again.');",
+  "    else{updateNavigation();syncBackground();}",
   "    return;",
   "  }",
   "  if (signInReady) restoreStaffSession();",
@@ -7380,16 +7514,15 @@ const dataverseHtml = [
   "      byId('password').focus();",
   "      return;",
   "    }",
-  "    try { draftKey = await unlockDrafts(session.userId, password); }",
+  "    try { draftKey = await unlockDrafts(session.userId,password,session); }",
   "    catch { draftKey = null; }",
   "    byId('login').disabled = false;",
   "    try {",
   "      sessionStorage.setItem(staffSessionKey, JSON.stringify(session));",
   "      sessionStorage.removeItem(navigationKey);",
   "    } catch {}",
-  "    history.replaceState(null, '');",
+  "    beginNavigationSession();",
   "    activateStaffSession(session);",
-  "    rememberPage('landing');",
   "    goToRegisters();",
   "    byId(session.role === 'hr' ? 'staff-database' : 'register-collection').querySelector('summary').focus({ preventScroll: true });",
   "  }).catch(() => {",
@@ -8298,7 +8431,7 @@ const dataverseHtml = [
   "  return entries;",
   "}",
   "",
-  "const clinicalToday = ()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka'}).format(new Date());",
+  "const clinicalToday = ()=>dhakaDateFormatter.format(new Date());",
   "const bulkLabels = {all:'All rows',ready:'Ready',error:'Errors',conflict:'ID conflicts',duplicate:'Duplicates',",
   "  review:'Review',saved:'Saved',unchecked:'Unchecked',uncertain:'Check receipt',excluded:'Excluded'};",
   "let batch=null;",
@@ -10057,7 +10190,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -10227,11 +10360,15 @@ function selectedIycfWorkbookId_(operator) {
   return id;
 }
 
-function clinicalBooks_(operator) {
+function clinicalBooks_(operator,readTarget=null) {
+  // Narrow single-register reads only. Entry validation and cross-register
+  // searches still open every configured workbook and retain fail-closed DQA.
+  const scope=readTarget?(readTarget.srh?'srh':['iycf','emergency','ipd','epi','lab'].includes(readTarget.department)?readTarget.department:'general'):null;
+  const needs=key=>!scope||scope===key;
   const selectedIycf = selectedIycfWorkbookId_(operator);
   let general = null;
   try {
-    if (operator.spreadsheetId && !(operator.iycfBridge && operator.spreadsheetId === selectedIycf)) {
+    if (needs('general') && operator.spreadsheetId && !(operator.iycfBridge && operator.spreadsheetId === selectedIycf)) {
       general = SpreadsheetApp.openById(operator.spreadsheetId);
     }
   } catch (error) {
@@ -10239,12 +10376,12 @@ function clinicalBooks_(operator) {
   }
   let iycf = null;
   try {
-    iycf = operator.spreadsheetId === selectedIycf && general ? general : SpreadsheetApp.openById(selectedIycf);
+    if(needs('iycf'))iycf = operator.spreadsheetId === selectedIycf && general ? general : SpreadsheetApp.openById(selectedIycf);
   } catch (error) {
     // The general registers remain available if the IYCF workbook has not been shared.
   }
   let emergency = null;
-  if (!operator.iycfBridge) {
+  if (needs('emergency') && !operator.iycfBridge) {
     try { emergency = SpreadsheetApp.openById(emergencyWorkbookId); }
     catch { /* Keep the other clinical registers available. */ }
   }
@@ -10252,7 +10389,7 @@ function clinicalBooks_(operator) {
   const storedIpd=settings.getProperty('IPD_SPREADSHEET_ID');
   const selectedIpd=!operator.iycfBridge?(ipdBootstrapId_||storedIpd||''):'';
   let ipd=null;
-  if(selectedIpd&&/^[A-Za-z0-9_-]{20,}$/.test(selectedIpd)&&
+  if(needs('ipd')&&selectedIpd&&/^[A-Za-z0-9_-]{20,}$/.test(selectedIpd)&&
       ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId].includes(selectedIpd)){
     try{
       ipd=SpreadsheetApp.openById(selectedIpd);
@@ -10262,21 +10399,21 @@ function clinicalBooks_(operator) {
   const storedSrh=settings.getProperty('SRH_SPREADSHEET_ID');
   const selectedSrh=!operator.iycfBridge?(srhBootstrapId_||storedSrh||''):'';
   let srh=null;
-  if(selectedSrh&&/^[A-Za-z0-9_-]{20,}$/.test(selectedSrh)&&
+  if(needs('srh')&&selectedSrh&&/^[A-Za-z0-9_-]{20,}$/.test(selectedSrh)&&
       ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd].includes(selectedSrh)){
     try{srh=SpreadsheetApp.openById(selectedSrh);if(srhBootstrapId_&&storedSrh!==selectedSrh)settings.setProperty('SRH_SPREADSHEET_ID',selectedSrh);}catch(e){srh=null;}
   }
   const storedEpi=settings.getProperty('EPI_SPREADSHEET_ID');
   const selectedEpi=!operator.iycfBridge?(epiBootstrapId_||storedEpi||''):'';
   let epi=null;
-  if(selectedEpi&&/^[A-Za-z0-9_-]{20,}$/.test(selectedEpi)&&
+  if(needs('epi')&&selectedEpi&&/^[A-Za-z0-9_-]{20,}$/.test(selectedEpi)&&
      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh].includes(selectedEpi)){
     try{epi=SpreadsheetApp.openById(selectedEpi);if(epiBootstrapId_&&storedEpi!==selectedEpi)settings.setProperty('EPI_SPREADSHEET_ID',selectedEpi);}catch(e){epi=null;}
   }
   const storedLab=settings.getProperty('LAB_SPREADSHEET_ID');
   const selectedLab=!operator.iycfBridge?(labBootstrapId_||storedLab||''):'';
   let lab=null;
-  if(selectedLab&&/^[A-Za-z0-9_-]{20,}$/.test(selectedLab)&&
+  if(needs('lab')&&selectedLab&&/^[A-Za-z0-9_-]{20,}$/.test(selectedLab)&&
      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi].includes(selectedLab)){
     try{lab=SpreadsheetApp.openById(selectedLab);if(labBootstrapId_&&storedLab!==selectedLab)settings.setProperty('LAB_SPREADSHEET_ID',selectedLab);}catch(e){lab=null;}
   }
@@ -10395,7 +10532,7 @@ function recordFromRow_(register, row) {
 function listRecords(token, tab, cursor) {
   const operator = operator_(token, tab, 'read');
   const register = schema.registers.find(item => item.tab === tab);
-  const sheet = requiredRegisterBook_(clinicalBooks_(operator), register).getSheetByName(tab);
+  const sheet = requiredRegisterBook_(clinicalBooks_(operator,register), register).getSheetByName(tab);
   if (!sheet || sheet.getLastRow() < 2) return { records: [], next: null };
   const headers = headers_(register);
   verifyHeaders_(sheet, headers, register);
@@ -11733,13 +11870,17 @@ function clinicalQuality(token,filters) {
       pending:0,errors:0,conflicts:0,duplicates:0,review:0,checked:0,firstErrors:0});
     return map.get(name);
   }
+  const periodCache=new Map();
+  function periodFor(date){if(!periodCache.has(date))periodCache.set(date,reportPeriod_(date,interval));return periodCache.get(date);}
   function buckets(name,user,date) {
     return [group(groups.totals,'All'),group(groups.registers,name),group(groups.operators,user),
-      group(groups.periods,reportPeriod_(date,interval))];
+      group(groups.periods,periodFor(date))];
   }
   group(groups.totals,'All');
   let undated = 0;
   for (const [name,table] of Object.entries(index.snapshot.tables)) {
+    if(tab&&name!==tab)continue;
+    if(!['all','own'].includes(operator.permissions[name]?.read))continue;
     for (const v of table.visits) {
       if (!allowed(name,v.user)) continue;
       if (!validDate(v.date)) { undated++; continue; }

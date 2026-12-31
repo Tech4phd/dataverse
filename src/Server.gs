@@ -63,7 +63,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -233,11 +233,15 @@ function selectedIycfWorkbookId_(operator) {
   return id;
 }
 
-function clinicalBooks_(operator) {
+function clinicalBooks_(operator,readTarget=null) {
+  // Narrow single-register reads only. Entry validation and cross-register
+  // searches still open every configured workbook and retain fail-closed DQA.
+  const scope=readTarget?(readTarget.srh?'srh':['iycf','emergency','ipd','epi','lab'].includes(readTarget.department)?readTarget.department:'general'):null;
+  const needs=key=>!scope||scope===key;
   const selectedIycf = selectedIycfWorkbookId_(operator);
   let general = null;
   try {
-    if (operator.spreadsheetId && !(operator.iycfBridge && operator.spreadsheetId === selectedIycf)) {
+    if (needs('general') && operator.spreadsheetId && !(operator.iycfBridge && operator.spreadsheetId === selectedIycf)) {
       general = SpreadsheetApp.openById(operator.spreadsheetId);
     }
   } catch (error) {
@@ -245,12 +249,12 @@ function clinicalBooks_(operator) {
   }
   let iycf = null;
   try {
-    iycf = operator.spreadsheetId === selectedIycf && general ? general : SpreadsheetApp.openById(selectedIycf);
+    if(needs('iycf'))iycf = operator.spreadsheetId === selectedIycf && general ? general : SpreadsheetApp.openById(selectedIycf);
   } catch (error) {
     // The general registers remain available if the IYCF workbook has not been shared.
   }
   let emergency = null;
-  if (!operator.iycfBridge) {
+  if (needs('emergency') && !operator.iycfBridge) {
     try { emergency = SpreadsheetApp.openById(emergencyWorkbookId); }
     catch { /* Keep the other clinical registers available. */ }
   }
@@ -258,7 +262,7 @@ function clinicalBooks_(operator) {
   const storedIpd=settings.getProperty('IPD_SPREADSHEET_ID');
   const selectedIpd=!operator.iycfBridge?(ipdBootstrapId_||storedIpd||''):'';
   let ipd=null;
-  if(selectedIpd&&/^[A-Za-z0-9_-]{20,}$/.test(selectedIpd)&&
+  if(needs('ipd')&&selectedIpd&&/^[A-Za-z0-9_-]{20,}$/.test(selectedIpd)&&
       ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId].includes(selectedIpd)){
     try{
       ipd=SpreadsheetApp.openById(selectedIpd);
@@ -268,21 +272,21 @@ function clinicalBooks_(operator) {
   const storedSrh=settings.getProperty('SRH_SPREADSHEET_ID');
   const selectedSrh=!operator.iycfBridge?(srhBootstrapId_||storedSrh||''):'';
   let srh=null;
-  if(selectedSrh&&/^[A-Za-z0-9_-]{20,}$/.test(selectedSrh)&&
+  if(needs('srh')&&selectedSrh&&/^[A-Za-z0-9_-]{20,}$/.test(selectedSrh)&&
       ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd].includes(selectedSrh)){
     try{srh=SpreadsheetApp.openById(selectedSrh);if(srhBootstrapId_&&storedSrh!==selectedSrh)settings.setProperty('SRH_SPREADSHEET_ID',selectedSrh);}catch(e){srh=null;}
   }
   const storedEpi=settings.getProperty('EPI_SPREADSHEET_ID');
   const selectedEpi=!operator.iycfBridge?(epiBootstrapId_||storedEpi||''):'';
   let epi=null;
-  if(selectedEpi&&/^[A-Za-z0-9_-]{20,}$/.test(selectedEpi)&&
+  if(needs('epi')&&selectedEpi&&/^[A-Za-z0-9_-]{20,}$/.test(selectedEpi)&&
      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh].includes(selectedEpi)){
     try{epi=SpreadsheetApp.openById(selectedEpi);if(epiBootstrapId_&&storedEpi!==selectedEpi)settings.setProperty('EPI_SPREADSHEET_ID',selectedEpi);}catch(e){epi=null;}
   }
   const storedLab=settings.getProperty('LAB_SPREADSHEET_ID');
   const selectedLab=!operator.iycfBridge?(labBootstrapId_||storedLab||''):'';
   let lab=null;
-  if(selectedLab&&/^[A-Za-z0-9_-]{20,}$/.test(selectedLab)&&
+  if(needs('lab')&&selectedLab&&/^[A-Za-z0-9_-]{20,}$/.test(selectedLab)&&
      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi].includes(selectedLab)){
     try{lab=SpreadsheetApp.openById(selectedLab);if(labBootstrapId_&&storedLab!==selectedLab)settings.setProperty('LAB_SPREADSHEET_ID',selectedLab);}catch(e){lab=null;}
   }
@@ -401,7 +405,7 @@ function recordFromRow_(register, row) {
 function listRecords(token, tab, cursor) {
   const operator = operator_(token, tab, 'read');
   const register = schema.registers.find(item => item.tab === tab);
-  const sheet = requiredRegisterBook_(clinicalBooks_(operator), register).getSheetByName(tab);
+  const sheet = requiredRegisterBook_(clinicalBooks_(operator,register), register).getSheetByName(tab);
   if (!sheet || sheet.getLastRow() < 2) return { records: [], next: null };
   const headers = headers_(register);
   verifyHeaders_(sheet, headers, register);

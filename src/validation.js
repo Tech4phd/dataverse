@@ -3,8 +3,18 @@ function editableRecordFields(register) {
     !['calculated', 'serial', 'patientId'].includes(field.type));
 }
 
+// Clinical definitions are immutable for the lifetime of this build. Reuse
+// field projections and canonical option sets across repeated DQA checks.
+const clinicalFieldCache=new WeakMap(),clinicalOptionCache=new WeakMap();
 function fieldsFor(register) {
-  return register.groups.flatMap(group => group.fields);
+  let fields=clinicalFieldCache.get(register);
+  if(!fields){fields=register.groups.flatMap(group=>group.fields);clinicalFieldCache.set(register,fields);}
+  return fields;
+}
+function clinicalOptionAllowed(options,value){
+  let values=clinicalOptionCache.get(options);
+  if(!values){values=new Set(options.map(option=>option.value));clinicalOptionCache.set(options,values);}
+  return values.has(value);
 }
 
 function validDate(value) {
@@ -201,7 +211,7 @@ function checkRecord(register, input, today) {
     } else if (field.type === 'patientId') {
       values[field.id] = value.toUpperCase();
       if (!patientIdValid(values[field.id])) errors[field.id] = 'Enter a valid Dataverse Patient ID.';
-    } else if (field.type === 'select' && !schema.options[field.options].some(option => option.value === value)) {
+    } else if (field.type === 'select' && !clinicalOptionAllowed(schema.options[field.options],value)) {
       errors[field.id] = 'Choose an option from the list.';
     } else if (field.type === 'number' || field.type === 'age') {
       const number = Number(value);

@@ -41,7 +41,7 @@ function excelSelection(text,columns) {
   return entries;
 }
 
-const clinicalToday = ()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka'}).format(new Date());
+const clinicalToday = ()=>dhakaDateFormatter.format(new Date());
 const bulkLabels = {all:'All rows',ready:'Ready',error:'Errors',conflict:'ID conflicts',duplicate:'Duplicates',
   review:'Review',saved:'Saved',unchecked:'Unchecked',uncertain:'Check receipt',excluded:'Excluded'};
 let batch=null;

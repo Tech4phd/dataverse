@@ -67,7 +67,7 @@ const frontend=vm.createContext({
   getIycfSession:async()=>{calls.push('bridge');return {token:'legacy'}},
   callBackend:async(action,...args)=>{calls.push(['main',action,...args]);return {ok:true}},
   callDeployment:async()=>{calls.push('receiver');return {ok:true}},
-  registers:new Map([[iycf,register]]), saving:false, applyingHistory:false,
+  registers:new Map([[iycf,register]]), saving:false, applyingHistory:false, restoringDraft:false, historyReplay:Promise.resolve(),historyReplayVersion:0,navigationSessionId:'session',activeEdit:null,
   trainingDialog:{close(){}}, active:null,
   renderRegister:async r=>calls.push(['render',r.tab]),
   goToRegisters:()=>calls.push('landing'), handleExpired:()=>false, updateNavigation:()=>{}
@@ -78,7 +78,7 @@ for(const action of ['saveRecord','listRecords','lookupPatient','requestRecordEd
   await frontend.callRegisterBackend(iycf,action,current,iycf);
   assert.deepEqual(calls.at(-1),['main',action,'current',iycf]);
 }
-await frontend.restorePage({page:'workspace',tab:iycf});
+await frontend.restorePage({page:'workspace',tab:iycf,sessionId:'session'});
 assert.deepEqual(calls.at(-1),['render',iycf]);
 assert.ok(!calls.includes('bridge')&&!calls.includes('receiver')&&!calls.includes('landing'));
 frontend.centralClinical=false;

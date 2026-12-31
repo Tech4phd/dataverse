@@ -55,13 +55,17 @@ function clinicalQuality(token,filters) {
       pending:0,errors:0,conflicts:0,duplicates:0,review:0,checked:0,firstErrors:0});
     return map.get(name);
   }
+  const periodCache=new Map();
+  function periodFor(date){if(!periodCache.has(date))periodCache.set(date,reportPeriod_(date,interval));return periodCache.get(date);}
   function buckets(name,user,date) {
     return [group(groups.totals,'All'),group(groups.registers,name),group(groups.operators,user),
-      group(groups.periods,reportPeriod_(date,interval))];
+      group(groups.periods,periodFor(date))];
   }
   group(groups.totals,'All');
   let undated = 0;
   for (const [name,table] of Object.entries(index.snapshot.tables)) {
+    if(tab&&name!==tab)continue;
+    if(!['all','own'].includes(operator.permissions[name]?.read))continue;
     for (const v of table.visits) {
       if (!allowed(name,v.user)) continue;
       if (!validDate(v.date)) { undated++; continue; }

@@ -109,7 +109,7 @@ function writePagesAsset(path, content) {
 const styleUrl = writePagesAsset('dataverse/app.css', stylesheet);
 const applicationUrl = writePagesAsset('dataverse/app.js', application(deploymentUrl, 'media/'));
 let pages = template.replaceAll('/* HERO MEDIA */', 'media/')
-  .replace('<!-- DATAVERSE STYLES -->', '<link rel="stylesheet" href="' + styleUrl + '">');
+  .replace('<!-- DATAVERSE STYLES -->', '<link rel="stylesheet" href="' + styleUrl + '"><link rel="preload" as="script" href="' + applicationUrl + '">');
 for (const view of views) {
   const markup = renderView(view, 'media/', 'src/clinical-registers-logo.png', 'src/staff-database-logo.png');
   const url = writePagesAsset('dataverse/' + view + '.html', markup);

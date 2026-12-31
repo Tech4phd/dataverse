@@ -19,6 +19,7 @@ async function api(action,input){
  const session=credentials();
  if(!session||session.token!==account.token||session.expires<=Date.now())throw Error('Sign in to Dataverse again.');
  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},credentials:'omit',
+  referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(30000),
   body:JSON.stringify({action:'staffDirectory',args:[session.token,action,input]})});
  const result=await response.json();
  if(!result.ok)throw Error(result.error||'The staff database is unavailable.');
@@ -30,9 +31,9 @@ function columnHeader(key){
 }
 
 function render(){
- const term=filterText(filters.elements.search.value);
- visible=records.filter(row=>[...filterValues].every(([key,values])=>values.has(fieldValue(row,key)))&&
-  (!term||columns().some(key=>filterText(row[key]||'').includes(term))));
+ const term=filterText(filters.elements.search.value),activeFilters=[...filterValues],searchColumns=columns();
+ visible=records.filter(row=>activeFilters.every(([key,values])=>values.has(fieldValue(row,key)))&&
+  (!term||searchColumns.some(key=>filterText(row[key]||'').includes(term))));
  renderStaffOverview();
  const key=$('category').value, groups=new Map();
  for(const row of visible){const value=fieldValue(row,key);groups.set(value,(groups.get(value)||0)+1);}
@@ -60,12 +61,12 @@ function renderRecords(){
  $('clear-pivot-records').hidden=!pivotRecordIds;
  const size=Number($('size').value),pages=Math.max(1,Math.ceil(matching.length/size));
  page=Math.min(page,pages);
- const start=(page-1)*size, table=$('records'),header=node('tr');
- for(const key of columns())header.append(columnHeader(key));
+ const start=(page-1)*size, table=$('records'),header=node('tr'),visibleColumns=columns();
+ for(const key of visibleColumns)header.append(columnHeader(key));
  table.tHead.replaceChildren(header);
  table.tBodies[0].replaceChildren(...matching.slice(start,start+size).map((row,index)=>{
   const tr=node('tr');tr.style.setProperty('--motion-order',Math.min(index,10));
-  for(const key of columns()){
+  for(const key of visibleColumns){
    const cell=node('td');
    if(key==='status')cell.dataset.staffStatus=row.status;
    if(key==='id'){
