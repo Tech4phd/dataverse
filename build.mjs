@@ -1,3 +1,4 @@
+import { buildMhpssOffline } from './scripts/mhpss-offline.mjs';
 import { clinicalTemplates } from './scripts/clinical-templates.mjs';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
@@ -67,6 +68,7 @@ for(const options of Object.values(registerSchema.options))for(const option of o
 }
 const validation = abbreviations + '\n' + read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/scanu-validation.js') + '\n' + read('src/rehab-validation.js') + '\n' + read('src/lab-extra-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
 clinicalTemplates(registerSchema, validation);
+buildMhpssOffline();
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const deployment = JSON.parse(read('deployment.json'));
 const mchSheetGatewayUrl = JSON.parse(read('mch-staff/deployment.json')).appsScriptUrl;
@@ -94,7 +96,7 @@ const writingStyles = read('src/writing-assist.css');
 const formControls = read('media/form-controls.css');
 const whz = 'const whoWhzReference = ' + read('src/who-whz.json').trim() + ';';
 const mhpssShared=read('src/mhpss-catalog.js')+'\n'+read('src/mhpss-model.js');
-const client = [mhpssShared,photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js'),read('src/mhpss-client.js')].join('\n');
+const client = [mhpssShared,photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js'),read('src/mhpss-client.js'),read('src/mhpss-bulk.js')].join('\n');
 const views = ['landing', 'administration', 'live-audit', 'clinical-workspace', 'edit-requests', 'coding-guide'];
 const template = read('src/Index.html');
 const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+read('src/mhpss.css')+'\n'+formControls;

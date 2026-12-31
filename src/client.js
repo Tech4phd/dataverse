@@ -66,7 +66,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout(['clinicalBatch','clinicalQuality'].includes(action) ? 90000 : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();

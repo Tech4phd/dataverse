@@ -1,0 +1,1083 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>PHD Dataverse MHPSS • Confidential Offline App</title><style>:root{color-scheme:dark;--accent:#7de6d3}*{box-sizing:border-box}body{margin:0;background:#0a1e2b;color:#f1f7fa;font:16px/1.5 system-ui,sans-serif}header{padding:1.2rem 4vw;background:#15364a}header h1{margin:0;font-size:clamp(1.5rem,3vw,2.35rem)}header p{margin:.25rem 0;color:#b4d8df}main{width:min(1300px,95vw);margin:1rem auto}.panel,section,fieldset{border:1px solid #345e70;border-radius:.65rem;background:#102e3c;padding:1rem;margin-bottom:1rem;min-width:0}.notice{padding:.7rem;border:1px solid #ac954b;border-radius:.6rem;background:#3b3320;color:#ffebb4}.button,button{background:#173f4e;color:#eff9fc;border:1px solid #3d7680;border-radius:.55rem;padding:.7rem 1rem;font:inherit;cursor:pointer;font-weight:650}.button.primary,button.primary{background:#7de6d3;color:#08222b}.button:disabled,button:disabled{opacity:.55;cursor:not-allowed}input,select,textarea{background:#0a2331;color:#f4ffff;border:1px solid #436877;border-radius:.5rem;padding:.7rem;font:inherit;max-width:100%}textarea{min-height:5rem}.field{display:grid;gap:.35rem}.field[hidden],[hidden]{display:none!important}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:1rem}.muted{color:#b0cfd7}.actions{display:flex;flex-wrap:wrap;gap:.65rem;margin:.7rem 0}.mhpss-wide{grid-column:1/-1}#setup-fields{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}#vault-status{padding:.7rem;background:#173e4b;border-radius:.5rem}#vault-status[data-state=error]{background:#442432;color:#ffcbcb}#clipboard-fallback{width:100%;min-height:7rem}a{color:#7de6d3}summary{cursor:pointer;font-weight:650}legend{font-weight:750;color:#7de6d3;padding:0 .4rem}.workspace-head h2{margin:.4rem 0}.mhpss-result{color:#effdf8}@media(max-width:600px){header{padding:1rem}main{width:96vw}.panel,section,fieldset{padding:.75rem}}
+.mhpss-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0}
+.mhpss-actions button[aria-pressed=true]{background:var(--accent,#7de6d3);color:#08222b}
+#mhpss-content .panel{margin-bottom:1rem;min-width:0}
+#mhpss-content .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:1rem;align-items:start}
+#mhpss-content .field{min-width:0;display:flex;flex-direction:column;gap:.4rem}
+#mhpss-content .field input,#mhpss-content .field select,#mhpss-content .field textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.mhpss-wide{grid-column:1/-1}
+.mhpss-choice-list{max-height:260px;overflow:auto;display:grid;gap:.4rem;padding:.5rem}
+.mhpss-choice-list label{display:flex;align-items:flex-start;gap:.6rem;line-height:1.4;overflow-wrap:anywhere}
+.mhpss-choice-list input[type=checkbox]{width:auto!important;flex:none;margin-top:.2rem}
+.mhpss-member-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.55rem;margin:.65rem 0;align-items:end}
+.mhpss-result{padding:.9rem;border-radius:.6rem;margin:.7rem 0;border:1px solid #426573;overflow-wrap:anywhere}
+.mhpss-result[data-state=success]{color:#86f2cb;border-color:#429f85;background:#114136}
+.mhpss-result[data-state=error]{color:#ffb3b3;border-color:#a54c4c;background:#401e28}
+.mhpss-result[data-state=uncertain]{color:#ffe49e;border-color:#a98a37;background:#40351c}
+.mhpss-history{display:grid;gap:.6rem}
+.mhpss-history article{border:1px solid #385a68;padding:.7rem;border-radius:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.mhpss-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:1rem 0}
+.mhpss-metric{border:1px solid #345664;border-radius:.7rem;padding:.8rem}
+.mhpss-metric strong{display:block;font-size:1.55em}
+.mhpss-table{width:100%;border-collapse:collapse}
+.mhpss-table th,.mhpss-table td{text-align:left;border-bottom:1px solid #385663;padding:.6rem;vertical-align:top;overflow-wrap:anywhere}
+.mhpss-table-wrap{overflow:auto}
+#mhpss-content [hidden]{display:none!important}
+</style></head><body><header><h1>PHD Dataverse · MHPSS</h1><p>Confidential Mental Health and Psychosocial Support offline entry • Clinical psychologists only</p></header><main><section class="notice"><strong>Offline, not submitted.</strong> Use an approved clinical device and private storage. Browser records are AES-GCM encrypted with your passphrase. The Excel export is readable, so keep it on approved encrypted storage, not ordinary email/cloud sharing. The server revalidates all records and provisional IDs.</section><section id="vault-login"><h2>Secure local workspace</h2><div id="setup-fields"><label class="field">Assigned facility (exact label)<input id="offline-facility" maxlength="80" placeholder="Camp 21" autocomplete="off"></label><label class="field">Repeat passphrase<input id="repeat-password" type="password" autocomplete="new-password"></label></div><label class="field">Local passphrase<input id="password" type="password" autocomplete="off"></label><div class="actions"><button id="unlock" class="primary" type="button">Opening…</button><button id="restore-backup" type="button" hidden>Restore encrypted backup</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div><p class="muted">Use a unique passphrase of at least 12 characters; do not use your Dataverse login password. Keep it separately. Browser/profile and file path may affect storage access; export a secure backup regularly.</p></section><p id="vault-status" role="status" aria-live="polite"></p><section id="vault-tools" hidden><h2>Local dataset</h2><p id="local-count">0 encrypted local records</p><div class="actions"><button id="offline-download" type="button" class="primary" disabled>Download Data in Excel Template</button><button id="offline-copy" disabled>Copy for Bulk Entry</button><button id="offline-backup" disabled>Download encrypted backup</button><button id="offline-lock" disabled>Lock App</button></div><textarea id="clipboard-fallback" readonly hidden></textarea></section><section id="mhpss-workspace" hidden aria-labelledby="mhpss-title"><div class="workspace-head"><button id="mhpss-back" type="button" hidden>Back</button><h2 id="mhpss-title">Offline support services and participants register</h2><p id="mhpss-access-status" role="status"></p></div><div id="mhpss-action" class="mhpss-actions"></div><div id="mhpss-content"></div></section></main><script>!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(f):(typeof self!='undefined'?self:this).fflate=f()}(function(){var _e={};"use strict";var t=(typeof module!='undefined'&&typeof exports=='object'?function(_f){"use strict";var e,t=";var __w=require('worker_threads');__w.parentPort.on('message',function(m){onmessage({data:m})}),postMessage=function(m,t){__w.parentPort.postMessage(m,t)},close=process.exit;self=global";try{e=require("worker_threads").Worker}catch(e){}exports.default=e?function(r,n,o,a,s){var u=!1,i=new e(r+t,{eval:!0}).on("error",(function(e){return s(e,null)})).on("message",(function(e){return s(null,e)})).on("exit",(function(e){e&&!u&&s(Error("exited with code "+e),null)}));return i.postMessage(o,a),i.terminate=function(){return u=!0,e.prototype.terminate.call(i)},i}:function(e,t,r,n,o){setImmediate((function(){return o(Error("async operations unsupported - update to Node 12+ (or Node 10-11 with the --experimental-worker CLI flag)"),null)}));var a=function(){};return{terminate:a,postMessage:a}};return _f}:function(_f){"use strict";var e={};_f.default=function(r,t,s,a,n){var o=new Worker(e[t]||(e[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return o.onmessage=function(e){var r=e.data,t=r.$e$;if(t){var s=Error(t[0]);s.code=t[1],s.stack=t[2],n(s,null)}else n(null,r)},o.postMessage(s,a),o};return _f})({}),n=Uint8Array,r=Uint16Array,e=Int32Array,i=new n([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),o=new n([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),s=new n([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),a=function(t,n){for(var i=new r(31),o=0;o<31;++o)i[o]=n+=1<<t[o-1];var s=new e(i[30]);for(o=1;o<30;++o)for(var a=i[o];a<i[o+1];++a)s[a]=a-i[o]<<5|o;return{b:i,r:s}},u=a(i,2),h=u.b,f=u.r;h[28]=258,f[258]=28;for(var l=a(o,0),c=l.b,p=l.r,v=new r(32768),d=0;d<32768;++d){var g=(43690&d)>>1|(21845&d)<<1;v[d]=((65280&(g=(61680&(g=(52428&g)>>2|(13107&g)<<2))>>4|(3855&g)<<4))>>8|(255&g)<<8)>>1}var y=function(t,n,e){for(var i=t.length,o=0,s=new r(n);o<i;++o)t[o]&&++s[t[o]-1];var a,u=new r(n);for(o=1;o<n;++o)u[o]=u[o-1]+s[o-1]<<1;if(e){a=new r(1<<n);var h=15-n;for(o=0;o<i;++o)if(t[o])for(var f=o<<4|t[o],l=n-t[o],c=u[t[o]-1]++<<l,p=c|(1<<l)-1;c<=p;++c)a[v[c]>>h]=f}else for(a=new r(i),o=0;o<i;++o)t[o]&&(a[o]=v[u[t[o]-1]++]>>15-t[o]);return a},m=new n(288);for(d=0;d<144;++d)m[d]=8;for(d=144;d<256;++d)m[d]=9;for(d=256;d<280;++d)m[d]=7;for(d=280;d<288;++d)m[d]=8;var b=new n(32);for(d=0;d<32;++d)b[d]=5;var w=y(m,9,0),x=y(m,9,1),z=y(b,5,0),k=y(b,5,1),M=function(t){for(var n=t[0],r=1;r<t.length;++r)t[r]>n&&(n=t[r]);return n},S=function(t,n,r){var e=n/8|0;return(t[e]|t[e+1]<<8)>>(7&n)&r},A=function(t,n){var r=n/8|0;return(t[r]|t[r+1]<<8|t[r+2]<<16)>>(7&n)},T=function(t){return(t+7)/8|0},D=function(t,r,e){return(null==r||r<0)&&(r=0),(null==e||e>t.length)&&(e=t.length),new n(t.subarray(r,e))};_e.FlateErrorCode={UnexpectedEOF:0,InvalidBlockType:1,InvalidLengthLiteral:2,InvalidDistance:3,StreamFinished:4,NoStreamHandler:5,InvalidHeader:6,NoCallback:7,InvalidUTF8:8,ExtraFieldTooLong:9,InvalidDate:10,FilenameTooLong:11,StreamFinishing:12,InvalidZipData:13,UnknownCompressionMethod:14};var C=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],I=function(t,n,r){var e=Error(n||C[t]);if(e.code=t,Error.captureStackTrace&&Error.captureStackTrace(e,I),!r)throw e;return e},U=function(t,r,e,a){var u=t.length,f=a?a.length:0;if(!u||r.f&&!r.l)return e||new n(0);var l=!e,p=l||2!=r.i,v=r.i;l&&(e=new n(3*u));var d=function(t){var r=e.length;if(t>r){var i=new n(Math.max(2*r,t));i.set(e),e=i}},g=r.f||0,m=r.p||0,b=r.b||0,w=r.l,z=r.d,C=r.m,U=r.n,F=8*u;do{if(!w){g=S(t,m,1);var E=S(t,m+1,3);if(m+=3,!E){var Z=t[(J=T(m)+4)-4]|t[J-3]<<8,q=J+Z;if(q>u){v&&I(0);break}p&&d(b+Z),e.set(t.subarray(J,q),b),r.b=b+=Z,r.p=m=8*q,r.f=g;continue}if(1==E)w=x,z=k,C=9,U=5;else if(2==E){var O=S(t,m,31)+257,G=S(t,m+10,15)+4,L=O+S(t,m+5,31)+1;m+=14;for(var H=new n(L),j=new n(19),N=0;N<G;++N)j[s[N]]=S(t,m+3*N,7);m+=3*G;var P=M(j),B=(1<<P)-1,Y=y(j,P,1);for(N=0;N<L;){var J,K=Y[S(t,m,B)];if(m+=15&K,(J=K>>4)<16)H[N++]=J;else{var Q=0,R=0;for(16==J?(R=3+S(t,m,3),m+=2,Q=H[N-1]):17==J?(R=3+S(t,m,7),m+=3):18==J&&(R=11+S(t,m,127),m+=7);R--;)H[N++]=Q}}var V=H.subarray(0,O),W=H.subarray(O);C=M(V),U=M(W),w=y(V,C,1),z=y(W,U,1)}else I(1);if(m>F){v&&I(0);break}}p&&d(b+131072);for(var X=(1<<C)-1,$=(1<<U)-1,_=m;;_=m){var tt=(Q=w[A(t,m)&X])>>4;if((m+=15&Q)>F){v&&I(0);break}if(Q||I(2),tt<256)e[b++]=tt;else{if(256==tt){_=m,w=null;break}var nt=tt-254;tt>264&&(nt=S(t,m,(1<<(it=i[N=tt-257]))-1)+h[N],m+=it);var rt=z[A(t,m)&$],et=rt>>4;if(rt||I(3),m+=15&rt,W=c[et],et>3){var it=o[et];W+=A(t,m)&(1<<it)-1,m+=it}if(m>F){v&&I(0);break}p&&d(b+131072);var ot=b+nt;if(b<W){var st=f-W,at=Math.min(W,ot);for(st+b<0&&I(3);b<at;++b)e[b]=a[st+b]}for(;b<ot;++b)e[b]=e[b-W]}}r.l=w,r.p=_,r.b=b,r.f=g,w&&(g=1,r.m=C,r.d=z,r.n=U)}while(!g);return b!=e.length&&l?D(e,0,b):e.subarray(0,b)},F=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8},E=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8,t[e+2]|=r>>16},Z=function(t,e){for(var i=[],o=0;o<t.length;++o)t[o]&&i.push({s:o,f:t[o]});var s=i.length,a=i.slice();if(!s)return{t:N,l:0};if(1==s){var u=new n(i[0].s+1);return u[i[0].s]=1,{t:u,l:1}}i.sort((function(t,n){return t.f-n.f})),i.push({s:-1,f:25001});var h=i[0],f=i[1],l=0,c=1,p=2;for(i[0]={s:-1,f:h.f+f.f,l:h,r:f};c!=s-1;)h=i[i[l].f<i[p].f?l++:p++],f=i[l!=c&&i[l].f<i[p].f?l++:p++],i[c++]={s:-1,f:h.f+f.f,l:h,r:f};var v=a[0].s;for(o=1;o<s;++o)a[o].s>v&&(v=a[o].s);var d=new r(v+1),g=q(i[c-1],d,0);if(g>e){o=0;var y=0,m=g-e,b=1<<m;for(a.sort((function(t,n){return d[n.s]-d[t.s]||t.f-n.f}));o<s;++o){var w=a[o].s;if(!(d[w]>e))break;y+=b-(1<<g-d[w]),d[w]=e}for(y>>=m;y>0;){var x=a[o].s;d[x]<e?y-=1<<e-d[x]++-1:++o}for(;o>=0&&y;--o){var z=a[o].s;d[z]==e&&(--d[z],++y)}g=e}return{t:new n(d),l:g}},q=function(t,n,r){return-1==t.s?Math.max(q(t.l,n,r+1),q(t.r,n,r+1)):n[t.s]=r},O=function(t){for(var n=t.length;n&&!t[--n];);for(var e=new r(++n),i=0,o=t[0],s=1,a=function(t){e[i++]=t},u=1;u<=n;++u)if(t[u]==o&&u!=n)++s;else{if(!o&&s>2){for(;s>138;s-=138)a(32754);s>2&&(a(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(a(o),--s;s>6;s-=6)a(8304);s>2&&(a(s-3<<5|8208),s=0)}for(;s--;)a(o);s=1,o=t[u]}return{c:e.subarray(0,i),n:n}},G=function(t,n){for(var r=0,e=0;e<n.length;++e)r+=t[e]*n[e];return r},L=function(t,n,r){var e=r.length,i=T(n+2);t[i]=255&e,t[i+1]=e>>8,t[i+2]=255^t[i],t[i+3]=255^t[i+1];for(var o=0;o<e;++o)t[i+o+4]=r[o];return 8*(i+4+e)},H=function(t,n,e,a,u,h,f,l,c,p,v){F(n,v++,e),++u[256];for(var d=Z(u,15),g=d.t,x=d.l,k=Z(h,15),M=k.t,S=k.l,A=O(g),T=A.c,D=A.n,C=O(M),I=C.c,U=C.n,q=new r(19),H=0;H<T.length;++H)++q[31&T[H]];for(H=0;H<I.length;++H)++q[31&I[H]];for(var j=Z(q,7),N=j.t,P=j.l,B=19;B>4&&!N[s[B-1]];--B);var Y,J,K,Q,R=p+5<<3,V=G(u,m)+G(h,b)+f,W=G(u,g)+G(h,M)+f+14+3*B+G(q,N)+2*q[16]+3*q[17]+7*q[18];if(c>=0&&R<=V&&R<=W)return L(n,v,t.subarray(c,c+p));if(F(n,v,1+(W<V)),v+=2,W<V){Y=y(g,x,0),J=g,K=y(M,S,0),Q=M;var X=y(N,P,0);for(F(n,v,D-257),F(n,v+5,U-1),F(n,v+10,B-4),v+=14,H=0;H<B;++H)F(n,v+3*H,N[s[H]]);v+=3*B;for(var $=[T,I],_=0;_<2;++_){var tt=$[_];for(H=0;H<tt.length;++H)F(n,v,X[rt=31&tt[H]]),v+=N[rt],rt>15&&(F(n,v,tt[H]>>5&127),v+=tt[H]>>12)}}else Y=w,J=m,K=z,Q=b;for(H=0;H<l;++H){var nt=a[H];if(nt>255){var rt;E(n,v,Y[257+(rt=nt>>18&31)]),v+=J[rt+257],rt>7&&(F(n,v,nt>>23&31),v+=i[rt]);var et=31&nt;E(n,v,K[et]),v+=Q[et],et>3&&(E(n,v,nt>>5&8191),v+=o[et])}else E(n,v,Y[nt]),v+=J[nt]}return E(n,v,Y[256]),v+J[256]},j=new e([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),N=new n(0),P=function(t,s,a,u,h,l){var c=l.z||t.length,v=new n(u+c+5*(1+Math.ceil(c/7e3))+h),d=v.subarray(u,v.length-h),g=l.l,y=7&(l.r||0);if(s){y&&(d[0]=l.r>>3);for(var m=j[s-1],b=m>>13,w=8191&m,x=(1<<a)-1,z=l.p||new r(32768),k=l.h||new r(x+1),M=Math.ceil(a/3),S=2*M,A=function(n){return(t[n]^t[n+1]<<M^t[n+2]<<S)&x},C=new e(25e3),I=new r(288),U=new r(32),F=0,E=0,Z=l.i||0,q=0,O=l.w||0,G=0;Z+2<c;++Z){var N=A(Z),P=32767&Z,B=k[N];if(z[P]=B,k[N]=P,O<=Z){var Y=c-Z;if((F>7e3||q>24576)&&(Y>423||!g)){y=H(t,d,0,C,I,U,E,q,G,Z-G,y),q=F=E=0,G=Z;for(var J=0;J<286;++J)I[J]=0;for(J=0;J<30;++J)U[J]=0}var K=2,Q=0,R=w,V=P-B&32767;if(Y>2&&N==A(Z-V))for(var W=Math.min(b,Y)-1,X=Math.min(32767,Z),$=Math.min(258,Y);V<=X&&--R&&P!=B;){if(t[Z+K]==t[Z+K-V]){for(var _=0;_<$&&t[Z+_]==t[Z+_-V];++_);if(_>K){if(K=_,Q=V,_>W)break;var tt=Math.min(V,_-2),nt=0;for(J=0;J<tt;++J){var rt=Z-V+J&32767,et=rt-z[rt]&32767;et>nt&&(nt=et,B=rt)}}}V+=(P=B)-(B=z[P])&32767}if(Q){C[q++]=268435456|f[K]<<18|p[Q];var it=31&f[K],ot=31&p[Q];E+=i[it]+o[ot],++I[257+it],++U[ot],O=Z+K,++F}else C[q++]=t[Z],++I[t[Z]]}}for(Z=Math.max(Z,O);Z<c;++Z)C[q++]=t[Z],++I[t[Z]];y=H(t,d,g,C,I,U,E,q,G,Z-G,y),g||(l.r=7&y|d[y/8|0]<<3,y-=7,l.h=k,l.p=z,l.i=Z,l.w=O)}else{for(Z=l.w||0;Z<c+g;Z+=65535){var st=Z+65535;st>=c&&(d[y/8|0]=g,st=c),y=L(d,y+1,t.subarray(Z,st))}l.i=c}return D(v,0,u+T(y)+h)},B=function(){for(var t=new Int32Array(256),n=0;n<256;++n){for(var r=n,e=9;--e;)r=(1&r&&-306674912)^r>>>1;t[n]=r}return t}(),Y=function(){var t=-1;return{p:function(n){for(var r=t,e=0;e<n.length;++e)r=B[255&r^n[e]]^r>>>8;t=r},d:function(){return~t}}},J=function(){var t=1,n=0;return{p:function(r){for(var e=t,i=n,o=0|r.length,s=0;s!=o;){for(var a=Math.min(s+2655,o);s<a;++s)i+=e+=r[s];e=(65535&e)+15*(e>>16),i=(65535&i)+15*(i>>16)}t=e,n=i},d:function(){return(255&(t%=65521))<<24|(65280&t)<<8|(255&(n%=65521))<<8|n>>8}}},K=function(t,r,e,i,o){if(!o&&(o={l:1},r.dictionary)){var s=r.dictionary.subarray(-32768),a=new n(s.length+t.length);a.set(s),a.set(t,s.length),t=a,o.w=s.length}return P(t,null==r.level?6:r.level,null==r.mem?o.l?Math.ceil(1.5*Math.max(8,Math.min(13,Math.log(t.length)))):20:12+r.mem,e,i,o)},Q=function(t,n){var r={};for(var e in t)r[e]=t[e];for(var e in n)r[e]=n[e];return r},R=function(t,n,r){for(var e=t(),i=""+t,o=i.slice(i.indexOf("[")+1,i.lastIndexOf("]")).replace(/\s+/g,"").split(","),s=0;s<e.length;++s){var a=e[s],u=o[s];if("function"==typeof a){n+=";"+u+"=";var h=""+a;if(a.prototype)if(-1!=h.indexOf("[native code]")){var f=h.indexOf(" ",8)+1;n+=h.slice(f,h.indexOf("(",f))}else for(var l in n+=h,a.prototype)n+=";"+u+".prototype."+l+"="+a.prototype[l];else n+=h}else r[u]=a}return n},V=[],W=function(t){var n=[];for(var r in t)t[r].buffer&&n.push((t[r]=new t[r].constructor(t[r])).buffer);return n},X=function(n,r,e,i){if(!V[e]){for(var o="",s={},a=n.length-1,u=0;u<a;++u)o=R(n[u],o,s);V[e]={c:R(n[a],o,s),e:s}}var h=Q({},V[e].e);return(0,t.default)(V[e].c+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];onmessage="+r+"}",e,h,W(h),i)},$=function(){return[n,r,e,i,o,s,h,c,x,k,v,C,y,M,S,A,T,D,I,U,Tt,it,ot]},_=function(){return[n,r,e,i,o,s,f,p,w,m,z,b,v,j,N,y,F,E,Z,q,O,G,L,H,T,D,P,K,kt,it]},tt=function(){return[pt,gt,ct,Y,B]},nt=function(){return[vt,dt]},rt=function(){return[yt,ct,J]},et=function(){return[mt]},it=function(t){return postMessage(t,[t.buffer])},ot=function(t){return t&&{out:t.size&&new n(t.size),dictionary:t.dictionary}},st=function(t,n,r,e,i,o){var s=X(r,e,i,(function(t,n){s.terminate(),o(t,n)}));return s.postMessage([t,n],n.consume?[t.buffer]:[]),function(){s.terminate()}},at=function(t){return t.ondata=function(t,n){return postMessage([t,n],[t.buffer])},function(n){n.data.length?(t.push(n.data[0],n.data[1]),postMessage([n.data[0].length])):t.flush()}},ut=function(t,n,r,e,i,o,s){var a,u=X(t,e,i,(function(t,r){t?(u.terminate(),n.ondata.call(n,t)):Array.isArray(r)?1==r.length?(n.queuedSize-=r[0],n.ondrain&&n.ondrain(r[0])):(r[1]&&u.terminate(),n.ondata.call(n,t,r[0],r[1])):s(r)}));u.postMessage(r),n.queuedSize=0,n.push=function(t,r){n.ondata||I(5),a&&n.ondata(I(4,0,1),null,!!r),n.queuedSize+=t.length,u.postMessage([t,a=r],[t.buffer])},n.terminate=function(){u.terminate()},o&&(n.flush=function(){u.postMessage([])})},ht=function(t,n){return t[n]|t[n+1]<<8},ft=function(t,n){return(t[n]|t[n+1]<<8|t[n+2]<<16|t[n+3]<<24)>>>0},lt=function(t,n){return ft(t,n)+4294967296*ft(t,n+4)},ct=function(t,n,r){for(;r;++n)t[n]=r,r>>>=8},pt=function(t,n){var r=n.filename;if(t[0]=31,t[1]=139,t[2]=8,t[8]=n.level<2?4:9==n.level?2:0,t[9]=3,0!=n.mtime&&ct(t,4,Math.floor(new Date(n.mtime||Date.now())/1e3)),r){t[3]=8;for(var e=0;e<=r.length;++e)t[e+10]=r.charCodeAt(e)}},vt=function(t){31==t[0]&&139==t[1]&&8==t[2]||I(6,"invalid gzip data");var n=t[3],r=10;4&n&&(r+=2+(t[10]|t[11]<<8));for(var e=(n>>3&1)+(n>>4&1);e>0;e-=!t[r++]);return r+(2&n)},dt=function(t){var n=t.length;return(t[n-4]|t[n-3]<<8|t[n-2]<<16|t[n-1]<<24)>>>0},gt=function(t){return 10+(t.filename?t.filename.length+1:0)},yt=function(t,n){var r=n.level,e=0==r?0:r<6?1:9==r?3:2;if(t[0]=120,t[1]=e<<6|(n.dictionary&&32),t[1]|=31-(t[0]<<8|t[1])%31,n.dictionary){var i=J();i.p(n.dictionary),ct(t,2,i.d())}},mt=function(t,n){return(8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31)&&I(6,"invalid zlib data"),(t[1]>>5&1)==+!n&&I(6,"invalid zlib data: "+(32&t[1]?"need":"unexpected")+" dictionary"),2+(t[1]>>3&4)};function bt(t,n){return"function"==typeof t&&(n=t,t={}),this.ondata=n,t}var wt=function(){function t(t,r){if("function"==typeof t&&(r=t,t={}),this.ondata=r,this.o=t||{},this.s={l:0,i:32768,w:32768,z:32768},this.b=new n(98304),this.o.dictionary){var e=this.o.dictionary.subarray(-32768);this.b.set(e,32768-e.length),this.s.i=32768-e.length}}return t.prototype.p=function(t,n){this.ondata(K(t,this.o,0,0,this.s),n)},t.prototype.push=function(t,r){this.ondata||I(5),this.s.l&&I(4);var e=t.length+this.s.z;if(e>this.b.length){if(e>2*this.b.length-32768){var i=new n(-32768&e);i.set(this.b.subarray(0,this.s.z)),this.b=i}var o=this.b.length-this.s.z;this.b.set(t.subarray(0,o),this.s.z),this.s.z=this.b.length,this.p(this.b,!1),this.b.set(this.b.subarray(-32768)),this.b.set(t.subarray(o),32768),this.s.z=t.length-o+32768,this.s.i=32766,this.s.w=32768}else this.b.set(t,this.s.z),this.s.z+=t.length;this.s.l=1&r,(this.s.z>this.s.w+8191||r)&&(this.p(this.b,r||!1),this.s.w=this.s.i,this.s.i-=2)},t.prototype.flush=function(){this.ondata||I(5),this.s.l&&I(4),this.p(this.b,!1),this.s.w=this.s.i,this.s.i-=2},t}();_e.Deflate=wt;var xt=function(){return function(t,n){ut([_,function(){return[at,wt]}],this,bt.call(this,t,n),(function(t){var n=new wt(t.data);onmessage=at(n)}),6,1)}}();function zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_],(function(t){return it(kt(t.data[0],t.data[1]))}),0,r)}function kt(t,n){return K(t,n||{},0,0)}_e.AsyncDeflate=xt,_e.deflate=zt,_e.deflateSync=kt;var Mt=function(){function t(t,r){"function"==typeof t&&(r=t,t={}),this.ondata=r;var e=t&&t.dictionary&&t.dictionary.subarray(-32768);this.s={i:0,b:e?e.length:0},this.o=new n(32768),this.p=new n(0),e&&this.o.set(e)}return t.prototype.e=function(t){if(this.ondata||I(5),this.d&&I(4),this.p.length){if(t.length){var r=new n(this.p.length+t.length);r.set(this.p),r.set(t,this.p.length),this.p=r}}else this.p=t},t.prototype.c=function(t){this.s.i=+(this.d=t||!1);var n=this.s.b,r=U(this.p,this.s,this.o);this.ondata(D(r,n,this.s.b),this.d),this.o=D(r,this.s.b-32768),this.s.b=this.o.length,this.p=D(this.p,this.s.p/8|0),this.s.p&=7},t.prototype.push=function(t,n){this.e(t),this.c(n)},t}();_e.Inflate=Mt;var St=function(){return function(t,n){ut([$,function(){return[at,Mt]}],this,bt.call(this,t,n),(function(t){var n=new Mt(t.data);onmessage=at(n)}),7,0)}}();function At(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$],(function(t){return it(Tt(t.data[0],ot(t.data[1])))}),1,r)}function Tt(t,n){return U(t,{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncInflate=St,_e.inflate=At,_e.inflateSync=Tt;var Dt=function(){function t(t,n){this.c=Y(),this.l=0,this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),this.l+=t.length,wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&gt(this.o),n&&8,this.s);this.v&&(pt(r,this.o),this.v=0),n&&(ct(r,r.length-8,this.c.d()),ct(r,r.length-4,this.l)),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Gzip=Dt,_e.Compress=Dt;var Ct=function(){return function(t,n){ut([_,tt,function(){return[at,wt,Dt]}],this,bt.call(this,t,n),(function(t){var n=new Dt(t.data);onmessage=at(n)}),8,1)}}();function It(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,tt,function(){return[Ut]}],(function(t){return it(Ut(t.data[0],t.data[1]))}),2,r)}function Ut(t,n){n||(n={});var r=Y(),e=t.length;r.p(t);var i=K(t,n,gt(n),8),o=i.length;return pt(i,n),ct(i,o-8,r.d()),ct(i,o-4,e),i}_e.AsyncGzip=Ct,_e.AsyncCompress=Ct,_e.gzip=It,_e.compress=It,_e.gzipSync=Ut,_e.compressSync=Ut;var Ft=function(){function t(t,n){this.v=1,this.r=0,Mt.call(this,t,n)}return t.prototype.push=function(t,r){if(Mt.prototype.e.call(this,t),this.r+=t.length,this.v){var e=this.p.subarray(this.v-1),i=e.length>3?vt(e):4;if(i>e.length){if(!r)return}else this.v>1&&this.onmember&&this.onmember(this.r-e.length);this.p=e.subarray(i),this.v=0}Mt.prototype.c.call(this,r),!this.s.f||this.s.l||r||(this.v=T(this.s.p)+9,this.s={i:0},this.o=new n(0),this.push(new n(0),r))},t}();_e.Gunzip=Ft;var Et=function(){return function(t,n){var r=this;ut([$,nt,function(){return[at,Mt,Ft]}],this,bt.call(this,t,n),(function(t){var n=new Ft(t.data);n.onmember=function(t){return postMessage(t)},onmessage=at(n)}),9,0,(function(t){return r.onmember&&r.onmember(t)}))}}();function Zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,nt,function(){return[qt]}],(function(t){return it(qt(t.data[0],t.data[1]))}),3,r)}function qt(t,r){var e=vt(t);return e+8>t.length&&I(6,"invalid gzip data"),U(t.subarray(e,-8),{i:2},r&&r.out||new n(dt(t)),r&&r.dictionary)}_e.AsyncGunzip=Et,_e.gunzip=Zt,_e.gunzipSync=qt;var Ot=function(){function t(t,n){this.c=J(),this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&(this.o.dictionary?6:2),n&&4,this.s);this.v&&(yt(r,this.o),this.v=0),n&&ct(r,r.length-4,this.c.d()),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Zlib=Ot;var Gt=function(){return function(t,n){ut([_,rt,function(){return[at,wt,Ot]}],this,bt.call(this,t,n),(function(t){var n=new Ot(t.data);onmessage=at(n)}),10,1)}}();function Lt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,rt,function(){return[Ht]}],(function(t){return it(Ht(t.data[0],t.data[1]))}),4,r)}function Ht(t,n){n||(n={});var r=J();r.p(t);var e=K(t,n,n.dictionary?6:2,4);return yt(e,n),ct(e,e.length-4,r.d()),e}_e.AsyncZlib=Gt,_e.zlib=Lt,_e.zlibSync=Ht;var jt=function(){function t(t,n){Mt.call(this,t,n),this.v=t&&t.dictionary?2:1}return t.prototype.push=function(t,n){if(Mt.prototype.e.call(this,t),this.v){if(this.p.length<6&&!n)return;this.p=this.p.subarray(mt(this.p,this.v-1)),this.v=0}n&&(this.p.length<4&&I(6,"invalid zlib data"),this.p=this.p.subarray(0,-4)),Mt.prototype.c.call(this,n)},t}();_e.Unzlib=jt;var Nt=function(){return function(t,n){ut([$,et,function(){return[at,Mt,jt]}],this,bt.call(this,t,n),(function(t){var n=new jt(t.data);onmessage=at(n)}),11,0)}}();function Pt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,et,function(){return[Bt]}],(function(t){return it(Bt(t.data[0],ot(t.data[1])))}),5,r)}function Bt(t,n){return U(t.subarray(mt(t,n&&n.dictionary),-4),{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncUnzlib=Nt,_e.unzlib=Pt,_e.unzlibSync=Bt;var Yt=function(){function t(t,n){this.o=bt.call(this,t,n)||{},this.G=Ft,this.I=Mt,this.Z=jt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r){t.ondata(n,r)}},t.prototype.push=function(t,r){if(this.ondata||I(5),this.s)this.s.push(t,r);else{if(this.p&&this.p.length){var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length)}else this.p=t;this.p.length>2&&(this.s=31==this.p[0]&&139==this.p[1]&&8==this.p[2]?new this.G(this.o):8!=(15&this.p[0])||this.p[0]>>4>7||(this.p[0]<<8|this.p[1])%31?new this.I(this.o):new this.Z(this.o),this.i(),this.s.push(this.p,r),this.p=null)}},t}();_e.Decompress=Yt;var Jt=function(){function t(t,n){Yt.call(this,t,n),this.queuedSize=0,this.G=Et,this.I=St,this.Z=Nt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r,e){t.ondata(n,r,e)},this.s.ondrain=function(n){t.queuedSize-=n,t.ondrain&&t.ondrain(n)}},t.prototype.push=function(t,n){this.queuedSize+=t.length,Yt.prototype.push.call(this,t,n)},t}();function Kt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),31==t[0]&&139==t[1]&&8==t[2]?Zt(t,n,r):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?At(t,n,r):Pt(t,n,r)}function Qt(t,n){return 31==t[0]&&139==t[1]&&8==t[2]?qt(t,n):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?Tt(t,n):Bt(t,n)}_e.AsyncDecompress=Jt,_e.decompress=Kt,_e.decompressSync=Qt;var Rt=function(t,r,e,i){for(var o in t){var s=t[o],a=r+o,u=i;Array.isArray(s)&&(u=Q(i,s[1]),s=s[0]),s instanceof n?e[a]=[s,u]:(e[a+="/"]=[new n(0),u],Rt(s,a,e,i))}},Vt="undefined"!=typeof TextEncoder&&new TextEncoder,Wt="undefined"!=typeof TextDecoder&&new TextDecoder,Xt=0;try{Wt.decode(N,{stream:!0}),Xt=1}catch(t){}var $t=function(t){for(var n="",r=0;;){var e=t[r++],i=(e>127)+(e>223)+(e>239);if(r+i>t.length)return{s:n,r:D(t,r-1)};i?3==i?(e=((15&e)<<18|(63&t[r++])<<12|(63&t[r++])<<6|63&t[r++])-65536,n+=String.fromCharCode(55296|e>>10,56320|1023&e)):n+=String.fromCharCode(1&i?(31&e)<<6|63&t[r++]:(15&e)<<12|(63&t[r++])<<6|63&t[r++]):n+=String.fromCharCode(e)}},_t=function(){function t(t){this.ondata=t,Xt?this.t=new TextDecoder:this.p=N}return t.prototype.push=function(t,r){if(this.ondata||I(5),r=!!r,this.t)return this.ondata(this.t.decode(t,{stream:!0}),r),void(r&&(this.t.decode().length&&I(8),this.t=null));this.p||I(4);var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length);var i=$t(e),o=i.s,s=i.r;r?(s.length&&I(8),this.p=null):this.p=s,this.ondata(o,r)},t}();_e.DecodeUTF8=_t;var tn=function(){function t(t){this.ondata=t}return t.prototype.push=function(t,n){this.ondata||I(5),this.d&&I(4),this.ondata(nn(t),this.d=n||!1)},t}();function nn(t,r){if(r){for(var e=new n(t.length),i=0;i<t.length;++i)e[i]=t.charCodeAt(i);return e}if(Vt)return Vt.encode(t);var o=t.length,s=new n(t.length+(t.length>>1)),a=0,u=function(t){s[a++]=t};for(i=0;i<o;++i){if(a+5>s.length){var h=new n(a+8+(o-i<<1));h.set(s),s=h}var f=t.charCodeAt(i);f<128||r?u(f):f<2048?(u(192|f>>6),u(128|63&f)):f>55295&&f<57344?(u(240|(f=65536+(1047552&f)|1023&t.charCodeAt(++i))>>18),u(128|f>>12&63),u(128|f>>6&63),u(128|63&f)):(u(224|f>>12),u(128|f>>6&63),u(128|63&f))}return D(s,0,a)}function rn(t,n){if(n){for(var r="",e=0;e<t.length;e+=16384)r+=String.fromCharCode.apply(null,t.subarray(e,e+16384));return r}if(Wt)return Wt.decode(t);var i=$t(t),o=i.s;return(r=i.r).length&&I(8),o}_e.EncodeUTF8=tn,_e.strToU8=nn,_e.strFromU8=rn;var en=function(t){return 1==t?3:t<6?2:9==t?1:0},on=function(t,n){return n+30+ht(t,n+26)+ht(t,n+28)},sn=function(t,n,r){var e=ht(t,n+28),i=rn(t.subarray(n+46,n+46+e),!(2048&ht(t,n+8))),o=n+46+e,s=ft(t,n+20),a=r&&4294967295==s?an(t,o):[s,ft(t,n+24),ft(t,n+42)],u=a[0],h=a[1],f=a[2];return[ht(t,n+10),u,h,i,o+ht(t,n+30)+ht(t,n+32),f]},an=function(t,n){for(;1!=ht(t,n);n+=4+ht(t,n+2));return[lt(t,n+12),lt(t,n+4),lt(t,n+20)]},un=function(t){var n=0;if(t)for(var r in t){var e=t[r].length;e>65535&&I(9),n+=e+4}return n},hn=function(t,n,r,e,i,o,s,a){var u=e.length,h=r.extra,f=a&&a.length,l=un(h);ct(t,n,null!=s?33639248:67324752),n+=4,null!=s&&(t[n++]=20,t[n++]=r.os),t[n]=20,n+=2,t[n++]=r.flag<<1|(o<0&&8),t[n++]=i&&8,t[n++]=255&r.compression,t[n++]=r.compression>>8;var c=new Date(null==r.mtime?Date.now():r.mtime),p=c.getFullYear()-1980;if((p<0||p>119)&&I(10),ct(t,n,p<<25|c.getMonth()+1<<21|c.getDate()<<16|c.getHours()<<11|c.getMinutes()<<5|c.getSeconds()>>1),n+=4,-1!=o&&(ct(t,n,r.crc),ct(t,n+4,o<0?-o-2:o),ct(t,n+8,r.size)),ct(t,n+12,u),ct(t,n+14,l),n+=16,null!=s&&(ct(t,n,f),ct(t,n+6,r.attrs),ct(t,n+10,s),n+=14),t.set(e,n),n+=u,l)for(var v in h){var d=h[v],g=d.length;ct(t,n,+v),ct(t,n+2,g),t.set(d,n+4),n+=4+g}return f&&(t.set(a,n),n+=f),n},fn=function(t,n,r,e,i){ct(t,n,101010256),ct(t,n+8,r),ct(t,n+10,r),ct(t,n+12,e),ct(t,n+16,i)},ln=function(){function t(t){this.filename=t,this.c=Y(),this.size=0,this.compression=0}return t.prototype.process=function(t,n){this.ondata(null,t,n)},t.prototype.push=function(t,n){this.ondata||I(5),this.c.p(t),this.size+=t.length,n&&(this.crc=this.c.d()),this.process(t,n||!1)},t}();_e.ZipPassThrough=ln;var cn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new wt(n,(function(t,n){r.ondata(null,t,n)})),this.compression=8,this.flag=en(n.level)}return t.prototype.process=function(t,n){try{this.d.push(t,n)}catch(t){this.ondata(t,null,n)}},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.ZipDeflate=cn;var pn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new xt(n,(function(t,n,e){r.ondata(t,n,e)})),this.compression=8,this.flag=en(n.level),this.terminate=this.d.terminate}return t.prototype.process=function(t,n){this.d.push(t,n)},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.AsyncZipDeflate=pn;var vn=function(){function t(t){this.ondata=t,this.u=[],this.d=1}return t.prototype.add=function(t){var r=this;if(this.ondata||I(5),2&this.d)this.ondata(I(4+8*(1&this.d),0,1),null,!1);else{var e=nn(t.filename),i=e.length,o=t.comment,s=o&&nn(o),a=i!=t.filename.length||s&&o.length!=s.length,u=i+un(t.extra)+30;i>65535&&this.ondata(I(11,0,1),null,!1);var h=new n(u);hn(h,0,t,e,a,-1);var f=[h],l=function(){for(var t=0,n=f;t<n.length;t++)r.ondata(null,n[t],!1);f=[]},c=this.d;this.d=0;var p=this.u.length,v=Q(t,{f:e,u:a,o:s,t:function(){t.terminate&&t.terminate()},r:function(){if(l(),c){var t=r.u[p+1];t?t.r():r.d=1}c=1}}),d=0;t.ondata=function(e,i,o){if(e)r.ondata(e,i,o),r.terminate();else if(d+=i.length,f.push(i),o){var s=new n(16);ct(s,0,134695760),ct(s,4,t.crc),ct(s,8,d),ct(s,12,t.size),f.push(s),v.c=d,v.b=u+d+16,v.crc=t.crc,v.size=t.size,c&&v.r(),c=1}else c&&l()},this.u.push(v)}},t.prototype.end=function(){var t=this;2&this.d?this.ondata(I(4+8*(1&this.d),0,1),null,!0):(this.d?this.e():this.u.push({r:function(){1&t.d&&(t.u.splice(-1,1),t.e())},t:function(){}}),this.d=3)},t.prototype.e=function(){for(var t=0,r=0,e=0,i=0,o=this.u;i<o.length;i++)e+=46+(h=o[i]).f.length+un(h.extra)+(h.o?h.o.length:0);for(var s=new n(e+22),a=0,u=this.u;a<u.length;a++){var h;hn(s,t,h=u[a],h.f,h.u,-h.c-2,r,h.o),t+=46+h.f.length+un(h.extra)+(h.o?h.o.length:0),r+=h.b}fn(s,t,this.u.length,e,r),this.ondata(null,s,!0),this.d=2},t.prototype.terminate=function(){for(var t=0,n=this.u;t<n.length;t++)n[t].t();this.d=2},t}();function dn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i={};Rt(t,"",i,r);var o=Object.keys(i),s=o.length,a=0,u=0,h=s,f=Array(s),l=[],c=function(){for(var t=0;t<l.length;++t)l[t]()},p=function(t,n){xn((function(){e(t,n)}))};xn((function(){p=e}));var v=function(){var t=new n(u+22),r=a,e=u-a;u=0;for(var i=0;i<h;++i){var o=f[i];try{var s=o.c.length;hn(t,u,o,o.f,o.u,s);var l=30+o.f.length+un(o.extra),c=u+l;t.set(o.c,c),hn(t,a,o,o.f,o.u,s,u,o.m),a+=16+l+(o.m?o.m.length:0),u=c+s}catch(t){return p(t,null)}}fn(t,a,f.length,e,r),p(null,t)};s||v();for(var d=function(t){var n=o[t],r=i[n],e=r[0],h=r[1],d=Y(),g=e.length;d.p(e);var y=nn(n),m=y.length,b=h.comment,w=b&&nn(b),x=w&&w.length,z=un(h.extra),k=0==h.level?0:8,M=function(r,e){if(r)c(),p(r,null);else{var i=e.length;f[t]=Q(h,{size:g,crc:d.d(),c:e,f:y,m:w,u:m!=n.length||w&&b.length!=x,compression:k}),a+=30+m+z+i,u+=76+2*(m+z)+(x||0)+i,--s||v()}};if(m>65535&&M(I(11,0,1),null),k)if(g<16e4)try{M(null,kt(e,h))}catch(t){M(t,null)}else l.push(zt(e,h,M));else M(null,e)},g=0;g<h;++g)d(g);return c}function gn(t,r){r||(r={});var e={},i=[];Rt(t,"",e,r);var o=0,s=0;for(var a in e){var u=e[a],h=u[0],f=u[1],l=0==f.level?0:8,c=(M=nn(a)).length,p=f.comment,v=p&&nn(p),d=v&&v.length,g=un(f.extra);c>65535&&I(11);var y=l?kt(h,f):h,m=y.length,b=Y();b.p(h),i.push(Q(f,{size:h.length,crc:b.d(),c:y,f:M,m:v,u:c!=a.length||v&&p.length!=d,o:o,compression:l})),o+=30+c+g+m,s+=76+2*(c+g)+(d||0)+m}for(var w=new n(s+22),x=o,z=s-o,k=0;k<i.length;++k){var M;hn(w,(M=i[k]).o,M,M.f,M.u,M.c.length);var S=30+M.f.length+un(M.extra);w.set(M.c,M.o+S),hn(w,o,M,M.f,M.u,M.c.length,M.o,M.m),o+=16+S+(M.m?M.m.length:0)}return fn(w,o,i.length,z,x),w}_e.Zip=vn,_e.zip=dn,_e.zipSync=gn;var yn=function(){function t(){}return t.prototype.push=function(t,n){this.ondata(null,t,n)},t.compression=0,t}();_e.UnzipPassThrough=yn;var mn=function(){function t(){var t=this;this.i=new Mt((function(n,r){t.ondata(null,n,r)}))}return t.prototype.push=function(t,n){try{this.i.push(t,n)}catch(t){this.ondata(t,null,n)}},t.compression=8,t}();_e.UnzipInflate=mn;var bn=function(){function t(t,n){var r=this;n<32e4?this.i=new Mt((function(t,n){r.ondata(null,t,n)})):(this.i=new St((function(t,n,e){r.ondata(t,n,e)})),this.terminate=this.i.terminate)}return t.prototype.push=function(t,n){this.i.terminate&&(t=D(t,0)),this.i.push(t,n)},t.compression=8,t}();_e.AsyncUnzipInflate=bn;var wn=function(){function t(t){this.onfile=t,this.k=[],this.o={0:yn},this.p=N}return t.prototype.push=function(t,r){var e=this;if(this.onfile||I(5),this.p||I(4),this.c>0){var i=Math.min(this.c,t.length),o=t.subarray(0,i);if(this.c-=i,this.d?this.d.push(o,!this.c):this.k[0].push(o),(t=t.subarray(i)).length)return this.push(t,r)}else{var s=0,a=0,u=void 0,h=void 0;this.p.length?t.length?((h=new n(this.p.length+t.length)).set(this.p),h.set(t,this.p.length)):h=this.p:h=t;for(var f=h.length,l=this.c,c=l&&this.d,p=function(){var t,n=ft(h,a);if(67324752==n){s=1,u=a,v.d=null,v.c=0;var r=ht(h,a+6),i=ht(h,a+8),o=2048&r,c=8&r,p=ht(h,a+26),d=ht(h,a+28);if(f>a+30+p+d){var g=[];v.k.unshift(g),s=2;var y,m=ft(h,a+18),b=ft(h,a+22),w=rn(h.subarray(a+30,a+=30+p),!o);4294967295==m?(t=c?[-2]:an(h,a),m=t[0],b=t[1]):c&&(m=-1),a+=d,v.c=m;var x={name:w,compression:i,start:function(){if(x.ondata||I(5),m){var t=e.o[i];t||x.ondata(I(14,"unknown compression type "+i,1),null,!1),(y=m<0?new t(w):new t(w,m,b)).ondata=function(t,n,r){x.ondata(t,n,r)};for(var n=0,r=g;n<r.length;n++)y.push(r[n],!1);e.k[0]==g&&e.c?e.d=y:y.push(N,!0)}else x.ondata(null,N,!0)},terminate:function(){y&&y.terminate&&y.terminate()}};m>=0&&(x.size=m,x.originalSize=b),v.onfile(x)}return"break"}if(l){if(134695760==n)return u=a+=12+(-2==l&&8),s=3,v.c=0,"break";if(33639248==n)return u=a-=4,s=3,v.c=0,"break"}},v=this;a<f-4&&"break"!==p();++a);if(this.p=N,l<0){var d=h.subarray(0,s?u-12-(-2==l&&8)-(134695760==ft(h,u-16)&&4):a);c?c.push(d,!!s):this.k[+(2==s)].push(d)}if(2&s)return this.push(h.subarray(a),r);this.p=h.subarray(a)}r&&(this.c&&I(13),this.p=null)},t.prototype.register=function(t){this.o[t.compression]=t},t}();_e.Unzip=wn;var xn="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(t){t()};function zn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=[],o=function(){for(var t=0;t<i.length;++t)i[t]()},s={},a=function(t,n){xn((function(){e(t,n)}))};xn((function(){a=e}));for(var u=t.length-22;101010256!=ft(t,u);--u)if(!u||t.length-u>65558)return a(I(13,0,1),null),o;var h=ht(t,u+8);if(h){var f=h,l=ft(t,u+16),c=4294967295==l||65535==f;if(c){var p=ft(t,u-12);(c=101075792==ft(t,p))&&(f=h=ft(t,p+32),l=ft(t,p+48))}for(var v=r&&r.filter,d=function(r){var e=sn(t,l,c),u=e[0],f=e[1],p=e[2],d=e[3],g=e[4],y=on(t,e[5]);l=g;var m=function(t,n){t?(o(),a(t,null)):(n&&(s[d]=n),--h||a(null,s))};if(!v||v({name:d,size:f,originalSize:p,compression:u}))if(u)if(8==u){var b=t.subarray(y,y+f);if(p<524288||f>.8*p)try{m(null,Tt(b,{out:new n(p)}))}catch(t){m(t,null)}else i.push(At(b,{size:p},m))}else m(I(14,"unknown compression type "+u,1),null);else m(null,D(t,y,y+f));else m(null,null)},g=0;g<f;++g)d()}else a(null,{});return o}function kn(t,r){for(var e={},i=t.length-22;101010256!=ft(t,i);--i)(!i||t.length-i>65558)&&I(13);var o=ht(t,i+8);if(!o)return{};var s=ft(t,i+16),a=4294967295==s||65535==o;if(a){var u=ft(t,i-12);(a=101075792==ft(t,u))&&(o=ft(t,u+32),s=ft(t,u+48))}for(var h=r&&r.filter,f=0;f<o;++f){var l=sn(t,s,a),c=l[0],p=l[1],v=l[2],d=l[3],g=l[4],y=on(t,l[5]);s=g,h&&!h({name:d,size:p,originalSize:v,compression:c})||(c?8==c?e[d]=Tt(t.subarray(y,y+p),{out:new n(v)}):I(14,"unknown compression type "+c):e[d]=D(t,y,y+p))}return e}_e.unzip=zn,_e.unzipSync=kn;return _e});</script><script>const mhpssCatalog = {
+  "1": {
+    "title": "01.New Participant Referred to MHPSS: Participants Flow",
+    "options": [
+      {
+        "id": "1:B",
+        "label": "1.SC Community Based Service (CHW, CMHW, Volunteer etc.)"
+      },
+      {
+        "id": "1:M",
+        "label": "2.SC Health Clinical Service (OPD, SRH, IPD etc.)"
+      },
+      {
+        "id": "1:Y",
+        "label": "3.SC Child Protection Sector (CM, CBCPC)"
+      },
+      {
+        "id": "1:AK",
+        "label": "4.SC Nutrition Sector (OTP, SC, BSFP, IYCF etc.)"
+      },
+      {
+        "id": "1:AW",
+        "label": "5.SC Other Sectors (Education, FSL, WASH, Shelter)"
+      },
+      {
+        "id": "1:BI",
+        "label": "6.Self-Referral or Referred by Community People"
+      },
+      {
+        "id": "1:BU",
+        "label": "7.External (Non – SCI) Agencies or Offices (e.g., CiC)"
+      },
+      {
+        "id": "1:CG",
+        "label": "8.Any Other Referring Way"
+      }
+    ]
+  },
+  "2": {
+    "title": "02.Participants Received Basic Service from Trained Worker or Staff: Service Type and Participant Number",
+    "options": [
+      {
+        "id": "2:CS",
+        "label": "1.New Participant Linked to Service through PFA"
+      },
+      {
+        "id": "2:DA",
+        "label": "2.Returning Participant Linked to Service through PFA"
+      },
+      {
+        "id": "2:DI",
+        "label": "3.New Participant Received General Psychoeducation (Based on Participant’s Problem)"
+      },
+      {
+        "id": "2:DQ",
+        "label": "4.Returning Participant Received General Psychoeducation (Based on Participant’s Problem)"
+      },
+      {
+        "id": "2:DY",
+        "label": "5.Other Need Based Basic Service by Trained Worker (e.g., Instant or On-Call Basic Service)"
+      }
+    ]
+  },
+  "3": {
+    "title": "03.Provisional Screening on Mental Health and Psychosocial Problems: Participant Need Focused Services",
+    "options": [
+      {
+        "id": "3:EG",
+        "label": "1.Alcohol/ Drug/ Substance use Disorder"
+      },
+      {
+        "id": "3:ES",
+        "label": "2.Dementia or Delirium Problems"
+      },
+      {
+        "id": "3:FE",
+        "label": "3.Epilepsy or Seizure (Convulsion)"
+      },
+      {
+        "id": "3:FQ",
+        "label": "4.Developmental Disorder & Intellectual Disability (e.g., Autism, Speaking Problem)"
+      },
+      {
+        "id": "3:GC",
+        "label": "5.Medically Unexplained Somatic Complaint (Psychosomatic Problems)"
+      },
+      {
+        "id": "3:GO",
+        "label": "6.Moderate to severe emotional disorder (chronic stress/PTSD, anxiety, depression)"
+      },
+      {
+        "id": "3:HA",
+        "label": "7.Bipolar Disorder (Both Depressed & Manic Episode) or Psychosis"
+      },
+      {
+        "id": "3:HM",
+        "label": "8.Harmful Behaviour or Suicidal Behavior (Thought/ History/ Firmed Plan)"
+      },
+      {
+        "id": "3:HY",
+        "label": "9.1 OTH: Child with Mental & Behavioural Problem (e.g., ADHD or Conduct, Emotional etc.)"
+      },
+      {
+        "id": "3:IK",
+        "label": "9.2 OTH: Mild Emotional Disorder (Acute Stress, Mild Anxiety, Mild Depression etc.)"
+      },
+      {
+        "id": "3:IW",
+        "label": "9.3 OTH: Loss and Mouring Related Complaints"
+      },
+      {
+        "id": "3:JI",
+        "label": "9.4 OTH: Complaints Direct to GBV Issues"
+      },
+      {
+        "id": "3:JU",
+        "label": "9.5 OTH: Complaint Related to Non – Communicable Diseases (NCD)"
+      },
+      {
+        "id": "3:KG",
+        "label": "9.6 OTH: Other Psychological (MHPSS) Complaints"
+      }
+    ]
+  },
+  "4": {
+    "title": "04.Participants Linked with Proper Services by PSSO: Consultation Type and Participant Number",
+    "options": [
+      {
+        "id": "4:KS",
+        "label": "1.New Participant Supported through PFA"
+      },
+      {
+        "id": "4:LE",
+        "label": "2.Returning Participant Supported through PFA"
+      },
+      {
+        "id": "4:LQ",
+        "label": "3.Other Need Based Support for Referral (e.g., On-Call Support, Emergency Patient)"
+      }
+    ]
+  },
+  "5": {
+    "title": "05.Participants Flow Tracking for External Referral: Participant Referred to External Agencies",
+    "options": [
+      {
+        "id": "5:MC",
+        "label": "1.Refer to PHCC/ Field Hospital"
+      },
+      {
+        "id": "5:MO",
+        "label": "2.Refer to Ukhiya Health Complex"
+      },
+      {
+        "id": "5:NA",
+        "label": "3.Refer to Teknaf Health Complex"
+      },
+      {
+        "id": "5:NM",
+        "label": "4.Refer to Cox’s Bazar Sadar Hospital"
+      },
+      {
+        "id": "5:NY",
+        "label": "5.Refer to Legal Aid or GBV (Incl. CM) Service"
+      },
+      {
+        "id": "5:OK",
+        "label": "6.Refer to Child Protection (Incl. CM) Service"
+      },
+      {
+        "id": "5:OW",
+        "label": "7.PWD referred to PWD dedicated external service"
+      },
+      {
+        "id": "5:PI",
+        "label": "8.Refer To Responsible Organization for Other Services"
+      }
+    ]
+  },
+  "6": {
+    "title": "06. Participants Received Individual Support Service: Consultation Type and Participant Number",
+    "options": [
+      {
+        "id": "6:PU",
+        "label": "1.New Participant Received mhGAP Consultation from CSP (both CSP & PSSO)"
+      },
+      {
+        "id": "6:QG",
+        "label": "2.Returning Participant Received mhGAP Consultation from CSP (both CSP & PSSO)"
+      },
+      {
+        "id": "6:QS",
+        "label": "3.New Participant Received Psychosocial Support (PSS) Service from PSSO"
+      },
+      {
+        "id": "6:RE",
+        "label": "4.Returning Participant Received Psychosocial Support Service from PSSO"
+      },
+      {
+        "id": "6:RQ",
+        "label": "5.Participant received other need-based consultation (e.g., On Emergency Basis)"
+      }
+    ]
+  },
+  "7.1": {
+    "title": "7.1 Group Support Session by MHPSS Staffs: Total Session for Family and Peer",
+    "options": [
+      {
+        "id": "7.1:SC",
+        "label": "1.New Family Received New Group Session"
+      },
+      {
+        "id": "7.1:SD",
+        "label": "2.Returning Family Received Group Session"
+      },
+      {
+        "id": "7.1:SE",
+        "label": "3.New Peer Group Received New Session"
+      },
+      {
+        "id": "7.1:SF",
+        "label": "4.Returning Peer Group Received Session"
+      },
+      {
+        "id": "7.1:SG",
+        "label": "5.Number of Need Based Group Session"
+      }
+    ]
+  },
+  "7.2": {
+    "title": "7.2 Participants Received Group Support Session: Group Type and Participants Number",
+    "options": [
+      {
+        "id": "7.2:SH",
+        "label": "1.New Participants in New Family Group Session"
+      },
+      {
+        "id": "7.2:ST",
+        "label": "2.Returning Participants in F/U Family Group Session"
+      },
+      {
+        "id": "7.2:TF",
+        "label": "3.New Participants in New Peer Group Session"
+      },
+      {
+        "id": "7.2:TR",
+        "label": "4.Returning Participants in F/U Peer Group Session"
+      },
+      {
+        "id": "7.2:UD",
+        "label": "5.Participants for Need Based Group Session"
+      }
+    ]
+  },
+  "8": {
+    "title": "08. Participants for Each Specific Psychoeducation (SPE): Psychoeducation Topic and Participant Number",
+    "options": [
+      {
+        "id": "8:UP",
+        "label": "1.Alcohol/ Drug/ Substance used Problems"
+      },
+      {
+        "id": "8:UX",
+        "label": "2.Dementia and Delirium Related Problems"
+      },
+      {
+        "id": "8:VF",
+        "label": "3.Epilepsy or Seizure Related Problems"
+      },
+      {
+        "id": "8:VN",
+        "label": "4.Intellectual Disorder and Developmental Related Complaint"
+      },
+      {
+        "id": "8:VV",
+        "label": "5.Psychosomatic complaint or accepting ageing/ transition crisis"
+      },
+      {
+        "id": "8:WD",
+        "label": "6.Emotional Problem/ Anxiety Disorder/ Severe Stress (Incd. PTSD)"
+      },
+      {
+        "id": "8:WL",
+        "label": "7.Bipolar Disorder or Psychosis Related Problems"
+      },
+      {
+        "id": "8:WT",
+        "label": "8.Self Harm or Suicidal Problem or Hopelessness"
+      },
+      {
+        "id": "8:XB",
+        "label": "9.Support for Caregiver of Child with Mental or Behavioural Problems (Care for Caregiver)"
+      },
+      {
+        "id": "8:XJ",
+        "label": "10.Mild Stress/ Mild Anxiety/ Anger Problem"
+      },
+      {
+        "id": "8:XR",
+        "label": "11.Recovering from Loss/ Grief or Restoring the Self – Resilience"
+      },
+      {
+        "id": "8:XZ",
+        "label": "12.Support Session for SGBV Survivor or Session for Self – Empowerment"
+      },
+      {
+        "id": "8:YH",
+        "label": "13.Self – Care Related Difficulties or Care Practices for NCD Participant"
+      },
+      {
+        "id": "8:YP",
+        "label": "14.Sleeping Problems (Strengthening Sleep Hygiene)"
+      },
+      {
+        "id": "8:YX",
+        "label": "15.(Understanding) Psychosexual Related Complaints"
+      },
+      {
+        "id": "8:ZF",
+        "label": "16.Support Session for Other MHPSS Complaints"
+      }
+    ]
+  },
+  "9": {
+    "title": "09.Participants Flow Tracking for Internal Referrals: SCI Internal Service for MHPSS Participant",
+    "options": [
+      {
+        "id": "9:ZN",
+        "label": "1.To Clinical Service (excld. mhGAP or MH Consultation)"
+      },
+      {
+        "id": "9:ZZ",
+        "label": "2.To SRH (Incd. ASRH) and FP Service"
+      },
+      {
+        "id": "9:AAL",
+        "label": "3.To Nutrition Service (Incd. IYCF – E)"
+      },
+      {
+        "id": "9:AAX",
+        "label": "4.To Child Protection (Incd. CM) Service"
+      },
+      {
+        "id": "9:ABJ",
+        "label": "5.To Other SCI Internal Services"
+      },
+      {
+        "id": "9:ABV",
+        "label": "6.To Partner Organization within SCI Facility"
+      }
+    ]
+  },
+  "10": {
+    "title": "10.Home Visit Follow-up (HVFU) and Support for MHPSS Participant: Purpose and F/U Number",
+    "options": [
+      {
+        "id": "10:ACH",
+        "label": "1.MHPSS Focused or Internally Referred High Risk Participants (Only by CMHW or PSSO)"
+      },
+      {
+        "id": "10:ACP",
+        "label": "2.After Externally Referred (Focused Participants) (Only by CMHW or PSSO)"
+      },
+      {
+        "id": "10:ACX",
+        "label": "3.After Absent from MHPSS Services"
+      },
+      {
+        "id": "10:ADF",
+        "label": "4.Observing Home Status (e.g., Relapse Case)"
+      },
+      {
+        "id": "10:ADN",
+        "label": "5.After Properly Discharged from (MHPSS) Services"
+      },
+      {
+        "id": "10:ADV",
+        "label": "6.Other Need Based Issues (e.g., Invitation)"
+      }
+    ]
+  },
+  "11": {
+    "title": "11.Participant Flow Tracking for Discharged (D/C): Discontinuation Nature and Participant Number",
+    "options": [
+      {
+        "id": "11:AED",
+        "label": "1.Completed service package or Participant Feeling Better"
+      },
+      {
+        "id": "11:AEL",
+        "label": "2.Properly Referred to Other Sector/ Agency"
+      },
+      {
+        "id": "11:AET",
+        "label": "3.Drop out: Relocated/ Living away from facility"
+      },
+      {
+        "id": "11:AFB",
+        "label": "4.Drop out: Dissatisfied with service/ Different expectation of client"
+      },
+      {
+        "id": "11:AFJ",
+        "label": "5.Drop out: Unable to trace/ Unknown reason/ Other issues"
+      }
+    ]
+  },
+  "12": {
+    "title": "12.Screening Person with Disability (PWD) in Facility Based Services: Service Type and PWD Number",
+    "options": [
+      {
+        "id": "12:AFR",
+        "label": "1.New PWD Screened for Vision Related Disability"
+      },
+      {
+        "id": "12:AFZ",
+        "label": "2.New PWD Screened for Hearing Related Disability"
+      },
+      {
+        "id": "12:AGH",
+        "label": "3.New PWD Screened for Mobility Related Disability"
+      },
+      {
+        "id": "12:AGP",
+        "label": "4.New PWD Screened for Cognition Related Disability"
+      },
+      {
+        "id": "12:AGX",
+        "label": "5.New PWD Screened for Self-Care Related Disability"
+      },
+      {
+        "id": "12:AHF",
+        "label": "6.New PWD Screened for Communication Related Disability"
+      }
+    ]
+  },
+  "13.1": {
+    "title": "13.1 Sessions for Awareness Session (AS): Type and Session Number",
+    "options": [
+      {
+        "id": "13.1:AHN",
+        "label": "1.Awareness Session on MHPSS Key Messages"
+      },
+      {
+        "id": "13.1:AHP",
+        "label": "2.Strengthening Mother – Baby Bonding"
+      },
+      {
+        "id": "13.1:AHR",
+        "label": "3.Improving Family Bonding"
+      },
+      {
+        "id": "13.1:AHT",
+        "label": "4.Improving Self Care Practices"
+      },
+      {
+        "id": "13.1:AHV",
+        "label": "5.Enriching & Strengthening Coping Mechanism"
+      },
+      {
+        "id": "13.1:AHX",
+        "label": "6.Understanding PFA for Screening and Referral"
+      },
+      {
+        "id": "13.1:AHZ",
+        "label": "7.Effective Communication with Empathy & Respect"
+      },
+      {
+        "id": "13.1:AIB",
+        "label": "8.Understanding Maturity or Early Marriage and Pregnancy"
+      },
+      {
+        "id": "13.1:AID",
+        "label": "9.Session for Target Participant of Other Service (e.g., ASRH or FP group)"
+      },
+      {
+        "id": "13.1:AIF",
+        "label": "10.Other Need Based Awareness Session (e.g., On-call Session, Instant Meeting, Croud Management Session)"
+      }
+    ]
+  },
+  "13.2": {
+    "title": "13.2 Participants for Awareness Session (AS): Session Type and Participant Number",
+    "options": [
+      {
+        "id": "13.2:AIH",
+        "label": "1.Awareness Session on MHPSS Key Messages"
+      },
+      {
+        "id": "13.2:AIP",
+        "label": "2.Enhancing Mother – Baby Bonding"
+      },
+      {
+        "id": "13.2:AIX",
+        "label": "3.Improving Family Bonding"
+      },
+      {
+        "id": "13.2:AJF",
+        "label": "4.Improving Self Care Practices"
+      },
+      {
+        "id": "13.2:AJN",
+        "label": "5.Enriching Coping Mechanism"
+      },
+      {
+        "id": "13.2:AJV",
+        "label": "6.Understanding PFA for Screening & Referral"
+      },
+      {
+        "id": "13.2:AKD",
+        "label": "7.Effective Communication with Empathy & Respect"
+      },
+      {
+        "id": "13.2:AKL",
+        "label": "8.Understanding Maturity or Early Marriage and Pregnancy"
+      },
+      {
+        "id": "13.2:AKT",
+        "label": "9.Session for Target Participant of Other Service (e.g., ASRH or FP group)"
+      },
+      {
+        "id": "13.2:ALB",
+        "label": "10.Other Need Based Awareness Session (e.g., On-call Session, Instant Meeting, Croud Management Session)"
+      }
+    ]
+  },
+  "14.1": {
+    "title": "14.1 Sessions on PSG (Peer Support Group) Session: Group Type and Session Number",
+    "options": [
+      {
+        "id": "14.1:ALJ",
+        "label": "1.Session for Adolescent Peer Group"
+      },
+      {
+        "id": "14.1:ALL",
+        "label": "2.Session for Parents Peer Group"
+      },
+      {
+        "id": "14.1:ALN",
+        "label": "3.Session for Elderly Peer Group"
+      },
+      {
+        "id": "14.1:ALP",
+        "label": "4.Session for Study Group"
+      }
+    ]
+  },
+  "14.2": {
+    "title": "14.2 Group Members Received PSG Session: Group Type and Participants Number",
+    "options": [
+      {
+        "id": "14.2:ALR",
+        "label": "1.Session for Adolescent Peer Group"
+      },
+      {
+        "id": "14.2:ALZ",
+        "label": "2.Session for Parents Peer Group"
+      },
+      {
+        "id": "14.2:AMH",
+        "label": "3.Session for Elderly Peer Group"
+      },
+      {
+        "id": "14.2:AMP",
+        "label": "4.Session for Study Group"
+      }
+    ]
+  },
+  "15": {
+    "title": "15.Staff Engagements in Program Delivery and Promotion: Activity Types and Frequency",
+    "options": [
+      {
+        "id": "15:AMX",
+        "label": "1.Total Home Visit for Follow up & Support"
+      }
+    ]
+  }
+};
+
+// Shared pure checks; source vocabulary is versioned with the application.
+const mhpssTables = {
+ new:'MHPSS Participants', returning:'MHPSS Encounters', group:'MHPSS Sessions', staff:'MHPSS Staff Activities'
+};
+const mhpssHeaders=['Receipt','Request hash','Submitted at','Submitted by','Action','Facility','Event date','Participant ID','Paper client ID','Participant name or alias','Community','Reported DOB','Estimated DOB','Age value','Age unit','Gender','Disability status','Location (restricted)','Respondent','Guardian or caregiver (restricted)','Episode ID','Episode status','Referral source','Primary service code','Additional service codes','Screening codes','Clinical note (restricted)','Rating instrument','Pre-service rating','Post-service rating','Feedback score','Referral destination','Referral slip','Referral status','Follow-up outcome','Closure reason','Group ID','Session mode','Session phase','Coded attendance IDs','Anonymous attendance breakdown','Staff activity code','Provider role','Event status','Session sequence','Assessment date','Medication update (restricted)','Next contact date'];
+const mhpssCorrectionHeaders=['Correction ID','Receipt','Facility','Requested by','Requested at','Reason','Original hash','Requested changes (restricted)','Status','Reviewed by','Reviewed at','Review reason'];
+const mhpssCorrectionFields={note:2000,medication:500,instrument:100,preScore:40,postScore:40,feedback:40,followOutcome:300,nextContact:10,referralStatus:40};
+const mhpssRuleHeaders=['Donor','Indicator ID','Facility','Start date','End date','Service code','Unit','Approved by','Approved on'];
+const mhpssCommunity=['Rohingya','Host','Other','Unknown'];
+const mhpssGender=['Male','Female','Gender diverse','Not disclosed','Unknown'];
+const mhpssDisability=['With disability','Without disability','Not assessed','Not disclosed'];
+const mhpssAgeUnits=['Years','Months','Days'];
+const mhpssModes=['Individual','Group'];
+const mhpssProviders=['Clinical psychologist','Clinical service provider (CSP)','Psychosocial support officer (PSSO)','Community mental health worker (CMHW)','Community health worker (CHW)','Trained worker','Other authorized provider'];
+function mhDate(s){if(typeof s!=='string'||!/^\d{4}-\d\d-\d\d$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}
+function mhYears(dob,date){if(!mhDate(dob)||!mhDate(date)||dob>date)return null;let y=+date.slice(0,4)-+dob.slice(0,4);if(date.slice(5)<dob.slice(5))y--;return y;}
+function mhEstimate(date,age,unit){const d=new Date(date+'T00:00:00Z');if(unit==='Days'){d.setUTCDate(d.getUTCDate()-age);return d.toISOString().slice(0,10);}const months=unit==='Years'?age*12:age;const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-months);const max=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,max));return d.toISOString().slice(0,10);}
+function mhGroup(code){return typeof code==='string'?code.split(':')[0]:'';}
+function mhValidCode(code,groups){return groups.includes(mhGroup(code))&&Boolean(mhpssCatalog[mhGroup(code)]?.options.some(o=>o.id===code));}
+function mhCodeLabel(code){return mhpssCatalog[mhGroup(code)]?.options.find(o=>o.id===code)?.label||code;}
+function mhAgeBand(dob,date){const n=mhYears(dob,date);return n===null?'Unknown':n<18?'0–17':'18+';}
+function mhText(v,max=240){return typeof v==='string'?v.trim().slice(0,max):'';}
+function mhId(s){return typeof s==='string'&&/^MH-[A-Z0-9]{16}$/.test(s);}
+function mhUUID(s){return typeof s==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(s);}
+function mhCodeList(v,groups){return Array.isArray(v)&&v.length<=25&&v.every(x=>mhValidCode(x,groups))&&new Set(v).size===v.length;}
+function mhValidate(input,today,facilities){
+ const e={},v={};
+ if(!input||typeof input!=='object'||Array.isArray(input))return {ok:false,errors:{form:'Invalid form.'}};
+ const mode=input.action;
+ const required=(k,values)=>{if(!values.includes(input[k]))e[k]='Select a valid option.';else v[k]=input[k];};
+ const text=(k,max,req=false)=>{const s=typeof input[k]==='string'?input[k].trim():'';if(s.length>max||req&&!s)e[k]=req?'Required; check length.':'Check length.';else v[k]=s;};
+ const date=(k,req=false,future=false)=>{const x=input[k]||'';if(x&&(!mhDate(x)||!future&&x>today)||req&&!x)e[k]='Enter a valid date.';else v[k]=x;};
+ if(!Object.prototype.hasOwnProperty.call(mhpssTables,mode))return {ok:false,errors:{action:'Choose an action.'}};
+ v.action=mode;required('facility',facilities);date('date',true);required('provider',mhpssProviders);
+ if(mode==='new'){
+  text('name',160,true);text('paperId',40);if(v.paperId&&!/^[A-Z0-9-]{3,40}$/i.test(v.paperId))e.paperId='Use the original assigned code, not a name or national ID.';
+  required('community',mhpssCommunity);required('gender',mhpssGender);required('disability',mhpssDisability);
+  date('dob');text('location',200);text('respondent',80);text('guardian',160);
+  const rawAge=input.age;
+  if(v.dob){ if(v.dob>v.date||mhYears(v.dob,v.date)>120)e.dob='DOB must be on or before service date; check age.';v.age=mhYears(v.dob,v.date);v.ageUnit='Years';v.estimatedDob='';}
+  else if(rawAge!==''&&rawAge!==undefined&&rawAge!==null&&mhpssAgeUnits.includes(input.ageUnit)&&Number.isInteger(Number(rawAge))&&Number(rawAge)>=0&&Number(rawAge)<={Years:120,Months:1440,Days:43830}[input.ageUnit]&&v.date){v.age=Number(rawAge);v.ageUnit=input.ageUnit;v.estimatedDob=mhEstimate(v.date,v.age,v.ageUnit);}
+  else {e.age='Provide DOB or a valid reported age and unit.';}
+  if(!mhValidCode(input.referralSource,['1']))e.referralSource='Select original referral source.';else v.referralSource=input.referralSource;
+ }
+ if(mode==='returning'){if(!mhId(input.participantId))e.participantId='Look up an existing MHPSS participant.';else v.participantId=input.participantId;required('episodeAction',['Existing episode','Relapse / new episode']);}
+ if(mode==='new'||mode==='returning'){
+  const allowed=['2','3','4','5','6','8','9','10','11','12'];
+  const code=input.primary||'';
+  if((mode==='returning'&&!code)||code&&!mhValidCode(code,allowed))e.primary='Choose a valid activity.';else v.primary=code;
+  if(!mhCodeList(input.extra||[],['2','3','4','5','6','8','9','10','12']))e.extra='Invalid additional activity.';else v.extra=(input.extra||[]).filter(x=>x!==code);
+  if(!mhCodeList(input.screening||[],['3','12']))e.screening='Invalid screening code.';else v.screening=input.screening||[];
+  text('note',2000);text('instrument',100);text('preScore',40);text('postScore',40);text('feedback',40);
+  if((v.preScore||v.postScore||v.feedback)&&!v.instrument)e.instrument='Record the approved scale or instrument name.';
+  const all=[code,...(v.extra||[]),...(v.screening||[])];
+  if(all.some(x=>['5','9'].includes(mhGroup(x)))){text('destination',160,true);text('slip',60);required('referralStatus',['Issued','Accepted','Completed','Not completed','Unknown']);}
+  if(all.some(x=>mhGroup(x)==='10'))text('followOutcome',300,true);
+  if(mhGroup(code)==='11'){v.closure=code;if(mode==='new')e.primary='Close an existing episode, not a new registration.';if(input.episodeAction==='Relapse / new episode')e.primary='Open a relapse episode before closing it.';}
+  date('assessmentDate');if(v.assessmentDate>v.date)e.assessmentDate='Assessment cannot follow the event date.';
+  text('medication',500);date('nextContact',false,true);if(v.nextContact&&v.nextContact<v.date)e.nextContact='Next contact cannot precede this event.';
+  required('status',['Delivered / completed','Recorded only','Scheduled / not delivered']);
+  if(mode==='returning'&&mhGroup(code)==='11'&&v.status!=='Delivered / completed')e.status='Record only an actual completed closure.';
+  if(mode==='returning'&&input.episodeAction==='Relapse / new episode'&&v.status==='Scheduled / not delivered')e.status='A relapse episode needs an actual recorded event.';
+ }
+ if(mode==='group'){
+  if(!mhValidCode(input.primary,['7.1','13.1','14.1']))e.primary='Select session topic/type.';else v.primary=input.primary;
+  text('groupId',100,mhGroup(v.primary)!=='13.1');required('sessionMode',mhpssModes);required('phase',['New','Follow-up']);required('status',['Delivered / completed','Scheduled / not delivered']);
+  if(!Array.isArray(input.attendance)||input.attendance.length>1000||new Set(input.attendance).size!==input.attendance.length||!input.attendance.every(mhId))e.attendance='Use distinct existing MHPSS IDs.';else v.attendance=input.attendance;
+  const rows=input.anonymous||[];
+  if(!Array.isArray(rows)||rows.length>100||!rows.every(r=>r&&['0–17','18+','Unknown'].includes(r.ageBand)&&mhpssCommunity.includes(r.community)&&mhpssGender.includes(r.gender)&&mhpssDisability.includes(r.disability)&&Number.isSafeInteger(Number(r.count))&&Number(r.count)>0&&Number(r.count)<=100000))e.anonymous='Check anonymous attendance counts and categories.';else v.anonymous=rows.map(r=>({ageBand:r.ageBand,community:r.community,gender:r.gender,disability:r.disability,count:Number(r.count)}));
+  if(v.status==='Delivered / completed'&&!v.attendance?.length&&!v.anonymous?.length)e.attendance='Record actual participant attendance or anonymous attendance totals.';
+  if(v.status!=='Delivered / completed'&&(v.attendance?.length||v.anonymous?.length))e.attendance='Do not enter attendance until delivered.';
+  if(v.sessionMode==='Individual'&&(v.attendance?.length||0)+(v.anonymous||[]).reduce((a,r)=>a+r.count,0)>1)e.sessionMode='Individual session permits one participant.';
+ }
+ if(mode==='staff'){if(!mhValidCode(input.primary,['15']))e.primary='Select staff activity.';else v.primary=input.primary;required('status',['Delivered / completed','Scheduled / not delivered']);text('note',300);}
+ return {ok:!Object.keys(e).length,errors:e,values:v};
+}
+function mhDemographic(p,date){const dob=p.dob||p.estimatedDob;return {ageBand:mhAgeBand(dob,date),community:p.community||'Unknown',gender:p.gender||'Unknown',disability:p.disability||'Not assessed'};}
+function mhBucket(d){return [d.community,d.ageBand,d.gender,d.disability].join(' | ');}
+function mhAggregate(events,participants,rules,from,to,facility){
+ const tally={}, totals={registered:0,individualContacts:0,sessions:0,attendance:0,staffActivities:0,referrals:0,closures:0,anonymousAttendance:0};
+ const people=new Map(),clinicalPeople=new Map(),candidateDonors={};
+ const donorKeys=[['DFAT AHP V','OP1.4','Contact'],['UNOCHA','1.1.3 / HEA/C-CA13/H.9','Unique person'],['UNOCHA','1.1.1 / HEA/C-CA1/H.8','Consultation'],['UNOCHA','1.1.1 / HEA/C-CA1/H.8','Unique person'],['Total Reach','MHPSS contribution','Unique person']];
+ const activeRules=rules.filter(r=>(!facility||r[2]===facility||r[2]==='All')&&r[3]<=to&&r[4]>=from);
+ const report={};for(const [donor,id,unit] of donorKeys){const key=[donor,id,unit].join('|');report[key]={donor,id,unit,state:activeRules.some(r=>r[0]===donor&&r[1]===id&&r[6]===unit)?'Approved rules present':'Awaiting approved definition',total:0,breakdown:{},anonymousNotDeduplicated:0,coverageWarning:false,keys:new Set()};}
+ function addTally(code,d,n=1){if(!code)return;const t=tally[code]||(tally[code]={code,label:mhCodeLabel(code),component:mhpssCatalog[mhGroup(code)]?.title||'',total:0,breakdown:{}});t.total+=n;if(d){let k=mhBucket(d);t.breakdown[k]=(t.breakdown[k]||0)+n;}}
+ function remember(map,id,d){if(id&&!map.has(id))map.set(id,d);}
+ function countForRules(e,codes,person,d,n,unitKey,unitType){
+  for(const result of Object.values(report)){
+   const eligible=activeRules.some(r=>r[0]===result.donor&&r[1]===result.id&&r[6]===result.unit&&(r[2]==='All'||r[2]===e.facility)&&r[3]<=e.date&&e.date<=r[4]&&codes.includes(r[5]));
+   if(!eligible)continue;
+   if(result.unit==='Consultation'&&unitType!=='clinical')continue;
+   if(result.unit==='Session'&&unitType!=='session')continue;
+   if(result.unit!=='Session'&&unitType==='session')continue;
+   if(result.unit==='Unique person'&&!person){result.anonymousNotDeduplicated+=n;continue;}
+   const key=result.unit==='Unique person'?person:unitKey;if(result.keys.has(key))continue;result.keys.add(key);result.total+=n;
+   if(d){const b=mhBucket(d);result.breakdown[b]=(result.breakdown[b]||0)+n;}
+  }
+ }
+ const delivered=e=>e.eventStatus==='Delivered / completed';
+ const serviceGroups=['2','4','6','8','10'];
+ const seenMembership=new Set();
+ const groupOptions=(g)=>mhpssCatalog[g]?.options||[];
+ const joinCode=(e,prior)=>{const g=mhGroup(e.primary),i=groupOptions(g).findIndex(o=>o.id===e.primary);if(g==='7.1'){if(i===0||i===1)return groupOptions('7.2')[prior?1:0]?.id;if(i===2||i===3)return groupOptions('7.2')[prior?3:2]?.id;return groupOptions('7.2')[4]?.id;}return groupOptions(g==='13.1'?'13.2':'14.2')[i]?.id;};
+ const sorted=events.filter(e=>mhDate(e.date)&&e.date<=to).sort((a,b)=>a.date.localeCompare(b.date)||String(a.submitted).localeCompare(String(b.submitted)));
+ for(const e of sorted){
+  const inScope=e.date>=from&&(!facility||e.facility===facility);
+  if(e.action==='group'&&delivered(e)){
+   const memberRows=[];
+   for(const id of e.attendance||[]){const p=participants.get(id);if(!p)continue;const key=[e.facility,e.groupId,id].join('|'),prior=seenMembership.has(key);seenMembership.add(key);memberRows.push({id,d:mhDemographic(p,e.date),code:joinCode(e,prior)});}
+   if(!inScope)continue;
+   totals.sessions++;addTally(e.primary,null);
+   for(const m of memberRows){totals.attendance++;remember(people,m.id,m.d);addTally(m.code,m.d);countForRules(e,[e.primary,m.code],m.id,m.d,1,e.receipt+'|'+m.id,'attendance');}
+   (e.anonymous||[]).forEach((d,i)=>{totals.attendance+=d.count;totals.anonymousAttendance+=d.count;const g=mhGroup(e.primary);const code=g==='7.1'?null:joinCode(e,false);if(code)addTally(code,d,d.count);else addTally('7.2:unclassified',d,d.count);countForRules(e,[e.primary,code],null,d,d.count,e.receipt+'|anonymous|'+i,'attendance');});
+   countForRules(e,[e.primary],null,null,1,e.receipt,'session');
+   continue;
+  }
+  if(!inScope)continue;
+  if(e.action==='staff'){if(delivered(e)){totals.staffActivities++;addTally(e.primary,null);}continue;}
+  if(!['new','returning'].includes(e.action))continue;
+  const p=participants.get(e.participantId);if(!p)continue;const d=mhDemographic(p,e.date);
+  if(e.action==='new'){totals.registered++;addTally(e.referralSource,d);}
+  if(e.eventStatus==='Scheduled / not delivered')continue;
+  const codes=[...new Set([e.primary,...(e.extra||[]),...(e.screening||[])].filter(Boolean))];
+  for(const code of codes){const g=mhGroup(code);
+   if(delivered(e)||['3','12'].includes(g)||['5','9'].includes(g)&&e.referralStatus){addTally(code,d);}
+   if(['5','9'].includes(g)&&e.referralStatus)totals.referrals++;
+   if(g==='11'&&delivered(e))totals.closures++;
+  }
+  if(delivered(e)&&codes.some(c=>serviceGroups.includes(mhGroup(c)))){totals.individualContacts++;remember(people,e.participantId,d);
+   const clinical=codes.some(c=>mhGroup(c)==='6');if(clinical)remember(clinicalPeople,e.participantId,d);
+   countForRules(e,codes,e.participantId,d,1,e.receipt,clinical?'clinical':'individual');
+  }
+ }
+ const breakdown=map=>{const out={};for(const d of map.values()){let k=mhBucket(d);out[k]=(out[k]||0)+1;}return out;};
+ const validDonor=Object.values(report).map(({keys,...r})=>r);
+ return {totals:{...totals,knownUniqueParticipants:people.size,clinicalUnique:clinicalPeople.size},uniqueBreakdown:breakdown(people),clinicalBreakdown:breakdown(clinicalPeople),tally:Object.values(tally).sort((a,b)=>a.code.localeCompare(b.code)),donors:validDonor};
+}
+// Derive paired new/returning service codes from recorded delivered history.
+// The agreed definition can be revised without changing the raw participant ID.
+// MH-specific donor eligibility remains an approved rule, never this heuristic.
+function mhServiceClassification(code,history){
+ const g=mhGroup(code),opts=mhpssCatalog[g]?.options||[],i=opts.findIndex(o=>o.id===code);
+ const pairs=g==='2'?[[0,1],[2,3]]:g==='4'?[[0,1]]:g==='6'?[[0,1],[2,3]]:[];
+ const pair=pairs.find(p=>p.includes(i));if(!pair)return code;
+ const related=new Set(pair.map(j=>opts[j].id));
+ const previous=history.some(e=>e.eventStatus==='Delivered / completed'&&[e.primary,...(e.extra||[])].some(c=>related.has(c)));
+ return opts[pair[previous?1:0]].id;
+}
+
+// Excel interchange is a versioned exact-header format. Arrays are JSON cells
+// so multiple clinical codes and anonymous categories survive Excel copying.
+const mhBulkColumns=[
+ ['receipt','Submission receipt'],['action','Action'],['facility','Facility / Camp'],['date','Event date (YYYY-MM-DD)'],['provider','Provider role'],['status','Actual service status'],
+ ['offlineParticipantId','New provisional MHPSS ID'],['participantId','Existing MHPSS ID'],['paperId','Paper client ID'],['name','Name or alias'],['community','Community'],['dob','Reported DOB (YYYY-MM-DD)'],['age','Reported age'],['ageUnit','Age unit'],['gender','Gender'],['disability','Disability status'],['location','Living address'],['respondent','Direct respondent'],['guardian','Guardian / caregiver'],['referralSource','Referral source code'],['episodeAction','Episode action'],['primary','Primary service code'],['extra','Additional service codes (JSON array)'],['screening','Screening codes (JSON array)'],['note','Restricted clinical note'],['instrument','Rating instrument'],['preScore','Pre-service rating'],['postScore','Post-service rating'],['feedback','Feedback score'],['destination','Referral destination'],['slip','Referral slip'],['referralStatus','Referral status'],['followOutcome','Follow-up findings'],['assessmentDate','Assessment date (YYYY-MM-DD)'],['medication','Medication update'],['nextContact','Next contact date (YYYY-MM-DD)'],['groupId','Group code'],['sessionMode','Session format'],['phase','Session phase'],['attendance','Coded attendance IDs (JSON array)'],['anonymous','Anonymous attendance (JSON array)']
+];
+const mhBulkArrays=new Set(['extra','screening','attendance','anonymous']);
+function mhBulkCell(input,k){const v=input[k];return mhBulkArrays.has(k)?(Array.isArray(v)&&v.length?JSON.stringify(v):''):String(v??'');}
+function mhBulkRows(records){return [mhBulkColumns.map(c=>c[1]),...records.map(r=>mhBulkColumns.map(([key])=>mhBulkCell({...r.input,receipt:r.receipt},key)))];}
+function mhParseExcel(text){
+ const width=mhBulkColumns.length,rows=[];let row=[],value='',quoted=false,closed=false,line=1;
+ function add(){if(line===1){if(row.length!==width||row.some((x,i)=>x.trim()!==mhBulkColumns[i][1]))throw Error('Header mismatch. Copy the entire MHPSS Entry header and data from A1.');}
+  else if(row.some(x=>x.trim())){const input={},errors={};if(row.length>width)throw Error('Unexpected extra column in Excel row '+line+'.');while(row.length<width)row.push('');
+   for(let j=0;j<width;j++){const k=mhBulkColumns[j][0],v=row[j].trim();if(!v)continue;if(mhBulkArrays.has(k)){try{const arr=JSON.parse(v);if(!Array.isArray(arr))throw Error();input[k]=arr;}catch{errors[k]='Invalid JSON array cell.';}}else input[k]=v;}
+   const receipt=input.receipt||'';delete input.receipt;if(receipt&&!mhUUID(receipt))errors.receipt='Invalid receipt UUID.';
+   // Source template uses ISO text dates. Recognize unambiguous Excel serials
+   // copied from date-formatted cells; never guess regional slash formats.
+   for(const k of ['date','dob','assessmentDate','nextContact'])if(/^\d{4,5}$/.test(input[k]||'')){const n=Number(input[k]);if(n>=61&&n<=90000)input[k]=new Date(Date.UTC(1899,11,30)+n*86400000).toISOString().slice(0,10);}
+   rows.push({number:line,receipt,input,errors});}line++;row=[];
+ }
+ text=String(text).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(!text.trim())throw Error('Paste the MHPSS Excel Entry sheet with the header.');
+ for(let i=0;i<=text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){value+='"';i++;}else if(c==='"'){quoted=false;closed=true;}else if(c===undefined)throw Error('Incomplete quoted Excel cell.');else value+=c;}
+  else if(c==='"'&&!value&&!closed)quoted=true;else if(c==='\t'||c==='\n'||c===undefined){row.push(value);value='';closed=false;if(row.length>width)throw Error('Unexpected column at Excel row '+line+'.');if(c!=='\t')add();}
+  else if(closed)throw Error('Invalid quoted Excel cell in row '+line+'.');else value+=c;}
+ if(!rows.length)throw Error('Include at least one data row.');return rows;
+}
+function mhTsv(rows){return rows.map(r=>r.map(v=>{const x=String(v??'');return /["\t\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;}).join('\t')).join('\n');}
+
+// Self-contained, macro-free XLSX; all data values are literal inline strings.
+// No formulas, external links, scripts, macros or network calls.
+function mhXlsx(records){
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const esc=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const col=i=>(i>=26?col(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26);
+ const xmlRow=(r,i)=>'<row r="'+(i+1)+'"'+(i===0?' ht="38" customHeight="1"':'')+'>'+r.map((v,j)=>'<c r="'+col(j)+(i+1)+'" s="'+(i===0?1:2)+'" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>').join('')+'</row>';
+ const entry=mhBulkRows(records),catalog=Object.values(mhpssCatalog).flatMap(g=>g.options.map(o=>[o.id,g.title,o.label]));
+ const book=[['Entry',entry],['Codebook',[['Code','Tally component','Source label'],...catalog]],['Instructions',[
+  ['MHPSS confidential bulk template','Guidance'],['Privacy','Identifiable Excel exports are readable. Use only an approved encrypted device/storage location; do not email or upload to other services. Delete temporary copies after verified server submission according to PHD policy.'],
+  ['Entry','Copy all Entry columns including the header. Paste into Dataverse → MHPSS → Excel Bulk Entry. No formulas or other sheets. Save the original workbook until all receipts are confirmed.'],
+  ['Receipt','Offline app assigns receipts. Leave blank only for manually entered rows; a stable receipt is generated at paste. Re-pasting the same source row does not create a new record.'],
+  ['Dates','Use YYYY-MM-DD; type actual service date. DOB is the reported date, not an estimated date. Enter age + unit when DOB unknown.'],
+  ['ID','New provisional MHPSS IDs from offline app are verified server-side. Existing participant IDs must match the assigned facility. Enter new registrations before later encounters or group membership rows.'],
+  ['Dropdowns','Choose action, provider, status, category and other lists. Source service/referral/screening codes are in Codebook. Form logic is rechecked on the server.'],
+  ['Lists','Multiple categories and coded group members are JSON arrays, e.g. ["6:QU","6:RG"] or ["MH-0123456789ABCDEF"]; use real Codebook codes, not these illustrative placeholders. Anonymous rows are arrays of objects with community, ageBand, gender, disability, count.'],
+  ['Source data','Prefer the offline app over manual entry, since it has conditional fields and automatic age calculation. No unique counts are assigned to anonymous attendance.']
+ ]]];
+ const dataValidation=(i,formula)=>'<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Choose a supported value" sqref="'+col(i)+'2:'+col(i)+'1048576"><formula1>'+esc(formula)+'</formula1></dataValidation>';
+ const dropdowns={action:['new','returning','group','staff'],provider:mhpssProviders,status:['Delivered / completed','Recorded only','Scheduled / not delivered'],community:mhpssCommunity,ageUnit:mhpssAgeUnits,gender:mhpssGender,disability:mhpssDisability,respondent:['Self','Caregiver','Guardian','Family focal person','Other authorized respondent'],episodeAction:['Existing episode','Relapse / new episode'],referralStatus:['Issued','Accepted','Completed','Not completed','Unknown'],sessionMode:mhpssModes,phase:['New','Follow-up']};
+ // Excel list formulas have a 255-character limit. Longer options use named ranges.
+ const options=[['Vocabulary','Value']];let definitions=[];let validators=[];
+ for(const [key,vals] of Object.entries(dropdowns)){const start=options.length+1;vals.forEach(v=>options.push([key,v]));const end=options.length,n='MH_'+key;definitions.push('<definedName name="'+n+'">Options!$B$'+start+':$B$'+end+'</definedName>');validators.push(dataValidation(mhBulkColumns.findIndex(c=>c[0]===key),n));}
+ definitions.push('<definedName name="MH_SourceCodes">Codebook!$A$2:$A$'+(catalog.length+1)+'</definedName>');
+ for(const key of ['primary','referralSource'])validators.push(dataValidation(mhBulkColumns.findIndex(c=>c[0]===key),'MH_SourceCodes'));
+ book.push(['Options',options]);
+ const files={};
+ const styles='<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF15364A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1" applyFill="1" applyFont="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ files['xl/styles.xml']=styles;
+ for(let i=0;i<book.length;i++){const [name,rows]=book[i];const widths=name==='Entry'?mhBulkColumns.map(([k])=>/note|location|guardian|anonymous|medication|finding/i.test(k)?34:22):name==='Codebook'?[17,45,78]:name==='Instructions'?[28,105]:[28,65];
+  files['xl/worksheets/sheet'+(i+1)+'.xml']='<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" style="2" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.map(xmlRow).join('')+'</sheetData>'+(name==='Entry'?'<autoFilter ref="A1:'+col(mhBulkColumns.length-1)+Math.max(1,rows.length)+'"/><dataValidations count="'+validators.length+'">'+validators.join('')+'</dataValidations>':'')+'</worksheet>';
+ }
+ files['[Content_Types].xml']='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+book.map((b,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
+ files['_rels/.rels']='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+ files['xl/workbook.xml']='<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+book.map(([name],i)=>'<sheet name="'+name+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets><definedNames>'+definitions.join('')+'</definedNames></workbook>';
+ files['xl/_rels/workbook.xml.rels']='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+book.map((b,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(book.length+1)+'" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>';
+ return fflate.zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,fflate.strToU8(v)])),{level:6,mtime:new Date(2021,0,1)});
+}
+
+// Executed only in the standalone offline HTML. The embedded app contains no
+// access token, patient records, destination workbook ID, external resources.
+const mhpssOfflineMode=true;
+const byId=id=>document.getElementById(id);
+const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
+let operator=null,saving=false,currentSection='mhpss-workspace';
+function show(section){currentSection=section;byId('mhpss-workspace').hidden=false;}
+function goToRegisters(){lockVault();}
+function backToPrevious(){lockVault();}
+function handleExpired(){return false;}
+const vaultName='PHD-MHPSS-offline-v1',encode=v=>new TextEncoder().encode(v),decode=v=>new TextDecoder().decode(v);
+let vaultDb=null,vaultKey=null,vaultRecords=[],vaultMeta=null,vaultBusy=false,lastActivity=Date.now();
+const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('Local storage failed.'));});
+const complete=tx=>new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Local transaction failed.'));tx.onabort=()=>reject(tx.error||Error('Local transaction aborted or another tab changed the dataset.'));});
+function openDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open(vaultName,1);r.onupgradeneeded=()=>{r.result.createObjectStore('meta',{keyPath:'id'});r.result.createObjectStore('records',{keyPath:'receipt'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Close other app copies and reopen.'));});}
+async function getMeta(){const t=vaultDb.transaction('meta','readonly'),end=complete(t),m=await req(t.objectStore('meta').get('config'));await end;return m;}
+async function allEncrypted(){const t=vaultDb.transaction('records','readonly'),end=complete(t),r=await req(t.objectStore('records').getAll());await end;return r;}
+async function derive(pass,salt){const base=await crypto.subtle.importKey('raw',encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function encrypt(data,aad,key=vaultKey){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode(aad)},key,encode(JSON.stringify(data)));return {iv,ct};}
+async function decrypt(box,aad,key=vaultKey){return JSON.parse(decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:box.iv,additionalData:encode(aad)},key,box.ct)));}
+function vaultStatus(message,state=''){byId('vault-status').textContent=message;byId('vault-status').dataset.state=state;}
+function renderVault(){byId('local-count').textContent=vaultRecords.length.toLocaleString()+' encrypted local records';byId('offline-download').disabled=!vaultKey||!vaultRecords.length;byId('offline-copy').disabled=!vaultKey||!vaultRecords.length;byId('offline-lock').disabled=!vaultKey;byId('offline-backup').disabled=!vaultKey;byId('vault-login').hidden=Boolean(vaultKey);byId('vault-tools').hidden=!vaultKey;}
+async function unlockVault(){
+ if(vaultBusy)return;vaultBusy=true;byId('unlock').disabled=true;vaultStatus('Opening secure storage…');const pass=byId('password').value;
+ try{
+  if(!crypto?.subtle||!indexedDB)throw Error('Secure browser storage unavailable. Use current Chrome or Edge on an approved device.');
+  if(!vaultDb)vaultDb=await openDb();let meta=await getMeta(),key,profile;
+  if(!meta){const station=byId('offline-facility').value.trim();if(!station||station.length>80)throw Error('Enter your assigned facility exactly as shown in Dataverse.');if(pass.length<12||pass!==byId('repeat-password').value)throw Error('Choose and repeat a passphrase of at least 12 characters.');
+   const salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(pass,salt);profile={marker:'MHPSS encrypted local dataset',facility:station};
+   const check=await encrypt(profile,vaultName+'|check',key);meta={id:'config',salt,check,revision:0};
+   const t=vaultDb.transaction('meta','readwrite'),end=complete(t),store=t.objectStore('meta'),existing=await req(store.get('config'));if(existing){t.abort();await end.catch(()=>{});throw Error('Another tab initialized this dataset. Unlock it instead.');}store.add(meta);await end;
+  }else{key=await derive(pass,meta.salt);profile=await decrypt(meta.check,vaultName+'|check',key);if(profile.marker!=='MHPSS encrypted local dataset'||!profile.facility)throw Error('Incorrect passphrase or invalid dataset.');}
+  const encrypted=(await allEncrypted()).sort((a,b)=>a.order-b.order);const records=[];
+  for(let i=0;i<encrypted.length;i+=100){const batch=encrypted.slice(i,i+100);records.push(...await Promise.all(batch.map(async r=>{const data=await decrypt(r,vaultName+'|'+r.receipt+'|'+r.order,key);if(data.receipt!==r.receipt||data.order!==r.order)throw Error('Dataset integrity check failed.');return data;})));}
+  const current=await getMeta();if(current.revision!==meta.revision)throw Error('Another tab changed this dataset. Close it and unlock again.');
+  vaultKey=key;vaultMeta=meta;vaultRecords=records;operator={userId:'Local clinical psychologist',tools:['mhpssClinical'],token:'offline',facility:profile.facility};lastActivity=Date.now();
+  byId('setup-fields').hidden=true;byId('restore-backup').hidden=true;byId('unlock').textContent='Unlock offline app';byId('password').value='';byId('repeat-password').value='';renderVault();vaultStatus('Unlocked on this device. No network connection; server validation is still required.');await openMhpssWorkspace();
+ }catch(e){vaultKey=null;vaultRecords=[];operator=null;renderVault();vaultStatus(e.message||'Passphrase incorrect or secure storage unavailable. Existing data has not been cleared.','error');}finally{vaultBusy=false;byId('unlock').disabled=false;}
+}
+async function saveVault(record){
+ const order=vaultMeta.revision+1,raw={...record,order},box=await encrypt(raw,vaultName+'|'+record.receipt+'|'+order);
+ const t=vaultDb.transaction(['meta','records'],'readwrite'),end=complete(t),ms=t.objectStore('meta'),rs=t.objectStore('records');
+ const current=await req(ms.get('config'));if(!current||current.revision!==vaultMeta.revision){t.abort();await end.catch(()=>{});throw Error('Another tab changed the dataset. Lock and reopen before saving.');}
+ rs.add({receipt:record.receipt,order,...box});const next={...current,revision:order};ms.put(next);await end;vaultMeta=next;vaultRecords.push(raw);renderVault();
+}
+function lookupLocal(id){
+ const q=String(id||'').trim().toUpperCase();const match=vaultRecords.find(r=>r.input.action==='new'&&(r.input.offlineParticipantId===q||r.input.paperId?.toUpperCase()===q));
+ if(!match){if(!mhId(q))return null;return {participantId:q,name:'Existing participant (unverified locally)',unverified:true,facility:operator.facility,history:[],status:'Unknown'};}
+ const p=match.input,history=vaultRecords.filter(r=>r.input.offlineParticipantId===p.offlineParticipantId||r.input.participantId===p.offlineParticipantId);
+ const last=history[history.length-1].input;
+ return {participantId:p.offlineParticipantId,name:p.name,facility:p.facility,community:p.community,gender:p.gender,disability:p.disability,lastDate:last.date,status:mhGroup(last.primary)==='11'?'Closed':'Open',history:history.slice(-20).reverse().map(r=>({date:r.input.date,service:mhCodeLabel(r.input.primary),eventStatus:r.input.status,additional:(r.input.extra||[]).map(mhCodeLabel),screening:(r.input.screening||[]).map(mhCodeLabel),note:r.input.note||'',medication:r.input.medication||'',followOutcome:r.input.followOutcome||'',destination:r.input.destination||'',referralStatus:r.input.referralStatus||'',instrument:r.input.instrument||'',preScore:r.input.preScore||'',postScore:r.input.postScore||'',feedback:r.input.feedback||''}))};
+}
+async function callBackend(action,token,method,input,receipt){
+ if(action!=='mhpssWorkspace'||!vaultKey||!operator)throw Error('Offline vault locked.');
+ if(method==='access')return {clinical:true,report:false,review:false,bulk:false,facilities:[operator.facility]};
+ if(method==='lookup')return lookupLocal(input);
+ if(method!=='save')throw Error('This action requires online Dataverse.');
+ const checked=mhValidate(input,mhpssToday(),[operator.facility]);if(!checked.ok)return {ok:false,errors:checked.errors};
+ const raw=structuredClone(input),old=vaultRecords.find(r=>r.receipt===receipt);
+ if(old){const previous={...old.input};delete previous.offlineParticipantId;if(JSON.stringify(previous)!==JSON.stringify(raw))return {ok:false,errors:{receipt:'Receipt already belongs to different local content.'}};return {ok:true,receipt,participantId:old.input.offlineParticipantId||old.input.participantId||'',replay:true};}
+ if(raw.action==='new'){
+  if(raw.paperId&&vaultRecords.some(r=>r.input.action==='new'&&r.input.paperId&&r.input.paperId.toUpperCase()===raw.paperId.toUpperCase()))return {ok:false,errors:{paperId:'Already registered in this offline dataset. Use Returning Participant.'}};
+  if(raw.dob&&vaultRecords.some(r=>r.input.action==='new'&&r.input.name.trim().toLowerCase()===raw.name.trim().toLowerCase()&&r.input.dob===raw.dob&&r.input.community===raw.community))return {ok:false,errors:{participant:'Possible duplicate in local dataset.'}};
+  raw.offlineParticipantId='MH-'+receipt.replace(/-/g,'').slice(0,16).toUpperCase();
+ }
+ if(raw.action==='returning'){const found=lookupLocal(raw.participantId);if(found&&!found.unverified){if(raw.date<found.lastDate)return {ok:false,errors:{date:'Date precedes the latest locally saved encounter.'}};if(found.status==='Closed'&&raw.episodeAction==='Existing episode'||found.status==='Open'&&raw.episodeAction==='Relapse / new episode')return {ok:false,errors:{episodeAction:'Choose the correct episode state based on the local history.'}};}}
+ try{await saveVault({receipt,input:raw});vaultStatus('Encrypted locally. Export Excel, then paste into the authorized online MHPSS Bulk Entry.');return {ok:true,receipt,participantId:raw.offlineParticipantId||raw.participantId||''};}
+ catch(e){vaultStatus('Local save not confirmed. '+e.message+' Keep your workbook backup; lock and reopen to check saved receipts.','error');throw e;}
+}
+function lockVault(){
+ if(saving||vaultBusy)return;vaultKey=null;vaultMeta=null;vaultRecords=[];operator=null;clearMhpssWorkspace();byId('mhpss-workspace').hidden=true;byId('clipboard-fallback').hidden=true;byId('clipboard-fallback').value='';byId('password').value='';renderVault();vaultStatus('Locked. Enter your passphrase to reopen.');
+}
+function downloadBytes(bytes,name,mime){const url=URL.createObjectURL(new Blob([bytes],{type:mime})),a=node('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+byId('unlock').onclick=unlockVault;
+byId('offline-lock').onclick=lockVault;
+byId('offline-download').onclick=()=>{if(!vaultKey||saving||vaultBusy)return;if(!confirm('This Excel file contains identifiable clinical information and is readable. Save only to approved encrypted storage. Continue?'))return;downloadBytes(mhXlsx(vaultRecords),'MHPSS-bulk-entry-'+mhpssToday()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');vaultStatus('Excel exported. Keep it securely until all online receipts are confirmed.');};
+byId('offline-copy').onclick=async()=>{if(!vaultKey||saving||vaultBusy)return;if(!confirm('Copy identifiable clinical data to the clipboard on this approved device? Paste directly into the authorized MHPSS Bulk Entry, then clear the clipboard.'))return;const text=mhTsv(mhBulkRows(vaultRecords));try{await navigator.clipboard.writeText(text);vaultStatus('Copied. Paste directly into MHPSS Bulk Entry.');}catch{const area=byId('clipboard-fallback');area.hidden=false;area.value=text;area.select();vaultStatus('Clipboard unavailable; copy the selected text manually, then lock the app.');}};
+byId('offline-backup').onclick=async()=>{if(!vaultKey||vaultBusy||saving)return;vaultBusy=true;try{const raw=await allEncrypted(),current=await getMeta();if(current.revision!==vaultMeta.revision)throw Error('Another tab changed the dataset. Lock and reopen first.');const b64=b=>Array.from(new Uint8Array(b));const data={type:'PHD-MHPSS-encrypted-backup-v1',meta:{salt:b64(current.salt),revision:current.revision,check:{iv:b64(current.check.iv),ct:b64(current.check.ct)}},rows:raw.map(r=>({receipt:r.receipt,order:r.order,iv:b64(r.iv),ct:b64(r.ct)}))};downloadBytes(JSON.stringify(data),'MHPSS-encrypted-backup-'+mhpssToday()+'.json','application/json');vaultStatus('Encrypted backup exported; keep your passphrase separate.');}catch(e){vaultStatus(e.message,'error');}finally{vaultBusy=false;}};
+for(const e of ['pointerdown','keydown','input'])document.addEventListener(e,()=>{lastActivity=Date.now();},true);
+setInterval(()=>{if(vaultKey&&Date.now()-lastActivity>15*60*1000)lockVault();},30000);
+(async()=>{try{if(!crypto?.subtle||!indexedDB)throw Error('Secure browser storage unavailable. Use current Chrome or Edge.');vaultDb=await openDb();const meta=await getMeta();byId('setup-fields').hidden=Boolean(meta);byId('restore-backup').hidden=Boolean(meta);byId('unlock').textContent=meta?'Unlock offline app':'Set passphrase & open';renderVault();vaultStatus(meta?'Enter your passphrase.':'Set up encrypted local storage on your approved device.');}catch(e){byId('unlock').disabled=true;vaultStatus(e.message,'error');}})();
+
+byId('restore-backup').onclick=()=>{if(vaultBusy||vaultKey)return;if(byId('password').value.length<12){vaultStatus('Enter the backup passphrase first.','error');return;}byId('restore-file').click();};
+byId('restore-file').onchange=async()=>{const file=byId('restore-file').files[0];byId('restore-file').value='';if(!file||vaultBusy||vaultKey)return;vaultBusy=true;byId('unlock').disabled=true;vaultStatus('Verifying encrypted backup…');
+ try{
+  if(await getMeta())throw Error('This browser already contains a vault; use a separate browser profile to restore a backup.');
+  const source=JSON.parse(await file.text()),validBytes=x=>Array.isArray(x)&&x.every(v=>Number.isInteger(v)&&v>=0&&v<=255);
+  if(source.type!=='PHD-MHPSS-encrypted-backup-v1'||!source.meta||!validBytes(source.meta.salt)||source.meta.salt.length!==16||!Number.isSafeInteger(source.meta.revision)||source.meta.revision<0||!Array.isArray(source.rows))throw Error('Invalid encrypted backup.');
+  const box=x=>{if(!x||!validBytes(x.iv)||x.iv.length!==12||!validBytes(x.ct)||x.ct.length<16)throw Error('Invalid encrypted record.');return {iv:new Uint8Array(x.iv),ct:new Uint8Array(x.ct).buffer};};
+  const salt=new Uint8Array(source.meta.salt),check=box(source.meta.check),key=await derive(byId('password').value,salt),profile=await decrypt(check,vaultName+'|check',key);
+  if(profile.marker!=='MHPSS encrypted local dataset'||typeof profile.facility!=='string')throw Error('Invalid backup or passphrase.');
+  const seen=new Set(),orders=new Set(),encrypted=[];for(const r of source.rows){if(!mhUUID(r.receipt)||seen.has(r.receipt)||!Number.isSafeInteger(r.order)||r.order<=0||r.order>source.meta.revision||orders.has(r.order))throw Error('Invalid or duplicate backup record.');seen.add(r.receipt);orders.add(r.order);const data=box(r),plain=await decrypt(data,vaultName+'|'+r.receipt+'|'+r.order,key);if(plain.receipt!==r.receipt||plain.order!==r.order||typeof plain.input!=='object')throw Error('Backup integrity mismatch.');encrypted.push({receipt:r.receipt,order:r.order,...data});}
+  const t=vaultDb.transaction(['meta','records'],'readwrite'),end=complete(t),ms=t.objectStore('meta');if(await req(ms.get('config'))){t.abort();await end.catch(()=>{});throw Error('Another tab created a vault; restore cancelled.');}
+  for(const r of encrypted)t.objectStore('records').add(r);ms.add({id:'config',salt,check,revision:source.meta.revision});await end;
+  byId('setup-fields').hidden=true;byId('restore-backup').hidden=true;byId('unlock').textContent='Unlock offline app';vaultStatus('Encrypted backup restored. Unlock with your existing passphrase.');
+ }catch(e){vaultStatus('Backup not restored: '+(e.message||'verify passphrase and file'),'error');}finally{vaultBusy=false;byId('unlock').disabled=false;}
+};
+
+// MHPSS is session-only in the browser: no localStorage, IndexedDB, cloud
+// spellcheck, generic drafts, or identifiable offline exports.
+let mhpssViewVersion=0,mhpssAccess=null;
+const mhpssAvailable=s=>Boolean(s?.tools?.some(t=>['mhpssClinical','mhpssReport'].includes(t))||s?.canManageRecords);
+function clearMhpssWorkspace(){
+ mhpssViewVersion++;mhpssAccess=null;
+ byId('mhpss-content')?.replaceChildren();byId('mhpss-action')?.replaceChildren();
+ if(byId('mhpss-access-status'))byId('mhpss-access-status').textContent='';
+}
+async function openMhpssWorkspace(){
+ if(!operator||!mhpssAvailable(operator)||saving)return;
+ clearMhpssWorkspace();const ticket=mhpssViewVersion,session=operator;
+ show('mhpss-workspace');const message=byId('mhpss-access-status');message.textContent='Checking MHPSS permissions and assigned facilities…';
+ try{
+  const access=await callBackend('mhpssWorkspace',session.token,'access');
+  if(ticket!==mhpssViewVersion||operator!==session)return;
+  mhpssAccess=access;
+  message.textContent=access.clinical?'Confidential clinical workspace. Identifying data stays in the restricted MHPSS store.':access.report?'Aggregate reports only. Clinical entry requires an assigned MHPSS clinical account.':'No clinical facility or report access is assigned. Contact your administrator.';
+  const choices=access.clinical?[['new','New participant'],['returning','Returning participant'],['group','Group / awareness session'],['staff','Staff activity']]:[];
+  if(access.bulk&&typeof mhpssOfflineMode==='undefined')choices.push(['bulk','Excel Bulk Entry']);
+  if(access.clinical&&typeof mhpssOfflineMode==='undefined')choices.push(['corrections',access.review?'Correction review':'My correction requests']);
+  if(access.report)choices.push(['report','Indicator reports']);
+  for(const [mode,label] of choices){const b=node('button',label,'button');b.type='button';b.dataset.action=mode;b.setAttribute('aria-pressed','false');b.onclick=()=>{if(saving)return;for(const child of byId('mhpss-action').children)child.setAttribute('aria-pressed',String(child===b));if(mode==='report')mhpssRenderReport();else if(mode==='corrections')mhpssRenderCorrections();else if(mode==='bulk')mhpssRenderBulk();else mhpssRenderEntry(mode);};byId('mhpss-action').append(b);}
+  if(access.bulk&&typeof mhpssOfflineMode==='undefined'){
+   for(const [name,asset] of [['Download Offline App','mhpss-offline.html'],['Download Excel Template','mhpss-entry.xlsx']]){
+    const a=node('a',name,'button');a.href='https://tech4phd.github.io/dataverse/dataverse/mhpss/'+asset;a.download=asset;byId('mhpss-action').append(a);
+   }
+  }
+  byId('mhpss-action').firstElementChild?.click();
+ }catch(e){if(ticket===mhpssViewVersion&&operator===session&&!handleExpired(e))message.textContent='MHPSS could not open. Deploy the updated Main Apps Script and check the assigned permissions.';}
+}
+byId('mhpss-back').onclick=()=>backToPrevious(goToRegisters);
+function mhpssInput(name,label,opts={}){
+ const wrap=node('label','','field');if(opts.wide)wrap.classList.add('mhpss-wide');wrap.append(node('span',label+(opts.required?' *':'')));
+ let control;
+ if(opts.options){control=node('select');control.add(new Option('Select…',''));for(const x of opts.options){const a=Array.isArray(x)?x:[x,x];control.add(new Option(a[1],a[0]));}}
+ else {control=node(opts.type==='textarea'?'textarea':'input');if(control.tagName==='INPUT')control.type=opts.type||'text';if(opts.max)control.maxLength=opts.max;if(opts.type==='number'){control.min='0';control.step='1';}control.spellcheck=false;control.autocomplete='off';}
+ control.name=name;control.required=Boolean(opts.required);if(opts.value!==undefined)control.value=opts.value;wrap.append(control);return {wrap,control};
+}
+function mhpssToday(){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
+function mhpssCodeOptions(groups){return groups.flatMap(g=>(mhpssCatalog[g]?.options||[]).filter((o,i)=>!(['2','6'].includes(g)&&[1,3].includes(i)||g==='4'&&i===1)).map(o=>[o.id,['2','4','6'].includes(g)?o.label.replace(/^([0-9.]+)\s*New Participant\s+/i,'$1 Participant '):o.label]));}
+function mhpssRenderEntry(mode){
+ const parent=byId('mhpss-content');parent.replaceChildren();const session=operator,access=mhpssAccess,view=mhpssViewVersion;
+ let receipt=crypto.randomUUID(),selected=null,uncertain=false;
+ const form=node('form');form.noValidate=true;form.autocomplete='off';const controls={};
+ const notice=node('div','','mhpss-result');notice.hidden=true;notice.setAttribute('role','status');
+ function feedback(message,state){notice.hidden=false;notice.textContent=message;notice.dataset.state=state;}
+ function panel(title){const p=node('fieldset','','panel');p.append(node('legend',title));const grid=node('div','','fields');p.append(grid);form.append(p);return grid;}
+ function add(grid,name,label,opts){const f=mhpssInput(name,label,opts);controls[name]=f;grid.append(f.wrap);return f.control;}
+ function hide(name,flag){const f=controls[name];if(!f)return;f.wrap.hidden=flag;f.control.disabled=flag;if(flag)f.control.value='';}
+ const common=panel('Service context');
+ add(common,'facility','Facility / Camp',{options:access.facilities,value:access.facilities.length===1?access.facilities[0]:'',required:true});
+ const date=add(common,'date','Event date',{type:'date',value:mhpssToday(),required:true});
+ add(common,'provider','Service provider role',{options:mhpssProviders,required:true});
+ const status=add(common,'status','Actual service status',{options:mode==='new'||mode==='returning'?['Delivered / completed','Recorded only','Scheduled / not delivered']:['Delivered / completed','Scheduled / not delivered'],required:true,value:mode==='new'?'Recorded only':'Delivered / completed'});
+ if(mode==='new'){
+  const p=panel('Participant details (complete once)');
+  add(p,'name','Name or approved alias',{max:160,required:true});
+  add(p,'paperId','Existing paper client ID (if any)',{max:40});
+  add(p,'community','Community',{options:mhpssCommunity,required:true});
+  add(p,'gender','Gender',{options:mhpssGender,required:true});
+  add(p,'disability','Disability status',{options:mhpssDisability,required:true});
+  const dob=add(p,'dob','Date of birth (if known)',{type:'date'});
+  const age=add(p,'age','Age (if DOB unknown)',{type:'number'}),unit=add(p,'ageUnit','Age unit',{options:mhpssAgeUnits,value:'Years'});
+  const ageResult=node('p','','muted mhpss-wide');p.append(ageResult);
+  function updateAge(){if(mhDate(dob.value)&&mhDate(date.value)){const n=mhYears(dob.value,date.value);age.value=n===null?'':n;unit.value='Years';age.readOnly=true;unit.disabled=true;ageResult.textContent=n===null?'Check event date and DOB.':'Automatic age: '+n+' years · '+(n<18?'0–17':'18+');}else{age.readOnly=false;unit.disabled=false;ageResult.textContent=age.value!==''&&mhDate(date.value)&&mhpssAgeUnits.includes(unit.value)&&Number.isInteger(Number(age.value))&&Number(age.value)>=0&&Number(age.value)<={Years:120,Months:1440,Days:43830}[unit.value]?'Estimated DOB: '+mhEstimate(date.value,Number(age.value),unit.value)+' (not reported DOB)':'';}}
+  [dob,date,age,unit].forEach(el=>el.addEventListener('input',updateAge));
+  add(p,'location','Living address (only if necessary)',{max:200});add(p,'respondent','Direct respondent',{options:['Self','Caregiver','Guardian','Family focal person','Other authorized respondent']});
+  add(p,'guardian','Guardian / caregiver (only if necessary)',{max:160});
+  add(p,'referralSource','How participant was referred',{options:mhpssCodeOptions(['1']),required:true,wide:true});updateAge();
+ }
+ if(mode==='returning'){
+  const p=panel('Find an existing participant');
+  const look=add(p,'lookup','MHPSS ID or paper client code',{max:40,required:true});const btn=node('button','Find participant','button');btn.type='button';p.append(btn);
+  const result=node('div','','mhpss-wide');p.append(result);
+  const ep=add(p,'episodeAction','Episode',{options:['Existing episode','Relapse / new episode'],value:'Existing episode',required:true});
+  btn.onclick=async()=>{if(saving)return;selected=null;result.textContent='Checking…';btn.disabled=true;
+   try{const found=await callBackend('mhpssWorkspace',session.token,'lookup',look.value.trim());if(operator!==session||!form.isConnected)return;if(!found){result.textContent='No exact participant in your assigned facility. Check the ID; do not create a duplicate.';return;}selected=found;if(found.facility)controls.facility.control.value=found.facility;ep.value=found.status==='Closed'?'Relapse / new episode':'Existing episode';
+    result.replaceChildren(node('strong',found.name+' · '+found.participantId),node('p',found.unverified?'Existing ID not in this local dataset; the server will verify identity, facility and earlier episode before importing.':found.community+' · '+found.gender+' · '+found.disability+' · Last contact '+found.lastDate+' · '+found.status,'muted'));
+    const details=node('details');details.append(node('summary','Recent clinical history (restricted)'));const list=node('div','','mhpss-history');
+    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\n')));if(e.receipt&&typeof mhpssOfflineMode==='undefined'){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';f.control.onchange=()=>{val.control.value=f.control.value==='note'?e.note||'':e[f.control.value]||'';};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);
+   }catch(e){if(operator===session&&!handleExpired(e))result.textContent='Lookup not available. Check your assigned access.';}finally{btn.disabled=false;}};
+  look.oninput=()=>{selected=null;result.replaceChildren();};
+ }
+ const selectionLists={};function choices(grid,name,label,groups){const d=node('details','','mhpss-wide');d.append(node('summary',label));const search=node('input');search.type='search';search.placeholder='Search categories…';search.spellcheck=false;search.autocomplete='off';d.append(search);const list=node('div','','mhpss-choice-list');for(const [id,label] of mhpssCodeOptions(groups)){const l=node('label');const box=node('input');box.type='checkbox';box.value=id;l.append(box,node('span',label));list.append(l);}d.append(list);grid.append(d);search.oninput=()=>{const q=search.value.toLowerCase();for(const label of list.children)label.hidden=!label.textContent.toLowerCase().includes(q)&&!label.firstChild.checked;};selectionLists[name]=list;return d;}
+ let extra,screening,attendanceGrid,roster;
+ if(mode==='new'||mode==='returning'){
+  const g=panel('Service details');
+  const primary=add(g,'primary',mode==='new'?'First service delivered (optional)':'Service / follow-up action',{options:mhpssCodeOptions(['2','3','4','5','6','8','9','10','11','12']),wide:true,required:mode==='returning'});
+  extra=choices(g,'extra','Additional service activities (optional)',['2','4','5','6','8','9','10']);screening=choices(g,'screening','Documented provisional screening / disability screening (optional)',['3','12']);
+  add(g,'destination','Referral destination / agency',{max:160});add(g,'slip','Referral slip / reference',{max:60});add(g,'referralStatus','Referral status',{options:['Issued','Accepted','Completed','Not completed','Unknown']});
+  add(g,'followOutcome','Home visit / follow-up findings',{max:300,wide:true});
+  const assess=panel('Clinical assessment, ratings and next contact (optional)');
+  add(assess,'assessmentDate','Assessment completion date',{type:'date'});
+  add(assess,'instrument','Approved rating scale / version',{max:100});add(assess,'preScore','Pre-service self-rating',{max:40});add(assess,'postScore','Post-service self-rating',{max:40});add(assess,'feedback','Feedback score',{max:40});
+  add(assess,'medication','Documented medication update',{max:500,type:'textarea',wide:true});
+  add(assess,'note','Restricted clinical note / presenting concerns',{max:2000,type:'textarea',wide:true});
+  add(assess,'nextContact','Planned next contact',{type:'date'});
+  const sync=()=>{const codes=[primary.value,...[...selectionLists.extra.querySelectorAll(':checked')].map(x=>x.value)];const referral=codes.some(c=>['5','9'].includes(mhGroup(c))),follow=codes.some(c=>mhGroup(c)==='10');for(const k of ['destination','slip','referralStatus'])hide(k,!referral);hide('followOutcome',!follow);if(primary.value&&mode==='new'&&status.value==='Recorded only')status.value='Delivered / completed';};primary.onchange=sync;extra.onchange=sync;sync();
+ }else if(mode==='group'){
+  const g=panel('Group / awareness or peer support session');
+  const primary=add(g,'primary','Session type / topic',{options:mhpssCodeOptions(['7.1','13.1','14.1']),required:true,wide:true});
+  add(g,'groupId','Existing group code (for follow-up)',{max:100});add(g,'sessionMode','Session format',{options:mhpssModes,required:true,value:'Group'});add(g,'phase','New or follow-up session',{options:['New','Follow-up'],required:true,value:'New'});
+  roster=add(g,'attendance','Coded participant IDs (one per line; optional)',{type:'textarea',wide:true,max:20000});
+  const anonymous=panel('Anonymous attendance (only when no coded participant ID)');
+  anonymous.append(node('p','Do not enter the same participant in both the coded list and anonymous attendance. Unknown / anonymous people are not counted as confirmed unique reach.','muted mhpss-wide'));
+  attendanceGrid=node('div','','mhpss-wide');anonymous.append(attendanceGrid);
+  function addRow(){const r=node('div','','mhpss-member-row');for(const [n,l,o] of [['community','Community',mhpssCommunity],['ageBand','Age band',['0–17','18+','Unknown']],['gender','Gender',mhpssGender],['disability','Disability',mhpssDisability],['count','Number',null]]){const f=mhpssInput(n,l,o?{options:o,required:true}:{type:'number',required:true});r.append(f.wrap);}const del=node('button','Remove','button');del.type='button';del.onclick=()=>r.remove();r.append(del);attendanceGrid.append(r);}
+  const addButton=node('button','Add demographic count','button');addButton.type='button';addButton.onclick=addRow;anonymous.append(addButton);
+ }else {
+  const g=panel('Staff activity');add(g,'primary','Activity type',{options:mhpssCodeOptions(['15']),required:true,wide:true});add(g,'note','Short operational note (no patient identifiers)',{max:300,type:'textarea',wide:true});
+ }
+ const actions=node('div','','actions'),save=node('button',typeof mhpssOfflineMode==='undefined'?'Save & Next':'Save locally & Next','button primary'),clear=node('button','Clear Form','button');save.type='submit';clear.type='button';clear.onclick=()=>{if(!saving&&!uncertain&&confirm('Clear this unsaved form?'))mhpssRenderEntry(mode);};actions.append(save,clear);form.append(actions,notice);parent.append(form);
+ function getInput(){const v={action:mode};for(const [k,f] of Object.entries(controls)){if(!f.control.disabled&&k!=='lookup')v[k]=f.control.value;}if(mode==='returning')v.participantId=selected?.participantId||'';
+  for(const [k,list] of Object.entries(selectionLists))v[k]=[...list.querySelectorAll(':checked')].map(x=>x.value);
+  if(mode==='group'){v.attendance=roster.value.split(/[\s,;]+/).filter(Boolean).map(x=>x.toUpperCase());v.anonymous=[...attendanceGrid.children].map(r=>Object.fromEntries([...r.querySelectorAll('input,select')].map(c=>[c.name,c.value])));}
+  return v;}
+ let pending=null;
+ form.onsubmit=async(event)=>{event.preventDefault();if(saving||operator!==session)return;const data=uncertain?pending:getInput(),checked=mhValidate(data,mhpssToday(),access.facilities);
+  if(!checked.ok){feedback(Object.entries(checked.errors).map(([k,v])=>(controls[k]?.wrap.firstChild.textContent||k)+': '+v).join(' · '),'error');return;}
+  saving=true;save.disabled=true;clear.disabled=true;pending=data;
+  for(const f of form.querySelectorAll('input,select,textarea,button'))if(f!==save&&f!==clear){if(!('mhWasDisabled' in f.dataset))f.dataset.mhWasDisabled=String(f.disabled);f.disabled=true;}
+  feedback('Saving securely…','uncertain');
+  try{const r=await callBackend('mhpssWorkspace',session.token,'save',data,receipt);
+   if(operator!==session||!form.isConnected)return;
+   if(r?.ok===true&&r.receipt===receipt){saving=false;mhpssRenderEntry(mode);const result=node('div',(typeof mhpssOfflineMode==='undefined'?'✓ Record saved successfully. Receipt: ':'✓ Saved locally only. Server submission still required. Receipt: ')+r.receipt+(r.participantId?' · MHPSS ID: '+r.participantId:''),'mhpss-result');result.dataset.state='success';result.setAttribute('role','status');parent.prepend(result);return;}
+   uncertain=false;pending=null;feedback('Record not saved. '+Object.values(r?.errors||{}).join(' · '),'error');
+  }catch(e){if(operator!==session||handleExpired(e))return;const message=e.message||'';const known=['not configured','not assigned','not found','already registered','episode is closed','Close the existing','Event date precedes','headers do not match','receipt already exists'].some(s=>message.includes(s));uncertain=!known;
+   feedback(known?'Record not saved. '+message:'Save not confirmed. Retry the same submission; the receipt prevents duplicate records. Do not re-enter this record.',''+(known?'error':'uncertain'));
+  }finally{saving=false;if(form.isConnected){save.disabled=false;clear.disabled=uncertain;for(const f of form.querySelectorAll('[data-mh-was-disabled]')){f.disabled=uncertain||f.dataset.mhWasDisabled==='true';if(!uncertain)delete f.dataset.mhWasDisabled;}save.textContent=uncertain?'Retry same submission':typeof mhpssOfflineMode==='undefined'?'Save & Next':'Save locally & Next';}}
+ };
+}
+function mhpssRenderReport(){
+ const parent=byId('mhpss-content');parent.replaceChildren();const session=operator;
+ const form=node('form','','panel');const grid=node('div','','fields');const today=mhpssToday(),from=mhpssInput('from','From',{type:'date',value:today.slice(0,7)+'-01',required:true}),to=mhpssInput('to','To',{type:'date',value:today,required:true}),facility=mhpssInput('facility','Facility',{options:[]});facility.control.options[0].text='All facilities';const b=node('button','Generate report','button primary');b.type='submit';grid.append(from.wrap,to.wrap,facility.wrap,b);form.append(grid);
+ const result=node('div'),status=node('p','','muted');status.setAttribute('role','status');parent.append(form,status,result);
+ let report=null;
+ function table(headers,rows){const wrap=node('div','','mhpss-table-wrap'),t=node('table','','mhpss-table'),h=node('thead'),hr=node('tr');for(const x of headers)hr.append(node('th',x));h.append(hr);t.append(h);const body=node('tbody');for(const row of rows){const tr=node('tr');for(const x of row)tr.append(node('td',String(x??'')));body.append(tr);}t.append(body);wrap.append(t);return wrap;}
+ function breakdown(obj){return Object.entries(obj||{}).map(([k,v])=>[...k.split(' | '),v]);}
+ form.onsubmit=async e=>{e.preventDefault();b.disabled=true;status.textContent='Calculating aggregate totals…';result.replaceChildren();
+  try{const r=await callBackend('mhpssWorkspace',session.token,'report',{from:from.control.value,to:to.control.value,facility:facility.control.value});if(operator!==session||!form.isConnected)return;report=r;
+   const previous=facility.control.value;facility.control.replaceChildren(new Option('All facilities',''),...(r.facilities||[]).map(x=>new Option(x,x)));facility.control.value=previous;
+   status.textContent='Aggregate internal report. Approved donor definitions are required before export as final donor actuals.';
+   const cards=node('div','','mhpss-report-grid');const labels={registered:'New registrations',individualContacts:'Individual contacts',sessions:'Delivered sessions',attendance:'Attendances',staffActivities:'Staff activities',referrals:'Referrals',closures:'Closures',anonymousAttendance:'Anonymous attendance',knownUniqueParticipants:'Known unique people',clinicalUnique:'Clinical unique people'};
+   for(const [key,val] of Object.entries(r.totals)){const card=node('div','','mhpss-metric');card.append(node('strong',String(val)),node('span',labels[key]||key));cards.append(card);}
+   result.append(cards,node('h3','Donor indicator readiness'),table(['Donor','Indicator','Unit','Status','Verified eligible count','Anonymous not deduplicated'],r.donors.map(d=>[d.donor,d.id,d.unit,d.state,d.state.startsWith('Awaiting')?'Not configured':d.total,d.anonymousNotDeduplicated])),node('h3','Known unique participants (deduplicated)'),table(['Community','Age','Gender','Disability','Count'],breakdown(r.uniqueBreakdown)),node('h3','Daily tally categories — selected period'),table(['Component','Source category','Count'],r.tally.map(t=>[t.component,t.label,t.total])));
+   const dl=node('button','Download aggregate CSV','button');dl.type='button';dl.onclick=()=>{
+    const rows=[['Metric','Category','Community','Age','Gender','Disability','Count','Note'],...Object.entries(report.totals).map(([k,v])=>['Operational',k,'','','','',v,'Internal; not donor actual']),...breakdown(report.uniqueBreakdown).map(x=>['Known unique','All',...x,'Distinct coded people']),...report.tally.flatMap(t=>[[t.component,t.label,'','','','',t.total,'Operational tally'],...breakdown(t.breakdown).map(x=>[t.component,t.label,...x,'Demographic breakdown'])]),...report.donors.map(d=>[d.donor,d.id+' / '+d.unit,'','','','',d.state.startsWith('Awaiting')?'':d.total,d.state+'; review coverage'])];
+    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='MHPSS-aggregate-'+from.control.value+'-'+to.control.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+   result.prepend(dl);
+  }catch(e){if(operator===session&&!handleExpired(e))status.textContent='Report unavailable. Check date range, MHPSS storage and permissions.';}finally{b.disabled=false;}};
+}
+
+const mhpssCorrectionLabels={note:'Clinical note',medication:'Medication update',instrument:'Rating instrument',preScore:'Pre-service rating',postScore:'Post-service rating',feedback:'Feedback score',followOutcome:'Follow-up findings',nextContact:'Next contact date',referralStatus:'Referral status'};
+async function mhpssRenderCorrections(){
+ const parent=byId('mhpss-content'),session=operator,access=mhpssAccess;parent.replaceChildren(node('p','Loading restricted correction requests…','muted'));
+ try{const rows=await callBackend('mhpssWorkspace',session.token,'corrections');if(operator!==session||!parent.isConnected||currentSection!=='mhpss-workspace'||byId('mhpss-action').querySelector('[aria-pressed=true]')?.dataset.action!=='corrections')return;
+ parent.replaceChildren(node('h3','Correction requests'),node('p','The original entry is retained. A different authorized clinical reviewer must approve a correction.','muted'));
+ if(!rows.length){parent.append(node('p','No requests.'));return;}
+ for(const r of rows){const card=node('article','','panel');card.append(node('strong',r.status+' · '+r.facility),node('p','Requested by '+r.requestedBy+' · '+r.requestedAt),node('p',r.reason));
+ if(access.review&&r.status==='Pending'&&r.requestedBy!==session.userId){const btn=node('button','Review requested change','button'),details=node('div');btn.type='button';btn.onclick=async()=>{btn.disabled=true;try{const d=await callBackend('mhpssWorkspace',session.token,'correctionDetail',r.id);if(operator!==session||!card.isConnected)return;details.replaceChildren();for(const [k,v] of Object.entries(d.changes)){details.append(node('h4',mhpssCorrectionLabels[k]||k),node('p','Current: '+v.old),node('p','Requested: '+v.next));}if(d.stale)details.append(node('p','Original version changed. Reject this request and ask for a fresh one.'));const reason=mhpssInput('reviewReason','Review note',{max:300});details.append(reason.wrap);for(const decision of ['Approved','Rejected']){const action=node('button',decision==='Approved'?'Approve correction':'Reject correction','button');action.type='button';action.disabled=d.stale&&decision==='Approved';action.onclick=async()=>{action.disabled=true;try{await callBackend('mhpssWorkspace',session.token,'reviewCorrection',{id:r.id,decision,reason:reason.control.value});if(operator===session&&card.isConnected)mhpssRenderCorrections();}catch(err){if(operator===session&&!handleExpired(err)){details.append(node('p','Not confirmed: '+err.message,'notice'));action.disabled=false;}}};details.append(action);}}
+ catch(err){if(operator===session&&!handleExpired(err))details.textContent='Cannot load correction detail.';}finally{btn.disabled=false;}};card.append(btn,details);}
+ parent.append(card);}
+ }catch(e){if(operator===session&&!handleExpired(e))parent.textContent='Restricted correction requests are unavailable.';}
+}
+</script></body></html>

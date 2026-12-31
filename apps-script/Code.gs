@@ -7669,6 +7669,35 @@ const dataverseHtml = [
   " return opts[pair[previous?1:0]].id;",
   "}",
   "",
+  "// Excel interchange is a versioned exact-header format. Arrays are JSON cells",
+  "// so multiple clinical codes and anonymous categories survive Excel copying.",
+  "const mhBulkColumns=[",
+  " ['receipt','Submission receipt'],['action','Action'],['facility','Facility / Camp'],['date','Event date (YYYY-MM-DD)'],['provider','Provider role'],['status','Actual service status'],",
+  " ['offlineParticipantId','New provisional MHPSS ID'],['participantId','Existing MHPSS ID'],['paperId','Paper client ID'],['name','Name or alias'],['community','Community'],['dob','Reported DOB (YYYY-MM-DD)'],['age','Reported age'],['ageUnit','Age unit'],['gender','Gender'],['disability','Disability status'],['location','Living address'],['respondent','Direct respondent'],['guardian','Guardian / caregiver'],['referralSource','Referral source code'],['episodeAction','Episode action'],['primary','Primary service code'],['extra','Additional service codes (JSON array)'],['screening','Screening codes (JSON array)'],['note','Restricted clinical note'],['instrument','Rating instrument'],['preScore','Pre-service rating'],['postScore','Post-service rating'],['feedback','Feedback score'],['destination','Referral destination'],['slip','Referral slip'],['referralStatus','Referral status'],['followOutcome','Follow-up findings'],['assessmentDate','Assessment date (YYYY-MM-DD)'],['medication','Medication update'],['nextContact','Next contact date (YYYY-MM-DD)'],['groupId','Group code'],['sessionMode','Session format'],['phase','Session phase'],['attendance','Coded attendance IDs (JSON array)'],['anonymous','Anonymous attendance (JSON array)']",
+  "];",
+  "const mhBulkArrays=new Set(['extra','screening','attendance','anonymous']);",
+  "function mhBulkCell(input,k){const v=input[k];return mhBulkArrays.has(k)?(Array.isArray(v)&&v.length?JSON.stringify(v):''):String(v??'');}",
+  "function mhBulkRows(records){return [mhBulkColumns.map(c=>c[1]),...records.map(r=>mhBulkColumns.map(([key])=>mhBulkCell({...r.input,receipt:r.receipt},key)))];}",
+  "function mhParseExcel(text){",
+  " const width=mhBulkColumns.length,rows=[];let row=[],value='',quoted=false,closed=false,line=1;",
+  " function add(){if(line===1){if(row.length!==width||row.some((x,i)=>x.trim()!==mhBulkColumns[i][1]))throw Error('Header mismatch. Copy the entire MHPSS Entry header and data from A1.');}",
+  "  else if(row.some(x=>x.trim())){const input={},errors={};if(row.length>width)throw Error('Unexpected extra column in Excel row '+line+'.');while(row.length<width)row.push('');",
+  "   for(let j=0;j<width;j++){const k=mhBulkColumns[j][0],v=row[j].trim();if(!v)continue;if(mhBulkArrays.has(k)){try{const arr=JSON.parse(v);if(!Array.isArray(arr))throw Error();input[k]=arr;}catch{errors[k]='Invalid JSON array cell.';}}else input[k]=v;}",
+  "   const receipt=input.receipt||'';delete input.receipt;if(receipt&&!mhUUID(receipt))errors.receipt='Invalid receipt UUID.';",
+  "   // Source template uses ISO text dates. Recognize unambiguous Excel serials",
+  "   // copied from date-formatted cells; never guess regional slash formats.",
+  "   for(const k of ['date','dob','assessmentDate','nextContact'])if(/^\\d{4,5}$/.test(input[k]||'')){const n=Number(input[k]);if(n>=61&&n<=90000)input[k]=new Date(Date.UTC(1899,11,30)+n*86400000).toISOString().slice(0,10);}",
+  "   rows.push({number:line,receipt,input,errors});}line++;row=[];",
+  " }",
+  " text=String(text).replace(/^\\uFEFF/,'').replace(/\\r\\n?/g,'\\n');",
+  " if(!text.trim())throw Error('Paste the MHPSS Excel Entry sheet with the header.');",
+  " for(let i=0;i<=text.length;i++){const c=text[i];if(quoted){if(c==='\"'&&text[i+1]==='\"'){value+='\"';i++;}else if(c==='\"'){quoted=false;closed=true;}else if(c===undefined)throw Error('Incomplete quoted Excel cell.');else value+=c;}",
+  "  else if(c==='\"'&&!value&&!closed)quoted=true;else if(c==='\\t'||c==='\\n'||c===undefined){row.push(value);value='';closed=false;if(row.length>width)throw Error('Unexpected column at Excel row '+line+'.');if(c!=='\\t')add();}",
+  "  else if(closed)throw Error('Invalid quoted Excel cell in row '+line+'.');else value+=c;}",
+  " if(!rows.length)throw Error('Include at least one data row.');return rows;",
+  "}",
+  "function mhTsv(rows){return rows.map(r=>r.map(v=>{const x=String(v??'');return /[\"\\t\\n\\r]/.test(x)?'\"'+x.replace(/\"/g,'\"\"')+'\"':x;}).join('\\t')).join('\\n');}",
+  "",
   "const photoSessionKey = 'phd.photo-session-handoff';",
   "const photoArchiveUrl = 'https://tech4phd.github.io/dataverse/photo-archive/';",
   "const photoApiUrl = 'https://script.google.com/macros/s/AKfycbx1ss06ae2qBYjsum5ma-xviswhqj7uTXRBdaOivbzFD7oGwTdh9ploX5X7NbXw1sgOFg/exec';",
@@ -8038,7 +8067,7 @@ const dataverseHtml = [
   "    cache: 'no-store',",
   "    referrerPolicy: 'no-referrer',",
   "    body: JSON.stringify({ action, args }),",
-  "    signal: AbortSignal.timeout(['clinicalBatch','clinicalQuality'].includes(action) ? 90000 : 30000)",
+  "    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)",
   "  });",
   "  if (!response.ok) throw new Error('Dataverse is unavailable.');",
   "  const result = await response.json();",
@@ -14828,9 +14857,15 @@ const dataverseHtml = [
   "  mhpssAccess=access;",
   "  message.textContent=access.clinical?'Confidential clinical workspace. Identifying data stays in the restricted MHPSS store.':access.report?'Aggregate reports only. Clinical entry requires an assigned MHPSS clinical account.':'No clinical facility or report access is assigned. Contact your administrator.';",
   "  const choices=access.clinical?[['new','New participant'],['returning','Returning participant'],['group','Group / awareness session'],['staff','Staff activity']]:[];",
-  "  if(access.clinical)choices.push(['corrections',access.review?'Correction review':'My correction requests']);",
+  "  if(access.bulk&&typeof mhpssOfflineMode==='undefined')choices.push(['bulk','Excel Bulk Entry']);",
+  "  if(access.clinical&&typeof mhpssOfflineMode==='undefined')choices.push(['corrections',access.review?'Correction review':'My correction requests']);",
   "  if(access.report)choices.push(['report','Indicator reports']);",
-  "  for(const [mode,label] of choices){const b=node('button',label,'button');b.type='button';b.dataset.action=mode;b.setAttribute('aria-pressed','false');b.onclick=()=>{if(saving)return;for(const child of byId('mhpss-action').children)child.setAttribute('aria-pressed',String(child===b));if(mode==='report')mhpssRenderReport();else if(mode==='corrections')mhpssRenderCorrections();else mhpssRenderEntry(mode);};byId('mhpss-action').append(b);}",
+  "  for(const [mode,label] of choices){const b=node('button',label,'button');b.type='button';b.dataset.action=mode;b.setAttribute('aria-pressed','false');b.onclick=()=>{if(saving)return;for(const child of byId('mhpss-action').children)child.setAttribute('aria-pressed',String(child===b));if(mode==='report')mhpssRenderReport();else if(mode==='corrections')mhpssRenderCorrections();else if(mode==='bulk')mhpssRenderBulk();else mhpssRenderEntry(mode);};byId('mhpss-action').append(b);}",
+  "  if(access.bulk&&typeof mhpssOfflineMode==='undefined'){",
+  "   for(const [name,asset] of [['Download Offline App','mhpss-offline.html'],['Download Excel Template','mhpss-entry.xlsx']]){",
+  "    const a=node('a',name,'button');a.href='https://tech4phd.github.io/dataverse/dataverse/mhpss/'+asset;a.download=asset;byId('mhpss-action').append(a);",
+  "   }",
+  "  }",
   "  byId('mhpss-action').firstElementChild?.click();",
   " }catch(e){if(ticket===mhpssViewVersion&&operator===session&&!handleExpired(e))message.textContent='MHPSS could not open. Deploy the updated Main Apps Script and check the assigned permissions.';}",
   "}",
@@ -14880,10 +14915,10 @@ const dataverseHtml = [
   "  const result=node('div','','mhpss-wide');p.append(result);",
   "  const ep=add(p,'episodeAction','Episode',{options:['Existing episode','Relapse / new episode'],value:'Existing episode',required:true});",
   "  btn.onclick=async()=>{if(saving)return;selected=null;result.textContent='Checking…';btn.disabled=true;",
-  "   try{const found=await callBackend('mhpssWorkspace',session.token,'lookup',look.value.trim());if(operator!==session||!form.isConnected)return;if(!found){result.textContent='No exact participant in your assigned facility. Check the ID; do not create a duplicate.';return;}selected=found;controls.facility.control.value=found.facility;ep.value=found.status==='Closed'?'Relapse / new episode':'Existing episode';",
-  "    result.replaceChildren(node('strong',found.name+' · '+found.participantId),node('p',found.community+' · '+found.gender+' · '+found.disability+' · Last contact '+found.lastDate+' · '+found.status,'muted'));",
+  "   try{const found=await callBackend('mhpssWorkspace',session.token,'lookup',look.value.trim());if(operator!==session||!form.isConnected)return;if(!found){result.textContent='No exact participant in your assigned facility. Check the ID; do not create a duplicate.';return;}selected=found;if(found.facility)controls.facility.control.value=found.facility;ep.value=found.status==='Closed'?'Relapse / new episode':'Existing episode';",
+  "    result.replaceChildren(node('strong',found.name+' · '+found.participantId),node('p',found.unverified?'Existing ID not in this local dataset; the server will verify identity, facility and earlier episode before importing.':found.community+' · '+found.gender+' · '+found.disability+' · Last contact '+found.lastDate+' · '+found.status,'muted'));",
   "    const details=node('details');details.append(node('summary','Recent clinical history (restricted)'));const list=node('div','','mhpss-history');",
-  "    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\\n')));if(e.receipt){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';f.control.onchange=()=>{val.control.value=f.control.value==='note'?e.note||'':e[f.control.value]||'';};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);",
+  "    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\\n')));if(e.receipt&&typeof mhpssOfflineMode==='undefined'){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';f.control.onchange=()=>{val.control.value=f.control.value==='note'?e.note||'':e[f.control.value]||'';};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);",
   "   }catch(e){if(operator===session&&!handleExpired(e))result.textContent='Lookup not available. Check your assigned access.';}finally{btn.disabled=false;}};",
   "  look.oninput=()=>{selected=null;result.replaceChildren();};",
   " }",
@@ -14915,7 +14950,7 @@ const dataverseHtml = [
   " }else {",
   "  const g=panel('Staff activity');add(g,'primary','Activity type',{options:mhpssCodeOptions(['15']),required:true,wide:true});add(g,'note','Short operational note (no patient identifiers)',{max:300,type:'textarea',wide:true});",
   " }",
-  " const actions=node('div','','actions'),save=node('button','Save & Next','button primary'),clear=node('button','Clear Form','button');save.type='submit';clear.type='button';clear.onclick=()=>{if(!saving&&!uncertain&&confirm('Clear this unsaved form?'))mhpssRenderEntry(mode);};actions.append(save,clear);form.append(actions,notice);parent.append(form);",
+  " const actions=node('div','','actions'),save=node('button',typeof mhpssOfflineMode==='undefined'?'Save & Next':'Save locally & Next','button primary'),clear=node('button','Clear Form','button');save.type='submit';clear.type='button';clear.onclick=()=>{if(!saving&&!uncertain&&confirm('Clear this unsaved form?'))mhpssRenderEntry(mode);};actions.append(save,clear);form.append(actions,notice);parent.append(form);",
   " function getInput(){const v={action:mode};for(const [k,f] of Object.entries(controls)){if(!f.control.disabled&&k!=='lookup')v[k]=f.control.value;}if(mode==='returning')v.participantId=selected?.participantId||'';",
   "  for(const [k,list] of Object.entries(selectionLists))v[k]=[...list.querySelectorAll(':checked')].map(x=>x.value);",
   "  if(mode==='group'){v.attendance=roster.value.split(/[\\s,;]+/).filter(Boolean).map(x=>x.toUpperCase());v.anonymous=[...attendanceGrid.children].map(r=>Object.fromEntries([...r.querySelectorAll('input,select')].map(c=>[c.name,c.value])));}",
@@ -14928,11 +14963,11 @@ const dataverseHtml = [
   "  feedback('Saving securely…','uncertain');",
   "  try{const r=await callBackend('mhpssWorkspace',session.token,'save',data,receipt);",
   "   if(operator!==session||!form.isConnected)return;",
-  "   if(r?.ok===true&&r.receipt===receipt){saving=false;mhpssRenderEntry(mode);const result=node('div','✓ Record saved successfully. Receipt: '+r.receipt+(r.participantId?' · MHPSS ID: '+r.participantId:''),'mhpss-result');result.dataset.state='success';result.setAttribute('role','status');parent.prepend(result);return;}",
+  "   if(r?.ok===true&&r.receipt===receipt){saving=false;mhpssRenderEntry(mode);const result=node('div',(typeof mhpssOfflineMode==='undefined'?'✓ Record saved successfully. Receipt: ':'✓ Saved locally only. Server submission still required. Receipt: ')+r.receipt+(r.participantId?' · MHPSS ID: '+r.participantId:''),'mhpss-result');result.dataset.state='success';result.setAttribute('role','status');parent.prepend(result);return;}",
   "   uncertain=false;pending=null;feedback('Record not saved. '+Object.values(r?.errors||{}).join(' · '),'error');",
   "  }catch(e){if(operator!==session||handleExpired(e))return;const message=e.message||'';const known=['not configured','not assigned','not found','already registered','episode is closed','Close the existing','Event date precedes','headers do not match','receipt already exists'].some(s=>message.includes(s));uncertain=!known;",
   "   feedback(known?'Record not saved. '+message:'Save not confirmed. Retry the same submission; the receipt prevents duplicate records. Do not re-enter this record.',''+(known?'error':'uncertain'));",
-  "  }finally{saving=false;if(form.isConnected){save.disabled=false;clear.disabled=uncertain;for(const f of form.querySelectorAll('[data-mh-was-disabled]')){f.disabled=uncertain||f.dataset.mhWasDisabled==='true';if(!uncertain)delete f.dataset.mhWasDisabled;}save.textContent=uncertain?'Retry same submission':'Save & Next';}}",
+  "  }finally{saving=false;if(form.isConnected){save.disabled=false;clear.disabled=uncertain;for(const f of form.querySelectorAll('[data-mh-was-disabled]')){f.disabled=uncertain||f.dataset.mhWasDisabled==='true';if(!uncertain)delete f.dataset.mhWasDisabled;}save.textContent=uncertain?'Retry same submission':typeof mhpssOfflineMode==='undefined'?'Save & Next':'Save locally & Next';}}",
   " };",
   "}",
   "function mhpssRenderReport(){",
@@ -14967,6 +15002,70 @@ const dataverseHtml = [
   " catch(err){if(operator===session&&!handleExpired(err))details.textContent='Cannot load correction detail.';}finally{btn.disabled=false;}};card.append(btn,details);}",
   " parent.append(card);}",
   " }catch(e){if(operator===session&&!handleExpired(e))parent.textContent='Restricted correction requests are unavailable.';}",
+  "}",
+  "",
+  "// Authorized clinical psychologist only. Identifiable pasted rows never go to",
+  "// generic clinical drafts, localStorage, external tools, or the general audit.",
+  "async function mhStableReceipt(input,user){",
+  " const keys=Object.keys(input).sort(),canonical=JSON.stringify(keys.map(k=>[k,input[k]]));",
+  " const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('MHPSS bulk v1|'+user+'|'+canonical)));",
+  " bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;",
+  " const hex=[...bytes.slice(0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');",
+  " return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');",
+  "}",
+  "function mhpssRenderBulk(){",
+  " if(!mhpssAccess?.bulk||!operator)return;",
+  " const session=operator,access=mhpssAccess,parent=byId('mhpss-content');parent.replaceChildren();",
+  " let rows=[],page=0,paused=false,busy=false,filter='All';",
+  " const intro=node('div','','panel');intro.append(node('h3','Clinical psychologist · Excel Bulk Entry'),node('p','Copy the Entry sheet from A1, including every header. The system checks all rows automatically and submits bounded batches in source order. Keep the original Excel file on approved encrypted storage until receipts are confirmed.'),node('p','Identifying data stays in memory until submission. Do not paste patient data from another facility. When a result is uncertain, retry the same receipt; do not change the workbook or generate a different ID.','muted'));",
+  " const paste=node('textarea');paste.className='mhpss-wide';paste.placeholder='Paste MHPSS Entry rows here';paste.spellcheck=false;paste.autocomplete='off';paste.setAttribute('aria-label','Paste MHPSS Excel Entry');paste.rows=6;paste.style.width='100%';intro.append(paste);",
+  " const actions=node('div','','mhpss-actions'),preview=node('button','Validate & preview','button primary'),submit=node('button','Submit ready / retry uncertain','button primary'),pause=node('button','Pause after current batch','button'),clear=node('button','Clear batch','button'),receiptDownload=node('button','Download receipt report','button');for(const b of [preview,submit,pause,clear,receiptDownload]){b.type='button';actions.append(b);}intro.append(actions);",
+  " const state=node('p','','notice');state.setAttribute('role','status');",
+  " const progress=node('progress');progress.style.width='100%';progress.hidden=true;",
+  " const filters=node('div','','mhpss-actions'),fsel=node('select');for(const v of ['All','Ready','Saved','Error','Uncertain'])fsel.add(new Option(v,v));const prev=node('button','Previous','button'),next=node('button','Next','button'),pageLabel=node('span');prev.type=next.type='button';filters.append(fsel,prev,pageLabel,next);",
+  " const table=node('div','','mhpss-table-wrap');parent.append(intro,state,progress,filters,table);",
+  " function alive(){return operator===session&&parent.isConnected&&currentSection==='mhpss-workspace'&&byId('mhpss-action').querySelector('[aria-pressed=true]')?.dataset.action==='bulk';}",
+  " function render(){if(!alive())return;const counts={Ready:0,Saved:0,Error:0,Uncertain:0};for(const r of rows)counts[r.state]++;",
+  "  state.textContent=rows.length?rows.length.toLocaleString()+' rows · '+counts.Ready+' ready · '+counts.Saved+' saved · '+counts.Error+' errors · '+counts.Uncertain+' uncertain': 'No rows validated yet.';",
+  "  progress.hidden=!rows.length;progress.max=rows.length||1;progress.value=counts.Saved;submit.disabled=busy||!(counts.Ready+counts.Uncertain);preview.disabled=busy;clear.disabled=busy;pause.disabled=!busy;receiptDownload.disabled=!rows.length||busy;paste.disabled=busy;",
+  "  const filtered=filter==='All'?rows:rows.filter(r=>r.state===filter);const max=Math.max(1,Math.ceil(filtered.length/50));page=Math.max(0,Math.min(max-1,page));pageLabel.textContent=(page+1)+' / '+max;prev.disabled=page===0;next.disabled=page>=max-1;",
+  "  table.replaceChildren();const t=node('table','','mhpss-table'),head=node('tr');for(const x of ['Excel row','Action','Facility','Date','MHPSS ID / provisional ID','Status','Details'])head.append(node('th',x));const thead=node('thead');thead.append(head);t.append(thead);const body=node('tbody');",
+  "  for(const r of filtered.slice(page*50,page*50+50)){const tr=node('tr');for(const x of [r.number,r.input.action,r.input.facility,r.input.date,r.result?.participantId||r.input.participantId||r.input.offlineParticipantId||'',r.state,Object.values(r.errors||{}).join(' · ')])tr.append(node('td',String(x??'')));body.append(tr);}t.append(body);table.append(t);",
+  " }",
+  " fsel.onchange=()=>{filter=fsel.value;page=0;render();};prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};pause.onclick=()=>{paused=true;pause.disabled=true;};",
+  " clear.onclick=()=>{if(!busy&&confirm('Clear the in-memory batch? Keep the original workbook and receipt report.')){rows=[];paste.value='';render();}};",
+  " preview.onclick=async()=>{if(busy)return;if(rows.some(r=>r.state==='Saved'||r.state==='Uncertain')&&!confirm('Replace this batch? Keep your receipt report and original workbook. Saved rows will retain their server receipts.'))return;",
+  "  busy=true;render();try{const parsed=mhParseExcel(paste.value),seen=new Set(),newIds=new Set();for(const r of parsed){",
+  "    const validated=mhValidate(r.input,mhpssToday(),access.facilities);r.errors={...validated.errors,...r.errors};",
+  "    if(r.input.offlineParticipantId&&(!mhId(r.input.offlineParticipantId)||r.input.action!=='new'))r.errors.offlineParticipantId='Invalid new provisional MHPSS ID.';",
+  "    if(!r.receipt)r.receipt=await mhStableReceipt(r.input,session.userId);",
+  "    if(seen.has(r.receipt))r.errors.receipt='Duplicate receipt in this selection.';seen.add(r.receipt);",
+  "    if(r.input.action==='new'&&r.input.offlineParticipantId){if(newIds.has(r.input.offlineParticipantId))r.errors.offlineParticipantId='Duplicate provisional participant in selection.';newIds.add(r.input.offlineParticipantId);}",
+  "    r.state=Object.keys(r.errors).length?'Error':'Ready';",
+  "   }rows=parsed;filter='All';fsel.value=filter;page=0;paste.value='';}",
+  "  catch(e){state.textContent=e.message;rows=[];}finally{busy=false;render();if(!rows.length)state.textContent='No rows validated. Check the exact header and quoted Excel cells.';}",
+  " };",
+  " submit.onclick=async()=>{if(busy||!rows.length||!confirm('Submit validated MHPSS records to the restricted server?'))return;busy=true;saving=true;paused=false;render();",
+  "  try{const encoder=new TextEncoder(),eligible=rows.filter(r=>r.state==='Ready'||r.state==='Uncertain');let i=0;",
+  "   while(i<eligible.length&&!paused&&operator===session){const batch=[];let size=2;",
+  "    while(i<eligible.length&&batch.length<25){const row=eligible[i],entry={receipt:row.receipt,input:row.input},n=encoder.encode(JSON.stringify(entry)).length+1;",
+  "     if(n>95000){row.state='Error';row.errors={record:'This row is too large for a single server request.'};i++;continue;}",
+  "     if(batch.length&&size+n>95000)break;batch.push(row);size+=n;i++;",
+  "    }",
+  "    if(!batch.length)continue;",
+  "    try{const result=await callBackend('mhpssWorkspace',session.token,'bulk',batch.map(r=>({receipt:r.receipt,input:r.input})));",
+  "     if(operator!==session)return;",
+  "     if(!Array.isArray(result?.results)||result.results.length!==batch.length)throw Error('Invalid response');",
+  "     for(let j=0;j<batch.length;j++){const r=batch[j],response=result.results[j];if(response.ok===true&&response.receipt===r.receipt){r.state='Saved';r.result=response;r.errors={};}else{r.state=response.uncertain?'Uncertain':'Error';r.errors=response.errors||{record:'Not saved.'};}}",
+  "     if(batch.some(r=>r.state==='Uncertain'))paused=true; // resolve earlier receipts before dependent rows",
+  "    }catch(e){if(operator!==session||handleExpired(e))return;for(const r of batch){r.state='Uncertain';r.errors={record:'Save not confirmed. Retry this receipt.'};}paused=true;}",
+  "    render();await new Promise(resolve=>setTimeout(resolve,0));",
+  "   }",
+  "  }finally{busy=false;saving=false;render();if(paused&&alive())state.textContent+=' · Paused; retry the same receipts or review errors.';}",
+  " };",
+  " receiptDownload.onclick=()=>{const data=[['Excel row','Receipt','Action','MHPSS ID','Status','Details'],...rows.map(r=>[r.number,r.receipt,r.input.action,r.result?.participantId||r.input.participantId||r.input.offlineParticipantId||'',r.state,Object.values(r.errors||{}).join(' · ')])];",
+  "  const safe=x=>/^[=+\\-@]/.test(String(x))?\"'\"+x:x;const csv=data.map(r=>r.map(x=>'\"'+String(safe(x??'')).replace(/\"/g,'\"\"')+'\"').join(',')).join('\\r\\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='MHPSS-receipts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);",
+  " };render();",
   "}",
   "",
   "</script>",
@@ -18926,6 +19025,35 @@ function mhServiceClassification(code,history){
  return opts[pair[previous?1:0]].id;
 }
 
+// Excel interchange is a versioned exact-header format. Arrays are JSON cells
+// so multiple clinical codes and anonymous categories survive Excel copying.
+const mhBulkColumns=[
+ ['receipt','Submission receipt'],['action','Action'],['facility','Facility / Camp'],['date','Event date (YYYY-MM-DD)'],['provider','Provider role'],['status','Actual service status'],
+ ['offlineParticipantId','New provisional MHPSS ID'],['participantId','Existing MHPSS ID'],['paperId','Paper client ID'],['name','Name or alias'],['community','Community'],['dob','Reported DOB (YYYY-MM-DD)'],['age','Reported age'],['ageUnit','Age unit'],['gender','Gender'],['disability','Disability status'],['location','Living address'],['respondent','Direct respondent'],['guardian','Guardian / caregiver'],['referralSource','Referral source code'],['episodeAction','Episode action'],['primary','Primary service code'],['extra','Additional service codes (JSON array)'],['screening','Screening codes (JSON array)'],['note','Restricted clinical note'],['instrument','Rating instrument'],['preScore','Pre-service rating'],['postScore','Post-service rating'],['feedback','Feedback score'],['destination','Referral destination'],['slip','Referral slip'],['referralStatus','Referral status'],['followOutcome','Follow-up findings'],['assessmentDate','Assessment date (YYYY-MM-DD)'],['medication','Medication update'],['nextContact','Next contact date (YYYY-MM-DD)'],['groupId','Group code'],['sessionMode','Session format'],['phase','Session phase'],['attendance','Coded attendance IDs (JSON array)'],['anonymous','Anonymous attendance (JSON array)']
+];
+const mhBulkArrays=new Set(['extra','screening','attendance','anonymous']);
+function mhBulkCell(input,k){const v=input[k];return mhBulkArrays.has(k)?(Array.isArray(v)&&v.length?JSON.stringify(v):''):String(v??'');}
+function mhBulkRows(records){return [mhBulkColumns.map(c=>c[1]),...records.map(r=>mhBulkColumns.map(([key])=>mhBulkCell({...r.input,receipt:r.receipt},key)))];}
+function mhParseExcel(text){
+ const width=mhBulkColumns.length,rows=[];let row=[],value='',quoted=false,closed=false,line=1;
+ function add(){if(line===1){if(row.length!==width||row.some((x,i)=>x.trim()!==mhBulkColumns[i][1]))throw Error('Header mismatch. Copy the entire MHPSS Entry header and data from A1.');}
+  else if(row.some(x=>x.trim())){const input={},errors={};if(row.length>width)throw Error('Unexpected extra column in Excel row '+line+'.');while(row.length<width)row.push('');
+   for(let j=0;j<width;j++){const k=mhBulkColumns[j][0],v=row[j].trim();if(!v)continue;if(mhBulkArrays.has(k)){try{const arr=JSON.parse(v);if(!Array.isArray(arr))throw Error();input[k]=arr;}catch{errors[k]='Invalid JSON array cell.';}}else input[k]=v;}
+   const receipt=input.receipt||'';delete input.receipt;if(receipt&&!mhUUID(receipt))errors.receipt='Invalid receipt UUID.';
+   // Source template uses ISO text dates. Recognize unambiguous Excel serials
+   // copied from date-formatted cells; never guess regional slash formats.
+   for(const k of ['date','dob','assessmentDate','nextContact'])if(/^\d{4,5}$/.test(input[k]||'')){const n=Number(input[k]);if(n>=61&&n<=90000)input[k]=new Date(Date.UTC(1899,11,30)+n*86400000).toISOString().slice(0,10);}
+   rows.push({number:line,receipt,input,errors});}line++;row=[];
+ }
+ text=String(text).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(!text.trim())throw Error('Paste the MHPSS Excel Entry sheet with the header.');
+ for(let i=0;i<=text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){value+='"';i++;}else if(c==='"'){quoted=false;closed=true;}else if(c===undefined)throw Error('Incomplete quoted Excel cell.');else value+=c;}
+  else if(c==='"'&&!value&&!closed)quoted=true;else if(c==='\t'||c==='\n'||c===undefined){row.push(value);value='';closed=false;if(row.length>width)throw Error('Unexpected column at Excel row '+line+'.');if(c!=='\t')add();}
+  else if(closed)throw Error('Invalid quoted Excel cell in row '+line+'.');else value+=c;}
+ if(!rows.length)throw Error('Include at least one data row.');return rows;
+}
+function mhTsv(rows){return rows.map(r=>r.map(v=>{const x=String(v??'');return /["\t\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;}).join('\t')).join('\n');}
+
 // MHPSS is deliberately outside ordinary clinical patient lookup, generic
 // records export, offline clinical templates, and general-record edit/audit.
 const mhpssBootstrapId_='';
@@ -18942,7 +19070,12 @@ function mhpssAccess_(token){
  const mappedStation=/^camp\s*[- ]?\s*(\d{1,2}[a-z]?)$/i.exec(station.trim());
  const automatic=!a.admin&&a.tools.includes('mhpssClinical')&&mappedStation?['Camp '+mappedStation[1].toUpperCase()]:[];
  const facilities=(a.tools.includes('mhpssClinical')?[...new Set([...explicit,...automatic])]:[]).filter(s=>typeof s==='string'&&s.trim()===s&&s.length<=80&&s.length>0);
- return {a,facilities,clinical:facilities.length>0,review:facilities.length>0&&a.tools.includes('mhpssReview'),report:a.tools.includes('mhpssReport'),provider:a.userId};
+ // Download/export/bulk authority is derived from an admin-managed account
+ // designation or explicit audit-ID approval, never the submitted provider label.
+ let approvedOffline=[];try{const x=JSON.parse(prop.getProperty('MHPSS_OFFLINE_USERS')||'[]');if(Array.isArray(x))approvedOffline=x;}catch{}
+ const designation=typeof account?.profile?.designation==='string'?account.profile.designation.trim():'';
+ const bulk=facilities.length>0&&(/^(?:senior\s+|junior\s+)?clinical psychologist(?:\s*\([^)]*\))?$/i.test(designation)||approvedOffline.includes(a.userId));
+ return {a,facilities,clinical:facilities.length>0,review:facilities.length>0&&a.tools.includes('mhpssReview'),report:a.tools.includes('mhpssReport'),bulk,provider:a.userId};
 }
 function mhpssBook_(actor){
  const prop=PropertiesService.getScriptProperties(),id=mhpssBootstrapId_||prop.getProperty('MHPSS_SPREADSHEET_ID')||'';
@@ -18963,16 +19096,16 @@ function mhpssObject_(r){
  function parse(v){try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[];}catch{return [];}}
  return {receipt,hash,submitted,user,action,facility,date,participantId,paperId,name,community,dob,estimatedDob,age,ageUnit,gender,disability,location,respondent,guardian,episode,status,referralSource,primary,extra:parse(extra),screening:parse(screening),note,instrument,preScore,postScore,feedback,destination,slip,referralStatus,followOutcome,closure,groupId,sessionMode,phase,attendance:parse(attendance),anonymous:parse(anonymous),staffCode,provider,eventStatus,sequence,assessmentDate,medication,nextContact};
 }
-function mhpssParticipant_(book,id,facilities){
+function mhpssParticipant_(book,id,facilities,batch=null){
  if(!mhId(id))return null;
- const found=mhpssFind_(mhpssSheet_(book,mhpssTables.new),8,id);
+ const found=batch?batch.find(mhpssTables.new,8,id):mhpssFind_(mhpssSheet_(book,mhpssTables.new),8,id);
  if(found.length!==1)return null;
  const p=mhpssObject_(found[0]);return facilities.includes(p.facility)?p:null;
 }
-function mhpssCaseHistory_(book,id,facilities){
- const p=mhpssParticipant_(book,id,facilities);
+function mhpssCaseHistory_(book,id,facilities,batch=null){
+ const p=mhpssParticipant_(book,id,facilities,batch);
  if(!p)throw Error('MHPSS participant not found in your assigned facility.');
- const visits=mhpssFind_(mhpssSheet_(book,mhpssTables.returning),8,id).map(mhpssObject_).filter(x=>x.facility===p.facility);
+ const visits=(batch?batch.find(mhpssTables.returning,8,id):mhpssFind_(mhpssSheet_(book,mhpssTables.returning),8,id)).map(mhpssObject_).filter(x=>x.facility===p.facility);
  visits.sort((x,y)=>Number(x.sequence)-Number(y.sequence));
  const latest=visits[visits.length-1]||p;
  return {p,visits,latest};
@@ -18993,31 +19126,37 @@ function mhpssLookup_(book,id,access){
  return {participantId:p.participantId,name:p.name,paperId:p.paperId,facility:p.facility,community:p.community,gender:p.gender,disability:p.disability,dob:p.dob,estimatedDob:p.estimatedDob,episode:latest.episode,status:latest.status,lastDate:latest.date,sequence:Number(latest.sequence)||1,
   history:corrected.slice(-30).reverse().map(x=>({receipt:x.receipt,date:x.date,episode:x.episode,sequence:x.sequence,service:mhCodeLabel(x.primary),additional:x.extra.map(mhCodeLabel),screening:x.screening.map(mhCodeLabel),eventStatus:x.eventStatus,note:x.note,medication:x.medication,preScore:x.preScore,postScore:x.postScore,instrument:x.instrument,feedback:x.feedback,followOutcome:x.followOutcome,closure:x.closure,referralStatus:x.referralStatus,destination:x.destination,nextContact:x.nextContact}))};
 }
-function mhpssSave_(book,access,input,receipt){
+function mhpssSave_(book,access,input,receipt,bulk=false,batch=null){
  if(!mhUUID(receipt))throw Error('MHPSS record could not be validated.');
- const lock=LockService.getScriptLock();if(!lock.tryLock(20000))throw Error('MHPSS is busy. Retry using the same form.');
+ const lock=batch?null:LockService.getScriptLock();if(lock&&!lock.tryLock(20000))throw Error('MHPSS is busy. Retry using the same form.');
  try{
+  const find=(name,column,value)=>batch?batch.find(name,column,value):mhpssFind_(mhpssSheet_(book,name),column,value);
   const today=Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy-MM-dd');
   const checked=mhValidate(input,today,access.facilities);
   if(!checked.ok)return {ok:false,errors:checked.errors};
-  const v=checked.values,hash=digest_(JSON.stringify(v));
+  const v=checked.values;
+  if(input.offlineParticipantId){if(!bulk||!access.bulk||v.action!=='new'||!mhId(input.offlineParticipantId))return {ok:false,errors:{offlineParticipantId:'Invalid or unauthorized offline participant ID.'}};v.offlineParticipantId=input.offlineParticipantId;}
+  const hash=digest_(JSON.stringify(v));
   for(const n of Object.values(mhpssTables)){
-   const old=mhpssFind_(mhpssSheet_(book,n),1,receipt);
+   const old=find(n,1,receipt);
    if(old.length){const r=mhpssObject_(old[0]);if(old.length!==1||r.user!==access.a.userId||r.hash!==hash)throw Error('MHPSS receipt already exists with different content.');
     return {ok:true,receipt,participantId:r.participantId,sequence:r.sequence,replay:true};}
   }
-  const participants=mhpssSheet_(book,mhpssTables.new);
+  const participants=mhpssTables.new;
   let p={},episode='',status='',sequence='',previousServices=[];
   if(v.action==='new'){
    v.paperId=v.paperId.toUpperCase();
-   if(v.paperId&&mhpssFind_(participants,9,v.paperId).length)throw Error('The participant is already registered. Use Returning Participant.');
-   if(v.dob&&mhpssFind_(participants,10,v.name).map(mhpssObject_).some(x=>x.dob===v.dob&&x.community===v.community&&x.facility===v.facility))throw Error('The participant is already registered. Use Returning Participant.');
-   let id;do{id='MH-'+Utilities.getUuid().replace(/-/g,'').slice(0,16).toUpperCase();}while(mhpssFind_(participants,8,id).length);
+   if(v.paperId&&find(participants,9,v.paperId).length)throw Error('The participant is already registered. Use Returning Participant.');
+   if(v.dob&&find(participants,10,v.name).map(mhpssObject_).some(x=>x.dob===v.dob&&x.community===v.community&&x.facility===v.facility))throw Error('The participant is already registered. Use Returning Participant.');
+   let id=v.offlineParticipantId;
+   if(id&&find(participants,8,id).length)throw Error('The participant is already registered. Use Returning Participant.');
+   if(!id){do{id='MH-'+Utilities.getUuid().replace(/-/g,'').slice(0,16).toUpperCase();}while(find(participants,8,id).length);}
    v.participantId=id;p=v;episode=Utilities.getUuid();status='Open';sequence=1;
   }
   if(v.action==='returning'){
-   const h=mhpssCaseHistory_(book,v.participantId,access.facilities);p=h.p;previousServices=[h.p,...h.visits];
+   const h=mhpssCaseHistory_(book,v.participantId,access.facilities,batch);p=h.p;previousServices=[h.p,...h.visits];
    if(p.facility!==v.facility)throw Error('MHPSS participant not found in your assigned facility.');
+   if(h.visits.some(x=>x.date===v.date&&x.hash===hash))return {ok:false,errors:{record:'Identical encounter already exists. Check the earlier receipt; do not enter it again.'}};
    if(v.date<h.latest.date)throw Error('Event date precedes the latest case record.');
    if(v.episodeAction==='Existing episode'&&h.latest.status==='Closed')throw Error('The episode is closed. Select relapse / new episode.');
    if(v.episodeAction==='Relapse / new episode'&&h.latest.status!=='Closed')throw Error('Close the existing episode before creating a relapse episode.');
@@ -19025,12 +19164,13 @@ function mhpssSave_(book,access,input,receipt){
    sequence=(Number(h.latest.sequence)||1)+1;status=v.closure?'Closed':'Open';
   }
   if(v.action==='group'){
-   for(const id of v.attendance){const member=mhpssParticipant_(book,id,access.facilities);if(!member||member.facility!==v.facility||member.date>v.date)throw Error('MHPSS participant not found in your assigned facility.');}
+   for(const id of v.attendance){const member=mhpssParticipant_(book,id,access.facilities,batch);if(!member||member.facility!==v.facility||member.date>v.date)throw Error('MHPSS participant not found in your assigned facility.');}
   }
   if(['new','returning'].includes(v.action)){v.primary=mhServiceClassification(v.primary,previousServices);v.extra=[...new Set(v.extra.map(code=>mhServiceClassification(code,previousServices)))].filter(code=>code!==v.primary);}
   // Identifying demographics are written only once in Participants. Subsequent
   // event rows contain the opaque participant reference, not duplicative names.
   const row=[receipt,hash,new Date().toISOString(),access.a.userId,v.action,v.facility,v.date,v.participantId||'',v.paperId||'',v.name||'',v.community||'',v.dob||'',v.estimatedDob||'',v.age??'',v.ageUnit||'',v.gender||'',v.disability||'',v.location||'',v.respondent||'',v.guardian||'',episode,status,v.referralSource||'',v.primary||'',JSON.stringify(v.extra||[]),JSON.stringify(v.screening||[]),v.note||'',v.instrument||'',v.preScore||'',v.postScore||'',v.feedback||'',v.destination||'',v.slip||'',v.referralStatus||'',v.followOutcome||'',v.closure||'',v.groupId||'',v.sessionMode||'',v.phase||'',JSON.stringify(v.attendance||[]),JSON.stringify(v.anonymous||[]),v.action==='staff'?v.primary:'',v.provider||'',v.status||'',sequence,v.assessmentDate||'',v.medication||'',v.nextContact||''];
+  if(batch){batch.add(mhpssTables[v.action],row);return {ok:true,receipt,participantId:v.participantId||'',sequence};}
   const sheet=mhpssSheet_(book,mhpssTables[v.action]),next=sheet.getLastRow()+1;
   assertWorkbookCapacity_(book,sheet,next,mhpssHeaders.length);
   if(next>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),next-sheet.getMaxRows());
@@ -19038,7 +19178,7 @@ function mhpssSave_(book,access,input,receipt){
   SpreadsheetApp.flush();
   if(typeof liveAuditRecord_==='function')liveAuditRecord_(access.a,'record saved',{tab:'MHPSS Support Services',sensitive:true,groups:[]},1,[],[]);
   return {ok:true,receipt,participantId:v.participantId||'',sequence};
- }finally{lock.releaseLock();}
+ }finally{if(lock)lock.releaseLock();}
 }
 function mhpssReport_(book,access,filters){
  if(!access.report)throw Error('MHPSS report access is not assigned.');
@@ -19057,10 +19197,11 @@ function mhpssReport_(book,access,filters){
 }
 function mhpssWorkspace(token,action,input,receipt){
  const access=mhpssAccess_(token);
- if(action==='access')return {clinical:access.clinical,review:access.review,report:access.report,facilities:access.facilities};
+ if(action==='access')return {clinical:access.clinical,review:access.review,report:access.report,bulk:access.bulk,facilities:access.facilities};
  if(action==='report'){if(!access.report)throw Error('MHPSS report access is not assigned.');return mhpssReport_(mhpssBook_(access.a),access,input);}
- if(!access.clinical)throw Error('MHPSS clinical access is not assigned.');
+ if(!access.clinical||action==='bulk'&&!access.bulk)throw Error('MHPSS clinical access is not assigned.');
  const book=mhpssBook_(access.a);
+ if(action==='bulk')return mhpssBatch_(book,access,input);
  if(action==='correctionDetail')return mhpssCorrectionDetail_(book,access,input);
  if(action==='corrections')return mhpssCorrections_(book,access,input);
  if(action==='requestCorrection')return mhpssRequestCorrection_(book,access,input);
@@ -19126,4 +19267,42 @@ function mhpssCorrectionDetail_(book,access,id){
  if(!r)throw Error('MHPSS record could not be validated.');
  const rec=mhpssFindRecord_(book,r[1],access),changes=JSON.parse(r[7]);
  return {status:r[8],reason:r[5],requestedBy:r[3],stale:mhpssCorrectionVersion_(rec)!==r[6],changes:Object.fromEntries(Object.keys(changes).filter(k=>Object.prototype.hasOwnProperty.call(mhpssCorrectionFields,k)).map(k=>[k,{old:rec[k]||'',next:changes[k]}]))};
+}
+
+// Individual entries remain receipt-idempotent. Batch requests are bounded,
+// ordered and resumable; no overall row limit is imposed on the client's file.
+
+function mhpssBatch_(book,access,entries){
+ if(!access.bulk)throw Error('MHPSS clinical access is not assigned.');
+ if(!Array.isArray(entries)||!entries.length||entries.length>25||JSON.stringify(entries).length>110000)throw Error('MHPSS record could not be validated.');
+ const lock=LockService.getScriptLock();if(!lock.tryLock(20000))throw Error('MHPSS is busy. Retry using the same form.');
+ try{
+  // One private, request-local index of each required key column. Do not
+  // cache identifiers or patient names in shared/global caches.
+  const sheets=new Map(),indices=new Map(),pending=new Map(),readRows=new Map(),pendingReceipts=new Map();
+  const sheet=name=>{if(!sheets.has(name))sheets.set(name,mhpssSheet_(book,name));return sheets.get(name);};
+  function index(name,col){const key=name+'|'+col;if(!indices.has(key)){const sh=sheet(name),map=new Map(),last=sh.getLastRow();if(last>1){const values=sh.getRange(2,col,last-1,1).getDisplayValues();for(let i=0;i<values.length;i++){const value=values[i][0];if(!value)continue;if(!map.has(value))map.set(value,[]);map.get(value).push(i+2);}}indices.set(key,map);}return indices.get(key);}
+  const batch={
+   find(name,col,value){const hits=index(name,col).get(value)||[];const existing=hits.map(n=>{const k=name+'|'+n;if(!readRows.has(k))readRows.set(k,sheet(name).getRange(n,1,1,mhpssHeaders.length).getDisplayValues()[0]);return readRows.get(k);});return existing.concat((pending.get(name)||[]).filter(r=>String(r[col-1])===value));},
+   add(name,row){if(!pending.has(name))pending.set(name,[]);pending.get(name).push(row);pendingReceipts.set(row[0],name);}
+  };
+  const results=[];
+  for(const entry of entries){
+   if(!entry||!mhUUID(entry.receipt)){results.push({ok:false,errors:{receipt:'Invalid submission receipt.'}});continue;}
+   try{results.push(mhpssSave_(book,access,entry.input,entry.receipt,true,batch));}
+   catch(e){const known=mhpssSafeErrors_.includes(e.message);results.push({ok:false,uncertain:!known,errors:{record:known?e.message:'Save not confirmed. Retry this exact receipt.'}});}
+  }
+  const confirmed=new Set();let stopped=false;
+  // Commit participants before dependent encounters/session attendance.
+  for(const name of Object.values(mhpssTables)){
+   const rows=pending.get(name)||[];if(!rows.length||stopped)continue;
+   try{const sh=sheet(name),next=sh.getLastRow()+1,last=next+rows.length-1;assertWorkbookCapacity_(book,sh,last,mhpssHeaders.length);
+    if(last>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),last-sh.getMaxRows());
+    sh.getRange(next,1,rows.length,mhpssHeaders.length).setNumberFormat('@').setValues(rows.map(r=>r.map(sheetText_)));
+    SpreadsheetApp.flush();confirmed.add(name);
+    if(typeof liveAuditRecord_==='function')liveAuditRecord_(access.a,'batch saved',{tab:'MHPSS Support Services',sensitive:true,groups:[]},rows.length,[],[]);
+   }catch{stopped=true;}
+  }
+  return {results:results.map(r=>r.ok&&pendingReceipts.has(r.receipt)&&!confirmed.has(pendingReceipts.get(r.receipt))?{ok:false,uncertain:true,errors:{record:'Save not confirmed. Retry the same receipt.'}}:r)};
+ }finally{lock.releaseLock();}
 }

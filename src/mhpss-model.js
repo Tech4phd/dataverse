@@ -146,3 +146,32 @@ function mhServiceClassification(code,history){
  const previous=history.some(e=>e.eventStatus==='Delivered / completed'&&[e.primary,...(e.extra||[])].some(c=>related.has(c)));
  return opts[pair[previous?1:0]].id;
 }
+
+// Excel interchange is a versioned exact-header format. Arrays are JSON cells
+// so multiple clinical codes and anonymous categories survive Excel copying.
+const mhBulkColumns=[
+ ['receipt','Submission receipt'],['action','Action'],['facility','Facility / Camp'],['date','Event date (YYYY-MM-DD)'],['provider','Provider role'],['status','Actual service status'],
+ ['offlineParticipantId','New provisional MHPSS ID'],['participantId','Existing MHPSS ID'],['paperId','Paper client ID'],['name','Name or alias'],['community','Community'],['dob','Reported DOB (YYYY-MM-DD)'],['age','Reported age'],['ageUnit','Age unit'],['gender','Gender'],['disability','Disability status'],['location','Living address'],['respondent','Direct respondent'],['guardian','Guardian / caregiver'],['referralSource','Referral source code'],['episodeAction','Episode action'],['primary','Primary service code'],['extra','Additional service codes (JSON array)'],['screening','Screening codes (JSON array)'],['note','Restricted clinical note'],['instrument','Rating instrument'],['preScore','Pre-service rating'],['postScore','Post-service rating'],['feedback','Feedback score'],['destination','Referral destination'],['slip','Referral slip'],['referralStatus','Referral status'],['followOutcome','Follow-up findings'],['assessmentDate','Assessment date (YYYY-MM-DD)'],['medication','Medication update'],['nextContact','Next contact date (YYYY-MM-DD)'],['groupId','Group code'],['sessionMode','Session format'],['phase','Session phase'],['attendance','Coded attendance IDs (JSON array)'],['anonymous','Anonymous attendance (JSON array)']
+];
+const mhBulkArrays=new Set(['extra','screening','attendance','anonymous']);
+function mhBulkCell(input,k){const v=input[k];return mhBulkArrays.has(k)?(Array.isArray(v)&&v.length?JSON.stringify(v):''):String(v??'');}
+function mhBulkRows(records){return [mhBulkColumns.map(c=>c[1]),...records.map(r=>mhBulkColumns.map(([key])=>mhBulkCell({...r.input,receipt:r.receipt},key)))];}
+function mhParseExcel(text){
+ const width=mhBulkColumns.length,rows=[];let row=[],value='',quoted=false,closed=false,line=1;
+ function add(){if(line===1){if(row.length!==width||row.some((x,i)=>x.trim()!==mhBulkColumns[i][1]))throw Error('Header mismatch. Copy the entire MHPSS Entry header and data from A1.');}
+  else if(row.some(x=>x.trim())){const input={},errors={};if(row.length>width)throw Error('Unexpected extra column in Excel row '+line+'.');while(row.length<width)row.push('');
+   for(let j=0;j<width;j++){const k=mhBulkColumns[j][0],v=row[j].trim();if(!v)continue;if(mhBulkArrays.has(k)){try{const arr=JSON.parse(v);if(!Array.isArray(arr))throw Error();input[k]=arr;}catch{errors[k]='Invalid JSON array cell.';}}else input[k]=v;}
+   const receipt=input.receipt||'';delete input.receipt;if(receipt&&!mhUUID(receipt))errors.receipt='Invalid receipt UUID.';
+   // Source template uses ISO text dates. Recognize unambiguous Excel serials
+   // copied from date-formatted cells; never guess regional slash formats.
+   for(const k of ['date','dob','assessmentDate','nextContact'])if(/^\d{4,5}$/.test(input[k]||'')){const n=Number(input[k]);if(n>=61&&n<=90000)input[k]=new Date(Date.UTC(1899,11,30)+n*86400000).toISOString().slice(0,10);}
+   rows.push({number:line,receipt,input,errors});}line++;row=[];
+ }
+ text=String(text).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(!text.trim())throw Error('Paste the MHPSS Excel Entry sheet with the header.');
+ for(let i=0;i<=text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){value+='"';i++;}else if(c==='"'){quoted=false;closed=true;}else if(c===undefined)throw Error('Incomplete quoted Excel cell.');else value+=c;}
+  else if(c==='"'&&!value&&!closed)quoted=true;else if(c==='\t'||c==='\n'||c===undefined){row.push(value);value='';closed=false;if(row.length>width)throw Error('Unexpected column at Excel row '+line+'.');if(c!=='\t')add();}
+  else if(closed)throw Error('Invalid quoted Excel cell in row '+line+'.');else value+=c;}
+ if(!rows.length)throw Error('Include at least one data row.');return rows;
+}
+function mhTsv(rows){return rows.map(r=>r.map(v=>{const x=String(v??'');return /["\t\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;}).join('\t')).join('\n');}

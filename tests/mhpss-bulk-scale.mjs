@@ -1,0 +1,10 @@
+import vm from 'node:vm';import fs from 'node:fs';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
+const read=p=>fs.readFileSync(new URL('../src/'+p,import.meta.url),'utf8');
+const api=vm.runInNewContext(read('mhpss-catalog.js')+'\n'+read('mhpss-model.js')+'\n({mhBulkRows,mhParseExcel,mhTsv,mhValidate,mhpssCatalog})');
+const code=api.mhpssCatalog['15'].options[0].id;
+const records=Array.from({length:50000},(_,i)=>({receipt:randomUUID(),input:{action:'staff',facility:'Camp 21',date:'2026-12-01',provider:'Clinical psychologist',status:'Delivered / completed',primary:code,note:'Synthetic row '+i+(i===0?'\nQuoted "test"\tcell':'')}}));
+const text=api.mhTsv(api.mhBulkRows(records)),start=Date.now(),parsed=api.mhParseExcel(text);
+assert.equal(parsed.length,50000);assert.equal(parsed[0].input.note,records[0].input.note);assert.equal(parsed[49999].receipt,records[49999].receipt);
+assert.equal(parsed.every(r=>api.mhValidate(r.input,'2026-12-31',['Camp 21']).ok),true);
+let batches=0,rows=0,idx=0;while(idx<parsed.length){let size=2,len=0;while(idx<parsed.length&&len<25){const n=Buffer.byteLength(JSON.stringify({receipt:parsed[idx].receipt,input:parsed[idx].input}))+1;if(len&&size+n>95000)break;size+=n;idx++;len++;}assert.ok(size<=95000);rows+=len;batches++;}assert.equal(rows,50000);
+console.log('PASS 50,000 synthetic Excel rows, escaped TSV, validation and bounded chunks ('+batches+') in '+(Date.now()-start)+' ms; no real Apps Script throughput measured.');
