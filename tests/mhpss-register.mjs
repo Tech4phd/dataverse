@@ -21,8 +21,8 @@ const m=vm.runInContext('({mhpssHeaders,mhpssTables,mhpssRuleHeaders,mhpssCorrec
 for(const n of Object.values(m.mhpssTables))tabs.set(n,new Sheet(m.mhpssHeaders));tabs.set('MHPSS Indicator Rules',new Sheet(m.mhpssRuleHeaders));tabs.set('MHPSS Corrections',new Sheet(m.mhpssCorrectionHeaders));
 const call=(...a)=>ctx.mhpssWorkspace(...a);const code=(g,i=0)=>m.mhpssCatalog[g].options[i].id;const assertThrows=(f,p)=>assert.throws(f,p);
 assert.equal(Object.keys(m.mhpssCatalog).length,18);assert.equal(Object.values(m.mhpssCatalog).reduce((a,g)=>a+g.options.length,0),121);
-assert.equal(call('clinician','access').bulk,true);assert.equal(call('other','access').bulk,false);assert.equal(call('admin','access').bulk,false);assert.equal(call('admin','access').clinical,false);assert.equal(call('admin','access').report,true);assert.equal(call('authorizedAdmin','access').clinical,true);
-assertThrows(()=>call('ordinary','lookup','MH-0000000000000000'),/not assigned/);assert.equal(opened,0);
+assert.equal(call('clinician','access').bulk,true);assert.equal(call('other','access').bulk,false);assert.equal(call('admin','access').bulk,true);assert.equal(call('admin','access').clinical,true);assert.equal(call('admin','access').allFacilities,true);assert.equal(call('admin','access').review,true);assert.equal(call('admin','access').report,true);assert.equal(call('authorizedAdmin','access').clinical,true);
+const openedBefore=opened;assertThrows(()=>call('ordinary','lookup','MH-0000000000000000'),/not assigned/);assert.equal(opened,openedBefore);
 const newRec={action:'new',facility:'Camp 21',date:'2026-12-01',provider:'Clinical psychologist',name:'Synthetic participant',paperId:'SYN-001',community:'Rohingya',gender:'Female',disability:'Not assessed',dob:'2009-12-02',referralSource:code('1'),primary:code('6'),status:'Delivered / completed',note:'SYNTHETIC-PRIVATE-NOTE'};
 const id=randomUUID();
 assert.equal(call('clinician','save',{...newRec,dob:'2027-01-01'},id).ok,false);
@@ -70,5 +70,20 @@ const bulk=call('clinician','bulk',entries);assert.equal(bulk.results[0].partici
 const countBefore=tabs.get(m.mhpssTables.new).rows.length;
 assert.equal(call('clinician','bulk',entries).results.every(r=>r.ok&&r.replay),true);assert.equal(tabs.get(m.mhpssTables.new).rows.length,countBefore);
 const mismatch=call('clinician','bulk',[{...entries[0],input:{...bulkNew,facility:'Camp 5'}}]);assert.equal(mismatch.results[0].ok,false);
+props.delete('MHPSS_CLINICAL_ACCESS');
+const camp5Receipt=randomUUID(),camp5=call('other','save',{...newRec,facility:'Camp 5',paperId:'SYN-CAMP5',name:'Synthetic camp five'},camp5Receipt);assert.equal(camp5.ok,true);
+assert.equal(call('clinician','lookup',camp5.participantId),null);
+assert.equal(call('admin','lookup',camp5.participantId).name,'Synthetic camp five');
+assert.ok(call('admin','access').facilities.includes('Camp 5'));
+const adminList=call('admin','adminRecords',{table:'new',query:'Synthetic camp five'});assert.equal(adminList.rows.length,1);assert.equal(adminList.rows[0].facility,'Camp 5');assert.equal(adminList.rows[0].note,undefined);
+const detail=call('admin','adminRecordDetail',{table:'new',receipt:camp5Receipt});assert.equal(detail.current.note,newRec.note);assert.equal(detail.current.hash,undefined);
+const amended=call('admin','adminRecordDetail',{table:'new',receipt:id});assert.equal(amended.current.note,'Updated private synthetic note');assert.equal(amended.original.note,'SYNTHETIC-PRIVATE-NOTE');assert.equal(amended.amendments.length,1);
+for(const role of ['clinician','other','meal','ordinary']){assertThrows(()=>call(role,'adminRecords',{table:'new'}),/not assigned/);assertThrows(()=>call(role,'adminRecordDetail',{table:'new',receipt:id}),/not assigned/);}
+const adminOfflineId='MH-7777777777777777';const adminBulk=call('admin','bulk',[{receipt:randomUUID(),input:{...newRec,facility:'Camp 12',paperId:'SYN-CAMP12',name:'Synthetic new facility',offlineParticipantId:adminOfflineId}}]);assert.equal(adminBulk.results[0].ok,true);assert.equal(call('admin','lookup',adminOfflineId).facility,'Camp 12');assert.ok(call('admin','access').facilities.includes('Camp 12'));
+const query=call('admin','adminRecords',{table:'new',facility:'Camp 12',query:adminOfflineId});assert.equal(query.rows.length,1);
+const groupDetails=call('admin','adminRecords',{table:'group'});assert.equal(groupDetails.rows[0].attendance,4);
+const refs=call('admin','adminReference','rules');assert.ok(refs.rows.length);
+assertThrows(()=>call('meal','adminReference','rules'),/not assigned/);
+const selfCorrection=call('admin','requestCorrection',{receipt:camp5Receipt,reason:'Synthetic',changes:{note:'Admin change'}});assertThrows(()=>call('admin','reviewCorrection',{id:selfCorrection.id,decision:'Approved'}),/validated/);assert.equal(call('authorizedAdmin','reviewCorrection',{id:selfCorrection.id,decision:'Approved'}).ok,true);
 props.set('MHPSS_SPREADSHEET_ID','general_test_workbook');assertThrows(()=>call('meal','report',reportFilters),/not configured/);
-console.log('PASS MHPSS 18 components / 121 choices, scope-access fail-closed, clinical/MEAL isolation, participant ID, replay, cross-facility denial, episodes, age at encounter, anonymous vs unique, approved donor rules, private report and wrong destination denial.');
+console.log('PASS MHPSS 18 components / 121 choices, scope-access fail-closed, clinical/MEAL isolation, participant ID, replay, cross-facility denial, episodes, age at encounter, anonymous vs unique, approved donor rules, private report, admin all-facility records/notes/corrections/bulk, wrong destination denial.');

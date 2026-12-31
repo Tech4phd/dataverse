@@ -625,6 +625,8 @@ function mhText(v,max=240){return typeof v==='string'?v.trim().slice(0,max):'';}
 function mhId(s){return typeof s==='string'&&/^MH-[A-Z0-9]{16}$/.test(s);}
 function mhUUID(s){return typeof s==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(s);}
 function mhCodeList(v,groups){return Array.isArray(v)&&v.length<=25&&v.every(x=>mhValidCode(x,groups))&&new Set(v).size===v.length;}
+function mhFacilityName(value){return typeof value==='string'&&value===value.trim()&&value.length>0&&value.length<=80&&!/[\x00-\x1f\x7f]/.test(value);}
+function mhAllowedFacilities(access,input){return access.allFacilities&&mhFacilityName(input?.facility)?[input.facility]:access.facilities;}
 function mhValidate(input,today,facilities){
  const e={},v={};
  if(!input||typeof input!=='object'||Array.isArray(input))return {ok:false,errors:{form:'Invalid form.'}};
@@ -932,12 +934,13 @@ async function openMhpssWorkspace(){
   const access=await callBackend('mhpssWorkspace',session.token,'access');
   if(ticket!==mhpssViewVersion||operator!==session)return;
   mhpssAccess=access;
-  message.textContent=access.clinical?'Confidential clinical workspace. Identifying data stays in the restricted MHPSS store.':access.report?'Aggregate reports only. Clinical entry requires an assigned MHPSS clinical account.':'No clinical facility or report access is assigned. Contact your administrator.';
+  message.textContent=access.allFacilities?'Full-access administration · Restricted clinical records from all facilities, reports, review and bulk tools.':access.clinical?'Confidential clinical workspace. Identifying data stays in the restricted MHPSS store.':access.report?'Aggregate reports only. Clinical entry requires an assigned MHPSS clinical account.':'No clinical facility or report access is assigned. Contact your administrator.';
   const choices=access.clinical?[['new','New participant'],['returning','Returning participant'],['group','Group / awareness session'],['staff','Staff activity']]:[];
+  if(access.allFacilities&&typeof mhpssOfflineMode==='undefined')choices.unshift(['adminRecords','All saved MHPSS records']);
   if(access.bulk&&typeof mhpssOfflineMode==='undefined')choices.push(['bulk','Excel Bulk Entry']);
   if(access.clinical&&typeof mhpssOfflineMode==='undefined')choices.push(['corrections',access.review?'Correction review':'My correction requests']);
   if(access.report)choices.push(['report','Indicator reports']);
-  for(const [mode,label] of choices){const b=node('button',label,'button');b.type='button';b.dataset.action=mode;b.setAttribute('aria-pressed','false');b.onclick=()=>{if(saving)return;for(const child of byId('mhpss-action').children)child.setAttribute('aria-pressed',String(child===b));if(mode==='report')mhpssRenderReport();else if(mode==='corrections')mhpssRenderCorrections();else if(mode==='bulk')mhpssRenderBulk();else mhpssRenderEntry(mode);};byId('mhpss-action').append(b);}
+  for(const [mode,label] of choices){const b=node('button',label,'button');b.type='button';b.dataset.action=mode;b.setAttribute('aria-pressed','false');b.onclick=()=>{if(saving)return;for(const child of byId('mhpss-action').children)child.setAttribute('aria-pressed',String(child===b));if(mode==='report')mhpssRenderReport();else if(mode==='corrections')mhpssRenderCorrections();else if(mode==='bulk')mhpssRenderBulk();else if(mode==='adminRecords')mhpssRenderAdminRecords();else mhpssRenderEntry(mode);};byId('mhpss-action').append(b);}
   if(access.bulk&&typeof mhpssOfflineMode==='undefined'){
    for(const [name,asset] of [['Download Offline App','mhpss-offline.html'],['Download Excel Template','mhpss-entry.xlsx']]){
     const a=node('a',name,'button');a.href='https://tech4phd.github.io/dataverse/dataverse/mhpss/'+asset;a.download=asset;byId('mhpss-action').append(a);
@@ -966,7 +969,10 @@ function mhpssRenderEntry(mode){
  function add(grid,name,label,opts){const f=mhpssInput(name,label,opts);controls[name]=f;grid.append(f.wrap);return f.control;}
  function hide(name,flag){const f=controls[name];if(!f)return;f.wrap.hidden=flag;f.control.disabled=flag;if(flag)f.control.value='';}
  const common=panel('Service context');
- add(common,'facility','Facility / Camp',{options:access.facilities,value:access.facilities.length===1?access.facilities[0]:'',required:true});
+ if(access.allFacilities){
+  const control=add(common,'facility','Facility / Camp (all facilities)',{max:80,value:access.facilities.length===1?access.facilities[0]:'',required:true});
+  const list=node('datalist');list.id='mhpss-admin-facility-options';for(const facility of access.facilities){const option=node('option');option.value=facility;list.append(option);}control.setAttribute('list',list.id);common.append(list);
+ }else add(common,'facility','Facility / Camp',{options:access.facilities,value:access.facilities.length===1?access.facilities[0]:'',required:true});
  const date=add(common,'date','Event date',{type:'date',value:mhpssToday(),required:true});
  add(common,'provider','Service provider role',{options:mhpssProviders,required:true});
  const status=add(common,'status','Actual service status',{options:mode==='new'||mode==='returning'?['Delivered / completed','Recorded only','Scheduled / not delivered']:['Delivered / completed','Scheduled / not delivered'],required:true,value:mode==='new'?'Recorded only':'Delivered / completed'});
@@ -1033,7 +1039,7 @@ function mhpssRenderEntry(mode){
   if(mode==='group'){v.attendance=roster.value.split(/[\s,;]+/).filter(Boolean).map(x=>x.toUpperCase());v.anonymous=[...attendanceGrid.children].map(r=>Object.fromEntries([...r.querySelectorAll('input,select')].map(c=>[c.name,c.value])));}
   return v;}
  let pending=null;
- form.onsubmit=async(event)=>{event.preventDefault();if(saving||operator!==session)return;const data=uncertain?pending:getInput(),checked=mhValidate(data,mhpssToday(),access.facilities);
+ form.onsubmit=async(event)=>{event.preventDefault();if(saving||operator!==session)return;const data=uncertain?pending:getInput(),checked=mhValidate(data,mhpssToday(),mhAllowedFacilities(access,data));
   if(!checked.ok){feedback(Object.entries(checked.errors).map(([k,v])=>(controls[k]?.wrap.firstChild.textContent||k)+': '+v).join(' · '),'error');return;}
   saving=true;save.disabled=true;clear.disabled=true;pending=data;
   for(const f of form.querySelectorAll('input,select,textarea,button'))if(f!==save&&f!==clear){if(!('mhWasDisabled' in f.dataset))f.dataset.mhWasDisabled=String(f.disabled);f.disabled=true;}

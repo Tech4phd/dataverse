@@ -23,6 +23,8 @@ function mhText(v,max=240){return typeof v==='string'?v.trim().slice(0,max):'';}
 function mhId(s){return typeof s==='string'&&/^MH-[A-Z0-9]{16}$/.test(s);}
 function mhUUID(s){return typeof s==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(s);}
 function mhCodeList(v,groups){return Array.isArray(v)&&v.length<=25&&v.every(x=>mhValidCode(x,groups))&&new Set(v).size===v.length;}
+function mhFacilityName(value){return typeof value==='string'&&value===value.trim()&&value.length>0&&value.length<=80&&!/[\x00-\x1f\x7f]/.test(value);}
+function mhAllowedFacilities(access,input){return access.allFacilities&&mhFacilityName(input?.facility)?[input.facility]:access.facilities;}
 function mhValidate(input,today,facilities){
  const e={},v={};
  if(!input||typeof input!=='object'||Array.isArray(input))return {ok:false,errors:{form:'Invalid form.'}};

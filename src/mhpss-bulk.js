@@ -11,7 +11,7 @@ function mhpssRenderBulk(){
  if(!mhpssAccess?.bulk||!operator)return;
  const session=operator,access=mhpssAccess,parent=byId('mhpss-content');parent.replaceChildren();
  let rows=[],page=0,paused=false,busy=false,filter='All';
- const intro=node('div','','panel');intro.append(node('h3','Clinical psychologist · Excel Bulk Entry'),node('p','Copy the Entry sheet from A1, including every header. The system checks all rows automatically and submits bounded batches in source order. Keep the original Excel file on approved encrypted storage until receipts are confirmed.'),node('p','Identifying data stays in memory until submission. Do not paste patient data from another facility. When a result is uncertain, retry the same receipt; do not change the workbook or generate a different ID.','muted'));
+ const intro=node('div','','panel');intro.append(node('h3',access.allFacilities?'Administrator · Excel Bulk Entry':'Clinical psychologist · Excel Bulk Entry'),node('p','Copy the Entry sheet from A1, including every header. The system checks all rows automatically and submits bounded batches in source order. Keep the original Excel file on approved encrypted storage until receipts are confirmed.'),node('p','Identifying data stays in memory until submission. Do not paste patient data from another facility. When a result is uncertain, retry the same receipt; do not change the workbook or generate a different ID.','muted'));
  const paste=node('textarea');paste.className='mhpss-wide';paste.placeholder='Paste MHPSS Entry rows here';paste.spellcheck=false;paste.autocomplete='off';paste.setAttribute('aria-label','Paste MHPSS Excel Entry');paste.rows=6;paste.style.width='100%';intro.append(paste);
  const actions=node('div','','mhpss-actions'),preview=node('button','Validate & preview','button primary'),submit=node('button','Submit ready / retry uncertain','button primary'),pause=node('button','Pause after current batch','button'),clear=node('button','Clear batch','button'),receiptDownload=node('button','Download receipt report','button');for(const b of [preview,submit,pause,clear,receiptDownload]){b.type='button';actions.append(b);}intro.append(actions);
  const state=node('p','','notice');state.setAttribute('role','status');
@@ -30,7 +30,7 @@ function mhpssRenderBulk(){
  clear.onclick=()=>{if(!busy&&confirm('Clear the in-memory batch? Keep the original workbook and receipt report.')){rows=[];paste.value='';render();}};
  preview.onclick=async()=>{if(busy)return;if(rows.some(r=>r.state==='Saved'||r.state==='Uncertain')&&!confirm('Replace this batch? Keep your receipt report and original workbook. Saved rows will retain their server receipts.'))return;
   busy=true;render();try{const parsed=mhParseExcel(paste.value),seen=new Set(),newIds=new Set();for(const r of parsed){
-    const validated=mhValidate(r.input,mhpssToday(),access.facilities);r.errors={...validated.errors,...r.errors};
+    const validated=mhValidate(r.input,mhpssToday(),mhAllowedFacilities(access,r.input));r.errors={...validated.errors,...r.errors};
     if(r.input.offlineParticipantId&&(!mhId(r.input.offlineParticipantId)||r.input.action!=='new'))r.errors.offlineParticipantId='Invalid new provisional MHPSS ID.';
     if(!r.receipt)r.receipt=await mhStableReceipt(r.input,session.userId);
     if(seen.has(r.receipt))r.errors.receipt='Duplicate receipt in this selection.';seen.add(r.receipt);
