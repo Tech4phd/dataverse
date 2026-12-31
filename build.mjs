@@ -31,6 +31,15 @@ addChwRegisters(registerSchema);
 addLabExtraRegisters(registerSchema);
 addCvdInputs(registerSchema);
 addDonorCoverage(registerSchema);
+// Canonical service facility (separate from patient residence/referral sites).
+registerSchema.options.serviceFacilities=['Camp 21','Camp 4','Camp 5','Camp 12'].map(value=>({value,label:value}));
+for (const register of registerSchema.registers) {
+  for(const field of register.groups.flatMap(g=>g.fields)) if(field.fixed==='MCH'&&field.label==='Clinical site'){
+    delete field.fixed;field.type='calculated';field.calculation='serviceFacilityMirror';field.derivedFrom=['serviceFacility'];
+    field.displayLabel='Clinical site (from service facility)';
+  }
+  register.groups.push({title:'Service facility',facilityExtension:true,fields:[{id:'serviceFacility',label:'Service facility',type:'select',options:'serviceFacilities',required:true,facilityExtension:true,hint:'Select where this service was actually delivered. This is not the patient residence, referring facility or referral destination.'}]});
+}
 for (const register of registerSchema.registers) {
   const fields = register.groups.flatMap(group=>group.fields);
   register.serviceDateField ??= fields.find(f=>f.type==='date' && f.required).id;

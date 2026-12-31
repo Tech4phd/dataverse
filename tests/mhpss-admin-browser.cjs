@@ -1,7 +1,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
 const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
 (async()=>{const {fixture}=await import('./clinical-fixture.mjs'),{permissions}=fixture();const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:1024,height:900}});const errors=[],calls=[];
-const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
+const status={version:3,clinicalEntry:true,multiFacility:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
 const session={role:'admin',userId:'admin',token:'t'.repeat(43),canManageRecords:true,expires:Date.now()+1000000,permissions,tools:['mhpssClinical','mhpssReview','mhpssReport']};
 const receipt='a83de018-2f80-4b05-8f6d-000000000001';
 p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',async route=>{const url=route.request().url();if(url.startsWith(base)){const rel=new URL(url).pathname.slice('/dataverse/'.length),f=path.resolve(root,rel+(rel===''||rel.endsWith('/')?'index.html':''));return fs.existsSync(f)&&fs.statSync(f).isFile()?route.fulfill({path:f}):route.abort();}if(url.startsWith('https://script.google.com/')){const {action,args}=route.request().postDataJSON()||{};let data={status,login:session,myProfile:{userId:'admin'}}[action];

@@ -38,7 +38,7 @@ async function colors(page,scope,label){
 (async()=>{
  const {schema,fixture,sample}=await import('./clinical-fixture.mjs'),{permissions}=fixture();
  const browser=await chromium.launch(launch),page=await browser.newPage({viewport:{width:1024,height:900},reducedMotion:'reduce'}),errors=[];
- const status={version:3,clinicalEntry:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,hostHoldingNumber:true};
+ const status={version:3,clinicalEntry:true,multiFacility:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,hostHoldingNumber:true};
  const session={role:'admin',userId:'demo',token:'t'.repeat(43),expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions,tools:['staff','staffEdit','forms','training','photo','mhpssClinical','mhpssReport']};
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{

@@ -18,6 +18,7 @@ let syncClinicalCamp = () => {};
 let clinicalEntryReady = appsScriptFrame;
 let cvdChartReady = appsScriptFrame;
 let donorCoverageReady = appsScriptFrame;
+let multiFacilityReady = appsScriptFrame;
 let centralClinical = false;
 let backendVersion = appsScriptFrame ? 3 : 0;
 let backendUrl = deploymentUrl;
@@ -678,7 +679,7 @@ function renderField(field, number) {
   const fieldBox = node('div', '', 'field' + (field.type === 'textarea' ? ' wide' : ''));
   const wrapper = node('div', '', 'field-body');
   const label = node('label');
-  label.append(node('span', String(number).padStart(2, '0') + '.', 'field-number'),
+  label.append(...(field.facilityExtension?[]:[node('span', String(number).padStart(2, '0') + '.', 'field-number')]),
     ' ' + (field.displayLabel || field.label) + (field.required ? ' *' : ''));
   label.htmlFor = field.id;
   fieldBox.append(label, wrapper);
@@ -686,7 +687,7 @@ function renderField(field, number) {
   const control = node(select ? 'select' : field.type === 'textarea' ? 'textarea' : 'input');
   control.id = control.name = field.id;
   if(control.tagName==='INPUT'||control.tagName==='TEXTAREA'){control.spellcheck=false;control.autocomplete='off';}
-  control.required = Boolean(field.required);
+  control.required = Boolean(field.required && !(field.facilityExtension&&activeEdit&&!activeEdit.values?.serviceFacility));
   control.setAttribute('aria-describedby', 'error-' + field.id);
   if (select) {
     const options = schema.options[field.options];
@@ -963,11 +964,11 @@ async function renderRegister(register, restore = true, edit = null) {
     return;
   }
   let fieldNumber = 0;
-  byId('form-fields').replaceChildren(...register.groups.map(group => {
+  byId('form-fields').replaceChildren(...[...register.groups.filter(g=>g.facilityExtension),...register.groups.filter(g=>!g.facilityExtension)].map(group => {
     const panel = node('fieldset', '', 'panel');
     panel.append(node('legend', group.displayTitle||group.title));
     const grid = node('div', '', 'fields');
-    grid.append(...group.fields.map(field => renderField(field, ++fieldNumber)));
+    grid.append(...group.fields.map(field => renderField(field, field.facilityExtension?0:++fieldNumber)));
     panel.append(grid);
     return panel;
   }));
@@ -1410,7 +1411,7 @@ function refresh(all = false) {
 
   for (const field of fieldsFor(active).filter(field => field.calculation)) {
     const control = byId(field.id);
-    control.value = field.id==='labMonthlySerial'&&activeEdit?activeEdit.values?.labMonthlySerial??'':result.values[field.id] ?? '';
+    control.value = field.id==='labMonthlySerial'&&activeEdit?activeEdit.values?.labMonthlySerial??'':field.calculation==='serviceFacilityMirror'&&activeEdit&&!result.values.serviceFacility?activeEdit.values?.[field.id]??'':result.values[field.id] ?? '';
     if (field.calculation === 'ageInMonthsAndDays') {
       const serviceDate = data[active.serviceDateField];
       control.placeholder = !validDate(serviceDate) || result.errors[active.serviceDateField] ?
@@ -1426,6 +1427,7 @@ function refresh(all = false) {
     }
   }
   if (activeEdit?.direct && !activeEdit.values.patientId) delete result.errors.patientId;
+  if(activeEdit?.values.serviceFacility&&!data.serviceFacility&&(!activeEdit.direct&&activeEdit.approvedFields.includes('serviceFacility')||activeEdit.direct))result.errors.serviceFacility='A recorded service facility cannot be cleared.';
   const required=fieldsFor(active).filter(field=>{
     const control=byId(field.id);
     return (field.required||(field.when&&!field.whenValue))&&control&&!control.disabled&&!control.closest('.field').hidden&&
@@ -1520,6 +1522,7 @@ function showClinicalSaveError(message, uncertain=false, nextMessage='Correct th
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (saving || submitted || restoringDraft || backendVersion < 3 || !byId('bulk-panel').hidden) return;
+  if(!multiFacilityReady||active.department==='iycf'&&!centralClinical){showClinicalSaveError('Deploy the updated central Apps Script before saving multi-facility records.');return;}
   if(!cvdChartReady&&byId('cvdMethod')?.value){showClinicalSaveError('Deploy the updated Apps Script before submitting WHO chart inputs.');return;}
   if((!donorCoverageReady||active.department==='iycf'&&!centralClinical)&&fieldsFor(active).some(f=>f.donorExtension&&byId(f.id)?.value&&!byId(f.id)?.disabled)){
     showClinicalSaveError('Deploy the updated Apps Script before submitting the new donor-reporting fields.');return;
@@ -1605,7 +1608,7 @@ form.addEventListener('submit', event => {
       if (operator!==session || register!==active) return;
       // Only carry shift-level details. Never copy a patient's address, ID, or clinical answers.
       for (const f of fieldsFor(register)) {
-        if ((f.options==='registrar' || f.label==='Clinical site') && !f.fixed && data[f.id]) byId(f.id).value=data[f.id];
+        if ((f.options==='registrar' || f.id==='serviceFacility') && !f.fixed && data[f.id]) byId(f.id).value=data[f.id];
       }
       refresh();
       const receipt=byId('next-receipt');
@@ -1947,6 +1950,7 @@ else {
     clinicalEntryReady = status.clinicalEntry === true;
     cvdChartReady = status.cvdChart2019 === true;
     donorCoverageReady = status.donorCoverage === true;
+    multiFacilityReady = status.multiFacility === true;
     centralClinical = status.centralClinical === true;
     campHierarchyReady = status.campHierarchy === true;
     separatedLocationsReady = status.separatedClinicalLocations === true;
@@ -2172,6 +2176,7 @@ function openRecords() {
   if (dialog.open) return;
   byId('records-title').textContent = dataverseRegisterTitle(active) + ' records';
   byId('patient-search').value = '';
+  byId('records-facility').value='';byId('records-facility').disabled=!multiFacilityReady;
   patientSearch = '';
   dialog.showModal();
   byId('load-records').click();
@@ -2220,6 +2225,7 @@ function updatePatientSearch(immediate = false) {
 }
 
 byId('patient-search').addEventListener('input', () => updatePatientSearch());
+byId('records-facility').addEventListener('change',()=>updatePatientSearch(true));
 byId('patient-search-form').addEventListener('submit', event => {
   event.preventDefault();
   updatePatientSearch(true);
@@ -2235,8 +2241,8 @@ byId('load-records').addEventListener('click', () => {
   button.disabled = true;
   byId('records-status').textContent = 'Loading…';
   const query = patientSearch
-    ? callRegisterBackend(register.tab, 'findPatientRecords', session, patientSearch, recordsCursor)
-    : callRegisterBackend(register.tab, 'listRecords', session, register.tab, recordsCursor);
+    ? callRegisterBackend(register.tab, 'findPatientRecords', session, patientSearch, recordsCursor, byId('records-facility').value)
+    : callRegisterBackend(register.tab, 'listRecords', session, register.tab, recordsCursor, byId('records-facility').value);
   query.then(page => {
     if (operator !== session || request !== recordsRequest) return;
     for (const record of page.records) {
@@ -2245,7 +2251,7 @@ byId('load-records').addEventListener('click', () => {
       const fields = fieldsFor(source);
       const details = node('details');
       const patient = patientSearch && record.values.patientId ? record.values.patientId + ' · ' : '';
-      details.append(node('summary', patient + source.tab + ' · Register serial ' + record.values.c1 + ' · ' + record.submitted));
+      details.append(node('summary', patient + source.tab + ' · '+(record.values.serviceFacility||'Facility not recorded')+' · Register serial ' + record.values.c1 + ' · ' + record.submitted));
       const list = node('dl');
       list.append(node('dt', 'Submitted by'), node('dd', record.operator));
       if (record.flags) list.append(node('dt', 'DQA flags'), node('dd', record.flags));

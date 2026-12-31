@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
  const p=await browser.newPage({viewport:{width:768,height:900}});
  const errors=[],calls=[];
  const session={role:'admin',userId:'synthetic-admin',token:'t'.repeat(43),expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
- const status={version:3,clinicalEntry:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
+ const status={version:3,clinicalEntry:true,multiFacility:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const registers=schema.registers.map(r=>({tab:r.tab,title:r.title}));
  const permissionCount=2*registers.length; // View and Enter for every register.
  let roles=[

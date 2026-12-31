@@ -70,6 +70,7 @@ function clearBatchView() {
   bulkControl('preview').replaceChildren();
   bulkControl('filters').replaceChildren();
   bulkControl('paste').value='';
+  bulkControl('facility').value='';
   for (const id of ['draft','message','edit-message']) bulkControl(id).textContent='';
   bulkControl('panel').hidden=true;
   bulkControl('progress').hidden=true;
@@ -243,6 +244,7 @@ function renderBatch(b) {
   bulkControl('pause').disabled=Boolean(b.pauseRequested);
   pager.hidden=!rows.length;
   bulkControl('paste').disabled=busy||b.storageBlocked;
+  bulkControl('facility').disabled=bulkControl('facility-fill').disabled=busy||b.storageBlocked;
   filters.replaceChildren();
   grid.replaceChildren();
   if (!rows.length) return;
@@ -383,6 +385,7 @@ async function runBatch(mode) {
   let sent=false;
   try {
     if(!b.rows.length){b.rows=excelSelection(bulkControl('paste').value,b.columns);bulkIndex(b);b.dirty=true;bulkControl('paste').value='';}
+    if(!multiFacilityReady||b.register.department==='iycf'&&!centralClinical){await storeBatch(b);message.textContent='Deploy the updated central Apps Script before validating or submitting multi-facility rows.';renderBatch(b);return;}
     if((!donorCoverageReady||b.register.department==='iycf'&&!centralClinical)&&b.rows.some(r=>!isFinished(r)&&b.columns.some(f=>f.donorExtension&&r.data[f.id]))){
       await storeBatch(b);message.textContent='New donor reporting fields require the updated Apps Script. Deploy it, then reload and resume this encrypted batch.';renderBatch(b);return;
     }
@@ -521,3 +524,17 @@ function recordSaveTime(ms,bulkCount=null) {
   byId('entry-timing-summary').textContent=(n ? 'Single saves · '+onTime+' of '+n+' confirmed within 3 s. 95th percentile '+(p95/1000).toFixed(2)+' s. ' : '')+lastBatchTiming;
   byId('entry-timing').hidden=false;
 }
+
+bulkControl('facility-fill').onclick=async()=>{
+ const b=batch,facility=bulkControl('facility').value,message=bulkControl('message');
+ if(!b||saving||b.loading||b.storageBlocked||!['Camp 21','Camp 4','Camp 5','Camp 12'].includes(facility))return;
+ try{
+   if(!b.rows.length){b.rows=excelSelection(bulkControl('paste').value,b.columns);bulkIndex(b);b.dirty=true;bulkControl('paste').value='';}
+   const missing=b.rows.filter(r=>!isFinished(r)&&r.state!=='uncertain'&&!r.data.serviceFacility);
+   if(!missing.length){renderBatch(b);message.textContent='No editable rows have a missing facility. Resolve uncertain receipts before changing them.';return;}
+   if(!confirm('Confirm that all '+missing.length+' unallocated editable rows received their service at '+facility+'. Existing facilities and uncertain or saved receipts will not be changed.')){renderBatch(b);return;}
+   for(const r of missing){r.data.serviceFacility=facility;r.state='unchecked';r.errors={};r.warnings=[];r.confirm=r.distinct=false;}
+   b.dirty=true;b.resume=false;b.filter='all';b.page=0;renderBatch(b);
+   const stored=await storeBatch(b);if(batch===b)message.textContent=stored?'Facility filled for '+missing.length+' rows. Revalidate before submission.':'Facility filled in memory; encrypted draft was not confirmed. Keep your Excel source.';
+ }catch(e){message.textContent=e.message;}
+};

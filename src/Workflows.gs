@@ -593,6 +593,11 @@ function saveApprovedEdit(token, id, input, revision) {
     if (result.error) return { error: result.error };
     const errors = result.errors || {};
     if (direct && !original.patientId) delete errors.patientId;
+    // Existing pre-upgrade rows are deliberately unallocated until an authorized
+    // correction establishes the actual facility; never erase a verified site.
+    if(original.serviceFacility&&!result.values.serviceFacility)errors.serviceFacility='A recorded service facility cannot be cleared.';
+    for(const f of fieldsFor(register).filter(f=>f.calculation==='serviceFacilityMirror'))
+      if(!result.values.serviceFacility)result.values[f.id]=original[f.id]||'';
     if (Object.keys(errors).length) return { errors };
     const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation?.community];
     const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(books, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);

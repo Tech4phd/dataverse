@@ -1,7 +1,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});const p=await browser.newPage({viewport:{width:1024,height:900}});const errors=[];let batchCalls=0;
-const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
+const status={version:3,clinicalEntry:true,multiFacility:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
 const session={role:'custom-mhpss',managedRole:true,userId:'demo',token:'t'.repeat(43),expires:Date.now()+1000000,permissions:{},tools:['mhpssClinical']};
 p.on('dialog',d=>d.accept());p.on('pageerror',e=>errors.push(e.message));
 await p.route('**/*',async route=>{const url=route.request().url();if(url.startsWith(base)){let rel=new URL(url).pathname.slice('/dataverse/'.length);const file=path.resolve(root,rel+(rel===''||rel.endsWith('/')?'index.html':''));return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.abort();}

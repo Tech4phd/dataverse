@@ -13,7 +13,7 @@ fs.mkdirSync(imageDir,{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/tmp/chromium',args:['--no-sandbox']});
  const p=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'}),errors=[],calls=[];
  p.on('pageerror',e=>errors.push(e.message));
- const status={version:3,centralClinical:true,clinicalEntry:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,communityIdentifiers:true,hostHoldingNumber:true};
+ const status={version:3,centralClinical:true,clinicalEntry:true,multiFacility:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,communityIdentifiers:true,hostHoldingNumber:true};
  const session={role:'admin',userId:'demo',token:'demo',expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
  await p.route('**/*',async r=>{
   const url=r.request().url();if(url.startsWith(base)){const rel=new URL(url).pathname.slice('/dataverse/'.length),f=path.resolve(root,rel+(rel===''||rel.endsWith('/')?'index.html':''));return fs.existsSync(f)&&fs.statSync(f).isFile()?r.fulfill({path:f}):r.abort();}

@@ -4,7 +4,7 @@
 <label class="field"><span id="account-role-label">Role</span><select id="account-role" aria-labelledby="account-role-label" required></select></label>
 <label class="field">User ID<input id="account-user-id" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="64" required></label>
 <label class="field">Password<input id="account-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
-<div class="identity-fields"><label class="field">Full name<input name="fullName" type="text" autocomplete="name" maxlength="160" required></label><label class="field">Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="field">Contact number<input name="phone" type="tel" autocomplete="tel" maxlength="30" required></label><label class="field">Designation<input name="designation" type="text" autocomplete="organization-title" maxlength="120" required></label><label class="field">Work station<input name="station" type="text" autocomplete="off" maxlength="160" required></label><label class="field">Supervisor name (optional)<input name="supervisorName" type="text" autocomplete="off" maxlength="160"></label><label class="field">Supervisor contact number (optional)<input name="supervisorPhone" type="tel" autocomplete="off" maxlength="30"></label></div>
+<div class="identity-fields"><label class="field">Full name<input name="fullName" type="text" autocomplete="name" maxlength="160" required></label><label class="field">Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="field">Contact number<input name="phone" type="tel" autocomplete="tel" maxlength="30" required></label><label class="field">Designation<input name="designation" type="text" autocomplete="organization-title" maxlength="120" required></label><label class="field">Work station<input name="station" list="dataverse-workstation-options" type="text" autocomplete="off" maxlength="160" required></label><label class="field">Supervisor name (optional)<input name="supervisorName" type="text" autocomplete="off" maxlength="160"></label><label class="field">Supervisor contact number (optional)<input name="supervisorPhone" type="tel" autocomplete="off" maxlength="30"></label></div>
 <button type="submit" class="button primary">Create account</button>
 <p id="account-creator-status" role="status"></p>
 </form>
@@ -69,7 +69,7 @@
           <label class="field">Email address<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
           <label class="field">Contact number<input name="phone" type="tel" maxlength="30" required autocomplete="off"></label>
           <label class="field">Designation<input name="designation" maxlength="120" required autocomplete="off"></label>
-          <label class="field">Work station<input name="station" maxlength="160" required autocomplete="off" spellcheck="false"></label>
+          <label class="field">Work station<input name="station" list="dataverse-workstation-options" maxlength="160" required autocomplete="off" spellcheck="false"></label>
           <label class="field">Supervisor name (optional)<input name="supervisorName" maxlength="160" autocomplete="off" spellcheck="false"></label>
           <label class="field">Supervisor contact (optional)<input name="supervisorPhone" type="tel" maxlength="30" autocomplete="off"></label>
         </div>
@@ -161,3 +161,4 @@
 <div class="training-dialog-head"><strong id="training-dialog-title">PHD Training Database</strong><form method="dialog"><button class="button" autofocus>Close</button></form></div>
 <iframe id="training-frame" title="PHD Training Database"></iframe>
 </dialog>
+<datalist id="dataverse-workstation-options"><option value="Camp 21"><option value="Camp 4"><option value="Camp 5"><option value="Camp 12"><option value="Cox’s Bazar"></datalist>

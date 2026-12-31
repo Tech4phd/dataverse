@@ -1,13 +1,13 @@
 <dialog id="workflow-stages-dialog" class="panel records-dialog workflow-stages" aria-labelledby="workflow-stages-title">
   <div class="records-dialog-header wf-header">
-    <div><p class="eyebrow">PHD Dataverse · Camp 21 Pilot · Data Management Architecture</p><h2 id="workflow-stages-title">Data Management Workflow</h2>
-      <p class="muted">Camp 21 pilot: one accountable review path from service-point records to verified, report-ready information. Additional camps are outside this rollout.</p></div>
+    <div><p class="eyebrow">PHD Dataverse · All facilities · Data Management Architecture</p><h2 id="workflow-stages-title">Data Management Workflow</h2>
+      <p class="muted">Camp 21, Camp 4, Camp 5 and Camp 12: one accountable review path per service facility from service-point records to verified, report-ready information.</p></div>
     <form method="dialog"><button class="button" type="submit">Close</button></form>
   </div>
   <section id="workflow-stage-diagram" class="wf-section" aria-labelledby="wf-diagram-title">
     <div class="wf-section-head"><div><h3 id="wf-diagram-title">Five layers of responsibility</h3><p class="muted">Each review layer checks, approves or returns a package. No layer replaces another.</p></div>
       <button class="button" type="button" id="wf-print">Print architecture</button></div>
-    <div class="wf-source-band"><strong>Source of truth</strong> · Camp 21 authorised service-point registers → validated clinical records and audit receipts</div>
+    <div class="wf-source-band"><strong>Source of truth</strong> · Authorised facility service-point registers → validated clinical records and audit receipts</div>
     <ol class="wf-stage-map" aria-label="Five-stage review sequence">
       <li data-wf-stage="entry"><span class="wf-stage-index">01</span><h4>Service point</h4><span class="wf-role">Data entry / register focal</span><p>Record services once; validate mandatory fields and IDs. Submit the assigned monthly register package.</p><strong class="wf-output">Recorded package</strong></li>
       <li data-wf-stage="assistant_mis"><span class="wf-stage-index">02</span><h4>Assistant Officer MIS</h4><span class="wf-role">First-level data quality check</span><p>Check completeness, accuracy, duplicate issues and source documentation. Return problems for correction.</p><strong class="wf-output">First DQA review</strong></li>
@@ -17,7 +17,7 @@
     </ol>
     <div class="wf-source-band wf-return-band"><strong>↶ Return and correct</strong> · A reviewer documents an operational reason; the authorised earlier stage resolves it through the existing correction process. Changed source evidence must be rechecked.</div>
     <details class="wf-workstreams">
-      <summary>Proposed Camp 21 pilot coverage · 10 workstreams</summary>
+      <summary>Suggested workstreams · adapt staffing by facility</summary>
       <p class="muted">Planning groups only, for distributing MIS coverage. They do not create assignments, attest sources, or grant access. Configure each actual register and authorised account individually.</p>
       <ol>
         <li>General OPD (Outpatient Department)</li>
@@ -32,17 +32,17 @@
         <li>Rehabilitation and MHPSS (aggregate reporting only; confidential records remain restricted)</li>
       </ol>
     </details>
-    <p class="wf-architecture-note"><strong>Governance:</strong> assignment is scoped by account, register, Camp 21 pilot service scope (where coded) and stage. Source exclusivity must be explicitly confirmed by an administrator; a register-wide or MCH label alone does not prove Camp 21. Package approval does not edit patient records, change clinical permissions, or send an external report. All hand-offs are audit-logged.</p>
+    <p class="wf-architecture-note"><strong>Governance:</strong> assignment is scoped by account, register, coded service facility and stage. The administrator verifies source coding; patient residence is never the service facility. Legacy pilot packages are historical and read-only. Package approval does not edit patient records, change clinical permissions, or send an external report. All hand-offs are audit-logged.</p>
   </section>
   <p id="wf-message" role="status" aria-live="polite" class="wf-message">Open the workflow to check your assigned scope.</p>
   <section id="wf-access" class="wf-section" hidden aria-labelledby="wf-scope-title">
     <div class="wf-section-head"><div><h3 id="wf-scope-title">My assigned workflow</h3><p id="wf-scope-note" class="muted"></p></div><button class="button" type="button" id="wf-refresh">Refresh queue</button></div>
     <div id="wf-scope-chips" class="wf-chips"></div>
-    <p class="muted">Only non-sensitive clinical register packages in the assigned scope are listed. MHPSS and confidential GBV remain in their restricted workspaces. A register-wide scope means the source register has no separate coded service-site field. The MCH label alone also does not establish Camp 21. An explicit administrator source attestation is required before packages can progress.</p>
+    <p class="muted">Only non-sensitive clinical register packages in the assigned scope are listed. MHPSS and confidential GBV remain in their restricted workspaces. Only rows coded to the selected facility are counted. Unallocated records must be resolved before approval; no historical MCH or residence value is presumed to identify the service facility. An administrator source attestation is required.</p>
   </section>
   <section id="wf-create-section" class="wf-section" hidden aria-labelledby="wf-create-title">
     <h3 id="wf-create-title">Start a monthly package</h3>
-    <p class="muted">Create one package for an assigned Camp 21 register, service scope and month. Existing source records are checked by the server. The source must first have an active Camp 21 exclusivity attestation.</p>
+    <p class="muted">Create one package for an assigned register, service facility and month. Existing source records are checked by the server. The source must first have an active facility source attestation.</p>
     <p id="wf-create-scope-note" class="muted" role="status"></p>
     <form id="wf-create-form" class="wf-form">
       <label class="field">Register<select name="tab" required></select></label>
@@ -70,13 +70,13 @@
   <section id="wf-assign-section" class="wf-section" hidden aria-labelledby="wf-assign-title">
     <div class="wf-section-head"><div><h3 id="wf-assign-title">Workflow assignments</h3><p class="muted">Restricted administrator tool. Assignments do not grant clinical register access or change a user’s role. The server verifies existing permissions.</p></div></div>
     <div class="wf-attest">
-      <h4>Camp 21 source scope · administrator attestation</h4>
-      <p class="muted">Before enabling workflow progression, independently verify that the entire source for this register and coded scope belongs exclusively to Camp 21. Do not attest to mixed, unknown or other-camp data. This is an administrator declaration, not automated site verification; revoke it if the source changes.</p>
+      <h4>Service facility source scope · administrator attestation</h4>
+      <p class="muted">Verify the configured register and actual service-facility coding independently. Shared source sheets may include multiple facilities; only records coded to the selected site are counted. Unallocated or invalid facility rows prevent approval until corrected. Revoke the declaration if the source changes.</p>
       <form id="wf-attest-form" class="wf-form">
         <label class="field">Register<select name="tab" required></select></label>
         <label class="field">Pilot source scope<select name="site" required></select></label>
-        <label class="field">Attestation action<select name="verified" required><option value="">Select action</option><option value="true">Confirm exclusive Camp 21 source</option><option value="false">Revoke / source mixed or uncertain</option></select></label>
-        <label class="field wf-check" id="wf-attest-confirm-wrap" hidden><input type="checkbox" name="confirm"> I independently verified the selected source is exclusively Camp 21.</label>
+        <label class="field">Attestation action<select name="verified" required><option value="">Select action</option><option value="true">Confirm facility coding and source</option><option value="false">Revoke / source mixed or uncertain</option></select></label>
+        <label class="field wf-check" id="wf-attest-confirm-wrap" hidden><input type="checkbox" name="confirm"> I independently verified the selected service-facility coding and source.</label>
         <div class="actions"><button type="submit" class="button primary">Save source attestation</button></div>
       </form>
       <div id="wf-attestation-list" class="wf-assignment-list"></div>

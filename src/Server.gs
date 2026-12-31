@@ -16,7 +16,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, donorCoverage: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
+      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, donorCoverage: true, multiFacility: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
       case 'donorCoverageList': data=donorCoverageList(args[0],args[1]); break;
       case 'chwReport': data=chwReport(args[0],args[1]); break;
       case 'registerDashboard': data=registerDashboard(args[0],args[1],args[2]); break;
@@ -68,8 +68,8 @@ function doPost(event) {
       case 'saveRecord': data = saveRecord(args[0], args[1], args[2], args[3], args[4]); break;
       case 'clinicalBatch': data = clinicalBatch(args[0], args[1], args[2], args[3]); break;
       case 'clinicalQuality': data = clinicalQuality(args[0], args[1]); break;
-      case 'listRecords': data = listRecords(args[0], args[1], args[2]); break;
-      case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2]); break;
+      case 'listRecords': data = listRecords(args[0], args[1], args[2], args[3]); break;
+      case 'findPatientRecords': data = findPatientRecords(args[0], args[1], args[2], args[3]); break;
       case 'lookupPatient': data = lookupPatient(args[0], args[1], args[2], args[3]); break;
       case 'requestRecordEdit': data = requestRecordEdit(args[0], args[1], args[2], args[3], args[4]); break;
       case 'listEditRequests': data = listEditRequests(args[0], args[1], args[2]); break;
@@ -405,8 +405,8 @@ function ensureRegisterHeaders_(sheet, register) {
 function sheetFields_(register) {
   const fields = fieldsFor(register);
   const original = fields.filter(field => /^c\d+$/.test(field.id));
-  const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac' && !field.locationExtension && !field.identityExtension && !field.cvdExtension && !field.donorExtension && !['campBlock', 'campSubBlock'].includes(field.id));
-  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id)), ...fields.filter(field => field.locationExtension), ...fields.filter(field => field.identityExtension), {id:'entrySignature',label:'Entry fingerprint'}, ...fields.filter(field=>field.cvdExtension), ...fields.filter(field=>field.donorExtension)];
+  const added = fields.filter(field => !/^c\d+$/.test(field.id) && field.id !== 'muac' && !field.locationExtension && !field.identityExtension && !field.cvdExtension && !field.donorExtension && !field.facilityExtension && !['campBlock', 'campSubBlock'].includes(field.id));
+  return [...original, ...added, { id: 'dobSource', label: 'Date of birth source' }, ...fields.filter(field => field.id === 'muac'), { id: 'lastEditRequest', label: 'Last edit request ID' }, ...fields.filter(field => ['campBlock', 'campSubBlock'].includes(field.id)), ...fields.filter(field => field.locationExtension), ...fields.filter(field => field.identityExtension), {id:'entrySignature',label:'Entry fingerprint'}, ...fields.filter(field=>field.cvdExtension), ...fields.filter(field=>field.donorExtension), ...fields.filter(field=>field.facilityExtension)];
 }
 
 function headers_(register) {
@@ -454,7 +454,12 @@ function recordFromRow_(register, row) {
   return { tab: register.tab, receipt: row[0], submitted: row[1], operator: row[2], flags: row[3], values: payload };
 }
 
-function listRecords(token, tab, cursor) {
+function serviceFacilityFilter_(facility){
+ if(facility!==''&&!['Camp 21','Camp 4','Camp 5','Camp 12','@unallocated'].includes(facility))throw Error('Invalid service facility.');
+ return value=>!facility||(facility==='@unallocated'?!['Camp 21','Camp 4','Camp 5','Camp 12'].includes(value):value===facility);
+}
+function listRecords(token, tab, cursor, facility='') {
+ const matchFacility=serviceFacilityFilter_(facility);
   const operator = operator_(token, tab, 'read');
   const register = schema.registers.find(item => item.tab === tab);
   const sheet = requiredRegisterBook_(clinicalBooks_(operator,register), register).getSheetByName(tab);
@@ -466,12 +471,13 @@ function listRecords(token, tab, cursor) {
   const begin = Math.max(2, end - 49);
   const records = sheet.getRange(begin, 1, end - begin + 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()
     .reverse().filter(row => row[0] && (operator.readScope === 'all' || row[2] === operator.userId))
-    .map(row => recordFromRow_(register, row));
+    .map(row => recordFromRow_(register, row)).filter(record=>matchFacility(record.values.serviceFacility));
   return { records, next: begin > 2 ? begin - 1 : null };
 }
 
 // Search every register the signed-in reviewer may read, without returning other patients' rows.
-function findPatientRecords(token, patientId, cursor) {
+function findPatientRecords(token, patientId, cursor, facility='') {
+  const matchFacility=serviceFacilityFilter_(facility);
   if (typeof patientId !== 'string' || patientSearchPrefix(patientId) !== patientId) throw new Error('Invalid Patient ID.');
   if (cursor !== null && (!Number.isSafeInteger(cursor?.index) || cursor.index < 0 ||
       !Number.isSafeInteger(cursor.row) || cursor.row < 2)) throw new Error('Invalid page.');
@@ -493,8 +499,9 @@ function findPatientRecords(token, patientId, cursor) {
     for (const rowNumber of rows) {
       const row = sheet.getRange(rowNumber, 1, 1, Math.min(headers.length, sheet.getLastColumn())).getDisplayValues()[0];
       if (!row[0] || (rule.read === 'own' && row[2] !== operator.userId)) continue;
+      const record=recordFromRow_(register,row);if(!matchFacility(record.values.serviceFacility))continue;
       if (records.length === 50) return { records, next: { index, row: rowNumber } };
-      records.push(recordFromRow_(register, row));
+      records.push(record);
     }
   }
   return { records, next: null };

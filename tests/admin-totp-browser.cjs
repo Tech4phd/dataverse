@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirnam
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox'],headless:true});
  const p=await browser.newPage({viewport:{width:375,height:800}}),calls=[],errors=[];
  const session={role:'admin',userId:'synthetic-admin',token:'t'.repeat(43),expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
- const status={version:3,clinicalEntry:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
+ const status={version:3,clinicalEntry:true,multiFacility:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const roles=[{value:'admin',label:'Administrator'},{value:'assistant-officer-mis',label:'Assistant Officer MIS'}];
  const profile={fullName:'Synthetic Administrator',email:'test@example.invalid',phone:'01700000000',designation:'Administrator',station:'Demo',supervisorName:'',supervisorPhone:''};
  let enabled=false;const syntheticKey='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';

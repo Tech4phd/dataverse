@@ -13,7 +13,7 @@ const base='https://tech4phd.github.io/dataverse/';
  const day='Emergency Day Shift';
  const register=schema.registers.find(r=>r.tab===day);
  const calls=[],errors=[];
- const status={version:3,clinicalEntry:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,
+ const status={version:3,clinicalEntry:true,multiFacility:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,
    communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const session={role:'admin',userId:'demo',token:'admin',expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
  let loseResponse=false, rejectSingle=false;
@@ -93,6 +93,7 @@ const base='https://tech4phd.github.io/dataverse/';
    await page.waitForFunction(()=>document.getElementById('bulk-message').textContent.includes('4 of 8 saved'));
    assert.equal(sheets.get(day).rows.length,5);
    await get('single-tab').click();
+   await get('serviceFacility').selectOption('Camp 4');
    await get('c2').fill('2025-03-05');
    await get('c3').fill('Demo test');
    await get('c4').fill('32');
@@ -115,6 +116,7 @@ const base='https://tech4phd.github.io/dataverse/';
    await page.setViewportSize({width:1350,height:900});
    assert.equal(await get('c3').inputValue(),'');
    assert.equal(await get('c34').inputValue(),registrar);
+   assert.equal(await get('serviceFacility').inputValue(),'Camp 4');
    assert.equal(await get('c20').inputValue(),'');
    assert.equal(await get('patientId').inputValue(),'');
    await get('c2').fill('2025-03-06');

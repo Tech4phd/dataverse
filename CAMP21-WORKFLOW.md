@@ -1,3 +1,5 @@
+> Historical pilot architecture. For current four-facility configuration, use [MULTI-FACILITY.md](MULTI-FACILITY.md). The old workflow scope labels are read-only.
+
 # Camp 21 pilot: operational data management and reporting
 
 ## Roles and source responsibilities

@@ -42,7 +42,7 @@ async function exercise(page,offline){
 }
 (async()=>{
  const browser=await chromium.launch(launch),page=await browser.newPage({viewport:{width:375,height:900}}),errors=[],requests=[];
- const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
+ const status={version:3,clinicalEntry:true,multiFacility:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
  const session={role:'custom-mhpss',managedRole:true,userId:'demo',token:'t'.repeat(43),expires:Date.now()+1000000,permissions:{},tools:['mhpssClinical','mhpssReport']};
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{

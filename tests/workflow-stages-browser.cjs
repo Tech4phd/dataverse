@@ -9,10 +9,10 @@ const inspect=require('./form-layout-geometry.cjs'),root=path.resolve(__dirname,
  const stages=['entry','assistant_mis','mis_officer','mis_manager','meal'];
  const stageUsers=['demo','demo-assistant','demo-officer','demo-manager','demo-meal'];
  const reasons=['ready','dqa-reviewed','reconciled','report-reviewed','release-approved','missing-data','validation-issues','source-changed','correction-needed','other-review-needed','assignment-changed'].map(value=>({value,label:value.replace(/-/g,' ')}));
- const scope={site:'register-wide',tab:'OPD'},id='WF-SYNTHETIC-0001';
+ const scope={site:'Camp 21',tab:'OPD'},id='WF-SYNTHETIC-0001';
  const assignments=stages.map((stage,i)=>({...scope,stage,userId:stageUsers[i],enabled:true}));
- const catalogs={stages:stages.map(value=>({value,label:value})),sites:[{value:'register-wide',label:'Camp 21 pilot · register-wide (facility not coded)'}],registers:[{value:'OPD',label:'Outpatient Department',sites:['register-wide']}],reasons};
- const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
+ const catalogs={stages:stages.map(value=>({value,label:value})),sites:[{value:'Camp 21',label:'Camp 21'}],registers:[{value:'OPD',label:'Outpatient Department',sites:['Camp 21']}],reasons};
+ const status={version:3,clinicalEntry:true,multiFacility:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
  let user='demo',attestations=[],item=null,slowList=false;
  const session=()=>({role:user==='demo'?'admin':'custom-workflow',managedRole:user!=='demo',userId:user,loginId:user,token:'t'.repeat(43),expires:Date.now()+1000000,permissions,canManageRecords:user==='demo',canReviewEdits:false,tools:[]});
  const ownStage=()=>assignments.find(a=>a.userId===user&&a.enabled)?.stage;
@@ -76,7 +76,7 @@ const inspect=require('./form-layout-geometry.cjs'),root=path.resolve(__dirname,
   await form('wf-attest-form','tab').selectOption('OPD');await form('wf-attest-form','verified').selectOption('true');await form('wf-attest-form','confirm').check();
   await get('wf-attest-form').getByRole('button',{name:'Save source attestation'}).click();await message('attestation saved');
   await form('wf-assign-form','tab').selectOption('OPD');await form('wf-assign-form','stage').selectOption('assistant_mis');await form('wf-assign-form','userId').selectOption('demo-assistant');await form('wf-assign-form','enabled').selectOption('true');await get('wf-assign-form').getByRole('button',{name:'Save assignment'}).click();await message('assignment updated');
-  await form('wf-create-form','tab').selectOption('OPD');assert.equal(await form('wf-create-form','site').inputValue(),'register-wide');
+  await form('wf-create-form','tab').selectOption('OPD');assert.equal(await form('wf-create-form','site').inputValue(),'Camp 21');
   await get('wf-create-form').getByRole('button',{name:'Create package'}).click();await message('Package created');await selectItem();
   for(const mode of ['dark','light']){
    await p.evaluate(mode=>{if(document.documentElement.dataset.dvTheme!==mode)document.querySelector('[data-dv-theme-toggle]').click();},mode);

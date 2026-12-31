@@ -34,16 +34,17 @@
   function localMonth(){const input=createForm.elements.month;input.value=nowMonth();input.max=nowMonth();}
   function enabledEntries(){return Array.isArray(catalog?.assignments)?catalog.assignments.filter(a=>own(a)&&a.stage==='entry'):[];}
   const attested=(tab,site)=>Array.isArray(catalog?.attestations)&&catalog.attestations.some(a=>a.tab===tab&&a.site===site&&a.verified===true);
-  const confirmedEntries=()=>enabledEntries().filter(a=>attested(a.tab,a.site));
+  const confirmedEntries=()=>enabledEntries().filter(a=>['Camp 21','Camp 4','Camp 5','Camp 12'].includes(a.site)&&attested(a.tab,a.site));
   function siteOptionsForTab(tab,entries=null){
     const register=options(catalog?.registers).find(r=>r.value===tab);
     const allowed=register?.sites;
     let result=options(catalog?.sites).filter(s=>!tab||Array.isArray(allowed)&&allowed.includes(s.value));
     if(entries)result=result.filter(s=>entries.some(a=>a.tab===tab&&a.site===s.value));
+    result=result.filter(s=>['Camp 21','Camp 4','Camp 5','Camp 12'].includes(s.value));
     return result;
   }
   function syncCreateSites(){const rows=siteOptionsForTab(createForm.elements.tab.value,confirmedEntries());selectOptions(createForm.elements.site,rows,'Select service scope');if(rows.length===1)createForm.elements.site.value=rows[0].value;createForm.querySelector('[type=submit]').disabled=working||!rows.length;}
-  function syncAttestSites(){const rows=siteOptionsForTab(attestForm.elements.tab.value);selectOptions(attestForm.elements.site,rows,'Select pilot source scope');if(rows.length===1)attestForm.elements.site.value=rows[0].value;}
+  function syncAttestSites(){const rows=siteOptionsForTab(attestForm.elements.tab.value);selectOptions(attestForm.elements.site,rows,'Select service facility');if(rows.length===1)attestForm.elements.site.value=rows[0].value;}
   function syncAssignSites(){const rows=siteOptionsForTab(assignForm.elements.tab.value);selectOptions(assignForm.elements.site,rows,'Select service scope');if(rows.length===1)assignForm.elements.site.value=rows[0].value;}
   function setWorking(flag){working=flag;dialog.setAttribute('aria-busy',String(flag||reading));
     for(const b of [byId('wf-refresh'),createForm.querySelector('[type=submit]'),assignForm.querySelector('[type=submit]'),attestForm.querySelector('[type=submit]'),byId('wf-detail').querySelector('[type=submit]')])if(b)b.disabled=flag;
@@ -59,7 +60,7 @@
     createForm.reset();assignForm.reset();attestForm.reset();
     for(const el of dialog.querySelectorAll('select'))el.replaceChildren();
     assignForm.elements.enabled.replaceChildren(new Option('Enabled','true'),new Option('Disabled','false'));
-    attestForm.elements.verified.replaceChildren(new Option('Select action',''),new Option('Confirm exclusive Camp 21 source','true'),new Option('Revoke / source mixed or uncertain','false'));
+    attestForm.elements.verified.replaceChildren(new Option('Select action',''),new Option('Confirm facility coding and source','true'),new Option('Revoke / source mixed or uncertain','false'));
     byId('wf-attest-confirm-wrap').hidden=true;attestForm.elements.confirm.required=false;
     filters.month.value='';filters.action.checked=false;
     for(const el of dialog.querySelectorAll('[data-wf-stage]'))delete el.dataset.wfAssigned;
@@ -100,7 +101,7 @@
     for(const el of dialog.querySelectorAll('[data-wf-stage]'))el.dataset.wfAssigned=String(stages.includes(el.dataset.wfStage));
     byId('wf-create-section').hidden=!entries.length;
     const confirmed=confirmedEntries();
-    byId('wf-create-scope-note').textContent=confirmed.length?confirmed.length+' enabled entry scope(s) with confirmed Camp 21 source attestation.':'No assigned source has a confirmed Camp 21 exclusivity declaration. Ask the administrator to verify the source before creating a package.';
+    byId('wf-create-scope-note').textContent=confirmed.length?confirmed.length+' enabled entry scope(s) with confirmed facility source attestation.':'No assigned source has a confirmed facility source attestation. Ask the administrator to verify the source before creating a package.';
     const createTabs=options(catalog.registers).filter(r=>confirmed.some(a=>a.tab===r.value));
     selectOptions(createForm.elements.tab,createTabs,'Select register');
     if(createTabs.length===1)createForm.elements.tab.value=createTabs[0].value;
@@ -126,11 +127,11 @@
     const target=byId('wf-attestation-list');target.replaceChildren();
     if(catalog?.admin!==true)return;
     const records=Array.isArray(catalog.attestations)?catalog.attestations:[];
-    target.append(make('p',records.length?records.length+' source attestation record(s).':'No Camp 21 source attestation has been configured.','muted'));
+    target.append(make('p',records.length?records.length+' source attestation record(s).':'No facility source attestation has been configured.','muted'));
     for(const a of records.slice(0,100)){
       const row=make('div','','wf-assignment'),scope=make('div'),state=make('div');
       scope.append(make('strong',tabLabel(a.tab)),make('p',siteLabel(a.site),'muted'));
-      const b=make('span',a.verified===true?'Camp 21 attested':'Revoked / not verified','wf-badge');b.dataset.evidence=a.verified===true?'verified':'unavailable';
+      const b=make('span',a.verified===true?'Facility scope attested':'Revoked / not verified','wf-badge');b.dataset.evidence=a.verified===true?'verified':'unavailable';
       state.append(b,make('p',dateText(a.at)+' · '+accountLabel(a.userId),'muted'));
       const edit=make('button','Select source','button');edit.type='button';edit.onclick=()=>{if(working)return;attestForm.elements.tab.value=a.tab;syncAttestSites();attestForm.elements.site.value=a.site;attestForm.elements.verified.value='';attestForm.elements.confirm.checked=false;attestForm.elements.verified.dispatchEvent(new Event('change'));attestForm.scrollIntoView({block:'nearest'});};
       row.append(scope,state,edit);target.append(row);
@@ -165,7 +166,7 @@
   }
   const availableActions=item=>Array.isArray(item?.actions)?item.actions.filter(a=>['submit','approve','return','reopen','verify'].includes(a)):[];
   const badge=(item)=>{const b=make('span',evidenceLabels[item.evidenceStatus]||'Evidence not checked','wf-badge');if(evidenceLabels[item.evidenceStatus])b.dataset.evidence=item.evidenceStatus;return b;};
-  const attestationBadge=item=>{const b=make('span',item.attestationStatus==='confirmed'?'Camp 21 source attested':'Camp 21 source unconfirmed','wf-badge');b.dataset.evidence=item.attestationStatus==='confirmed'?'verified':'unavailable';return b;};
+  const attestationBadge=item=>{const b=make('span',item.attestationStatus==='confirmed'?'Facility source attested':'Facility source unconfirmed','wf-badge');b.dataset.evidence=item.attestationStatus==='confirmed'?'verified':'unavailable';return b;};
   function matching(){return items.filter(i=>(!filters.tab.value||i.tab===filters.tab.value)&&(!filters.site.value||i.site===filters.site.value)&&(!filters.month.value||i.month===filters.month.value)&&(!filters.stage.value||i.stage===filters.stage.value)&&(!filters.action.checked||availableActions(i).length));}
   function renderQueue(){
     const list=matching(),pages=Math.max(1,Math.ceil(list.length/pageSize));page=Math.min(page,pages);
@@ -280,15 +281,15 @@
     e.preventDefault();if(working||reading||catalog?.admin!==true)return;
     const verified=attestForm.elements.verified.value==='true';
     const payload={tab:attestForm.elements.tab.value,site:attestForm.elements.site.value,verified};
-    if(!payload.tab||!payload.site||!attestForm.elements.verified.value||verified&&!attestForm.elements.confirm.checked)return tell('Select the exact pilot source and explicitly confirm exclusive Camp 21 scope, or choose revoke.','error');
-    const message=verified?'Confirm that you independently verified '+tabLabel(payload.tab)+' · '+siteLabel(payload.site)+' consists solely of Camp 21 records?':'Revoke the Camp 21 exclusivity declaration for '+tabLabel(payload.tab)+' · '+siteLabel(payload.site)+'?';
+    if(!payload.tab||!payload.site||!attestForm.elements.verified.value||verified&&!attestForm.elements.confirm.checked)return tell('Select the exact service facility and explicitly confirm its source coding, or choose revoke.','error');
+    const message=verified?'Confirm that you independently verified '+tabLabel(payload.tab)+' · '+siteLabel(payload.site)+' has verified service-facility coding and that unresolved historical rows will be corrected before approval?':'Revoke the service facility source declaration for '+tabLabel(payload.tab)+' · '+siteLabel(payload.site)+'?';
     if(!confirm(message))return;
-    mutate('attest',payload,verified?'Camp 21 source attestation saved.':'Source attestation revoked.');
+    mutate('attest',payload,verified?'Facility source attestation saved.':'Source attestation revoked.');
   };
   createForm.onsubmit=e=>{
     e.preventDefault();if(working||reading)return;
     const payload={tab:createForm.elements.tab.value,site:createForm.elements.site.value,month:createForm.elements.month.value};
-    if(!payload.tab||!payload.site||!/^\d{4}-\d{2}$/.test(payload.month)||!confirmedEntries().some(a=>a.tab===payload.tab&&a.site===payload.site))return tell('Choose an enabled entry assignment with confirmed Camp 21 source attestation and reporting month.','error');
+    if(!payload.tab||!payload.site||!/^\d{4}-\d{2}$/.test(payload.month)||!confirmedEntries().some(a=>a.tab===payload.tab&&a.site===payload.site))return tell('Choose an enabled entry assignment with confirmed facility source attestation and reporting month.','error');
     if(!confirm('Create the '+payload.month+' package for '+tabLabel(payload.tab)+' · '+siteLabel(payload.site)+'?'))return;
     mutate('create',payload,'Package created.');
   };

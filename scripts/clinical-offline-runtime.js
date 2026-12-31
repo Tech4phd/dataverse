@@ -17,7 +17,7 @@ const setStatus=(text,kind='')=>{$('status').textContent=text;$('status').classN
 // Estimated dates are display-only. Keep the original age and omit inferred DOB from
 // bulk rows so the server records the DOB source as Estimated from age, not Reported.
 const values=()=>Object.fromEntries(F.map(f=>[f.id,f.id==='dob'&&dobMode==='age'?'':val(f.id)]));
-const displayFields=fullFields.flatMap(f=>{
+const displayFields=[...fullFields.filter(f=>f.facilityExtension),...fullFields.filter(f=>!f.facilityExtension)].flatMap(f=>{
   if(f.type==='calculated'||f.id==='reportingMonth')return [{...f,label:f.displayLabel||f.label,derivedOnly:true}];
   const field=fieldById.get(f.id);if(!field)return [];
   return [field,fieldById.get(f.id+'unit'),f.id==='childWhz'?fieldById.get('measurementPosition'):null].filter(Boolean);
@@ -35,9 +35,9 @@ for(const f of displayFields){
   const field=make('div',null,'field'+(f.type==='textarea'?' wide':''));
   const box=make('div',null,'field-body');
   const label=make('label',f.label+(f.id===age.id&&age.ageUnit?' ('+age.ageUnit+')':'')+(f.required?' *':f.when?' †':''));label.htmlFor='field-'+f.id;field.append(label,box);
-  const input=make(f.type==='textarea'?'textarea':f.id===age.id+'unit'||f.id==='measurementPosition'?'select':'input');input.id='field-'+f.id;input.autocomplete='off';input.spellcheck=false;
+  const input=make(f.type==='textarea'?'textarea':f.id===age.id+'unit'||f.id==='measurementPosition'||f.facilityExtension?'select':'input');input.id='field-'+f.id;input.autocomplete='off';input.spellcheck=false;
   if(f.derivedOnly){input.type='text';input.readOnly=true;input.placeholder='Calculated automatically';input.classList.add('derived');}
-  else if(input.tagName==='SELECT'){if(f.id==='measurementPosition')input.append(new Option('Select measurement position…',''));for(const o of f.options)input.append(new Option(o.label||o.value,o.value));}
+  else if(input.tagName==='SELECT'){if(f.id==='measurementPosition')input.append(new Option('Select measurement position…',''));if(f.facilityExtension)input.append(new Option('Select actual service facility…',''));for(const o of f.options)input.append(new Option(o.label||o.value,o.value));}
   else if(f.type==='date'){input.type='date';input.min='1900-01-01';if(f.past)input.max=today();}
   else if(f.type==='time'){input.type='time';input.step='60';}
   else if(['number','age'].includes(f.type)){input.type='number';input.min=f.min??0;input.max=f.max??1000000;input.step=f.integer||f.type==='age'?'1':'any';}
@@ -292,7 +292,7 @@ $('form').addEventListener('submit',async e=>{
   try{
     await commitVault({puts:[rec]});
     if(editing<0){records.push(rec);addIndex(rec);}else{records[editing]=rec;rebuildIndex();}
-    changed=true;resetForm();render();setStatus('Record saved locally successfully. '+records.length.toLocaleString()+' encrypted local records. Not submitted to Dataverse.');
+    changed=true;resetForm();if(controls.has('serviceFacility')){controls.get('serviceFacility').input.value=raw.serviceFacility;refresh();}render();setStatus('Record saved locally successfully. '+records.length.toLocaleString()+' encrypted local records. Not submitted to Dataverse.');
     $('status').scrollIntoView({behavior:'smooth',block:'center'});
   }catch(e){setStatus('Record was not saved: '+e.message+'. Your answers remain in the form.','error');}finally{if(vaultReady)busy(false);}
 

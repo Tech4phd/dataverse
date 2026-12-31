@@ -6,22 +6,30 @@ const owLabels_=['Service point staff','Assistant Officer MIS','MIS Officer','MI
 const owReasons_={ready:'Data entry complete for review','dqa-reviewed':'DQA checks reviewed','reconciled':'Source and totals reconciled','report-reviewed':'Report quality checked','release-approved':'Internal release approved','missing-data':'Missing data / source documents','validation-issues':'Validation / DQA issues','source-changed':'Source changed since review','correction-needed':'Correction or clarification required','other-review-needed':'Further review needed','assignment-changed':'Assigned responsibility changed'};
 const owApproveReasons_=new Set(['ready','dqa-reviewed','reconciled','report-reviewed','release-approved']);
 const owReturnReasons_=new Set(Object.keys(owReasons_).filter(x=>!owApproveReasons_.has(x)));
-const owErrors_=['Workflow assignment or current permission required.','Choose an eligible register, site and month.','An operational package already exists for this scope and month.','This package has changed. Refresh before continuing.','This operation is not available at the current workflow stage.','Choose a reason appropriate to this action.','A reviewer cannot review their own entry or an earlier stage of this package.','The source changed. Reopen the package for a new review cycle.','Unverified dates, sites or receipt integrity remain. Correct source records before approval.','A review package requires five independent assigned people with appropriate register permissions.','The workflow ledger is unavailable or invalid. Contact the deployment administrator.','The source cannot be verified. Check the configured source register.','The workflow is unavailable for this restricted register.','An administrator must confirm that this source contains only Camp 21 data.','The source connection differs from the Camp 21 attestation. An administrator must confirm it again.'];
+const owErrors_=['Workflow assignment or current permission required.','Choose an eligible register, site and month.','An operational package already exists for this scope and month.','This package has changed. Refresh before continuing.','This operation is not available at the current workflow stage.','Choose a reason appropriate to this action.','A reviewer cannot review their own entry or an earlier stage of this package.','The source changed. Reopen the package for a new review cycle.','Unverified dates, sites or receipt integrity remain. Correct source records before approval.','A review package requires five independent assigned people with appropriate register permissions.','The workflow ledger is unavailable or invalid. Contact the deployment administrator.','The source cannot be verified. Check the configured source register.','The workflow is unavailable for this restricted register.','An administrator must confirm the coded service facility and source before review.','The source connection differs from the facility attestation. An administrator must confirm it again.'];
 const owFail_=i=>{throw new Error(owErrors_[i]);};
 const owHeader_=['Event ID','UTC time','Actor audit ID','Event JSON'];
 const owBookProperty_='OPERATIONAL_WORKFLOW_SPREADSHEET_ID';
 const owSheetName_='Operational review ledger';
-const owSiteLabel_={'register-wide':'Camp 21 pilot · register-wide (facility not coded)','MCH':'Camp 21 pilot · recorded fixed MCH site'};
+const owFacilities_=['Camp 21','Camp 4','Camp 5','Camp 12'];
+const owSiteLabel_={...Object.fromEntries(owFacilities_.map(x=>[x,x])),'MCH':'Legacy Camp 21 · MCH (read-only)','register-wide':'Legacy Camp 21 · unallocated (read-only)'};
 function owRegisters_(){
- return schema.registers.filter(r=>!r.sensitive&&r.serviceDateField).map(r=>{
-  const f=fieldsFor(r).find(f=>f.fixed==='MCH'&&f.label==='Clinical site');
-  // No patient address, referral origin or destination is a service site.
-  return {register:r,site:f?'MCH':'register-wide',siteField:f?.id||''};
- });
+ return schema.registers.filter(r=>!r.sensitive&&r.serviceDateField).flatMap(r=>owFacilities_.map(site=>({register:r,site,siteField:'serviceFacility'})));
 }
 function owScope_(site,tab){
  const scope=owRegisters_().find(r=>r.register.tab===tab&&r.site===site);
- if(!scope)owFail_(1);
+ if(scope)return scope;
+ // Existing pilot ledger entries remain readable; they cannot be reused as
+ // coded-facility approvals. New packages require the canonical field.
+ if(['MCH','register-wide'].includes(site)){
+  const register=schema.registers.find(r=>r.tab===tab&&!r.sensitive&&r.serviceDateField);
+  if(register)return {register,site,legacy:true};
+ }
+ owFail_(1);
+}
+function owNewScope_(site,tab){
+ const scope=owScope_(site,tab);
+ if(scope.legacy)owFail_(1);
  return scope;
 }
 function owMonth_(month){
@@ -120,7 +128,7 @@ function owEvidenceStatus_(state,item){
 }
 function owActions_(state,actor,item){
  const actions=[];
- if(!owEligible_(state,actor,item))return actions;
+ if(!owEligible_(state,actor,item)||!owFacilities_.includes(item.site))return actions;
  const att=owAttestation_(state,item),evidence=owEvidenceStatus_(state,item);
  if(att?.verified&&(actor.admin||owStages_.some(stage=>owAssigned_(state,actor,item,stage))))actions.push('verify');
  const current=owAssigned_(state,actor,item,item.stage);
@@ -140,24 +148,34 @@ function owPublic_(state,actor,item){
  return {...out,evidenceStatus:owEvidenceStatus_(state,item),attestationStatus:att?.verified?'confirmed':'unconfirmed',actions:owActions_(state,actor,item)};
 }
 function owCatalog_(state,actor){
- const eligible=owRegisters_().filter(x=>actor.admin||Object.values(actor.permissions).length&&owStages_.some(stage=>owAssigned_(state,actor,{tab:x.register.tab,site:x.site},stage)));
+ const all=owRegisters_();
+ const legacyKeys=new Map();
+ for(const x of [...state.assignments.values(),...state.attestations.values(),...state.items.values()])
+   if(!owFacilities_.includes(x.site))legacyKeys.set(owScopeKey_(x.site,x.tab),owScope_(x.site,x.tab));
+ const eligible=all.concat([...legacyKeys.values()]).filter(x=>actor.admin||owStages_.some(stage=>owAssigned_(state,actor,{tab:x.register.tab,site:x.site},stage)));
+ const registers=new Map();
+ for(const x of eligible){
+  if(!registers.has(x.register.tab))registers.set(x.register.tab,{value:x.register.tab,label:x.register.displayTitle||x.register.title||x.register.tab,sites:[]});
+  registers.get(x.register.tab).sites.push(x.site);
+ }
  const directory=actor.admin?accessDirectory_(PropertiesService.getScriptProperties()):{accounts:[],invalid:false};
  if(directory.invalid)owFail_(10);
  return {admin:actor.admin,stages:owStages_.map((value,i)=>({value,label:owLabels_[i]})),sites:[...new Set(eligible.map(x=>x.site))].map(value=>({value,label:owSiteLabel_[value]})),
-  registers:eligible.map(x=>({value:x.register.tab,label:x.register.displayTitle||x.register.title||x.register.tab,sites:[x.site]})),
+  registers:[...registers.values()],
   accounts:directory.accounts.filter(({userId,account})=>account.enabled===true&&!systemAccessAccount_(userId)).map(({userId,account})=>({userId,displayName:typeof account.profile?.fullName==='string'?account.profile.fullName.slice(0,160):userId,role:account.role})),
   assignments:[...state.assignments.values()].filter(a=>actor.admin||a.userId===actor.userId),attestations:[...state.attestations.values()].filter(a=>eligible.some(x=>x.site===a.site&&x.register.tab===a.tab)).map(({sourceKey,revision,...a})=>a),reasons:Object.entries(owReasons_).map(([value,label])=>({value,label}))};
 }
 function owSource_(actor,item){
- const scope=owScope_(item.site,item.tab),r=scope.register;
+ const scope=owNewScope_(item.site,item.tab),r=scope.register;
  if(r.department==='iycf'&&!centralClinicalEnabled_())owFail_(11);
  const ss=requiredRegisterBook_(clinicalBooks_(actor,r),r),sheet=ss.getSheetByName(r.tab);
  if(!sheet||sheet.getLastRow()<1)owFail_(11);
  const heads=headers_(r),fields=sheetFields_(r);verifyHeaders_(sheet,heads,r);
+ if(!fields.some(f=>f.id==='serviceFacility')||sheet.getLastColumn()<heads.length)owFail_(11);
  const secret=PropertiesService.getScriptProperties().getProperty('SESSION_SECRET');
  if(!/^[a-f0-9]{64}$/.test(secret||''))owFail_(11);
  const mac=v=>Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(JSON.stringify(v),secret));
- return {scope,r,ss,sheet,heads,fields,mac,sourceKey:mac([ss.getId(),r.tab,item.site])};
+ return {scope,r,ss,sheet,heads,fields,mac,sourceKey:mac([ss.getId(),r.tab,item.site,"serviceFacility-v1"])};
 }
 function owSnapshot_(actor,item,attestation){
  const {scope,r,ss,sheet,heads,fields,mac,sourceKey}=owSource_(actor,item);
@@ -172,12 +190,14 @@ function owSnapshot_(actor,item,attestation){
   const rows=sheet.getRange(start,1,Math.min(500,last-start+1),width).getDisplayValues();
   for(const row of rows){
    if(!row.some(v=>v!==''))continue;
+   const site=row[siteIndex];
+   if(owFacilities_.includes(site)&&site!==item.site)continue;
    const goodDate=validDate(row[dateIndex]);
    if(goodDate&&row[dateIndex].slice(0,7)!==item.month)continue;
    // Undated/uncoded legacy rows are explicitly unallocated; never silently
    // count them as another site or silently certify a month's completeness.
    if(!goodDate)counts.unverifiedDates++;
-   else if(siteIndex>=0&&row[siteIndex]!==item.site)counts.unverifiedSites++;
+   else if(site!==item.site)counts.unverifiedSites++;
    else {
     counts.rows++;if(row[3])counts.flagged++;
     if(!isReceipt_(row[0]))counts.invalidReceipts++;
@@ -220,7 +240,7 @@ function workflowStages(token,operation,input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid request.');
   if(operation==='attest'){
    actor=operator_(token,'','admin-edit');
-   const {site,tab,verified}=input;owScope_(site,tab);
+   const {site,tab,verified}=input;owNewScope_(site,tab);
    if(typeof verified!=='boolean')throw Error('Invalid request.');
    const sourceKey=verified?owSource_(actor,input).sourceKey:'';
    const entry={kind:'attestation',site,tab,verified,sourceKey,revision:Utilities.getUuid()};
@@ -230,7 +250,7 @@ function workflowStages(token,operation,input){
   if(operation==='assign'){
    actor=operator_(token,'','admin-edit');
    const {site,tab,stage,userId,enabled}=input;
-   owScope_(site,tab);
+   owNewScope_(site,tab);
    if(!owStages_.includes(stage)||!accessUserIdPattern_.test(userId||'')||typeof enabled!=='boolean'||systemAccessAccount_(userId))owFail_(0);
    if(enabled&&!owCurrentAccount_(userId,tab,stage))owFail_(0);
    if(enabled&&[...state.assignments.values()].some(a=>a.enabled&&a.site===site&&a.tab===tab&&a.userId===userId&&a.stage!==stage))owFail_(9);
@@ -239,7 +259,7 @@ function workflowStages(token,operation,input){
   }
   if(operation==='create'){
    const {site,tab}=input,month=owMonth_(input.month);
-   owScope_(site,tab);
+   owNewScope_(site,tab);
    if(!owAssigned_(state,actor,{site,tab},'entry'))owFail_(0);
    if(!owAttestation_(state,{site,tab})?.verified)owFail_(13);
    if(state.keys.has(owPackageKey_(site,tab,month)))owFail_(2);

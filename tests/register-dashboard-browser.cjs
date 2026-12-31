@@ -16,7 +16,7 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
  const page=await browser.newPage({viewport:{width:1350,height:900}});
  const calls=[],errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- const status={version:3,centralClinical:true,clinicalEntry:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,communityIdentifiers:true,hostHoldingNumber:true};
+ const status={version:3,centralClinical:true,clinicalEntry:true,multiFacility:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,communityIdentifiers:true,hostHoldingNumber:true};
  const session={role:'admin',userId:'demo',token:'admin',expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
  await page.route('**/*',async route=>{
   const url=route.request().url();

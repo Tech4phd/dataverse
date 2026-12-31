@@ -26,7 +26,7 @@ function entryColumns(register) {
 // A previous exact header is accepted only when the missing suffix contains new
 // CVD or donor capture fields. Do not silently remap arbitrary or reordered columns.
 function compatibleEntryHeaders(headers,columns){
- return Array.isArray(headers)&&headers.length>0&&headers.length<=columns.length&&headers.every((h,i)=>h===columns[i].header||h===columns[i].legacyHeader)&&columns.slice(headers.length).every(f=>f.cvdExtension||f.donorExtension);
+ return Array.isArray(headers)&&headers.length>0&&headers.length<=columns.length&&headers.every((h,i)=>h===columns[i].header||h===columns[i].legacyHeader)&&columns.slice(headers.length).every(f=>f.cvdExtension||f.donorExtension||f.facilityExtension);
 }
 function clinicalKey(value) {
   return String(value ?? '').trim().replace(/\s+/g,' ').toLowerCase();
@@ -54,7 +54,7 @@ function visitSummary(register, values) {
   return {patient:values.patientId || '', key:entryIdentity(register,values), name:clinicalKey(values[name?.id]),
     sex:gender === 'Boy' ? 'Male' : gender === 'Girl' ? 'Female' : gender || '',
     dob:values.dobSource === 'Reported' ? values.dob : '',
-    date:values[register.serviceDateField] || '', time:values[time?.id] || '',
+    date:values[register.serviceDateField] || '', time:values[time?.id] || '', facility:values.serviceFacility||'',
     variant:register.duplicateKeyFields?.length?JSON.stringify(register.duplicateKeyFields.map(id=>register.department==='chw'&&id==='chwServices'?chwCodes(values[id]).map(clinicalKey).sort().join(';'):clinicalKey(values[id]))):'',
     kind:kind === 'FC' || kind === 'Follow-up' || kind==='Revisit' ? 'follow' : kind === 'NC' || kind === 'New' || kind==='First visit' ? 'new' : 'other',
     ...(register.tab==='Lab Blood Transfusion Issue'?{labBagNo:labUnitKey(values.labBagNo),labPatientGroup:values.labPatientGroup||'',labFacilityReg:labUnitKey(values.labFacilityReg),labMonthlySerial:Number(values.labMonthlySerial)||0,ipdAdmissionRef:String(values.ipdAdmissionRef||'')}:{}),
@@ -77,6 +77,7 @@ function differentIdentity(a,b) {
 
 function sameVisit(a,b) {
   if(a.labBagNo||b.labBagNo)return Boolean(a.labBagNo&&a.labBagNo===b.labBagNo);
+  if(a.facility&&b.facility&&a.facility!==b.facility)return false;
   if ((a.variant||'')!==(b.variant||'') || a.date !== b.date || (a.time && b.time && a.time !== b.time)) return false;
   if (a.patient && b.patient) return a.patient === b.patient;
   if (a.key && b.key) return a.key === b.key;
@@ -88,7 +89,7 @@ function sameVisit(a,b) {
 function visitMatchIndex(visits) {
   const groups=new Map(),bagCounts=new Map();
   const mask=v=>(v.patient?1:0)|(v.key?2:0);
-  const group=(kind,v,m)=>JSON.stringify(kind==='patient'?[kind,v.patient,v.date,v.variant||'']:kind==='key'?[kind,v.key,v.date,v.variant||'',m]:[kind,v.name,v.sex,v.date,v.variant||'',m]);
+  const group=(kind,v,m,facility)=>JSON.stringify(kind==='patient'?[kind,v.patient,v.date,v.variant||'',facility]:kind==='key'?[kind,v.key,v.date,v.variant||'',m,facility]:[kind,v.name,v.sex,v.date,v.variant||'',m,facility]);
   const plus=(map,k)=>map.set(k,(map.get(k)||0)+1);
   function add(k,time,dob){
     let b=groups.get(k);if(!b){b={n:0,t:new Map(),d:new Map(),td:new Map()};groups.set(k,b);}
@@ -98,9 +99,11 @@ function visitMatchIndex(visits) {
     if(!v)continue;
     if(v.labBagNo){plus(bagCounts,v.labBagNo);continue;}
     const t=v.time||'',d=v.dob||'';
-    if(v.patient)add(group('patient',v),t,'');
-    if(v.key)add(group('key',v,mask(v)&1),t,'');
-    if(v.name)add(group('name',v,mask(v)),t,d);
+    for(const facility of ['@all',v.facility||'']){
+      if(v.patient)add(group('patient',v,undefined,facility),t,'');
+      if(v.key)add(group('key',v,mask(v)&1,facility),t,'');
+      if(v.name)add(group('name',v,mask(v),facility),t,d);
+    }
   }
   function count(k,t,d){
     const b=groups.get(k);if(!b)return 0;
@@ -113,13 +116,14 @@ function visitMatchIndex(visits) {
   function matches(v,self=false){
     if(v.labBagNo)return (bagCounts.get(v.labBagNo)||0)>(self?1:0);
     const t=v.time||'',d=v.dob||'',m=mask(v),deduct=self?1:0;
-    if(v.patient&&count(group('patient',v),t,'')>deduct)return true;
+    const matched=(kind,m,dob)=>v.facility?count(group(kind,v,m,v.facility),t,dob)+count(group(kind,v,m,''),t,dob):count(group(kind,v,m,'@all'),t,dob);
+    if(v.patient&&matched('patient',undefined,'')>deduct)return true;
     if(v.key){
-      let n=count(group('key',v,0),t,'');if(!v.patient)n+=count(group('key',v,1),t,'');
+      let n=matched('key',0,'');if(!v.patient)n+=matched('key',1,'');
       if(n>(self&&!v.patient?1:0))return true;
     }
     if(v.name){
-      let n=0;for(let k=0;k<4;k++)if(!(k&m))n+=count(group('name',v,k),t,d);
+      let n=0;for(let k=0;k<4;k++)if(!(k&m))n+=matched('name',k,d);
       if(n>(self&&m===0?1:0))return true;
     }
     return false;
@@ -157,6 +161,8 @@ function batchRelationships(entries) {
 function entryCheck(register, input, today, bulk, columns) {
   const result = checkRecord(register,input,today);
   const {values,errors,warnings} = result;
+  if(fieldsFor(register).some(f=>f.facilityExtension)&&!values.serviceFacility&&!errors.serviceFacility)
+    errors.serviceFacility='Select the actual service facility. For older Excel files, add the facility to each row before submission.';
   const visit = visitSummary(register,values);
   const identity = register.clinicalIdentity;
   const age = register.ageField;

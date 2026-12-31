@@ -19,6 +19,8 @@
   <p class="muted" id="bulk-legacy" hidden>Preview only. An administrator must update Apps Script before bulk submission.</p>
   <textarea id="bulk-paste" aria-label="Paste Excel rows" spellcheck="false" autocomplete="off" placeholder="Paste your Excel selection here (Ctrl + V)"></textarea>
  </div>
+ <div class="actions" id="bulk-facility-tools"><label class="field">Service facility for missing rows<select id="bulk-facility"><option value="">Choose actual facility</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option></select></label><button class="button" id="bulk-facility-fill" type="button">Fill missing facilities</button></div>
+ <p class="muted">For older templates, fill only when all selected unallocated records belong to that facility. Mixed-facility data should use the facility column per row; existing values and pending receipts are never overwritten.</p>
  <div id="bulk-filters" class="entry-stats" hidden></div>
  <div id="bulk-actions" class="actions">
   <button class="button primary" id="bulk-validate" type="button">Validate &amp; preview</button>
@@ -54,7 +56,7 @@
 <button type="button" class="button" id="open-records" hidden>View saved records</button>
 <dialog class="panel records-dialog" id="record-dialog" aria-labelledby="records-title">
 <div class="records-dialog-header"><h2 id="records-title">Saved records</h2><button type="button" class="button" id="open-register-dashboard-records" hidden>Register Dashboard</button><form method="dialog"><button class="button" autofocus>Close</button></form></div>
-<form id="patient-search-form" class="actions"><label class="field">Find visits by Patient ID<input id="patient-search" type="search" placeholder="Type a Patient ID…" maxlength="36" autocomplete="off"></label><button class="button" type="submit">Search</button></form>
+<form id="patient-search-form" class="actions"><label class="field">Find visits by Patient ID<input id="patient-search" type="search" placeholder="Type a Patient ID…" maxlength="36" autocomplete="off"></label><label class="field">Service facility<select id="records-facility"><option value="">All permitted records</option><option>Camp 21</option><option>Camp 4</option><option>Camp 5</option><option>Camp 12</option><option value="@unallocated">Unallocated / unverified facility</option></select></label><button class="button" type="submit">Search</button></form>
 <p id="records-status" role="status"></p>
 <div class="records-list" id="records-list"></div><button type="button" class="button" id="load-records">Load records</button>
 </dialog>

@@ -17,7 +17,7 @@ function mhpssAccess_(token){
  // administrator/coordinator roles. Custom clinical roles remain facility scoped.
  const allFacilities=a.admin===true;
  let known=[];if(allFacilities){try{const x=JSON.parse(prop.getProperty('MHPSS_FACILITIES')||'[]');if(Array.isArray(x))known=x;}catch{}}
- const facilities=(allFacilities?[...new Set(['Camp 21',...(mappedStation?['Camp '+mappedStation[1].toUpperCase()]:[]),...known,...explicit])]:a.tools.includes('mhpssClinical')?[...new Set([...explicit,...automatic])]:[]).filter(mhFacilityName);
+ const facilities=(allFacilities?[...new Set(['Camp 21','Camp 4','Camp 5','Camp 12',...(mappedStation?['Camp '+mappedStation[1].toUpperCase()]:[]),...known,...explicit])]:a.tools.includes('mhpssClinical')?[...new Set([...explicit,...automatic])]:[]).filter(mhFacilityName);
  // Download/export/bulk authority is derived from an admin-managed account
  // designation or explicit audit-ID approval, never the submitted provider label.
  let approvedOffline=[];try{const x=JSON.parse(prop.getProperty('MHPSS_OFFLINE_USERS')||'[]');if(Array.isArray(x))approvedOffline=x;}catch{}
@@ -141,7 +141,7 @@ function mhpssReport_(book,access,filters){
  const approved=ruleRows.filter(r=>r[0]&&r[1]&&r[2]&&mhDate(r[3])&&mhDate(r[4])&&r[3]<=r[4]&&mhValidCode(r[5],Object.keys(mhpssCatalog))&&['Contact','Unique person','Consultation','Session'].includes(r[6])&&r[7]&&mhDate(r[8]));
  const r=mhAggregate(events,byId,approved,from,to,facility);
  // No participant IDs, details, record notes or names leave this endpoint.
- return {...r,facilities:[...new Set(events.map(e=>e.facility).filter(Boolean))].sort()};
+ return {...r,facilities:[...new Set([...access.facilities,"Camp 21","Camp 4","Camp 5","Camp 12",...events.map(e=>e.facility).filter(Boolean)])].sort()};
 }
 function mhpssWorkspace(token,action,input,receipt){
  const access=mhpssAccess_(token);

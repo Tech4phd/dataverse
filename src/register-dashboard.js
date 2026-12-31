@@ -21,7 +21,7 @@ function openRegisterDashboard(register=active){
  const headerActions=node('div','','actions');
  if(typeof openDonorReportingCoverage==='function')headerActions.append(rdButton_('Donor reporting coverage',()=>{dialog.close();openDonorReportingCoverage();}));
  headerActions.append(rdButton_('Close',()=>dialog.close()));header.append(head,headerActions);dialog.append(header);
- const note=node('p','Register-specific record counts are not automatically completed services, unique people or donor actuals. Unique Patient IDs are deduplicated inside the selected register and period; do not sum them across registers.','muted');
+ const note=node('p','Register-specific record counts are not automatically completed services, unique people or donor actuals. Unique Patient IDs are deduplicated inside the selected register and period; do not sum them across registers. Filter by Service facility separately from patient residence; historical records without a verified facility remain Not recorded.','muted');
  dialog.append(note);
  const form=node('form','','rd-toolbar fields'),today=clinicalToday(),mode=rdSelect_([['live','Live · saved records'],['demo','Demo · 15 synthetic records']],'live');
  const from=rdDate_(today.slice(0,7)+'-01'),to=rdDate_(today),month=rdDate_(today.slice(0,7),'month');

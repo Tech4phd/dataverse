@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
  const p=await browser.newPage({viewport:{width:1440,height:900}});
  const errors=[],calls=[];
  const session={role:'admin',userId:'synthetic-admin',token:'t'.repeat(43),expires:Date.now()+1000000,canManageRecords:true,canReviewEdits:true,permissions};
- const status={version:3,clinicalEntry:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
+ const status={version:3,clinicalEntry:true,multiFacility:true,cvdChart2019:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,communityIdentifiers:true,campHierarchy:true,separatedClinicalLocations:true,refugeeUpazila:true,hostHoldingNumber:true};
  const roles=[{value:'custom-clinical',label:'Clinical Officer'},{value:'registrar',label:'Registrar'},{value:'custom-unused',label:'Unused role'}];
  const profile=(name,email,station)=>({fullName:name,email,phone:'01700000000',designation:'Synthetic staff',station,supervisorName:'Synthetic Supervisor',supervisorPhone:''});
  let accounts=[

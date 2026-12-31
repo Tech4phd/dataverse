@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
 (async()=>{const {fixture}=await import('./clinical-fixture.mjs'),{permissions}=fixture();
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox'],headless:true});
 const page=await browser.newPage({viewport:{width:1024,height:900}}),errors=[],calls=[];
-const status={version:3,clinicalEntry:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
+const status={version:3,clinicalEntry:true,multiFacility:true,centralClinical:true,patientWorkflow:true,adminWorkflow:true,scopedRecordEdits:true,recordEditHistory:true,campHierarchy:true,separatedClinicalLocations:true};
 const session={role:'custom-mhpss',managedRole:true,userId:'demo',token:'t'.repeat(43),expires:Date.now()+1000000,permissions:{},tools:['mhpssClinical','mhpssReport']};
 page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
 await page.route('**/*',async route=>{const url=route.request().url();if(url.startsWith(base)){let rel=new URL(url).pathname.slice('/dataverse/'.length);const f=path.resolve(root,rel+(rel===''||rel.endsWith('/')?'index.html':''));return fs.existsSync(f)&&fs.statSync(f).isFile()?route.fulfill({path:f}):route.abort();}

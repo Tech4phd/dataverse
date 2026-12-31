@@ -224,7 +224,7 @@ function checkRecord(register, input, today) {
     const value = raw.trim();
     values[field.id] = value;
     if (!value) {
-      if (field.required || (field.when && !field.whenValue)) errors[field.id] = 'This field is required.';
+      if ((field.required&&!field.facilityExtension) || (field.when && !field.whenValue)) errors[field.id] = 'This field is required.';
       continue;
     }
     if (value.length > (field.type === 'textarea' ? 2000 : 250)) {
@@ -354,6 +354,8 @@ function checkRecord(register, input, today) {
     donorCoverageCheck(register,input,errors,today); // reject tampered inactive inputs before normalization
     donorCoverageCheck(register,values,errors,today);
   }
+  for(const field of fieldsFor(register).filter(f=>f.calculation==='serviceFacilityMirror'))
+    values[field.id]=values.serviceFacility||'';
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

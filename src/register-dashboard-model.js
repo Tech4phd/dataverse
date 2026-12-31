@@ -114,7 +114,7 @@ function registerDashboardDimensions_(register,geo){
  const age=fields.find(f=>f.id===register.ageField)||fields.find(f=>f.type==='age');
  if(age)add('ageBand','Age group',[...rdAgeOptions_,...rdSpecialOptions_],(v,date)=>[rdAgeValue_(age,v,date)]);
  add('recordLink','Patient ID linkage',rdIdentityOptions_,v=>[patientIdValid(v.patientId)?'linked':'unlinked']);
- if(register.clinicalLocation)add('location','Verified coarse location',geo.rows,v=>[rdLocationValue_(register,v,geo)]);
+ if(register.clinicalLocation)add('location','Patient residence (verified coarse location)',geo.rows,v=>[rdLocationValue_(register,v,geo)]);
  const excluded=new Set(['clinician','registrar','hostIdentification','refugeeUpazilas','chwHouseholdType']);
  for(const field of fields){
   const label=field.displayLabel||field.label;

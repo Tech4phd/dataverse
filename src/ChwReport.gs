@@ -10,7 +10,7 @@ const chwDonorMap_=[
  {donor:'SCNZ Legacy',id:'3.1-C',label:'Emergency referrals conducted through established protocol',target:90,unit:'Consultations / unique people as specified',status:'CXB Child Hospital pediatric/emergency scope. Source CHW community referrals are not automatically eligible.'},
  {donor:'Total Reach',id:'Facility health-service reach',label:'Number of participants receiving essential health services through supported facilities',unit:'Distinct eligible people',status:'No CHW row in supplied Total Reach template. Link actual eligible facility service via authorized Patient ID; never count a referral alone.'}
 ];
-function chwReportAggregation_(records,rules,from,to,facility){
+function chwReportAggregation_(records,rules,from,to,facility,serviceFacility=""){
  const result={contacts:0,knownUniquePeople:0,uniqueNeedsIdentified:0,referralEvents:0,communityReferralEvents:0,referralServiceTargets:0,communityReferralServiceTargets:0,uniqueReferredPeople:0,verifiedFollowupReferrals:0,unlinkedPeople:0};
  const byId=new Map(),needs=new Map(),referred=new Map(),completed=new Set(),buckets={contacts:{},needs:{},referrals:{},serviceTargets:{},uniquePeople:{},verifiedFollowups:{}},services={};
  const donorMap=chwDonorMap_.filter(r=>r.donor==='DFAT AHP V').map(d=>({...d,total:null,breakdown:{},state:'Awaiting approved counting definition',ids:new Set(),receiptKeys:new Set()}));
@@ -18,7 +18,7 @@ function chwReportAggregation_(records,rules,from,to,facility){
  for(const d of donorMap){const units=[...new Set(permitted.filter(r=>r[1]===d.id).map(r=>r[5]))];if(units.length===1){d.total=0;d.unit=units[0];d.state='Approved rules present — review coverage';}else if(units.length>1)d.state='Conflicting approved units — review rules';}
  const plus=(bucket,key,n=1)=>bucket[key]=(bucket[key]||0)+n;
  const demographic=(v,date)=>{const years=chwAgeYears(v,v.dobSource==='Reported',date),gender=v.c5==='Boy'||v.c5==='Male'?'Male':v.c5==='Girl'||v.c5==='Female'?'Female':v.c5==='GDP'?'Gender diverse':'Unknown';return [v.c9==='RC'?'Rohingya':v.c9==='HC'?'Host':'Unknown',years===null?'Unknown':years<18?'0–17':'18+',gender,v.chwPwd==='Yes'?'With disability':v.chwPwd==='No'?'Without disability':'Unknown / not assessed'].join(' | ');};
- const selected=records.filter(r=>validDate(r.values.c2)&&r.values.c2>=from&&r.values.c2<=to&&(!facility||r.values.chwFacility===facility)).sort((a,b)=>a.values.c2.localeCompare(b.values.c2)||String(a.submitted).localeCompare(String(b.submitted)));
+ const selected=records.filter(r=>validDate(r.values.c2)&&r.values.c2>=from&&r.values.c2<=to&&(!facility||r.values.chwFacility===facility)&&(!serviceFacility||(serviceFacility==='@unallocated'?!r.values.serviceFacility:r.values.serviceFacility===serviceFacility))).sort((a,b)=>a.values.c2.localeCompare(b.values.c2)||String(a.submitted).localeCompare(String(b.submitted)));
  for(const row of selected){const v=row.values,id=patientIdValid(v.patientId)?v.patientId:'',key=demographic(v,v.c2);result.contacts++;plus(buckets.contacts,key);
   if(id&&!byId.has(id)){byId.set(id,key);plus(buckets.uniquePeople,key);}if(!id)result.unlinkedPeople++;
   if(v.chwAction==='Household / individual outreach'&&['Household visit','Community contact'].includes(v.chwContactMode)&&v.chwSpecificNeed==='Yes'&&id&&!needs.has(id)){needs.set(id,key);plus(buckets.needs,key);}
@@ -37,7 +37,7 @@ function chwReportAggregation_(records,rules,from,to,facility){
 function chwReport(token,filters){
  const tab='CHW Outreach and Referral',operator=operator_(token,tab,'read'),register=schema.registers.find(r=>r.tab===tab);
  if(operator.iycfBridge||!register)throw Error('Invalid request.');
- const {from,to,facility=''}=filters||{};if(!validDate(from)||!validDate(to)||from>to||typeof facility!=='string'||facility.length>120)throw Error('Invalid request.');
+ const {from,to,facility='',serviceFacility=''}=filters||{};if(serviceFacility&&!['Camp 21','Camp 4','Camp 5','Camp 12','@unallocated'].includes(serviceFacility))throw Error('Invalid request.');if(!validDate(from)||!validDate(to)||from>to||typeof facility!=='string'||facility.length>120)throw Error('Invalid request.');
  const book=requiredRegisterBook_(clinicalBooks_(operator,register),register),sheet=book.getSheetByName(tab);
  const rows=[];
  if(sheet&&sheet.getLastRow()>1){const heads=headers_(register);verifyHeaders_(sheet,heads,register);
@@ -45,5 +45,5 @@ function chwReport(token,filters){
  const ruleSheet=book.getSheetByName('CHW Indicator Rules'),rules=[];
  if(ruleSheet&&ruleSheet.getLastRow()>0){if(JSON.stringify(ruleSheet.getRange(1,1,1,chwRuleHeaders_.length).getDisplayValues()[0])!==JSON.stringify(chwRuleHeaders_))throw Error('Invalid request.');if(ruleSheet.getLastRow()>1)rules.push(...ruleSheet.getRange(2,1,ruleSheet.getLastRow()-1,chwRuleHeaders_.length).getDisplayValues());}
  // Read-only aggregate output — no personal identifiers or client names.
- return {...chwReportAggregation_(rows,rules,from,to,facility),facilities:[...new Set(rows.map(r=>r.values.chwFacility).filter(Boolean))].sort(),scope:operator.readScope};
+ return {...chwReportAggregation_(rows,rules,from,to,facility,serviceFacility),facilities:[...new Set(rows.map(r=>r.values.chwFacility).filter(Boolean))].sort(),scope:operator.readScope};
 }
