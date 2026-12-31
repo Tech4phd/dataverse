@@ -52,6 +52,7 @@ function visitSummary(register, values) {
     dob:values.dobSource === 'Reported' ? values.dob : '',
     date:values[register.serviceDateField] || '', time:values[time?.id] || '',
     kind:kind === 'FC' || kind === 'Follow-up' || kind==='Revisit' ? 'follow' : kind === 'NC' || kind === 'New' || kind==='First visit' ? 'new' : 'other',
+    ...(register.department==='epi'?{epiRegistration:clinicalKey(values.epiRegistration),epiRegistrationDate:values.epiRegistrationDate||'',epiScope:values.epiScope||'',epiReceivedDoses:[...epiChildDoseIds,...epiAdultDoseIds].filter(id=>values[id]==='1')}:{}),
     ...(register.department==='ipd'?{ipdKind:register.ipdKind,ipdAdmissionRef:String(values.ipdAdmissionRef||''),
       ipdExitDate:values.ipdExitDate||'',ipdExitTime:values.ipdExitTime||'',
       ipdObservationOutDate:values.ipdObservationOutDate||'',ipdObservationOutTime:values.ipdObservationOutTime||'',
@@ -144,7 +145,7 @@ function entryCheck(register, input, today, bulk, columns) {
   const visit = visitSummary(register,values);
   const identity = register.clinicalIdentity;
   const age = register.ageField;
-  if (visit.kind === 'follow' && !values.patientId && visit.key) delete errors.patientId; // resolved against earlier visits on the server
+  if (visit.kind === 'follow' && !values.patientId && (visit.key||visit.epiRegistration)) delete errors.patientId; // resolved against earlier visits on the server
   if (bulk) {
     for (const field of (columns || entryColumns(register))) {
       const raw = input[field.id];

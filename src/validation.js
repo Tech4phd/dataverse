@@ -87,6 +87,11 @@ function applyRegisterCalculations(register, values, errors, dobValid, serviceDa
     if (!field.calculation || field.derivedFrom.some(id => errors[id] || values[id] === '' || values[id] == null)) continue;
     const input = values[field.derivedFrom[0]];
     const number = parseFloat(input);
+    if(field.calculation.startsWith('epi')){
+      const output=epiCalculate(field,values,dobValid,serviceDate);
+      if(output!==undefined)values[field.id]=output;
+      continue;
+    }
     if(field.calculation.startsWith('srh')){
       const output=srhCalculated(field,register,values,errors,dobValid,serviceDate);
       if(output!==undefined)values[field.id]=output;
@@ -304,6 +309,7 @@ function checkRecord(register, input, today) {
   }
   ipdRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   srhRowValidation(register,input,values,errors,warnings,today);
+  epiRowValidation(register,input,values,errors,warnings,validDob,serviceDate);
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

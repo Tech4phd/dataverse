@@ -30,6 +30,7 @@ function patientFields_(register) {
     const field = fields.find(item => pattern.test(item.label));
     if (field) mapped[key] = field.id;
   }
+  if(register.department==='epi')Object.assign(mapped,{epiRegistration:'epiRegistration',epiRegistrationDate:'epiRegistrationDate',epiBeneficiary:'epiBeneficiary'});
   return mapped;
 }
 
@@ -66,6 +67,7 @@ function copyPatientLocation_(target, previous, data) {
 
 function patientIdentifierColumns_(register, method) {
   const id = register.clinicalIdentity;
+  if (method === 'epiRegistration') return register.department==='epi'?['epiRegistration']:[];
   if (method === 'patientId') return ['patientId'];
   if (method === 'fcn') return [id.fcn];
   if (method === 'refugeeProgress') return [id.progress];
@@ -155,7 +157,7 @@ function patientMatches_(books, method, value, readable = null) {
       if (identity && (!identityByMode[identity.mode] || time >= identityByMode[identity.mode].time)) {
         identityByMode[identity.mode] = { identity, time };
       }
-      const details = Object.fromEntries(Object.entries(map).map(([key, id]) => [key, String(record.values[id] || '')]));
+      const details = Object.fromEntries(Object.entries(map).map(([key, id]) => [key, record.values[id] instanceof Date?Utilities.formatDate(record.values[id],'Asia/Dhaka','yyyy-MM-dd'):String(record.values[id] || '')]));
       if (record.values.dobSource === 'Reported' && validDate(record.values.dob)) details.dob = record.values.dob;
       if (previous && previous.time > time) {
         for (const [key, value] of Object.entries(details)) if (!previous.details[key]) previous.details[key] = value;
@@ -178,10 +180,11 @@ function patientMatches_(books, method, value, readable = null) {
 function lookupPatient(token, tab, method, value) {
   const operator = operator_(token, tab, 'write');
   if(schema.registers.find(r=>r.tab===tab)?.sensitive)throw Error('Coded GBV records do not use ordinary Patient Lookup.');
-  if (!['patientId', 'progress', 'refugeeProgress', 'fcn', 'nid', 'birthRegistration'].includes(method) || typeof value !== 'string') throw new Error('Invalid lookup.');
+  if (!['patientId', 'progress', 'refugeeProgress', 'fcn', 'nid', 'birthRegistration', 'epiRegistration'].includes(method) || typeof value !== 'string') throw new Error('Invalid lookup.');
+  if(method==='epiRegistration'&&schema.registers.find(r=>r.tab===tab)?.department!=='epi')throw Error('Invalid lookup.');
   value = value.trim();
   if (method === 'patientId') value = value.toUpperCase();
-  if (method === 'patientId' ? !patientIdValid(value) : !/^[\p{L}\p{N}][\p{L}\p{N} ./-]{0,79}$/u.test(value)) {
+  if (method === 'patientId' ? !patientIdValid(value) : !/^[\p{L}\p{N}][\p{L}\p{N} ./_-]{0,79}$/u.test(value)) {
     return { error: 'Enter a complete identifier.' };
   }
   const books = clinicalBooks_(operator);
@@ -300,7 +303,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 
 function editWorkbooks_(books) {
   const workbooks = books.editScope === 'iycf' ? [books.iycf] :
-    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh] : [books.general, books.iycf, books.emergency, books.ipd, books.srh];
+    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh, books.epi] : [books.general, books.iycf, books.emergency, books.ipd, books.srh, books.epi];
   return [...new Set(workbooks.filter(Boolean))];
 }
 
@@ -563,6 +566,8 @@ function saveApprovedEdit(token, id, input, revision) {
     if(ipdConflict)return {errors:ipdConflict};
     const srhConflict=srhEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt,serial);
     if(srhConflict)return {errors:srhConflict};
+    const epiConflict=epiEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
+    if(epiConflict)return {errors:epiConflict};
     ensureRegisterHeaders_(sheet, register);
     const serialKey = sheet.getRange(number, 5).getValue();
     const identity = register.clinicalIdentity;

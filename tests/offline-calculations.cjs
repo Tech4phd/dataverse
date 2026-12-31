@@ -126,8 +126,13 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
           await fill('srhOtStartDate','2025-05-01');await fill('srhOtStartTime','23:30');await fill('srhOtEndDate','2025-05-02');await fill('srhOtEndTime','01:00');await expect('srhOtMinutes','90');
         }
       }
+      if(r.department==='epi'){
+        await page.locator('#clear').click();await fill('c2','2025-05-01');await fill('epiBeneficiary','Child Immunization');await fill('dob','2024-04-28');
+        await fill('epiScope','Current service only');await fill('epiMode','Mark received doses only (unselected = not received)');await fill('epiBcg','1');await expect('epiChildAge','12 months 3 days');await expect('epiReceived','1');await expect('epiNotReceived','14');assert.equal(await el('epiTd1').isVisible(),false);
+        await fill('epiBeneficiary','Adolescents PLW 15–49 Years');assert.equal(await el('epiBcg').isVisible(),false);assert.equal(await el('epiTd1').isVisible(),true);
+      }
       console.log('PASS',r.tab);
     }
-    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS 34 routine + coded GBV DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
+    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS 35 routine + coded GBV DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
   }finally{await ctx.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

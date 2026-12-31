@@ -185,8 +185,17 @@ const base='https://tech4phd.github.io/dataverse/';
      }
      return tests;
    });
-   assert.equal(all.length,35);
+   assert.equal(all.length,36);
    for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
+   // EPI online branch, age, month and mutually exclusive status fields.
+   await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.department==='epi'),false));
+   await get('c2').fill('2025-05-01');await get('epiBeneficiary').selectOption('Child Immunization');
+   await get('dob').fill('2024-04-28');await get('epiScope').selectOption('Current service only');
+   await get('epiMode').selectOption('Mark received doses only (unselected = not received)');
+   await get('epiBcg').selectOption('1');assert.equal(await get('epiReceived').inputValue(),'1');
+   assert.equal(await get('epiNotReceived').inputValue(),'14');assert.equal(await get('epiChildAge').inputValue(),'12 months 3 days');
+   assert.equal(await get('epiTd1').isVisible(),false);assert.equal(await get('reportingMonth').inputValue(),'2025-05');
+   await get('epiBeneficiary').selectOption('Adolescents PLW 15–49 Years');assert.equal(await get('epiBcg').isVisible(),false);assert.equal(await get('epiTd1').isVisible(),true);
    // WHO risk calculations in the actual online NCD entry interface.
    await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.tab==='NCD'),false));
    await get('c2').fill('2025-05-01');await get('c4').fill('60');await get('c5').selectOption('Male');await get('c15').fill('160/90');

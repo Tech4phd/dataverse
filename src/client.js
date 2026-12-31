@@ -254,7 +254,7 @@ const registerSections = [
     { title: 'General OPD', myEditRequests: true, description: 'General consultations, referrals and existing specialty registers.',
       registers: ['OPD', 'NCD', 'Referred In', 'Referred Out', 'PWD', 'Circumcision', 'Hep-C'] },
     { title: 'SRH-OPD', department: 'srh', myEditRequests: true, description: 'Sexual and reproductive health consultations and referrals.' },
-    { title: 'EPI', description: 'Routine immunization and vaccination follow-up.' },
+    { title: 'EPI', department:'epi', myEditRequests:true, description: 'Routine immunization and vaccination follow-up.' },
     { title: 'IYCF-E', department: 'iycf', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
     { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
   ] },
@@ -888,6 +888,7 @@ async function renderRegister(register, restore = true, edit = null) {
   methods.add(new Option(communityIdentifiersReady ? 'ProGres ID' : 'Progress ID / NID / Birth Registration Number',
     communityIdentifiersReady ? 'refugeeProgress' : 'progress'));
   methods.add(new Option('FCN', 'fcn'));
+  if(register.department==='epi')methods.add(new Option('EPI registration number','epiRegistration'));
   if (communityIdentifiersReady) {
     methods.add(new Option('NID number', 'nid'));
     methods.add(new Option('Birth registration number', 'birthRegistration'));
@@ -1189,6 +1190,7 @@ function refresh(all = false) {
     }
   }
   const dateOfService=byId(active.serviceDateField)?.value;
+  if(active.department==='epi'){const d=byId('epiRegistrationDate');if(d)d.max=validDate(dateOfService)&&dateOfService<=today?dateOfService:today;}
   if(active.srh){
     for(const id of ['srhLmp','srhDeliveryDate','srhGIncidentDate']){
       const field=byId(id);if(field)field.max=validDate(dateOfService)&&dateOfService<=today?dateOfService:today;

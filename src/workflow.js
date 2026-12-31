@@ -50,6 +50,7 @@ byId('patient-lookup-form').addEventListener('submit', async event => {
           const field = form.elements.namedItem(id);
           if (field && !field.readOnly) field.value = value;
         }
+        if(register.department==='epi'&&match.data.epiRegistration&&byId('c8'))byId('c8').value='FC';
         linkedPatient = true;
         byId('patientId').readOnly = true;
         if (match.data.dob) dobMode = 'reported';

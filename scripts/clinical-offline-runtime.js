@@ -136,6 +136,7 @@ function refresh(){
     box.hidden=!active;input.disabled=!active;
     if(!active&&input.value)input.value='';
     if(f.type==='age'){input.max=unit==='months'&&!f.ageUnit?1500:f.max??125;}
+    if(id==='epiRegistrationDate')input.max=day;
     if(id==='dob'&&validDate(day))input.max=day<today()?day:today();
     if(['ipdExitDate','ipdObservationOutDate','emergencyFollowUpDate'].includes(id)&&validDate(day))input.min=day;
     if(R.srh&&['srhDeliveryDate','srhLmp','srhGIncidentDate'].includes(id))input.max=day;

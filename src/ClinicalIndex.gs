@@ -1,6 +1,6 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v7-srh-isolated';
+const entryIndexVersion_ = 'clinical-index-v8-epi';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',
@@ -28,7 +28,7 @@ function clinicalEditRevision_(books, register, busy) {
 function entryEpoch_(books) {
   const remote = books.iycf.getSheetByName(entryEpochTab_)?.getRange(1,1).getValue() || '';
   if (String(remote).startsWith('editing:') && Date.now()-Number(remote.split(':')[1])<420000) throw new Error(entryErrors_[2]);
-  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', books.srh?.getId()||'srh-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
+  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', books.srh?.getId()||'srh-not-configured', books.epi?.getId()||'epi-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
 }
 
 // Bound key length and remove superseded projections. Thousands of small
@@ -123,6 +123,7 @@ function readEntryTable_(register, source) {
 function entryIndex_(books, target) {
   if (!books.general || !books.iycf || !books.emergency) throw new Error(entryErrors_[0]);
   if((books.ipdConfigured||target?.department==='ipd')&&!books.ipd)throw new Error(ipdConfigurationError_);
+  if((books.epiConfigured||target?.department==='epi')&&!books.epi)throw new Error(epiConfigurationError_);
   if((books.srhConfigured||target?.srh)&&!books.srh)throw new Error(srhConfigurationError_);
   const epoch = entryEpoch_(books), scope=target?.sensitive?'restricted-gbv':'ordinary', cacheEpoch=epoch+'|'+scope;
   const snapshot = indexCacheRead_(cacheEpoch) || {built:Date.now(),tables:{}};
@@ -132,6 +133,7 @@ function entryIndex_(books, target) {
     if(target?.sensitive?register!==target:register.sensitive)continue;
     if(register.department==='ipd'&&!books.ipd)continue;
     if(register.srh&&!books.srh)continue;
+    if(register.department==='epi'&&!books.epi)continue;
     const table = snapshot.tables[register.tab];
     if (table && register !== target) continue;
     const source = entrySource_(books,register);
@@ -157,7 +159,7 @@ function entryIndex_(books, target) {
       receipts.set(v.receipt,{tab,visit:v});
     }
   }
-  return {epoch,scope,cacheEpoch,snapshot,destination,byKey,byPatient,byDate,receipts,ipd:target?.department==='ipd'?ipdIndex_(snapshot):null,srh:target?.srh&&!target.sensitive?srhIndex_(snapshot):null};
+  return {epoch,scope,cacheEpoch,snapshot,destination,byKey,byPatient,byDate,receipts,ipd:target?.department==='ipd'?ipdIndex_(snapshot):null,srh:target?.srh&&!target.sensitive?srhIndex_(snapshot):null,epi:target?.department==='epi'?epiIndex_(snapshot):null};
 }
 
 function clinicalOperator_(token,tab) {
@@ -280,6 +282,43 @@ function ipdEditRelations_(books,register,values,receipt,serial){
  return null;
 }
 
+// Keep EPI registration number and registration date tied to one identity.
+function epiIndex_(snapshot){
+ const byRegistration=new Map();
+ const put=v=>{if(!v.epiRegistration)return;if(!byRegistration.has(v.epiRegistration))byRegistration.set(v.epiRegistration,[]);byRegistration.get(v.epiRegistration).push(v);};
+ for(const v of snapshot.tables['EPI Immunization']?.visits||[])put(v);
+ return {byRegistration,put};
+}
+function epiRelationIssue_(visit,prior){
+ if(differentIdentity(visit,prior))return 'This EPI registration number is already associated with a different patient. Verify the identifier and demographics.';
+ if(visit.epiRegistrationDate!==prior.epiRegistrationDate)return 'Registration date differs from the earlier entry for this registration number.';
+ return '';
+}
+function epiLinkEntry_(register,item,index){
+ if(register.department!=='epi')return null;
+ const matches=index.epi.byRegistration.get(item.visit.epiRegistration)||[];
+ const ids=new Set(matches.map(v=>v.patient).filter(Boolean));
+ if(ids.size>1||matches.some(v=>!patientIdValid(v.patient)))return entryReview_('conflict',{epiRegistration:'Registration number has ambiguous patient linkage. Ask an administrator to review.'});
+ for(const v of matches){
+  const error=epiRelationIssue_(item.visit,v);
+  if(error)return entryReview_('conflict',{epiRegistration:error});
+ }
+ if(matches.length)item.visit.patient=matches[0].patient;
+ return null;
+}
+function epiEditRelations_(books,register,values,receipt){
+ if(register.department!=='epi')return null;
+ const index=entryIndex_(books,register),visit=visitSummary(register,values);
+ const matches=(index.epi.byRegistration.get(visit.epiRegistration)||[]).filter(v=>v.receipt!==receipt);
+ for(const v of matches){
+   const msg=epiRelationIssue_(visit,v);
+   if(msg)return {epiRegistration:msg};
+ }
+ const original=index.receipts.get(receipt)?.visit;
+ if(original?.epiRegistration!==visit.epiRegistration&&(index.epi.byRegistration.get(original?.epiRegistration)||[]).some(v=>v.receipt!==receipt))return {epiRegistration:'Other EPI records share the previous registration number. Coordinate the correction before changing it.'};
+ if(visit.kind==='follow'&&!matches.some(v=>v.date<=visit.date))return {epiRegistration:'Follow-up must reference an earlier EPI record for this registration number.'};
+ return null;
+}
 function prepareEntries_(register,items,index,commit) {
   const pending = [];
   for (const item of items) {
@@ -292,7 +331,7 @@ function prepareEntries_(register,items,index,commit) {
       continue;
     }
     if (Object.keys(item.errors).length) { item.result = entryReview_('error',item.errors,item.warnings); continue; }
-    item.result = ipdLinkEntry_(register,item,index) || srhLinkEntry_(register,item,index) || matchEntry_(item,index);
+    item.result = epiLinkEntry_(register,item,index) || ipdLinkEntry_(register,item,index) || srhLinkEntry_(register,item,index) || matchEntry_(item,index);
     if (!item.result) pending.push(item);
   }
   // A known patient may present an identifier for the first time. Don't
@@ -307,6 +346,16 @@ function prepareEntries_(register,items,index,commit) {
     }
   }
   const {conflicts,duplicates} = batchRelationships(pending);
+  if(register.department==='epi'){
+    const groups=new Map();
+    for(const item of pending){const k=item.visit.epiRegistration;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(item);}
+    for(const group of groups.values()){
+      const ref=group[0].visit;
+      // All distinct recorded identity values must agree, including missing-ID cases.
+      if(group.some(i=>epiRelationIssue_(i.visit,ref))||['patient','name','sex','dob','key'].some(k=>new Set(group.map(i=>i.visit[k]).filter(Boolean)).size>1))
+        for(const item of group)conflicts.add(item);
+    }
+  }
   const ready = [];
   // When a service date has many earlier records, reuse an indexed same-visit
   // matcher for that date within this locked request instead of a per-row scan.
@@ -323,10 +372,21 @@ function prepareEntries_(register,items,index,commit) {
   for (const item of pending) {
     if (item.result) continue;
     const {visit,history} = item;
-    const sibling = visit.key && assigned.get(visit.key);
+    const epiPrior=register.department==='epi'?(index.epi.byRegistration.get(visit.epiRegistration)||[]):[];
+    const epiEarlier=epiPrior.filter(v=>v.date<=visit.date);
+    const sibling = (visit.key && assigned.get(visit.key)) || (register.department==='epi'?epiEarlier[0]:null);
     if (conflicts.has(item)) {
       item.result = entryReview_('conflict',{patientId:'Different identities in this batch share an ID. Review both rows.'});
       continue;
+    }
+    if(register.department==='epi'){
+      const mismatch=epiPrior.map(v=>epiRelationIssue_(visit,v)).find(Boolean);
+      if(mismatch){item.result=entryReview_('conflict',{epiRegistration:mismatch});continue;}
+      if(visit.kind==='follow'&&!epiEarlier.length){item.result=entryReview_('error',{epiRegistration:'Follow-up requires an earlier EPI visit under this registration number.'});continue;}
+      if(visit.epiScope==='Current service only'){
+        const earlierDoses=new Set(epiPrior.filter(v=>v.epiScope==='Current service only').flatMap(v=>v.epiReceivedDoses||[]));
+        if(visit.epiReceivedDoses.some(id=>earlierDoses.has(id)))item.warnings.push('A received dose was already recorded at another visit for this EPI registration. Verify before accepting a distinct administration.');
+      }
     }
     if (visit.kind === 'follow' && !history.concat(sibling ? [sibling] : []).some(previous=>
         previous.date && (previous.date < visit.date || previous.date === visit.date &&
@@ -357,6 +417,7 @@ function prepareEntries_(register,items,index,commit) {
     if (visit.key && !sibling) assigned.set(visit.key,visit);
     item.result = {state:'ready',warnings:item.warnings,link:history.length?'Existing patient':sibling?'Same batch':'New patient'};
     ready.push(item);
+    if(register.department==='epi')index.epi.put(visit);
     if(register.ipdKind==='admission')index.ipd.put(visit);
     if(visit.ipdReferralKey)index.ipd.putReferral(visit);
   }

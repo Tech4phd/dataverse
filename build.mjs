@@ -5,6 +5,7 @@ import { addIycfRegisters } from './src/iycf-schema.mjs';
 import { addEmergencyRegisters } from './src/emergency-schema.mjs';
 import { addCvdInputs } from './src/cvd-schema.mjs';
 import { addIpdRegisters } from './src/ipd-schema.mjs';
+import { addEpiRegister } from './src/epi-schema.mjs';
 import { addSrhRegisters } from './src/srh-schema.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -14,6 +15,7 @@ addIycfRegisters(registerSchema);
 addEmergencyRegisters(registerSchema);
 addIpdRegisters(registerSchema);
 addSrhRegisters(registerSchema);
+addEpiRegister(registerSchema);
 addCvdInputs(registerSchema);
 for (const register of registerSchema.registers) {
   const fields = register.groups.flatMap(group=>group.fields);
@@ -25,7 +27,7 @@ for (const register of registerSchema.registers) {
     if (f.label === 'BP' || f.displayLabel === 'BP') f.displayLabel = 'Blood pressure (mmHg)';
   }
 }
-const validation = read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
+const validation = read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
 clinicalTemplates(registerSchema, validation);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const deployment = JSON.parse(read('deployment.json'));
