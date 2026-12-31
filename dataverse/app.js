@@ -4900,6 +4900,41 @@ sheetConnectorDialog.addEventListener('close',()=>{
   sheetConnectorForm.querySelector('button[type=submit]').disabled=false;
 });
 
+// High-privilege operations always request a fresh, server-issued code.
+// This dialog grants no persistent unlock and stores no OTP in browser storage.
+const privilegedRole=role=>role==='admin'||role==='project-coordinator';
+async function administratorOtp(session,action,target,revision=''){
+  if(session!==operator||!session?.canManageRecords)throw Error('Sign in again.');
+  const challenge=await callBackend('requestAdminOtp',session.token,action,target,revision);
+  if(session!==operator||!challenge?.challengeId||challenge.method!=='email')throw Error('OTP verification is unavailable. Deploy the latest Apps Script.');
+  return new Promise((resolve,reject)=>{
+    const dialog=node('dialog',null,'panel records-dialog');
+    dialog.style.maxWidth='min(440px, 94vw)';
+    dialog.setAttribute('aria-labelledby','admin-otp-title');
+    const heading=node('h2','Administrator verification');heading.id='admin-otp-title';
+    const description=node('p','A six-digit code was sent to '+challenge.destination+'. It expires in five minutes and authorizes only '+action+' for '+target+'.');
+    const form=node('form'),label=node('label','One-time verification code'),input=node('input');
+    input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;
+    label.append(input);const actions=node('div',null,'actions');
+    const submit=node('button','Verify & continue','button primary');submit.type='submit';
+    const cancel=node('button','Cancel','button');cancel.type='button';
+    actions.append(submit,cancel);form.append(label,actions);dialog.append(heading,description,form);document.body.append(dialog);
+    let done=false,timer;
+    function finish(value,error){
+      if(done)return;done=true;clearTimeout(timer);input.value='';dialog.close();dialog.remove();
+      if(error)reject(error);else resolve(value);
+    }
+    cancel.onclick=()=>finish(null,Error('Verification cancelled. No change was made.'));
+    dialog.addEventListener('cancel',event=>{event.preventDefault();cancel.click();});
+    dialog.addEventListener('close',()=>{if(!done)cancel.click();});
+    form.onsubmit=event=>{event.preventDefault();if(session!==operator)return finish(null,Error('Sign in again.'));
+      if(!/^\d{6}$/.test(input.value))return;
+      finish({challengeId:challenge.challengeId,code:input.value});};
+    timer=setTimeout(()=>finish(null,Error('OTP expired. Request a new code.')),Math.min(300,Number(challenge.expiresSeconds)||300)*1000);
+    dialog.showModal();input.focus();
+  });
+}
+
 const accountDialog=byId('account-creator');
 const accountForm=byId('account-creator-form');
 attachWritingFields(accountForm,{'input[name=designation]':'designation'});
@@ -5070,10 +5105,11 @@ accountForm.addEventListener('submit',async event=>{
   createAccountButton.disabled=true;
   accountStatus.textContent='Creating account…';
   try {
-    const result=await callBackend('createDataverseAccount',session.token,{
-      userId:accountUserId.value,role:accountRole.value,password:accountPassword.value,
-      profile:readProfileFields(accountForm)
-    });
+    const input={userId:accountUserId.value.trim().toLowerCase(),role:accountRole.value,password:accountPassword.value,profile:readProfileFields(accountForm)};
+    let otp;
+    if(privilegedRole(input.role)){accountStatus.textContent='Requesting administrator OTP…';otp=await administratorOtp(session,'create',input.userId);}
+    if(session!==operator||version!==accountDialogVersion||!accountDialog.open)return;
+    const result=await callBackend('createDataverseAccount',session.token,input,otp);
     if(session!==operator||version!==accountDialogVersion)return;
     accountForm.reset();
     accountStatus.textContent='Account created for '+result.userId+'.';
@@ -5509,6 +5545,7 @@ function dashboardRender(){
     const reset=dashboardButton('Reset password',()=>dashboardOpenPassword(row),dashboardBusy||row.passwordResettable!==true);
     const remove=dashboardButton('Remove',()=>dashboardOpenRemove(row),dashboardBusy||row.removable!==true,true);
     for(const b of [edit,reset,remove])if(b.disabled&&!dashboardBusy)b.title=row.reason||'This account is protected.';
+    if(privilegedRole(row.role)&&row.editable===true)group.append(node('small','OTP required'));
     group.append(edit,reset,remove);actions.append(group);tr.append(password,actions);return tr;
   }));
   if(!rows.length){const tr=node('tr'),td=node('td','No matching accounts.');td.colSpan=accountDashboardColumns.length+2;tr.append(td);byId('account-dashboard-rows').append(tr);}
@@ -5613,10 +5650,13 @@ async function dashboardToggleEnabled(row){
     'Temporarily disable '+login+'? Sign-in and central sessions will be revoked, but the account, password credential, role and records will be retained. You can enable it later.'))return;
   dashboardSetBusy(true);accountDashboardMessage.textContent=enabled?'Enabling account…':'Disabling account…';
   try{
-    const result=await callBackend('updateManagedAccount',session.token,current.userId,{enabled,expectedRevision:current.revision});
+    let otp;if(privilegedRole(current.role))otp=await administratorOtp(session,'update',current.userId,current.revision);
+    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
+    const result=await callBackend('updateManagedAccount',session.token,current.userId,{enabled,expectedRevision:current.revision},otp);
     if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
     const updated=result?.account||result;
     if(updated?.userId!==current.userId||updated.enabled!==enabled)throw Error('Status change could not be confirmed. Refresh before retrying.');
+    if(current.userId===session.userId&&!enabled){endSession('Your account was disabled. Sign-in is no longer available.');return;}
     dashboardAccounts=dashboardAccounts.map(a=>a.userId===current.userId?updated:a);
     accountDashboardMessage.textContent=enabled?'Account '+login+' enabled again.':
       'Account '+login+' temporarily disabled. Central sessions revoked; credentials, role and historical records retained. Previously issued separate bridge sessions may last until expiry.';
@@ -5647,10 +5687,13 @@ accountDashboardEdit.onsubmit=async event=>{
   if(accessChanged&&!confirm('Apply login ID, role or access-status changes? Current central sessions for this account will be revoked.'))return;
   dashboardSetBusy(true);accountDashboardMessage.textContent='Saving account changes…';
   try{
-    const result=await callBackend('updateManagedAccount',session.token,row.userId,input);
+    let otp;if(privilegedRole(row.role)||privilegedRole(input.role))otp=await administratorOtp(session,'update',row.userId,row.revision);
+    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
+    const result=await callBackend('updateManagedAccount',session.token,row.userId,input,otp);
     if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
     const updated=result?.account||result;
     if(updated?.userId!==row.userId||!updated.profile)throw Error('The change could not be confirmed. Refresh before retrying.');
+    if(row.userId===session.userId&&accessChanged){endSession('Account updated. Sign in again using your current credentials.');return;}
     dashboardAccounts=dashboardAccounts.map(account=>account.userId===row.userId?updated:account);
     dashboardCloseEditor(true);dashboardSyncRoleSelect();
     accountDashboardMessage.textContent='Account updated: '+dashboardLogin(updated)+'.'+(accessChanged?' Central sessions revoked. Separately issued legacy bridge sessions may continue until expiry.':'');
@@ -5672,9 +5715,12 @@ accountDashboardPassword.onsubmit=async event=>{
   const password=form.password.value;
   dashboardSetBusy(true);accountDashboardMessage.textContent='Resetting password…';
   try{
-    const result=await callBackend('resetManagedPassword',session.token,row.userId,password,row.revision);
+    let otp;if(privilegedRole(row.role))otp=await administratorOtp(session,'reset',row.userId,row.revision);
+    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
+    const result=await callBackend('resetManagedPassword',session.token,row.userId,password,row.revision,otp);
     if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
     if(result?.reset!==true||result.userId!==row.userId)throw Error('Reset could not be confirmed. Refresh before retrying.');
+    if(row.userId===session.userId){endSession('Your password was reset. Sign in again.');return;}
     dashboardCloseEditor(true);
     await dashboardLoad('Password reset for '+dashboardLogin(row)+'. Central sessions revoked. Separate legacy bridge sessions expire within their existing time limit.');
   }catch(error){if(session===operator&&generation===dashboardGeneration&&dashboardAllowed())accountDashboardMessage.textContent='Reset not confirmed: '+error.message;}
@@ -5694,9 +5740,12 @@ byId('account-dashboard-remove-final').onclick=async()=>{
   if(!dashboardAllowed()||dashboardBusy||dashboardMode!=='remove'||row?.removable!==true||byId('account-dashboard-remove-confirm').value!==dashboardLogin(row))return;
   dashboardSetBusy(true);accountDashboardMessage.textContent='Removing account…';
   try{
-    const result=await callBackend('removeAccount',session.token,row.userId,row.revision);
+    let otp;if(privilegedRole(row.role))otp=await administratorOtp(session,'remove',row.userId,row.revision);
+    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
+    const result=await callBackend('removeAccount',session.token,row.userId,row.revision,otp);
     if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
     if(result?.removed!==true||result.userId!==row.userId)throw Error('Removal could not be confirmed. Refresh before retrying.');
+    if(row.userId===session.userId){endSession('Your account was permanently removed.');return;}
     dashboardAccounts=dashboardAccounts.filter(account=>account.userId!==row.userId);
     dashboardCloseEditor(true);dashboardSyncRoleSelect();
     accountDashboardMessage.textContent='Account '+dashboardLogin(row)+' permanently removed. Records retained; any pre-issued separate bridge sessions expire within their current limit.';

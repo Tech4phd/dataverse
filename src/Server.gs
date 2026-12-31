@@ -25,12 +25,13 @@ function doPost(event) {
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
       case 'accountAdminList': data = accountAdminList(args[0]); break;
+      case 'requestAdminOtp': data = requestAdminOtp(args[0],args[1],args[2],args[3]); break;
       case 'accountManagementList': data = accountManagementList(args[0]); break;
-      case 'updateManagedAccount': data = updateManagedAccount(args[0], args[1], args[2]); break;
-      case 'resetManagedPassword': data = resetManagedPassword(args[0], args[1], args[2], args[3]); break;
-      case 'removeAccount': data = removeAccount(args[0], args[1], args[2]); break;
+      case 'updateManagedAccount': data = updateManagedAccount(args[0], args[1], args[2], args[3]); break;
+      case 'resetManagedPassword': data = resetManagedPassword(args[0], args[1], args[2], args[3], args[4]); break;
+      case 'removeAccount': data = removeAccount(args[0], args[1], args[2], args[3]); break;
       case 'removeRole': data = removeRole(args[0], args[1]); break;
-      case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1]); break;
+      case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1], args[2]); break;
       case 'login': data = login(args[0], args[1]); break;
       case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
       case 'exchangeIycfTicket':
@@ -73,7 +74,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',

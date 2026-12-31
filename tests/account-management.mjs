@@ -223,3 +223,73 @@ assert.match(update('staff-second',{loginId:'staff-renamed-again'}).error,/alrea
 assert.equal(spreadsheetCalls,0);
 assert.equal(locked,false);
 console.log('PASS account dashboard authorization, safe profiles, protected accounts, stable audit IDs, alias reservations, stale revisions and lock races, role/enable/password session invalidation, and no spreadsheet access.');
+
+// One-time administrator authorization: deploy-owner-only fixed recipient,
+// fresh challenge per session/target/action/revision, persistent throttling.
+props.set('ADMIN_OTP_EMAIL','security@example.invalid');
+const mailed=[];
+context.MailApp={getRemainingDailyQuota:()=>100,sendEmail:(to,subject,body)=>mailed.push({to,subject,body})};
+const otpRequest=(token,action,target,revision='')=>posted('requestAdminOtp',[token,action,target,revision]);
+function advanceOtp(actorId='admin-demo'){
+  const key='ADMIN_OTP.'+actorId,record=props.has(key)?parse(key):null;
+  if(record)props.set(key,JSON.stringify({...record,sentAt:Date.now()-61000}));
+}
+function issue(token,action,target,revision='',actorId='admin-demo'){
+  advanceOtp(actorId);
+  const result=otpRequest(token,action,target,revision);
+  assert.equal(result.ok,true,result.error);
+  assert.equal(mailed.at(-1).to,'security@example.invalid');
+  const code=mailed.at(-1).body.match(/Verification code: (\d{6})/)[1];
+  assert.equal('code' in result.data,false);
+  assert.equal('code' in parse('ADMIN_OTP.'+actorId),false);
+  return {challengeId:result.data.challengeId,code};
+}
+assert.equal(row('admin-demo').editable,true);
+assert.equal(row('coordinator-demo').editable,true);
+assert.equal(row('chw-protected').editable,false);
+assert.equal(adminList().data.roles.some(r=>r.value==='admin'),true);
+expectDenied('requestAdminOtp',[worker.token,'create','new-admin','']);
+const newInput={userId:'new-admin',role:'admin',password:replacementPassword,profile:createProfile};
+assert.match(posted('createDataverseAccount',[admin,newInput]).error,/OTP/);
+assert.match(update('staff-second',{role:'admin'}).error,/OTP/);
+assert.match(posted('removeAccount',[admin,'admin-demo',row('admin-demo').revision]).error,/other active/);
+assert.match(update('admin-demo',{enabled:false}).error,/other active/);
+const createOtp=issue(admin,'create','new-admin');
+assert.match(otpRequest(admin,'create','new-admin').error,/Too many/);
+assert.match(posted('createDataverseAccount',[admin,{...newInput,userId:'wrong-admin'},createOtp]).error,/incorrect/);
+const secondSession=login('admin-demo',initialPassword).token;
+assert.match(posted('createDataverseAccount',[secondSession,newInput,createOtp]).error,/incorrect/);
+const badCode=createOtp.code==='000000'?'000001':'000000';
+assert.match(posted('createDataverseAccount',[admin,newInput,{...createOtp,code:badCode}]).error,/incorrect/);
+assert.equal(posted('createDataverseAccount',[admin,newInput,createOtp]).ok,true);
+assert.equal(parse('ADMIN_OTP.admin-demo').used,true);
+assert.equal(parse('ADMIN_OTP.admin-demo').proof,undefined);
+assert.ok(login('new-admin',replacementPassword));
+const target='admin-demo',rev=row(target).revision;
+const updateOtp=issue(admin,'update',target,rev);
+assert.match(posted('resetManagedPassword',[admin,target,replacementPassword,rev,updateOtp]).error,/incorrect/);
+assert.equal(posted('updateManagedAccount',[admin,target,{profile:{designation:'New job title'},expectedRevision:rev},updateOtp]).ok,true);
+assert.equal(row(target).profile.designation,'New job title');
+assert.match(posted('updateManagedAccount',[admin,target,{profile:{designation:'Replay'},expectedRevision:row(target).revision},updateOtp]).error,/incorrect/);
+const newAdminToken=login('new-admin',replacementPassword).token;
+const removeRev=row('new-admin').revision;
+const removeOtp=issue(admin,'remove','new-admin',removeRev);
+assert.equal(posted('removeAccount',[admin,'new-admin',removeRev,removeOtp]).ok,true);
+assert.throws(()=>context.operator_(newAdminToken,'','admin-edit'),/Sign in again/);
+assert.match(update('admin-demo',{role:'project-coordinator'}).error,/other active/);
+const resetRev=row('coordinator-demo').revision;
+const resetOtp=issue(admin,'reset','coordinator-demo',resetRev);
+for(let i=0;i<5;i++)assert.match(posted('resetManagedPassword',[admin,'coordinator-demo',replacementPassword,resetRev,{...resetOtp,code:resetOtp.code==='000000'?'000001':'000000'}]).error,/incorrect/);
+assert.match(posted('resetManagedPassword',[admin,'coordinator-demo',replacementPassword,resetRev,resetOtp]).error,/incorrect/);
+const expired=issue(admin,'reset','coordinator-demo',resetRev);
+props.set('ADMIN_OTP.admin-demo',JSON.stringify({...parse('ADMIN_OTP.admin-demo'),expires:Date.now()-1}));
+assert.match(posted('resetManagedPassword',[admin,'coordinator-demo',replacementPassword,resetRev,expired]).error,/incorrect/);
+const goodReset=issue(admin,'reset','coordinator-demo',resetRev);
+assert.equal(posted('resetManagedPassword',[admin,'coordinator-demo',replacementPassword,resetRev,goodReset]).ok,true);
+assert.throws(()=>context.operator_(coordinator,'','admin-edit'),/Sign in again/);
+advanceOtp();
+context.MailApp.sendEmail=()=>{throw Error('Synthetic mail unavailable');};
+assert.match(otpRequest(admin,'update',target,row(target).revision).error,/delivery failed/);
+assert.equal(parse('ADMIN_OTP.admin-demo').used,true);
+assert.equal(parse('ADMIN_OTP.admin-demo').proof,undefined);
+console.log('PASS administrator OTP fixed destination; non-admin denied; creation/promotion guarded; throttle, incorrect attempts, session/action/target binding, replay, expiry, delivery failure, last-administrator protection and session revocation.');

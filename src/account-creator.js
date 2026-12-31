@@ -1,3 +1,38 @@
+// High-privilege operations always request a fresh, server-issued code.
+// This dialog grants no persistent unlock and stores no OTP in browser storage.
+const privilegedRole=role=>role==='admin'||role==='project-coordinator';
+async function administratorOtp(session,action,target,revision=''){
+  if(session!==operator||!session?.canManageRecords)throw Error('Sign in again.');
+  const challenge=await callBackend('requestAdminOtp',session.token,action,target,revision);
+  if(session!==operator||!challenge?.challengeId||challenge.method!=='email')throw Error('OTP verification is unavailable. Deploy the latest Apps Script.');
+  return new Promise((resolve,reject)=>{
+    const dialog=node('dialog',null,'panel records-dialog');
+    dialog.style.maxWidth='min(440px, 94vw)';
+    dialog.setAttribute('aria-labelledby','admin-otp-title');
+    const heading=node('h2','Administrator verification');heading.id='admin-otp-title';
+    const description=node('p','A six-digit code was sent to '+challenge.destination+'. It expires in five minutes and authorizes only '+action+' for '+target+'.');
+    const form=node('form'),label=node('label','One-time verification code'),input=node('input');
+    input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;
+    label.append(input);const actions=node('div',null,'actions');
+    const submit=node('button','Verify & continue','button primary');submit.type='submit';
+    const cancel=node('button','Cancel','button');cancel.type='button';
+    actions.append(submit,cancel);form.append(label,actions);dialog.append(heading,description,form);document.body.append(dialog);
+    let done=false,timer;
+    function finish(value,error){
+      if(done)return;done=true;clearTimeout(timer);input.value='';dialog.close();dialog.remove();
+      if(error)reject(error);else resolve(value);
+    }
+    cancel.onclick=()=>finish(null,Error('Verification cancelled. No change was made.'));
+    dialog.addEventListener('cancel',event=>{event.preventDefault();cancel.click();});
+    dialog.addEventListener('close',()=>{if(!done)cancel.click();});
+    form.onsubmit=event=>{event.preventDefault();if(session!==operator)return finish(null,Error('Sign in again.'));
+      if(!/^\d{6}$/.test(input.value))return;
+      finish({challengeId:challenge.challengeId,code:input.value});};
+    timer=setTimeout(()=>finish(null,Error('OTP expired. Request a new code.')),Math.min(300,Number(challenge.expiresSeconds)||300)*1000);
+    dialog.showModal();input.focus();
+  });
+}
+
 const accountDialog=byId('account-creator');
 const accountForm=byId('account-creator-form');
 attachWritingFields(accountForm,{'input[name=designation]':'designation'});
@@ -168,10 +203,11 @@ accountForm.addEventListener('submit',async event=>{
   createAccountButton.disabled=true;
   accountStatus.textContent='Creating account…';
   try {
-    const result=await callBackend('createDataverseAccount',session.token,{
-      userId:accountUserId.value,role:accountRole.value,password:accountPassword.value,
-      profile:readProfileFields(accountForm)
-    });
+    const input={userId:accountUserId.value.trim().toLowerCase(),role:accountRole.value,password:accountPassword.value,profile:readProfileFields(accountForm)};
+    let otp;
+    if(privilegedRole(input.role)){accountStatus.textContent='Requesting administrator OTP…';otp=await administratorOtp(session,'create',input.userId);}
+    if(session!==operator||version!==accountDialogVersion||!accountDialog.open)return;
+    const result=await callBackend('createDataverseAccount',session.token,input,otp);
     if(session!==operator||version!==accountDialogVersion)return;
     accountForm.reset();
     accountStatus.textContent='Account created for '+result.userId+'.';

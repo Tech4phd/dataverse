@@ -2566,8 +2566,99 @@ function accountManagementRevision_(userId,account) {
     account.enabled===true,managementProfile_(account),account.managementRevision||'']));
 }
 
+// Private deploy-time fallback; the public repository never carries a real address.
+// Changing ADMIN_OTP_EMAIL in Script Properties requires deployment-owner access.
+const adminOtpBootstrapEmail_ = '';
+const adminOtpErrors_ = {
+  required:'Administrator changes require a fresh email OTP.',
+  unavailable:'Administrator OTP is not configured. Ask the deployment owner.',
+  wait:'Too many OTP requests. Wait before requesting another code.',
+  invalid:'The OTP is incorrect, expired, or no longer valid. Request a new code if necessary.',
+  delivery:'OTP delivery failed. No administrator change was made.',
+  last:'At least one other active, valid administrator must remain. Create and verify a replacement first.'
+};
+function adminOtpEmail_(settings=PropertiesService.getScriptProperties()) {
+  const value=(settings.getProperty('ADMIN_OTP_EMAIL')||adminOtpBootstrapEmail_).trim();
+  return /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(value)&&value.length<=254?value:'';
+}
+function systemAccessAccount_(id){return /^(?:chw-|photo-admin-)/.test(id);}
+function privilegedAccount_(role){return hasFullAccess_(role);}
+function adminOtpMac_(value,secret){
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(value,secret));
+}
+function adminOtpEqual_(a,b){
+  if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;
+  let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;
+}
+// One challenge per actor, bound to the authenticated session, operation,
+// exact target and optimistic revision. No code, token or recipient is logged.
+function requestAdminOtp(token,action,target,revision){
+  operator_(token,'','admin-edit');
+  if(!['create','update','reset','remove'].includes(action)||typeof target!=='string'||!accessUserIdPattern_.test(target)||systemAccessAccount_(target)||
+      typeof revision!=='string'||revision.length>100)throw new Error('Invalid request.');
+  const challenge=locked_(()=>{
+    const actor=operator_(token,'','admin-edit'),settings=PropertiesService.getScriptProperties();
+    const email=adminOtpEmail_(settings),secret=settings.getProperty('SESSION_SECRET');
+    if(!email||!/^([a-f0-9]{64})$/.test(secret||''))throw new Error(adminOtpErrors_.unavailable);
+    if(action==='create'){
+      if(revision!==''||unavailableLoginId_(settings,target))throw new Error(accountCreatorErrors[4]);
+    }else{
+      const current=editableAccount_(settings,actor,target);
+      if(revision!==accountManagementRevision_(target,current))throw new Error(accountManagementErrors_.stale);
+    }
+    const now=Date.now(), key='ADMIN_OTP.'+actor.userId;
+    const previous=propertyJson_(key);
+    if(previous&&now-previous.sentAt<60000)throw new Error(adminOtpErrors_.wait);
+    const hour=Math.floor(now/3600000),budget=propertyJson_('ADMIN_OTP_BUDGET');
+    const count=budget?.hour===hour?Number(budget.count):0;
+    if(count>=20)throw new Error(adminOtpErrors_.wait);
+    const id=Utilities.getUuid(),seed=Utilities.getUuid()+Utilities.getUuid();
+    const bytes=Utilities.computeHmacSha256Signature('admin-otp-code:'+id+':'+seed,secret);
+    const n=(((bytes[0]&255)*16777216+(bytes[1]&255)*65536+(bytes[2]&255)*256+(bytes[3]&255))%1000000);
+    const code=String(n).padStart(6,'0');
+    const record={id,session:digest_(token),action,target,revision,sentAt:now,expires:now+300000,attempts:0,used:false,
+      proof:adminOtpMac_('admin-otp-proof:'+id+':'+code,secret)};
+    settings.setProperty('ADMIN_OTP_BUDGET',JSON.stringify({hour,count:count+1}));
+    settings.setProperty(key,JSON.stringify(record));
+    return {id,code,email,key};
+  });
+  try{
+    if(MailApp.getRemainingDailyQuota()<1)throw new Error('quota');
+    MailApp.sendEmail(challenge.email,'PHD Dataverse | Administrator change verification',
+      'Verification code: '+challenge.code+'\n\nRequested operation: '+action+'\nAccount: '+target+'\nExpires in 5 minutes. This code authorizes only this operation. If you did not request it, do not share the code.',{name:'PHD Dataverse Security'});
+  }catch(error){
+    // Retain the throttle but invalidate the failed challenge.
+    locked_(()=>{const settings=PropertiesService.getScriptProperties(),record=propertyJson_(challenge.key);
+      if(record?.id===challenge.id){record.used=true;delete record.proof;settings.setProperty(challenge.key,JSON.stringify(record));}});
+    throw new Error(adminOtpErrors_.delivery);
+  }
+  return {challengeId:challenge.id,expiresSeconds:300,method:'email',destination:challenge.email.replace(/^(.{1,2})[^@]*@/,'$1***@')};
+}
+function consumeAdminOtp_(settings,actor,token,action,target,revision,otp){
+  if(!adminOtpEmail_(settings))throw new Error(adminOtpErrors_.unavailable);
+  if(!otp||typeof otp.challengeId!=='string'||typeof otp.code!=='string'||!/^\d{6}$/.test(otp.code))throw new Error(adminOtpErrors_.required);
+  const key='ADMIN_OTP.'+actor.userId,record=propertyJson_(key),secret=settings.getProperty('SESSION_SECRET');
+  if(!record||record.used||record.attempts>=5||record.expires<=Date.now()||record.id!==otp.challengeId||
+    record.session!==digest_(token)||record.action!==action||record.target!==target||record.revision!==revision)throw new Error(adminOtpErrors_.invalid);
+  record.attempts++;
+  const valid=adminOtpEqual_(record.proof,adminOtpMac_('admin-otp-proof:'+record.id+':'+otp.code,secret));
+  if(valid||record.attempts>=5){record.used=true;delete record.proof;}
+  settings.setProperty(key,JSON.stringify(record));
+  if(!valid)throw new Error(adminOtpErrors_.invalid);
+}
+function preserveAdministrator_(settings,userId,previous,role,enabled){
+  if(!privilegedAccount_(previous.role)||previous.enabled!==true||
+    (enabled&&privilegedAccount_(role)&&!(previous.role==='admin'&&role!=='admin')))return;
+  const directory=accessDirectory_(settings);
+  if(directory.invalid)throw new Error(accessRemovalErrors_.directoryInvalid);
+  const another=directory.accounts.some(item=>item.userId!==userId&&
+    (previous.role==='admin'?item.account.role==='admin':privilegedAccount_(item.account.role))&&
+    item.account.enabled===true&&!!account_(item.userId));
+  if(!another)throw new Error(adminOtpErrors_.last);
+}
+
 function accountManagementRow_(actor,userId,account,roleLabel=accessRoleLabel_(account.role)) {
-  const editable=!protectedAccessAccount_(userId,account.role,actor.userId);
+  const editable=!protectedAccessAccount_(userId,account.role,actor.userId)||(privilegedAccount_(account.role)&&!systemAccessAccount_(userId)&&!!adminOtpEmail_());
   return {userId,loginId:managedLoginId_(userId,account),role:account.role,roleLabel,
     enabled:account.enabled===true,profile:managementProfile_(account),
     editable,removable:editable,passwordResettable:editable,reason:editable?'':accountManagementErrors_.protected,
@@ -2575,7 +2666,7 @@ function accountManagementRow_(actor,userId,account,roleLabel=accessRoleLabel_(a
 }
 
 function editableManagedRoles_() {
-  return manageableRoles_().filter(({value})=>!hasFullAccess_(value));
+  return manageableRoles_().filter(({value})=>!hasFullAccess_(value)||!!adminOtpEmail_());
 }
 
 function accountManagementList(token) {
@@ -2600,7 +2691,7 @@ function editableAccount_(settings,actor,userId) {
   if (!account||typeof account!=='object'||Array.isArray(account)||typeof account.role!=='string'||
       !accessRoleKeyPattern_.test(account.role)) throw new Error(accessRemovalErrors_.directoryInvalid);
   if (account.removed===true) throw new Error(accessRemovalErrors_.accountMissing);
-  if (protectedAccessAccount_(userId,account.role,actor.userId)) throw new Error(accountManagementErrors_.protected);
+  if (protectedAccessAccount_(userId,account.role,actor.userId)&&!(privilegedAccount_(account.role)&&!systemAccessAccount_(userId)&&!!adminOtpEmail_(settings))) throw new Error(accountManagementErrors_.protected);
   const loginId=managedLoginId_(userId,account);
   if (typeof loginId!=='string'||!accessUserIdPattern_.test(loginId)||
       (loginId===userId&&settings.getProperty('LOGIN.'+loginId)!=null)||
@@ -2610,7 +2701,7 @@ function editableAccount_(settings,actor,userId) {
   return account;
 }
 
-function updateManagedAccount(token,userId,input) {
+function updateManagedAccount(token,userId,input,otp) {
   operator_(token,'','admin-edit');
   if (!input||typeof input!=='object'||Array.isArray(input)||
       Object.keys(input).some(key=>!['loginId','role','enabled','profile','expectedRevision'].includes(key))||
@@ -2629,7 +2720,7 @@ function updateManagedAccount(token,userId,input) {
     }
     if (loginId!==currentLogin&&unavailableLoginId_(settings,loginId)) throw new Error(accountCreatorErrors[4]);
     const role=has('role')?input.role:previous.role;
-    if (typeof role!=='string'||!accessRoleKeyPattern_.test(role)||hasFullAccess_(role)) throw new Error(accountManagementErrors_.role);
+    if (typeof role!=='string'||!accessRoleKeyPattern_.test(role)||(hasFullAccess_(role)&&!adminOtpEmail_(settings))) throw new Error(accountManagementErrors_.role);
     if (has('enabled')&&typeof input.enabled!=='boolean') throw new Error(accountManagementErrors_.invalid);
     const enabled=has('enabled')?input.enabled:previous.enabled===true;
     if ((role!==previous.role||enabled&&previous.enabled!==true)&&!editableManagedRoles_().some(item=>item.value===role)) {
@@ -2655,6 +2746,8 @@ function updateManagedAccount(token,userId,input) {
     const accessChanged=loginId!==currentLogin||role!==previous.role||enabled!==(previous.enabled===true);
     const profileChanged=profile!==previous.profile;
     if (!accessChanged&&!profileChanged) return accountManagementRow_(actor,userId,previous);
+    preserveAdministrator_(settings,userId,previous,role,enabled);
+    if(privilegedAccount_(previous.role)||privilegedAccount_(role))consumeAdminOtp_(settings,actor,token,'update',userId,input.expectedRevision,otp);
     const updated={...previous,role,enabled,profile,managementRevision:Utilities.getUuid(),
       updatedAt:new Date().toISOString(),updatedBy:actor.userId};
     if (loginId!==currentLogin) updated.loginId=loginId;
@@ -2698,7 +2791,7 @@ function dataversePasswordHash_(password,settings) {
   return globalThis.bcrypt.hashSync(password,salt);
 }
 
-function resetManagedPassword(token,userId,password,expectedRevision) {
+function resetManagedPassword(token,userId,password,expectedRevision,otp) {
   const actor=operator_(token,'','admin-edit');
   const settings=PropertiesService.getScriptProperties();
   const previous=editableAccount_(settings,actor,userId);
@@ -2711,6 +2804,7 @@ function resetManagedPassword(token,userId,password,expectedRevision) {
     const current=editableAccount_(settings,currentActor,userId);
     if (accountManagementRevision_(userId,current)!==revision||current.hash!==previous.hash||
         current.credentialEpoch!==previous.credentialEpoch) throw new Error(accountManagementErrors_.stale);
+    if(privilegedAccount_(current.role))consumeAdminOtp_(settings,currentActor,token,'reset',userId,revision,otp);
     const updated={...current,hash,credentialEpoch:Utilities.getUuid(),managementRevision:Utilities.getUuid(),
       passwordResetAt:new Date().toISOString(),passwordResetBy:currentActor.userId};
     settings.setProperty('USER.'+userId,JSON.stringify(updated));
@@ -2719,7 +2813,7 @@ function resetManagedPassword(token,userId,password,expectedRevision) {
   });
 }
 
-function removeAccount(token, userId, expectedRevision) {
+function removeAccount(token, userId, expectedRevision, otp) {
   operator_(token, '', 'admin-edit');
   if (typeof userId !== 'string' || !accessUserIdPattern_.test(userId)) throw new Error('Invalid request.');
   return locked_(()=>{
@@ -2740,10 +2834,12 @@ function removeAccount(token, userId, expectedRevision) {
           Object.prototype.hasOwnProperty.call(previous,'profile')) throw new Error(accessRemovalErrors_.directoryInvalid);
       return {userId,removed:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
     }
-    if (protectedAccessAccount_(userId,previous.role,actor.userId)) throw new Error(accessRemovalErrors_.accountProtected);
+    if (protectedAccessAccount_(userId,previous.role,actor.userId)&&!(privilegedAccount_(previous.role)&&!systemAccessAccount_(userId)&&!!adminOtpEmail_(settings))) throw new Error(accessRemovalErrors_.accountProtected);
     if (expectedRevision!==undefined&&expectedRevision!==accountManagementRevision_(userId,previous)) {
       throw new Error(accountManagementErrors_.stale);
     }
+    preserveAdministrator_(settings,userId,previous,previous.role,false);
+    if(privilegedAccount_(previous.role))consumeAdminOtp_(settings,actor,token,'remove',userId,accountManagementRevision_(userId,previous),otp);
     settings.setProperty(key, JSON.stringify({enabled:false,removed:true,role:previous.role,
       removedAt:new Date().toISOString(),removedBy:actor.userId}));
     if(typeof liveAuditRecord_==='function')liveAuditRecord_(actor,'account removed',null,1,[],[],userId);
@@ -3047,7 +3143,7 @@ function accountCreatorRoles(token, profileSupport) {
   return profileSupport===true ? {roles,profiles:true} : roles;
 }
 
-function createDataverseAccount(token, input) {
+function createDataverseAccount(token, input, otp) {
   const actor = operator_(token, '', 'admin-edit');
   const userId = typeof input?.userId === 'string' ? input.userId.trim().toLowerCase() : '';
   if (!/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(userId) || /^(chw-|photo-admin-)/.test(userId)) {
@@ -3068,6 +3164,7 @@ function createDataverseAccount(token, input) {
     if (unavailableLoginId_(settings,userId)) throw new Error(accountCreatorErrors[4]);
     // The role may have been removed while bcrypt was running. Revalidate in the same lock.
     if (!manageableRoles_().some(item => item.value === role)) throw new Error(accountCreatorErrors[2]);
+    if(privilegedAccount_(role))consumeAdminOtp_(settings,actor,token,'create',userId,'',otp);
     settings.setProperty(key, JSON.stringify({ enabled:true, role, hash, profile, createdBy:actor.userId, createdAt:new Date().toISOString() }));
     if(typeof liveAuditRecord_==='function')liveAuditRecord_(actor,'account created',null,1,[],['loginId','role','enabled','profile'],userId);
     return { userId, role };
@@ -3886,7 +3983,7 @@ const dataverseHtml = [
   "</dialog>",
   "<dialog id=\"account-dashboard\" class=\"panel records-dialog account-dashboard\" aria-labelledby=\"account-dashboard-title\">",
   "  <div class=\"records-dialog-header account-dashboard-header\">",
-  "    <div><p class=\"eyebrow\">Administration · restricted access</p><h2 id=\"account-dashboard-title\">Account Management Dashboard</h2><p class=\"muted\">Review and manage Dataverse accounts. Active means sign-in is enabled, not currently online.</p></div>",
+  "    <div><p class=\"eyebrow\">Administration · restricted access</p><h2 id=\"account-dashboard-title\">Account Management Dashboard</h2><p class=\"muted\">Review and manage Dataverse accounts. Active means sign-in is enabled, not currently online. Administrator changes require a fresh email OTP.</p></div>",
   "    <form method=\"dialog\"><button class=\"button\">Close</button></form>",
   "  </div>",
   "  <div class=\"account-dashboard-stats\" id=\"account-dashboard-stats\" aria-label=\"Account summary\"></div>",
@@ -9046,6 +9143,41 @@ const dataverseHtml = [
   "  sheetConnectorForm.querySelector('button[type=submit]').disabled=false;",
   "});",
   "",
+  "// High-privilege operations always request a fresh, server-issued code.",
+  "// This dialog grants no persistent unlock and stores no OTP in browser storage.",
+  "const privilegedRole=role=>role==='admin'||role==='project-coordinator';",
+  "async function administratorOtp(session,action,target,revision=''){",
+  "  if(session!==operator||!session?.canManageRecords)throw Error('Sign in again.');",
+  "  const challenge=await callBackend('requestAdminOtp',session.token,action,target,revision);",
+  "  if(session!==operator||!challenge?.challengeId||challenge.method!=='email')throw Error('OTP verification is unavailable. Deploy the latest Apps Script.');",
+  "  return new Promise((resolve,reject)=>{",
+  "    const dialog=node('dialog',null,'panel records-dialog');",
+  "    dialog.style.maxWidth='min(440px, 94vw)';",
+  "    dialog.setAttribute('aria-labelledby','admin-otp-title');",
+  "    const heading=node('h2','Administrator verification');heading.id='admin-otp-title';",
+  "    const description=node('p','A six-digit code was sent to '+challenge.destination+'. It expires in five minutes and authorizes only '+action+' for '+target+'.');",
+  "    const form=node('form'),label=node('label','One-time verification code'),input=node('input');",
+  "    input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;",
+  "    label.append(input);const actions=node('div',null,'actions');",
+  "    const submit=node('button','Verify & continue','button primary');submit.type='submit';",
+  "    const cancel=node('button','Cancel','button');cancel.type='button';",
+  "    actions.append(submit,cancel);form.append(label,actions);dialog.append(heading,description,form);document.body.append(dialog);",
+  "    let done=false,timer;",
+  "    function finish(value,error){",
+  "      if(done)return;done=true;clearTimeout(timer);input.value='';dialog.close();dialog.remove();",
+  "      if(error)reject(error);else resolve(value);",
+  "    }",
+  "    cancel.onclick=()=>finish(null,Error('Verification cancelled. No change was made.'));",
+  "    dialog.addEventListener('cancel',event=>{event.preventDefault();cancel.click();});",
+  "    dialog.addEventListener('close',()=>{if(!done)cancel.click();});",
+  "    form.onsubmit=event=>{event.preventDefault();if(session!==operator)return finish(null,Error('Sign in again.'));",
+  "      if(!/^\\d{6}$/.test(input.value))return;",
+  "      finish({challengeId:challenge.challengeId,code:input.value});};",
+  "    timer=setTimeout(()=>finish(null,Error('OTP expired. Request a new code.')),Math.min(300,Number(challenge.expiresSeconds)||300)*1000);",
+  "    dialog.showModal();input.focus();",
+  "  });",
+  "}",
+  "",
   "const accountDialog=byId('account-creator');",
   "const accountForm=byId('account-creator-form');",
   "attachWritingFields(accountForm,{'input[name=designation]':'designation'});",
@@ -9216,10 +9348,11 @@ const dataverseHtml = [
   "  createAccountButton.disabled=true;",
   "  accountStatus.textContent='Creating account…';",
   "  try {",
-  "    const result=await callBackend('createDataverseAccount',session.token,{",
-  "      userId:accountUserId.value,role:accountRole.value,password:accountPassword.value,",
-  "      profile:readProfileFields(accountForm)",
-  "    });",
+  "    const input={userId:accountUserId.value.trim().toLowerCase(),role:accountRole.value,password:accountPassword.value,profile:readProfileFields(accountForm)};",
+  "    let otp;",
+  "    if(privilegedRole(input.role)){accountStatus.textContent='Requesting administrator OTP…';otp=await administratorOtp(session,'create',input.userId);}",
+  "    if(session!==operator||version!==accountDialogVersion||!accountDialog.open)return;",
+  "    const result=await callBackend('createDataverseAccount',session.token,input,otp);",
   "    if(session!==operator||version!==accountDialogVersion)return;",
   "    accountForm.reset();",
   "    accountStatus.textContent='Account created for '+result.userId+'.';",
@@ -9655,6 +9788,7 @@ const dataverseHtml = [
   "    const reset=dashboardButton('Reset password',()=>dashboardOpenPassword(row),dashboardBusy||row.passwordResettable!==true);",
   "    const remove=dashboardButton('Remove',()=>dashboardOpenRemove(row),dashboardBusy||row.removable!==true,true);",
   "    for(const b of [edit,reset,remove])if(b.disabled&&!dashboardBusy)b.title=row.reason||'This account is protected.';",
+  "    if(privilegedRole(row.role)&&row.editable===true)group.append(node('small','OTP required'));",
   "    group.append(edit,reset,remove);actions.append(group);tr.append(password,actions);return tr;",
   "  }));",
   "  if(!rows.length){const tr=node('tr'),td=node('td','No matching accounts.');td.colSpan=accountDashboardColumns.length+2;tr.append(td);byId('account-dashboard-rows').append(tr);}",
@@ -9759,10 +9893,13 @@ const dataverseHtml = [
   "    'Temporarily disable '+login+'? Sign-in and central sessions will be revoked, but the account, password credential, role and records will be retained. You can enable it later.'))return;",
   "  dashboardSetBusy(true);accountDashboardMessage.textContent=enabled?'Enabling account…':'Disabling account…';",
   "  try{",
-  "    const result=await callBackend('updateManagedAccount',session.token,current.userId,{enabled,expectedRevision:current.revision});",
+  "    let otp;if(privilegedRole(current.role))otp=await administratorOtp(session,'update',current.userId,current.revision);",
+  "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
+  "    const result=await callBackend('updateManagedAccount',session.token,current.userId,{enabled,expectedRevision:current.revision},otp);",
   "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
   "    const updated=result?.account||result;",
   "    if(updated?.userId!==current.userId||updated.enabled!==enabled)throw Error('Status change could not be confirmed. Refresh before retrying.');",
+  "    if(current.userId===session.userId&&!enabled){endSession('Your account was disabled. Sign-in is no longer available.');return;}",
   "    dashboardAccounts=dashboardAccounts.map(a=>a.userId===current.userId?updated:a);",
   "    accountDashboardMessage.textContent=enabled?'Account '+login+' enabled again.':",
   "      'Account '+login+' temporarily disabled. Central sessions revoked; credentials, role and historical records retained. Previously issued separate bridge sessions may last until expiry.';",
@@ -9793,10 +9930,13 @@ const dataverseHtml = [
   "  if(accessChanged&&!confirm('Apply login ID, role or access-status changes? Current central sessions for this account will be revoked.'))return;",
   "  dashboardSetBusy(true);accountDashboardMessage.textContent='Saving account changes…';",
   "  try{",
-  "    const result=await callBackend('updateManagedAccount',session.token,row.userId,input);",
+  "    let otp;if(privilegedRole(row.role)||privilegedRole(input.role))otp=await administratorOtp(session,'update',row.userId,row.revision);",
+  "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
+  "    const result=await callBackend('updateManagedAccount',session.token,row.userId,input,otp);",
   "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
   "    const updated=result?.account||result;",
   "    if(updated?.userId!==row.userId||!updated.profile)throw Error('The change could not be confirmed. Refresh before retrying.');",
+  "    if(row.userId===session.userId&&accessChanged){endSession('Account updated. Sign in again using your current credentials.');return;}",
   "    dashboardAccounts=dashboardAccounts.map(account=>account.userId===row.userId?updated:account);",
   "    dashboardCloseEditor(true);dashboardSyncRoleSelect();",
   "    accountDashboardMessage.textContent='Account updated: '+dashboardLogin(updated)+'.'+(accessChanged?' Central sessions revoked. Separately issued legacy bridge sessions may continue until expiry.':'');",
@@ -9818,9 +9958,12 @@ const dataverseHtml = [
   "  const password=form.password.value;",
   "  dashboardSetBusy(true);accountDashboardMessage.textContent='Resetting password…';",
   "  try{",
-  "    const result=await callBackend('resetManagedPassword',session.token,row.userId,password,row.revision);",
+  "    let otp;if(privilegedRole(row.role))otp=await administratorOtp(session,'reset',row.userId,row.revision);",
+  "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
+  "    const result=await callBackend('resetManagedPassword',session.token,row.userId,password,row.revision,otp);",
   "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
   "    if(result?.reset!==true||result.userId!==row.userId)throw Error('Reset could not be confirmed. Refresh before retrying.');",
+  "    if(row.userId===session.userId){endSession('Your password was reset. Sign in again.');return;}",
   "    dashboardCloseEditor(true);",
   "    await dashboardLoad('Password reset for '+dashboardLogin(row)+'. Central sessions revoked. Separate legacy bridge sessions expire within their existing time limit.');",
   "  }catch(error){if(session===operator&&generation===dashboardGeneration&&dashboardAllowed())accountDashboardMessage.textContent='Reset not confirmed: '+error.message;}",
@@ -9840,9 +9983,12 @@ const dataverseHtml = [
   "  if(!dashboardAllowed()||dashboardBusy||dashboardMode!=='remove'||row?.removable!==true||byId('account-dashboard-remove-confirm').value!==dashboardLogin(row))return;",
   "  dashboardSetBusy(true);accountDashboardMessage.textContent='Removing account…';",
   "  try{",
-  "    const result=await callBackend('removeAccount',session.token,row.userId,row.revision);",
+  "    let otp;if(privilegedRole(row.role))otp=await administratorOtp(session,'remove',row.userId,row.revision);",
+  "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
+  "    const result=await callBackend('removeAccount',session.token,row.userId,row.revision,otp);",
   "    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;",
   "    if(result?.removed!==true||result.userId!==row.userId)throw Error('Removal could not be confirmed. Refresh before retrying.');",
+  "    if(row.userId===session.userId){endSession('Your account was permanently removed.');return;}",
   "    dashboardAccounts=dashboardAccounts.filter(account=>account.userId!==row.userId);",
   "    dashboardCloseEditor(true);dashboardSyncRoleSelect();",
   "    accountDashboardMessage.textContent='Account '+dashboardLogin(row)+' permanently removed. Records retained; any pre-issued separate bridge sessions expire within their current limit.';",
@@ -11822,12 +11968,13 @@ function doPost(event) {
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
       case 'accountAdminList': data = accountAdminList(args[0]); break;
+      case 'requestAdminOtp': data = requestAdminOtp(args[0],args[1],args[2],args[3]); break;
       case 'accountManagementList': data = accountManagementList(args[0]); break;
-      case 'updateManagedAccount': data = updateManagedAccount(args[0], args[1], args[2]); break;
-      case 'resetManagedPassword': data = resetManagedPassword(args[0], args[1], args[2], args[3]); break;
-      case 'removeAccount': data = removeAccount(args[0], args[1], args[2]); break;
+      case 'updateManagedAccount': data = updateManagedAccount(args[0], args[1], args[2], args[3]); break;
+      case 'resetManagedPassword': data = resetManagedPassword(args[0], args[1], args[2], args[3], args[4]); break;
+      case 'removeAccount': data = removeAccount(args[0], args[1], args[2], args[3]); break;
       case 'removeRole': data = removeRole(args[0], args[1]); break;
-      case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1]); break;
+      case 'createDataverseAccount': data = createDataverseAccount(args[0], args[1], args[2]); break;
       case 'login': data = login(args[0], args[1]); break;
       case 'iycfAccessTicket': data = iycfAccessTicket(args[0]); break;
       case 'exchangeIycfTicket':
@@ -11870,7 +12017,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
