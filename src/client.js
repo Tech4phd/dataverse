@@ -67,7 +67,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','workflowStages'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -1788,6 +1788,7 @@ async function restorePage(entry) {
 window.addEventListener('popstate', event => {
   if(typeof closeChwReport==='function')closeChwReport();
   if(typeof closeRegisterDashboard==='function')closeRegisterDashboard();
+  if(typeof closeDataWorkflow==='function')closeDataWorkflow();
   if (!operator) return;
   for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'account-dashboard', 'live-audit-dialog', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
   restorePage(event.state?.dataverse);
@@ -1835,6 +1836,7 @@ window.addEventListener('message', async event => {
 function endSession(message) {
   if(typeof closeChwReport==='function')closeChwReport();
   if(typeof closeRegisterDashboard==='function')closeRegisterDashboard();
+  if(typeof closeDataWorkflow==='function')closeDataWorkflow();
   if(typeof cancelAdminVerification==='function')cancelAdminVerification();
   const token = operator?.token;
   const iycfToken = iycfSession?.token;

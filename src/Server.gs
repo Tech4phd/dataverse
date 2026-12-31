@@ -20,6 +20,7 @@ function doPost(event) {
       case 'donorCoverageList': data=donorCoverageList(args[0],args[1]); break;
       case 'chwReport': data=chwReport(args[0],args[1]); break;
       case 'registerDashboard': data=registerDashboard(args[0],args[1],args[2]); break;
+      case 'workflowStages': data=workflowStages(args[0],args[1],args[2]); break;
       case 'mhpssWorkspace': data=mhpssWorkspace(args[0],args[1],args[2],args[3]); break;
       case 'livePresence': data = livePresence(args[0],args[1]); break;
       case 'livePresenceList': data = livePresenceList(args[0]); break;
@@ -81,7 +82,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...(typeof registerDashboardErrors_==='undefined'?[]:registerDashboardErrors_), ...(typeof mhpssSafeErrors_==='undefined'?[]:mhpssSafeErrors_), ...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, chwConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...(typeof owErrors_==='undefined'?[]:owErrors_), ...(typeof registerDashboardErrors_==='undefined'?[]:registerDashboardErrors_), ...(typeof mhpssSafeErrors_==='undefined'?[]:mhpssSafeErrors_), ...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, chwConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',

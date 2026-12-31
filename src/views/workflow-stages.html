@@ -1,0 +1,95 @@
+<dialog id="workflow-stages-dialog" class="panel records-dialog workflow-stages" aria-labelledby="workflow-stages-title">
+  <div class="records-dialog-header wf-header">
+    <div><p class="eyebrow">PHD Dataverse · Camp 21 Pilot · Data Management Architecture</p><h2 id="workflow-stages-title">Data Management Workflow</h2>
+      <p class="muted">Camp 21 pilot: one accountable review path from service-point records to verified, report-ready information. Additional camps are outside this rollout.</p></div>
+    <form method="dialog"><button class="button" type="submit">Close</button></form>
+  </div>
+  <section id="workflow-stage-diagram" class="wf-section" aria-labelledby="wf-diagram-title">
+    <div class="wf-section-head"><div><h3 id="wf-diagram-title">Five layers of responsibility</h3><p class="muted">Each review layer checks, approves or returns a package. No layer replaces another.</p></div>
+      <button class="button" type="button" id="wf-print">Print architecture</button></div>
+    <div class="wf-source-band"><strong>Source of truth</strong> · Camp 21 authorised service-point registers → validated clinical records and audit receipts</div>
+    <ol class="wf-stage-map" aria-label="Five-stage review sequence">
+      <li data-wf-stage="entry"><span class="wf-stage-index">01</span><h4>Service point</h4><span class="wf-role">Data entry / register focal</span><p>Record services once; validate mandatory fields and IDs. Submit the assigned monthly register package.</p><strong class="wf-output">Recorded package</strong></li>
+      <li data-wf-stage="assistant_mis"><span class="wf-stage-index">02</span><h4>Assistant Officer MIS</h4><span class="wf-role">First-level data quality check</span><p>Check completeness, accuracy, duplicate issues and source documentation. Return problems for correction.</p><strong class="wf-output">First DQA review</strong></li>
+      <li data-wf-stage="mis_officer"><span class="wf-stage-index">03</span><h4>MIS Officer</h4><span class="wf-role">Reconciliation and validation</span><p>Reconcile register counts and check consistency across authorised sources. Resolve outstanding issues.</p><strong class="wf-output">Reconciled package</strong></li>
+      <li data-wf-stage="mis_manager"><span class="wf-stage-index">04</span><h4>MIS Manager</h4><span class="wf-role">Consolidation and sign-off</span><p>Review validated packages, indicator consistency, exceptions and reporting readiness.</p><strong class="wf-output">Manager-reviewed package</strong></li>
+      <li data-wf-stage="meal"><span class="wf-stage-index">05</span><h4>MEAL Coordinator</h4><span class="wf-role">Final monitoring and review</span><p>Review reported indicators and supporting evidence; approve readiness for authorised reporting.</p><strong class="wf-output">Report-ready package</strong></li>
+    </ol>
+    <div class="wf-source-band wf-return-band"><strong>↶ Return and correct</strong> · A reviewer documents an operational reason; the authorised earlier stage resolves it through the existing correction process. Changed source evidence must be rechecked.</div>
+    <details class="wf-workstreams">
+      <summary>Proposed Camp 21 pilot coverage · 10 workstreams</summary>
+      <p class="muted">Planning groups only, for distributing MIS coverage. They do not create assignments, attest sources, or grant access. Configure each actual register and authorised account individually.</p>
+      <ol>
+        <li>General OPD (Outpatient Department)</li>
+        <li>NCD and special OPD (including disability, circumcision, hepatitis and referrals)</li>
+        <li>IPD, SCANU and ECG</li>
+        <li>Emergency day and night shifts</li>
+        <li>SRH outpatient services</li>
+        <li>Maternity and OT (Operation Theatre)</li>
+        <li>IYCF-E (Infant and Young Child Feeding in Emergencies)</li>
+        <li>EPI and CHW (Immunization and Community Health Worker)</li>
+        <li>Laboratory</li>
+        <li>Rehabilitation and MHPSS (aggregate reporting only; confidential records remain restricted)</li>
+      </ol>
+    </details>
+    <p class="wf-architecture-note"><strong>Governance:</strong> assignment is scoped by account, register, Camp 21 pilot service scope (where coded) and stage. Source exclusivity must be explicitly confirmed by an administrator; a register-wide or MCH label alone does not prove Camp 21. Package approval does not edit patient records, change clinical permissions, or send an external report. All hand-offs are audit-logged.</p>
+  </section>
+  <p id="wf-message" role="status" aria-live="polite" class="wf-message">Open the workflow to check your assigned scope.</p>
+  <section id="wf-access" class="wf-section" hidden aria-labelledby="wf-scope-title">
+    <div class="wf-section-head"><div><h3 id="wf-scope-title">My assigned workflow</h3><p id="wf-scope-note" class="muted"></p></div><button class="button" type="button" id="wf-refresh">Refresh queue</button></div>
+    <div id="wf-scope-chips" class="wf-chips"></div>
+    <p class="muted">Only non-sensitive clinical register packages in the assigned scope are listed. MHPSS and confidential GBV remain in their restricted workspaces. A register-wide scope means the source register has no separate coded service-site field. The MCH label alone also does not establish Camp 21. An explicit administrator source attestation is required before packages can progress.</p>
+  </section>
+  <section id="wf-create-section" class="wf-section" hidden aria-labelledby="wf-create-title">
+    <h3 id="wf-create-title">Start a monthly package</h3>
+    <p class="muted">Create one package for an assigned Camp 21 register, service scope and month. Existing source records are checked by the server. The source must first have an active Camp 21 exclusivity attestation.</p>
+    <p id="wf-create-scope-note" class="muted" role="status"></p>
+    <form id="wf-create-form" class="wf-form">
+      <label class="field">Register<select name="tab" required></select></label>
+      <label class="field">Service scope<select name="site" required></select></label>
+      <label class="field">Reporting month<input type="month" name="month" required></label>
+      <div class="actions"><button class="button primary" type="submit">Create package</button></div>
+    </form>
+  </section>
+  <section id="wf-queue-section" class="wf-section" hidden aria-labelledby="wf-queue-title">
+    <div class="wf-section-head"><div><h3 id="wf-queue-title">Package queue</h3><p class="muted">Select a package to see the current stage, last verified counts, permitted actions and audit trail.</p></div><p id="wf-queue-count" class="muted" role="status"></p></div>
+    <div class="wf-form wf-filters">
+      <label class="field">Register<select id="wf-filter-tab"></select></label>
+      <label class="field">Service scope<select id="wf-filter-site"></select></label>
+      <label class="field">Month<input type="month" id="wf-filter-month"></label>
+      <label class="field">Review stage<select id="wf-filter-stage"></select></label>
+      <label class="field wf-check"><input type="checkbox" id="wf-filter-actionable"> My available actions only</label>
+      <div class="actions"><button class="button" id="wf-clear-filters" type="button">Clear filters</button></div>
+    </div>
+    <div class="wf-queue-grid">
+      <div><div id="wf-items" class="wf-items"></div>
+        <div id="wf-pagination" class="actions wf-pagination" hidden><button class="button" type="button" id="wf-page-prev">Previous</button><span id="wf-page-label"></span><button class="button" type="button" id="wf-page-next">Next</button></div></div>
+      <article id="wf-detail" class="wf-detail" aria-live="polite"><p class="muted">Select a package to review its metadata.</p></article>
+    </div>
+  </section>
+  <section id="wf-assign-section" class="wf-section" hidden aria-labelledby="wf-assign-title">
+    <div class="wf-section-head"><div><h3 id="wf-assign-title">Workflow assignments</h3><p class="muted">Restricted administrator tool. Assignments do not grant clinical register access or change a user’s role. The server verifies existing permissions.</p></div></div>
+    <div class="wf-attest">
+      <h4>Camp 21 source scope · administrator attestation</h4>
+      <p class="muted">Before enabling workflow progression, independently verify that the entire source for this register and coded scope belongs exclusively to Camp 21. Do not attest to mixed, unknown or other-camp data. This is an administrator declaration, not automated site verification; revoke it if the source changes.</p>
+      <form id="wf-attest-form" class="wf-form">
+        <label class="field">Register<select name="tab" required></select></label>
+        <label class="field">Pilot source scope<select name="site" required></select></label>
+        <label class="field">Attestation action<select name="verified" required><option value="">Select action</option><option value="true">Confirm exclusive Camp 21 source</option><option value="false">Revoke / source mixed or uncertain</option></select></label>
+        <label class="field wf-check" id="wf-attest-confirm-wrap" hidden><input type="checkbox" name="confirm"> I independently verified the selected source is exclusively Camp 21.</label>
+        <div class="actions"><button type="submit" class="button primary">Save source attestation</button></div>
+      </form>
+      <div id="wf-attestation-list" class="wf-assignment-list"></div>
+    </div>
+    <h4>Assign an existing authorised account</h4>
+    <form id="wf-assign-form" class="wf-form">
+      <label class="field">Register<select name="tab" required></select></label>
+      <label class="field">Service scope<select name="site" required></select></label>
+      <label class="field">Review layer<select name="stage" required></select></label>
+      <label class="field">Account<select name="userId" required></select></label>
+      <label class="field">Assignment status<select name="enabled" required><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+      <div class="actions"><button class="button primary" type="submit">Save assignment</button></div>
+    </form>
+    <h4>Current assignments</h4><div id="wf-assignment-list" class="wf-assignment-list"></div>
+  </section>
+</dialog>

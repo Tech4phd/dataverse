@@ -216,15 +216,15 @@
   }
   .field > label { align-self: end; }
 }
-</style><style>/* Shared Dataverse light/dark palette. All pairings below use readable WCAG
-   AA normal-text contrast; accent backgrounds have a separate foreground.
-   Only presentation changes; validation, roles and clinical values are intact. */
+</style><style>/* Dataverse appearance only: retain the original scenic dark presentation,
+   while the optional white mode adds crystal-glass layers over a pale aurora.
+   Native data controls and feedback remain readable and high-contrast. */
 html[data-dv-theme="dark"] {
   color-scheme: dark;
-  --dv-page:#091923; --dv-panel:#142c39; --dv-raised:#1b3948;
+  --dv-page:#071928; --dv-panel:#0c2637; --dv-raised:#153746;
   --dv-control:#0d2431; --dv-hover:#244858; --dv-head:#102733;
-  --dv-text:#f0f7fa; --dv-muted:#bbd2dc; --dv-border:#7895a3;
-  --dv-accent:#87f2d8; --dv-action:#88ecd3; --dv-on-action:#102c2c;
+  --dv-text:#f3fafc; --dv-muted:#adc5cd; --dv-border:#7895a3;
+  --dv-accent:#80efd4; --dv-action:#80efd4; --dv-on-action:#062c2a;
   --dv-success-bg:#123e31; --dv-success:#b0f6cc; --dv-success-border:#59bf8d;
   --dv-error-bg:#49262f; --dv-error:#ffd0d5; --dv-error-border:#ff9099;
   --dv-warn-bg:#41321d; --dv-warn:#ffdf9d; --dv-warn-border:#dfb25e;
@@ -233,7 +233,7 @@ html[data-dv-theme="dark"] {
 }
 html[data-dv-theme="light"] {
   color-scheme: light;
-  --dv-page:#f4f7fa; --dv-panel:#ffffff; --dv-raised:#eef4f8;
+  --dv-page:#eef5fb; --dv-panel:#ffffff; --dv-raised:#edf5f8;
   --dv-control:#ffffff; --dv-hover:#dcecf2; --dv-head:#f0f6f8;
   --dv-text:#122936; --dv-muted:#405969; --dv-border:#708896;
   --dv-accent:#066b60; --dv-action:#06675d; --dv-on-action:#ffffff;
@@ -243,7 +243,7 @@ html[data-dv-theme="light"] {
   --dv-alt-bg:#eee8fa; --dv-alt:#5c388c; --dv-focus:#075fbb;
   --dv-veil:rgba(250,253,255,.93); --dv-shadow:rgba(18,41,54,.12);
 }
-html[data-dv-theme] {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) {
   --background:var(--dv-page); --surface:var(--dv-panel); --line:var(--dv-border);
   --ink:var(--dv-text); --muted:var(--dv-muted); --mint:var(--dv-accent);
   --accent:var(--dv-accent); --cyan:var(--dv-accent); --gold:var(--dv-warn);
@@ -252,18 +252,18 @@ html[data-dv-theme] {
   --glass:var(--dv-panel); --glass-alpha:100%;
   background:var(--dv-page);color:var(--dv-text);
 }
-html[data-dv-theme] body {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) body {
   background:var(--dv-page)!important;color:var(--dv-text)!important;
 }
-html[data-dv-theme] :where(h1,h2,h3,h4,h5,h6,legend,label,summary,caption,th,dt,dd) {color:var(--dv-text);}
-html[data-dv-theme] :is(p,.muted,.notice-text,.dashboard-note,.overview-caption,.search-status,.option-search-status,.form-description,.feedback,.contact-note) {color:var(--dv-muted);}
-html[data-dv-theme] a {color:var(--dv-accent);}
-html[data-dv-theme] :where(header,.dashboard-head) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :where(h1,h2,h3,h4,h5,h6,legend,label,summary,caption,th,dt,dd) {color:var(--dv-text);}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(p,.muted,.notice-text,.dashboard-note,.overview-caption,.search-status,.option-search-status,.form-description,.feedback,.contact-note) {color:var(--dv-muted);}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) a {color:var(--dv-accent);}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :where(header,.dashboard-head) {
   background:var(--dv-head)!important;color:var(--dv-text)!important;
   border-color:var(--dv-border)!important;
 }
-html[data-dv-theme] :where(header,.dashboard-head) :is(p,small,a) {color:var(--dv-muted)!important;}
-html[data-dv-theme] :is(.panel,.login,.card,.metric,.entry-stat,.account-dashboard-role-card,.account-dashboard-metric,.account-dashboard-editor,
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :where(header,.dashboard-head) :is(p,small,a) {color:var(--dv-muted)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :where(.panel,.login,.card,.metric,.entry-stat,.account-dashboard-role-card,.account-dashboard-metric,.account-dashboard-editor,
     .live-audit-metrics>div,.live-audit-detail,.forms-filter,.forms-card,.forms-metric,.custom-question,.custom-answer,
     .pivot-areas section,.pivot-subpanel,.pivot-slicer,.pivot-chart-stage,.camp-staff-metric,.camp-staff-bars li,.camp-staff-bars .visual-row,
     .download-fields,.staff-download summary,.filter-details,.formhead,.clinical-location,.mhpss-history article,.mhpss-metric,
@@ -273,107 +273,107 @@ html[data-dv-theme] :is(.panel,.login,.card,.metric,.entry-stat,.account-dashboa
     #profile-identity,#customResponseDescription,#landing:has(#registers:not([hidden])) .hero) {
   background:var(--dv-panel)!important;color:var(--dv-text)!important;border-color:var(--dv-border)!important;
 }
-html[data-dv-theme] :is(.panel,.card,.metric,.records-dialog,.glass,.custom-question,.custom-answer) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.panel,.card,.metric,.records-dialog,.glass,.custom-question,.custom-answer) {
   box-shadow:0 2px 9px var(--dv-shadow);
 }
-html[data-dv-theme] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery) { background:var(--dv-page)!important; }
-html[data-dv-theme] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery)::after {
+html[data-dv-theme="light"] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery) { background:var(--dv-page)!important; }
+html[data-dv-theme="light"] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery)::after {
   background:var(--dv-veil)!important;
 }
-html[data-dv-theme] .hero {background:transparent;color:var(--dv-text);}
-html[data-dv-theme] .hero p,html[data-dv-theme] .login p {color:var(--dv-muted)!important;text-shadow:none!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) .hero {background:transparent;color:var(--dv-text);}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) .hero p,html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) .login p {color:var(--dv-muted)!important;text-shadow:none!important;}
 html[data-dv-theme="light"] .login :is(h2,p,label) {text-shadow:none!important;}
-html[data-dv-theme] :is(dialog, [popover]) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(dialog, [popover]) {
   background:var(--dv-panel)!important;color:var(--dv-text)!important;border-color:var(--dv-border)!important;
 }
-html[data-dv-theme] dialog::backdrop {background:rgba(5,19,28,.65);}
-html[data-dv-theme] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) dialog::backdrop {background:rgba(5,19,28,.65);}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
     textarea,select,select option) {
   background:var(--dv-control)!important;color:var(--dv-text)!important;border-color:var(--dv-border)!important;
   color-scheme:inherit!important;
 }
-html[data-dv-theme] :is(input,textarea)::placeholder {color:var(--dv-muted)!important;opacity:1;}
-html[data-dv-theme] :is(input[type="checkbox"],input[type="radio"],input[type="range"],progress) {accent-color:var(--dv-accent);}
-html[data-dv-theme] :is(input,select,textarea):is(:focus,:focus-visible) {border-color:var(--dv-focus)!important;}
-html[data-dv-theme] :is(input,select,textarea)[aria-invalid=true] {border-color:var(--dv-error-border)!important;}
-html[data-dv-theme] :is(input,textarea)[readonly] {background:var(--dv-raised)!important;color:var(--dv-muted)!important;}
-html[data-dv-theme] :is(button,.button,.return-link,.staff-close,.dashboard-close,.custom-tab):not(.staff-stack button,#pivot-table td[style*="background-color"] button) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(input,textarea)::placeholder {color:var(--dv-muted)!important;opacity:1;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(input[type="checkbox"],input[type="radio"],input[type="range"],progress) {accent-color:var(--dv-accent);}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(input,select,textarea):is(:focus,:focus-visible) {border-color:var(--dv-focus)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(input,select,textarea)[aria-invalid=true] {border-color:var(--dv-error-border)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(input,textarea)[readonly] {background:var(--dv-raised)!important;color:var(--dv-muted)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,.button,.return-link,.staff-close,.dashboard-close,.custom-tab):not(:where(.staff-stack button,#pivot-table td[style*="background-color"] button)) {
   color:var(--dv-text)!important;background-color:var(--dv-raised)!important;border-color:var(--dv-border)!important;
 }
-html[data-dv-theme] :is(button,.button,.return-link,.staff-close,.dashboard-close,.custom-tab):not(.staff-stack button,#pivot-table td[style*="background-color"] button):is(:hover,:focus-visible):not(:disabled) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,.button,.return-link,.staff-close,.dashboard-close,.custom-tab):not(:where(.staff-stack button,#pivot-table td[style*="background-color"] button)):where(:hover,:focus-visible):not(:where(:disabled,.primary,[aria-pressed=true],[aria-current=true])) {
   background-color:var(--dv-hover)!important;color:var(--dv-text)!important;border-color:var(--dv-focus)!important;
 }
-html[data-dv-theme] :is(button,.button)[aria-pressed=true],
-html[data-dv-theme] :is(button,.button)[aria-current=true],
-html[data-dv-theme] :is(button,.button).primary,
-html[data-dv-theme] :is(#save-next,#detail #save,#submit,#bulk-submit) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,.button)[aria-pressed=true],
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,.button)[aria-current=true],
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,.button).primary,
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(#save-next,#detail #save,#submit,#bulk-submit) {
   background:var(--dv-action)!important;color:var(--dv-on-action)!important;border-color:var(--dv-action)!important;
 }
-html[data-dv-theme] :is(button,.button).primary:is(:hover,:focus-visible):not(:disabled),
-html[data-dv-theme] :is(#save-next,#detail #save,#submit,#bulk-submit):is(:hover,:focus-visible):not(:disabled) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,.button).primary:is(:hover,:focus-visible):not(:disabled),
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(#save-next,#detail #save,#submit,#bulk-submit):is(:hover,:focus-visible):not(:disabled) {
   filter:brightness(.9);
 }
-html[data-dv-theme] :is(button,input,select,textarea,a,summary):focus-visible {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,input,select,textarea,a,summary):focus-visible {
   outline:3px solid var(--dv-focus)!important;outline-offset:2px;
 }
-html[data-dv-theme] :is(button,input,select,textarea):disabled {opacity:.74!important;cursor:not-allowed;}
-html[data-dv-theme] input::file-selector-button {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(button,input,select,textarea):disabled {opacity:.74!important;cursor:not-allowed;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) input::file-selector-button {
   background:var(--dv-raised);color:var(--dv-text);border:1px solid var(--dv-border);
 }
-html[data-dv-theme] :is(table,thead,tbody,tfoot,th,td) {border-color:var(--dv-border)!important;}
-html[data-dv-theme] th {background:var(--dv-raised)!important;color:var(--dv-text)!important;}
-html[data-dv-theme] td:not(#pivot-table td[style*="background-color"]) {background:var(--dv-panel)!important;color:var(--dv-text)!important;}
-html[data-dv-theme] tbody tr:nth-child(even) td:not(#pivot-table td[style*="background-color"]) {background:var(--dv-raised)!important;}
-html[data-dv-theme] tbody tr:hover td:not(#pivot-table td[style*="background-color"]) {background:var(--dv-hover)!important;}
-html[data-dv-theme] :is(legend,.metric strong,.entry-stat strong,.account-dashboard-metric strong,.live-audit-metrics strong,
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(table,thead,tbody,tfoot,th,td) {border-color:var(--dv-border)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) th {background:var(--dv-raised)!important;color:var(--dv-text)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) td:not(#pivot-table td[style*="background-color"]) {background:var(--dv-panel)!important;color:var(--dv-text)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) tbody tr:nth-child(even) td:not(#pivot-table td[style*="background-color"]) {background:var(--dv-raised)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) tbody tr:hover td:not(#pivot-table td[style*="background-color"]) {background:var(--dv-hover)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(legend,.metric strong,.entry-stat strong,.account-dashboard-metric strong,.live-audit-metrics strong,
   .forms-column-filter summary,#pivot-chart-values summary,.pivot-areas h3,#pivot-chart-panel>summary,.stat-label) {color:var(--dv-accent)!important;}
-html[data-dv-theme] :is(.entry-tabs,.bar,.track,.visual-track,.forms-bar-track,.account-dashboard-role-bar,.pivot-axis-chip) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.entry-tabs,.bar,.track,.visual-track,.forms-bar-track,.account-dashboard-role-bar,.pivot-axis-chip) {
   background:var(--dv-raised)!important;border-color:var(--dv-border)!important;
 }
-html[data-dv-theme] :is(.register-tree,.staff-database,.register-section>summary,.register-section>.cards>.card,.form-creator-launcher .form-creator-card) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.register-tree,.staff-database,.register-section>summary,.register-section>.cards>.card,.form-creator-launcher .form-creator-card) {
   color:var(--dv-text)!important;background:var(--dv-panel)!important;border-color:var(--dv-border)!important;
 }
-html[data-dv-theme] :is(.register-collection,.staff-database)>summary>strong,
-html[data-dv-theme] .form-creator-card strong {background:var(--dv-raised)!important;color:var(--dv-text)!important;}
-html[data-dv-theme] .form-creator-card small {color:var(--dv-muted)!important;}
-html[data-dv-theme] :is(.register-section[open]>summary,.register-section>summary:hover,.form-creator-launcher .form-creator-card:hover) {background:var(--dv-hover)!important;border-color:var(--dv-accent)!important;}
-html[data-dv-theme] :is(.profile-avatar,#profile-identity) {color:var(--dv-accent)!important;background:var(--dv-raised)!important;}
-html[data-dv-theme] :is(.entry-state,.entry-stat) :where(strong,small) {color:inherit;}
-html[data-dv-theme] :is(#next-receipt,.account-dashboard-badge,.mhpss-result[data-state=success],.saved-message,.donor-sent-label,.status:not(.error),#vault-status[data-state=success]) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.register-collection,.staff-database)>summary>strong,
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) .form-creator-card strong {background:var(--dv-raised)!important;color:var(--dv-text)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) .form-creator-card small {color:var(--dv-muted)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.register-section[open]>summary,.register-section>summary:hover,.form-creator-launcher .form-creator-card:hover) {background:var(--dv-hover)!important;border-color:var(--dv-accent)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.profile-avatar,#profile-identity) {color:var(--dv-accent)!important;background:var(--dv-raised)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.entry-state,.entry-stat) :where(strong,small) {color:inherit;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(#next-receipt,.account-dashboard-badge,.mhpss-result[data-state=success],.saved-message,.donor-sent-label,.status:not(.error),#vault-status[data-state=success]) {
   color:var(--dv-success)!important;background:var(--dv-success-bg)!important;border-color:var(--dv-success-border)!important;
 }
-html[data-dv-theme] #next-receipt :is(.saved-heading,.saved-next-note,.saved-detail),html[data-dv-theme] #submission-title {color:var(--dv-success)!important;}
-html[data-dv-theme] :is(#save-error-banner:not([data-uncertain=true]),.mhpss-result[data-state=error],.error,.access-confirm,.account-dashboard-badge.inactive,
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #next-receipt :is(.saved-heading,.saved-next-note,.saved-detail),html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #submission-title {color:var(--dv-success)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(#save-error-banner:not([data-uncertain=true]),.mhpss-result[data-state=error],.error,.access-confirm,.account-dashboard-badge.inactive,
   #bulk-preview td.entry-invalid,#vault-status[data-state=error]) {
   color:var(--dv-error)!important;background:var(--dv-error-bg)!important;border-color:var(--dv-error-border)!important;
 }
-html[data-dv-theme] #save-error-banner:not([data-uncertain=true]) :is(.save-error-heading,.save-error-next) {color:var(--dv-error)!important;}
-html[data-dv-theme] :is(#save-error-banner[data-uncertain=true],.mhpss-result[data-state=uncertain],.notice,.warning,.stat-pending strong) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #save-error-banner:not([data-uncertain=true]) :is(.save-error-heading,.save-error-next) {color:var(--dv-error)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(#save-error-banner[data-uncertain=true],.mhpss-result[data-state=uncertain],.notice,.warning,.stat-pending strong) {
   color:var(--dv-warn)!important;background:var(--dv-warn-bg)!important;border-color:var(--dv-warn-border)!important;
 }
-html[data-dv-theme] #save-error-banner[data-uncertain=true] :is(.save-error-heading,.save-error-next) {color:var(--dv-warn)!important;}
-html[data-dv-theme] :is(.entry-stat.conflict strong,.entry-stat.conflicts strong,.entry-stat.review strong,.entry-stat.pending strong,.entry-state.conflict,.entry-state.review,.stat-correction strong) {color:var(--dv-warn)!important;}
-html[data-dv-theme] :is(.entry-stat.duplicate strong,.entry-stat.duplicates strong,.entry-state.duplicate) {color:var(--dv-alt)!important;}
-html[data-dv-theme] :is(.staff-danger,.access-danger,.photo-removal) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #save-error-banner[data-uncertain=true] :is(.save-error-heading,.save-error-next) {color:var(--dv-warn)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.entry-stat.conflict strong,.entry-stat.conflicts strong,.entry-stat.review strong,.entry-stat.pending strong,.entry-state.conflict,.entry-state.review,.stat-correction strong) {color:var(--dv-warn)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.entry-stat.duplicate strong,.entry-stat.duplicates strong,.entry-state.duplicate) {color:var(--dv-alt)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.staff-danger,.access-danger,.photo-removal) {
   background:var(--dv-error-bg)!important;color:var(--dv-error)!important;border-color:var(--dv-error-border)!important;
 }
-html[data-dv-theme] #records [data-staff-status="Current"] {color:var(--dv-success)!important;}
-html[data-dv-theme] #records [data-staff-status="Passed"] {color:var(--dv-error)!important;}
-html[data-dv-theme] #records [data-staff-status="Current"] .editable-cell {background:var(--dv-success-bg)!important;color:var(--dv-success)!important;}
-html[data-dv-theme] #records [data-staff-status="Passed"] .editable-cell {background:var(--dv-error-bg)!important;color:var(--dv-error)!important;}
-html[data-dv-theme] :is(.writing-spelling-word, .field-error, .errors, .error-text) {color:var(--dv-error)!important;}
-html[data-dv-theme] .writing-spelling-overlay mark {text-decoration-color:var(--dv-error)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #records [data-staff-status="Current"] {color:var(--dv-success)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #records [data-staff-status="Passed"] {color:var(--dv-error)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #records [data-staff-status="Current"] .editable-cell {background:var(--dv-success-bg)!important;color:var(--dv-success)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) #records [data-staff-status="Passed"] .editable-cell {background:var(--dv-error-bg)!important;color:var(--dv-error)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.writing-spelling-word, .field-error, .errors, .error-text) {color:var(--dv-error)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) .writing-spelling-overlay mark {text-decoration-color:var(--dv-error)!important;}
 /* Old dashboards and standalone entry views contained fixed dark/white cards. */
-html[data-dv-theme] :is(.overview,.dashboard-overview,#customFormPreview,#customResponse,.opd-entry fieldset,.form-description,
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :where(.overview,.dashboard-overview,#customFormPreview,#customResponse,.opd-entry fieldset,.form-description,
   .overview-grid>section,.staff-metric,.overview .visual-row,.category-card .chart button,.dashboard-overview .dashboard-fold,
   .camp-map-layout,.city-map-layout,.staff-map,.city-map,#camp-map,.city-staff-metric,.forms-donut strong) {
   background:var(--dv-panel)!important;color:var(--dv-text)!important;border-color:var(--dv-border)!important;
 }
-html[data-dv-theme] :is(.overview,.dashboard-overview,.opd-entry,#customFormPreview,#customResponse,#detail) :is(p,label,legend,small,.search-status) {
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.overview,.dashboard-overview,.opd-entry,#customFormPreview,#customResponse,#detail) :is(p,label,legend,small,.search-status) {
   color:var(--dv-text)!important;
 }
-html[data-dv-theme] :is(.overview,.dashboard-overview) :is(.metric strong,.staff-metric strong,.visual-row strong) {color:var(--dv-accent)!important;}
-html[data-dv-theme] .dashboard-overview .pie-disc::after {background:var(--dv-panel)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.overview,.dashboard-overview) :is(.metric strong,.staff-metric strong,.visual-row strong) {color:var(--dv-accent)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) .dashboard-overview .pie-disc::after {background:var(--dv-panel)!important;}
 /* Stay usable when text expands from full labels or narrow viewports. */
 html[data-dv-theme] :is(.field,.writing-field-block,.writing-assist,.fields>*,.grid>*,.dashboard-actions>*,.header-actions>*) {
   min-width:0;max-width:100%;
@@ -422,8 +422,130 @@ html[data-dv-theme] #detail #fields :is([data-staff-status="Passed"],select[name
 /* Single-series chart fills follow the theme accent; keep categorical swatches
    and chart values intact. A transparent trend canvas has lighter legacy ink,
    so darken the rendered stroke only on a light background. */
-html[data-dv-theme] :is(.dashboard-overview .fill,.forms-bar-fill) {background:var(--dv-accent)!important;}
+html:is([data-dv-theme="light"],[data-dv-theme="dark"]:where([data-dv-page="staff"],[data-dv-page="training"],[data-dv-page="forms"])) :is(.dashboard-overview .fill,.forms-bar-fill) {background:var(--dv-accent)!important;}
 html[data-dv-theme="light"] canvas.trend {filter:brightness(.65);}
+
+
+/* WHITE / CRYSTAL
+   The translucent treatment is reserved for structural surfaces. Text controls,
+   buttons, data cells, charts, popovers and status indicators remain opaque. */
+html[data-dv-theme="light"] {
+  background:
+    radial-gradient(ellipse at 3% 8%, #d5eaf9 0%, transparent 45%),
+    radial-gradient(ellipse at 96% 12%, #ccefe6 0%, transparent 42%),
+    radial-gradient(ellipse at 85% 94%, #dae3f9 0%, transparent 52%),
+    linear-gradient(150deg,#f9fcff 0%,#edf5fa 55%,#f8fcff 100%) fixed;
+  --dv-crystal:linear-gradient(135deg,rgba(255,255,255,.96),rgba(247,252,255,.83) 64%,rgba(237,249,248,.89));
+  --dv-crystal-strong:linear-gradient(140deg,rgba(255,255,255,.99),rgba(240,250,252,.91));
+  --dv-crystal-line:#a8becb;
+  --dv-crystal-shadow:0 16px 40px rgba(19,56,73,.11),0 3px 10px rgba(19,56,73,.05),inset 0 1px 0 rgba(255,255,255,.98);
+}
+html[data-dv-theme="light"] body {
+  background:transparent!important;
+}
+/* Keep the clinic image/video, with a luminous high-opacity veil so its motion
+   never reduces legibility. Dark mode uses the original overlay exactly. */
+html[data-dv-theme="light"] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery) {
+  background:#e6f3f8!important;
+}
+html[data-dv-theme="light"] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery) img,
+html[data-dv-theme="light"] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery) video {
+  filter:saturate(.72) contrast(.88) brightness(1.09);
+}
+html[data-dv-theme="light"] :is(.hero-art,.archive-scenery,.custom-scenery,.scenery)::after {
+  background:
+    radial-gradient(ellipse at 85% 15%,rgba(199,239,230,.28),transparent 54%),
+    linear-gradient(110deg,rgba(250,253,255,.94),rgba(240,249,252,.84) 52%,rgba(243,250,252,.78))!important;
+}
+html[data-dv-theme="light"] :is(header,.dashboard-head) {
+  background:var(--dv-crystal-strong)!important;
+  box-shadow:0 5px 18px rgba(19,56,73,.08),inset 0 1px 0 #fff;
+  border-color:var(--dv-crystal-line)!important;
+  -webkit-backdrop-filter:blur(15px) saturate(120%);backdrop-filter:blur(15px) saturate(120%);
+}
+html[data-dv-theme="light"][data-dv-page="main"] header {
+  padding-inline:clamp(10px,1.4vw,18px);
+  border-radius:0 0 14px 14px;
+}
+html[data-dv-theme="light"] :is(.hero,.login,.panel,.card,.register-tree,.staff-database,.register-section>summary,
+  .register-section>.cards>.card,.form-creator-launcher .form-creator-card,.metric,.entry-stat,.account-dashboard-role-card,
+  .account-dashboard-metric,.live-audit-metrics>div,.forms-card,.forms-filter,.glass,.launch,
+  .overview,.dashboard-overview,.overview-grid>section,.staff-metric,.camp-staff-metric,.mhpss-metric,
+  .training-choice,.photo-card,.review-meter,.rd-stat,.rd-map-panel,.rd-chart,.rd-table-panel,.wf-section):not(:where(.error,.warning,.notice,[data-state="error"],[data-state="success"],[data-state="uncertain"])) {
+  background:var(--dv-crystal)!important;
+  border-color:var(--dv-crystal-line)!important;
+  box-shadow:var(--dv-crystal-shadow);
+}
+html[data-dv-theme="light"] :is(.login,.hero,.panel,.card,.glass,.register-tree,.staff-database,.launch) {
+  -webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%);
+}
+html[data-dv-theme="light"] .login {
+  border:1px solid var(--dv-crystal-line);
+  background:var(--dv-crystal-strong)!important;
+  box-shadow:0 22px 55px rgba(24,66,91,.16),0 5px 18px rgba(24,66,91,.09),inset 0 1px 1px #fff;
+}
+html[data-dv-theme="light"] .hero {
+  background:linear-gradient(125deg,rgba(255,255,255,.52),rgba(234,249,248,.13) 70%)!important;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+html[data-dv-theme="light"] .eyebrow {color:var(--dv-accent)!important;text-shadow:none!important;}
+html[data-dv-theme="light"] :is(dialog:not(.entry-gate),.records-dialog,[popover],.facet-popover) {
+  background:var(--dv-crystal-strong)!important;
+  border-color:var(--dv-crystal-line)!important;
+  -webkit-backdrop-filter:blur(20px) saturate(125%);backdrop-filter:blur(20px) saturate(125%);
+  box-shadow:0 24px 85px rgba(20,51,79,.24),inset 0 1px 0 #fff;
+}
+html[data-dv-theme="light"] dialog::backdrop {
+  background:rgba(33,64,91,.28);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+}
+html[data-dv-theme="light"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),textarea,select) {
+  background:#fff!important;
+  border-color:var(--dv-border)!important;
+  box-shadow:inset 0 1px 2px rgba(19,56,73,.055);
+}
+html[data-dv-theme="light"] :is(input,textarea)[readonly] {background:var(--dv-raised)!important;}
+html[data-dv-theme="light"] :is(button,.button,.return-link,.staff-close,.dashboard-close,.custom-tab):not(:where(.staff-stack button,#pivot-table td[style*="background-color"] button)) {
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 3px 8px rgba(19,56,73,.08);
+}
+html[data-dv-theme="light"] :is(button,.button).primary,
+html[data-dv-theme="light"] :is(#save-next,#detail #save,#submit,#bulk-submit) {
+  box-shadow:0 5px 14px rgba(6,103,93,.24),inset 0 1px 0 rgba(255,255,255,.18);
+}
+html[data-dv-theme="light"] :is(.card,.register-section>summary,.form-creator-launcher .form-creator-card,.launch):is(:hover,:focus-visible) {
+  background:var(--dv-crystal-strong)!important;
+  border-color:var(--dv-accent)!important;
+  box-shadow:0 12px 28px rgba(18,77,91,.14),inset 0 1px 0 #fff;
+}
+html[data-dv-theme="light"] :is(.register-section[open]>summary,.register-collection>summary>strong,.staff-database>summary>strong,.form-creator-card strong) {
+  background:var(--dv-crystal-strong)!important;color:var(--dv-text)!important;
+}
+html[data-dv-theme="light"] .dv-theme-toggle {
+  border-radius:999px;box-shadow:inset 0 1px 0 #fff,0 3px 10px rgba(19,56,73,.10);
+}
+html[data-dv-theme="light"] .entry-gate {background:transparent!important;}
+html[data-dv-theme="light"] .gate-panel {
+  background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(211,239,241,.84));
+  box-shadow:inset 0 1px 0 #fff;
+}
+html[data-dv-theme="light"] .gate-panel-right {border-left:1px solid var(--dv-crystal-line);}
+html[data-dv-theme="light"] .form-entry-brand {color:var(--dv-text)!important;}
+/* Keyboard focus and geometry are accessibility features in both themes,
+   without overriding the original dark scenic palette/background. */
+html[data-dv-theme="dark"] :is(button,input,select,textarea,a,summary):focus-visible {
+  outline:3px solid var(--dv-focus);outline-offset:2px;
+}
+@media(max-width:600px) {
+  html[data-dv-theme="light"] :is(.panel,.card,.glass,.register-tree,.staff-database,.launch) {
+    -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+    box-shadow:0 8px 24px rgba(19,56,73,.10),inset 0 1px 0 #fff;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-dv-theme] *,html[data-dv-theme] *::before,html[data-dv-theme] *::after {
+    animation:none!important;transition:none!important;scroll-behavior:auto!important;
+  }
+}
 </style><script>// A local visual preference only. No clinical data or identifiers are stored or sent.
 (() => {
   'use strict';
