@@ -129,6 +129,7 @@ function staffChoiceField(key,current){
  connectChoiceSearch({search,select,status,results,options:options.map(o=>({...o,label:expandDataverseAbbreviations(o.label)})),consumeEnter:true});
  sync();
  row.append(label,status,results,selectLabel,otherLabel,value);
+ if(['designation','award'].includes(key))addWritingAssist(other,key==='designation'?'designation':'programme',otherLabel,'afterend');
  return row;
 }
 

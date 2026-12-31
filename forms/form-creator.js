@@ -23,7 +23,7 @@ function addCustomQuestion(field) {
  const card=component('fieldset',null,'custom-question');
  card.dataset.id=field?.id ?? 'q'+(++nextCustomQuestion);
  const label=customInput('text','label'),type=component('select'),help=customInput('text','help');
- const required=customInput('checkbox','required'),writing=customInput('checkbox','writing');
+ const required=customInput('checkbox','required'),writing=customInput('checkbox','writing',true);
  const choices=component('textarea'),min=customInput('number','min'),max=customInput('number','max');
  const source=component('select'),operator=component('select'),expected=component('select');
  type.name='type';choices.name='choices';source.name='source';operator.name='operator';expected.name='expected';
@@ -66,6 +66,7 @@ function addCustomQuestion(field) {
   choices.value=(field.options||[]).join('\n');min.value=field.min??'';max.value=field.max??'';
  }
  list.append(card);
+ attachWritingFields(card,{'input[name=label]':'general','input[name=help]':'general'});
  type.dispatchEvent(new Event('change'));
  if(field?.rule){
   source.value=field.rule.source;operator.value=field.rule.operator;
@@ -238,7 +239,7 @@ function renderCustomQuestions(definition,target,token) {
     input.maxLength=({text:500,paragraph:4000,phone:30,email:254})[field.type];
    }
    const label=customLabel(title,input);row.append(label);
-   if(field.writing&&typeof addWritingAssist==='function')addWritingAssist(input,'general',label,'afterend');
+   if(field.writing&&typeof addWritingAssist==='function'){const topic=clinicalWritingTopic(field);if(topic)addWritingAssist(input,topic,label,'afterend');}
    read=()=>input.value;
    setRequired=active=>{input.required=active&&field.required;};
   }

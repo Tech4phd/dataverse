@@ -1,0 +1,19 @@
+/* Responsive form-field containment, shared by every standalone offline register. */
+.grid { align-items: start; }
+.grid > *, .field, .field > *, fieldset, .toolbar > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.field :is(input,textarea,select) { min-width: 0; max-width: 100%; }
+.field :is(label, small), legend, .status, .notice, summary, h1, h2 {
+  overflow-wrap: anywhere;
+}
+.toolbar button, .medrow button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.medrow { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.medrow input { flex: 1 1 9rem; }
+.field .writing-assist { margin-block-start: .45rem; }
+#clipboardText { width: 100%; max-width: 100%; min-width: 0; }
+@media(max-width:420px) {
+  .toolbar { align-items: stretch; }
+  .toolbar > button { flex: 1 1 auto; }
+}

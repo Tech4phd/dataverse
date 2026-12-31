@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHD Dataverse Forms</title>
 <link rel="icon" type="image/png" href="../media/dataverse-icon.png">
-<link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="../src/writing-assist.css">
+<link rel="stylesheet" href="base.css?v=context-v2">
+<link rel="stylesheet" href="../src/writing-assist.css?v=context-v2">
 <link rel="stylesheet" href="../media/form-entry.css">
 <link rel="stylesheet" href="form-appearance.css">
 <link rel="stylesheet" href="forms-dashboard.css">
@@ -145,9 +145,10 @@ if (new URLSearchParams(location.hash.slice(1)).get('form')) {
 <script src="../media/vendor/qrcode.js"></script>
 <script src="../src/writing-grammar.js"></script>
 <script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script>
-<script src="../src/writing-assist.js"></script>
+<script src="../src/writing-assist.js?v=context-v2"></script>
 <script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script>
-<script src="../src/writing-spelling.js"></script>
+<script src="../src/writing-spelling.js?v=context-v2"></script>
+<script>attachWritingFields(document,{'input[name=title]':'general','textarea[name=description]':'general'});</script>
 <script src="form-schema.js"></script>
 <script src="../media/vendor/fflate.js"></script>
 <script src="../media/simple-workbook.js"></script>
@@ -156,5 +157,5 @@ if (new URLSearchParams(location.hash.slice(1)).get('form')) {
 <script src="form-appearance.js"></script>
 <script src="forms-dashboard.js"></script>
 <script src="../media/choice-search.js?v=1"></script>
-<script src="form-creator.js?v=4"></script>
+<script src="form-creator.js?v=context-v2"></script>
 </body></html>

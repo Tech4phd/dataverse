@@ -21,3 +21,16 @@
 .custom-question textarea,.custom-answer textarea{width:100%;min-height:90px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}
 #customFormPreview{width:min(94vw,720px)}
 #customQr{display:block;max-width:100%;height:auto;margin-top:12px}
+
+/* Published/custom builder forms must fit their grid tracks, including at 320px. */
+form, fieldset, .panel, .grid > *, .custom-question > *, .custom-answer > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+form :is(label, legend, small, p, button) { overflow-wrap: anywhere; }
+form :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+form :is(button, .invite-tools a) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.custom-question :is(input, select, textarea), .custom-answer :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}

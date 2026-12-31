@@ -660,6 +660,7 @@ function renderField(field, number) {
   const select = field.type === 'select';
   const control = node(select ? 'select' : field.type === 'textarea' ? 'textarea' : 'input');
   control.id = control.name = field.id;
+  if(control.tagName==='INPUT'||control.tagName==='TEXTAREA'){control.spellcheck=false;control.autocomplete='off';}
   control.required = Boolean(field.required);
   control.setAttribute('aria-describedby', 'error-' + field.id);
   if (select) {
@@ -732,7 +733,7 @@ function renderField(field, number) {
     row.append(control, score);
     wrapper.append(row, measurement, hint);
   }
-  const writingTopic = field.writingTopic || clinicalWritingTopic(field);
+  const writingTopic = clinicalWritingTopic(field, active);
   if (writingTopic) addWritingAssist(control, writingTopic, wrapper);
   const error = node('small');
   error.id = 'error-' + field.id;

@@ -318,6 +318,7 @@ function editBatchRow(b,row) {
     wrapper.append(node('span',field.label+(field.required?' *':'')));
     const control=node(field.options?'select':field.type==='textarea'?'textarea':'input');
     control.name=field.id;
+    if(control.tagName!=='SELECT'){control.spellcheck=false;control.autocomplete='off';}
     if (field.options) {
       control.add(new Option('Select…',''));
       for (const opt of field.options) control.add(new Option(opt.label,opt.value));
@@ -330,7 +331,9 @@ function editBatchRow(b,row) {
       wrapper.append(node('small',row.errors[field.id]));
       first ||= control;
     }
-    section.append(wrapper);
+    const topic=clinicalWritingTopic(field,b.register);
+    if(topic){const block=node('div','','field writing-field-block');block.append(wrapper);addWritingAssist(control,topic,block);section.append(block);}
+    else section.append(wrapper);
   }
   bulkControl('cancel').onclick=()=>dialog.close();
   bulkControl('remove').onclick=async()=>{

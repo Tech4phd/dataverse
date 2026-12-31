@@ -438,3 +438,91 @@ button.entry-stat:is(:hover,[aria-pressed=true]):not(:disabled){border-color:var
 /* A returning signed-in workspace never flashes the password form. */
 #landing[data-restoring] :is(.hero-copy,.login-logo,#login-title,#login-description){display:none}
 #landing[data-restoring] .login{min-height:0}
+
+/* Keep long expanded labels, validation feedback and writing suggestions inside
+   their own field. Grid min-content sizing must not push adjacent controls away. */
+#record-form :is(.field, .field > *, .clinical-context > *, .clinical-location > *),
+#bulk-fields :is(.field, .field > *),
+.edit-request-form > *,
+.identity-fields > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+#record-form :is(label, legend, small, .option-results button),
+#bulk-fields :is(label, small, .option-results button),
+.edit-request-form :is(label, small, p),
+.identity-fields label {
+  overflow-wrap: anywhere;
+}
+#record-form :is(input, select, textarea), #bulk-fields :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+#record-form .field .writing-assist, #bulk-fields .field .writing-assist {
+  margin-block-start: .35rem;
+}
+#record-form .fields { row-gap: 12px; }
+#record-form .age select, #bulk-fields .age select { max-width: 48%; }
+#record-form .whz-result { min-width: 0; }
+#record-form .whz-score { min-width: 0; overflow-wrap: anywhere; }
+#workspace :is(.actions, .entry-bar, .entry-tabs, .bulk-top, .records-dialog-header) > * {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#workspace :is(.actions, .entry-tabs, .entry-bar) button { white-space: normal; }
+@container (max-width:420px) {
+  #record-form .clinical-context>.field { grid-template-columns: minmax(0,1fr); justify-content: stretch; }
+}
+
+/* Administrative dialogs must have the same visual separation as clinical forms. */
+:is(#account-creator-form,#role-creator-form,#my-profile-form,#sheet-connector-form) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 12px;
+}
+:is(#account-creator-form,#role-creator-form,#my-profile-form,#sheet-connector-form) > * { min-width: 0; }
+:is(#account-creator-form,#role-creator-form,#my-profile-form,#sheet-connector-form) > p { margin: 0; overflow-wrap: anywhere; }
+:is(#account-creator-form,#role-creator-form,#my-profile-form,#sheet-connector-form) > button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+.records-dialog-header > * { min-width: 0; overflow-wrap: anywhere; }
+.role-registers > div > span { min-width: 0; overflow-wrap: anywhere; }
+.role-check input { min-height: 1rem; flex: none; }
+#role-creator fieldset { min-width: 0; margin: 0; }
+
+/* Keep review actions visible without painting them over editable form cells.
+   The fields, not the whole dialog, scroll between a header and the footer. */
+#bulk-editor[open] { display: flex; flex-direction: column; overflow: hidden; }
+#bulk-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  max-height: calc(100dvh - 70px);
+  min-width: 0;
+}
+#bulk-edit-form > :is(.records-dialog-header,.actions) { flex: 0 0 auto; }
+#bulk-edit-message {
+  flex: 0 1 auto;
+  max-height: min(18dvh, 8rem);
+  overflow: auto;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#bulk-fields {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  padding: 4px;
+  overscroll-behavior: contain;
+}
+#bulk-edit-form .actions {
+  position: static;
+  margin: 0;
+  padding: 4px;
+}

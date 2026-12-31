@@ -1,3 +1,4 @@
+attachWritingFields(document,{'#edit-reason':'documentation'});
 byId('patient-lookup-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!patientWorkflowReady || !operator || !active || saving || submitted || activeEdit) return;

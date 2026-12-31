@@ -1,5 +1,6 @@
 const accountDialog=byId('account-creator');
 const accountForm=byId('account-creator-form');
+attachWritingFields(accountForm,{'input[name=designation]':'designation'});
 const accountRole=byId('account-role');
 const accountUserId=byId('account-user-id');
 const accountPassword=byId('account-password');
@@ -64,6 +65,7 @@ accountForm.addEventListener('submit',async event=>{
 
 const roleDialog=byId('role-creator');
 const roleForm=byId('role-creator-form');
+attachWritingFields(roleForm,{'input[name=label]':'designation'});
 const roleStatus=byId('role-creator-status');
 const roleSelect=byId('role-existing');
 const roleSave=roleForm.querySelector('[type=submit]');

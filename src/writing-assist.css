@@ -61,3 +61,51 @@
   overflow-wrap: anywhere;
 }
 .writing-spelling-row small { flex-basis: auto; }
+
+/* Suggestions are in the field's normal flow, even in narrow grid columns. */
+.writing-assist {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  align-items: flex-start;
+}
+.writing-assist > * { min-width: 0; max-width: 100%; }
+.writing-assist button { flex: 0 1 auto; }
+.writing-assist .writing-grammar { max-inline-size: 100%; }
+.writing-spelling-frame :is(input, textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.writing-spelling-frame:has(input) .writing-spelling-overlay {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* The overlay only mirrors glyph positions; never covers a clickable suggestion. */
+.writing-spelling-frame .writing-spelling-overlay { border: 0; }
+.writing-spelling-row { min-width: 0; max-width: 100%; }
+.writing-spelling-row > * { min-width: 0; max-width: 100%; }
+
+/* Standalone administrative and non-clinical forms retain label/control layout
+   when a suggestion area is added below the label. */
+.writing-field-block {
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  align-content: start;
+  gap: .25rem;
+}
+.writing-field-block > * { min-width: 0; max-width: 100%; }
+.writing-field-block > label { overflow-wrap: anywhere; }
+.writing-field-block.wide, .writing-field-block.opd-wide { grid-column: 1/-1; }
+
+/* A blurred field may be resized before another focus event. Its previous
+   measured overlay must never extend past the newly narrowed input. */
+.writing-spelling-overlay {
+  max-inline-size: calc(100% - 2px);
+  max-block-size: calc(100% - 2px);
+}

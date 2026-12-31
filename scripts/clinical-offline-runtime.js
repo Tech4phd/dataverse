@@ -67,7 +67,7 @@ for(const f of displayFields){
   if(R.department==='ipd'&&f.hint)box.append(make('small',f.hint));
   if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
   grid.append(box);controls.set(f.id,{f,input,box,err,dl});
-  const topic=f.writingTopic||clinicalWritingTopic(f);if(topic)addWritingAssist(input,topic,box);
+  const topic=clinicalWritingTopic(sourceField(f.id)||f,R);if(topic)addWritingAssist(input,topic,box);
   const onInput=()=>{
     if(refreshing||f.derivedOnly)return;
     formDirty=true;

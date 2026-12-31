@@ -59,7 +59,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 #customFormPreview{width:min(94vw,720px)}
 #customQr{display:block;max-width:100%;height:auto;margin-top:12px}
 </style>
-<link rel="stylesheet" href="../src/writing-assist.css">
+<link rel="stylesheet" href="../src/writing-assist.css?v=context-v2">
 <link rel="stylesheet" href="../media/form-entry.css">
 <link rel="stylesheet" href="../forms/form-appearance.css">
 
@@ -196,8 +196,10 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <script src="../media/vendor/qrcode.js"></script>
 <script src="../src/writing-grammar.js"></script>
 <script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script>
-<script src="../src/writing-assist.js"></script>
-<script src="../src/writing-spelling.js"></script>
+<script src="../src/writing-assist.js?v=context-v2"></script>
+<script src="../src/writing-spelling.js?v=context-v2"></script>
+<script>attachWritingFields(document,{'#majorTopics':'training','#create input[name=topic]':'training','#create input[name=project]':'programme'});
+addWritingAssist(document.getElementById('roleCustom'),'designation',document.getElementById('roleCustomField'),'afterend');</script>
 <script src="../media/vendor/fflate.js"></script>
 <script src="../media/simple-workbook.js"></script>
 <script src="participants-export.js?v=3"></script>

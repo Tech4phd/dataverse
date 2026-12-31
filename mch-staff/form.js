@@ -4,6 +4,7 @@ expandStaticDataverseLabels(document);
 const dataverseBack = document.getElementById('dataverse-back');
 if (dataverseBack) dataverseBack.hidden = new URLSearchParams(location.search).get('from') !== 'dataverse';
 const form = document.getElementById('contact-form');
+attachWritingFields(form,{'input[name=department]':'department','textarea[name=responsibilities]':'programme','textarea[name=comments]':'general'});
 const submit = document.getElementById('submit');
 const status = document.getElementById('form-status');
 const designation = document.getElementById('designation');

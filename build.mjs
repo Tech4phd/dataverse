@@ -149,9 +149,7 @@ write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'), read('s
 const photoPage = read('photo-apps-script/Index.html')
   .replace('/* WRITING STYLES */', writingStyles)
   .replace('/* WRITING ASSIST */', () => writingAssist.replace('/* ENGLISH DICTIONARY URL */', '../media/english-words-v1.txt') + '\n' +
-    "for (const name of ['caption', 'story']) {\n" +
-    "  const control = document.querySelector('#upload textarea[name=' + name + ']');\n" +
-    "  addWritingAssist(control, name, control.closest('label'), 'afterend');\n}")
+    "attachWritingFields(document.querySelector('#upload'),{\"textarea[name=caption]\":'caption',\"textarea[name=story]\":'story',\"input[name=title]\":'photo',\"input[name=activity]\":'photo',\"input[name=designation]\":'designation',\"input[name=department]\":'department'});")
   .replace('/* PHOTO API */', () => photoApi + '\n' + camps)
   .replace(/const api = \(method, \.\.\.args\)[\s\S]*?\[method\]\(\.\.\.args\)\);/, 'const api = callPhotoApi;')
   .replace(/<\?!= JSON\.stringify\(initialSession\).*?\?>/, 'consumePhotoSession()')
