@@ -66,7 +66,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    await check(page,'#'+await target.getAttribute('id'),'gestat','Gestational',/gestational/i);
    assert.ok(requests.every(url=>!/haemoglobn|gestat|pneumoc|packed.red/i.test(url)));
    assert.deepEqual(errors,[]);
-   console.log('PASS online '+count+' topic-enabled fields across all 37 registers; domain terms, spelling corrections, protected patient name, explicit choice and no typed-text network request');
+   console.log('PASS online '+count+' topic-enabled fields across all 46 registers; domain terms, spelling corrections, protected patient name, explicit choice and no typed-text network request');
  }finally{await browser.close();}
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dict-offline-'));
  const ctx=await chromium.launchPersistentContext(path.join(dir,'profile'),{...launch,viewport:{width:375,height:900}});

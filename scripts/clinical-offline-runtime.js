@@ -43,13 +43,15 @@ for(const f of displayFields){
   const err=make('small','', 'error');err.id='error-'+f.id;input.setAttribute('aria-describedby',err.id);
   let dl=null;
   if(!f.derivedOnly&&input.tagName!=='SELECT'&&(f.options?.length||isLocation(f.id))){dl=datalist(f.label,f.id,box);input.setAttribute('list',dl.id);if(f.options?.length)setList(dl,f.options);}
-  if(f.medicationPicker){
-    const med=make('input');med.type='text';med.id='med-'+f.id;med.placeholder='Search approved medicine';med.autocomplete='off';med.spellcheck=false;
-    const md=datalist('Medication catalogue','med-'+f.id,box);setList(md,medicationNames.map(value=>({value,label:expandDataverseAbbreviations(value)})));med.setAttribute('list',md.id);
+  if(f.medicationPicker||f.multiChoices){
+    const approved=f.multiChoices||medicationNames;
+    const controlled=Boolean(f.multiChoices);
+    const med=make('input');med.type='text';med.id='med-'+f.id;med.placeholder=controlled?'Search approved choices':'Search approved medicine';med.autocomplete='off';med.spellcheck=false;
+    const md=datalist(controlled?'Approved choices':'Medication catalogue','med-'+f.id,box);setList(md,approved.map(value=>({value,label:expandDataverseAbbreviations(value)})));med.setAttribute('list',md.id);
     const line=make('div',null,'medrow'), add=make('button','Add','secondary');add.type='button';line.append(med,add);box.append(line);
-    const addMed=()=>{const name=medicationNames.find(v=>v===med.value);if(!name){setStatus('Choose an approved medication name from the search suggestions.','warning');return;}const old=input.value.split(';').map(v=>v.trim()).filter(Boolean);if(old.some(v=>v.toLowerCase()===name.toLowerCase()))return;const next=[...old,name].join('; ');if(next.length>input.maxLength){setStatus('Medication list is too long.','error');return;}input.value=next;med.value='';formDirty=true;};
+    const addMed=()=>{const name=approved.find(v=>v===med.value);if(!name){setStatus('Choose an approved item from the search suggestions.','warning');return;}const old=input.value.split(';').map(v=>v.trim()).filter(Boolean);if(old.some(v=>v.toLowerCase()===name.toLowerCase()))return;const next=[...old,name].join('; ');if(next.length>input.maxLength){setStatus('Medication list is too long.','error');return;}input.value=next;med.value='';formDirty=true;};
     add.addEventListener('click',addMed);med.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMed();}});
-    box.append(make('small','Select approved medication names; multiple medicines use semicolon + space.'));
+    box.append(make('small',controlled?'Choose exact documented options; multiple items use semicolon + space.':'Select approved medication names; multiple medicines use semicolon + space.'));
   }
   box.append(input,err);if(dl&&f.options?.length)box.append(make('small','Type to search, then choose the exact approved option.'));
   if(isLocation(f.id)&&!f.options?.length)box.append(make('small','Search official location names. Enter the verified source label if Other is required.'));
@@ -64,10 +66,10 @@ for(const f of displayFields){
   if(f.id==='childWhz'){const hint=make('small','Enter age, sex, weight, length/height, measurement position and oedema.');hint.id='child-whz-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.derivedOnly){const hint=make('small',f.calculation==='labMonthlySerial'?'Assigned after successful server submission, not locally.':f.calculation==='ageInMonthsAndDays'?'Exact age requires a reported date of birth and service date.':'Calculated automatically from verified source fields.');box.append(hint);}
   if(f.type==='patientId')box.append(make('small',R.sensitive?'Previous GBV receipt reference only; leave blank to link by coded client ID. Never use the ordinary patient ID.':'Blank for a new patient; use the previous receipt for a known patient.'));
-  if(R.department==='ipd'&&f.hint)box.append(make('small',f.hint));
+  if(['ipd','scanu','rehab','lab'].includes(R.department)&&f.hint)box.append(make('small',f.hint));
   if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
   grid.append(box);controls.set(f.id,{f,input,box,err,dl});
-  const topic=clinicalWritingTopic(sourceField(f.id)||f,R);if(topic)addWritingAssist(input,topic,box);
+  const topic=f.multiChoices?null:clinicalWritingTopic(sourceField(f.id)||f,R);if(topic)addWritingAssist(input,topic,box);
   const onInput=()=>{
     if(refreshing||f.derivedOnly)return;
     formDirty=true;
@@ -108,7 +110,7 @@ function refresh(){
   // A genuinely supplied DOB is always authoritative. A calculated DOB never
   // becomes a reported date merely because it appears inside the date control.
   if(dobInput&&dobMode==='reported'){
-    ageInput.value=validDate(dobInput.value)&&dobInput.value<=day&&['years','months'].includes(unit)?ageFromBirth(dobInput.value,day,unit):'';
+    ageInput.value=validDate(dobInput.value)&&dobInput.value<=day&&allowedAgeUnits(age).includes(unit)?ageFromBirth(dobInput.value,day,unit):'';
   }
   ageInput.readOnly=dobMode==='reported';
   const ageValue=ageInput.value;
@@ -129,13 +131,13 @@ function refresh(){
     if([ident.hostType,ident.holding,ident.nid,ident.birthRegistration].includes(id)&&community!=='HC')active=false;
     if(id===ident.nid&&val(ident.hostType)!=='NID')active=false;
     if(id===ident.birthRegistration&&val(ident.hostType)!=='Birth registration')active=false;
-    if(f.when&&val(f.when)!==conditionalValue(f))active=false;
+    if(f.when&&(!matchesConditional(f,val(f.when))||controls.get(f.when)?.input.disabled))active=false;
     if(['OPD','NCD'].includes(R.tab)&&id==='c14'&&val('c13')!=='Yes')active=false;
     if(R.department==='emergency'&&id==='emergencyCvdRisk'&&ageValue!==''&&Number(ageValue)*(unit==='years'?12:1)<480)active=false;
     if(f.cvdExtension&&id!=='cvdMethod')active=cvdAuto&&(!['cvdDiabetes','cvdCholesterol'].includes(id)||!cvdMode.endsWith(' non-lab'))&&(!['cvdWeightKg','cvdHeightCm'].includes(id)||!cvdMode.endsWith(' lab'));
     box.hidden=!active;input.disabled=!active;
     if(!active&&input.value)input.value='';
-    if(f.type==='age'){input.max=unit==='months'&&!f.ageUnit?1500:f.max??125;}
+    if(f.type==='age'){input.max=ageUnitMaximum(f,unit)??125;}
     if(id==='epiRegistrationDate')input.max=day;
     if(id==='dob'&&validDate(day))input.max=day<today()?day:today();
     if(['ipdExitDate','ipdObservationOutDate','emergencyFollowUpDate'].includes(id)&&validDate(day))input.min=day;
@@ -144,7 +146,7 @@ function refresh(){
     if(id==='srhOtEndDate')input.min=validDate(val('srhOtStartDate'))?val('srhOtStartDate'):'1900-01-01';
     if(dl){
       if(sourceField(id)?.options==='sex'){
-        const options=sexOptions(ageValue,unit);
+        const options=sexOptions(ageValue,unit,day);
         setList(dl,options.length?options:f.options||[]);
         if(options.length&&input.value&&!options.some(x=>x.value===input.value))input.value='';
       }
@@ -247,7 +249,7 @@ function relationships(check){
   const referralDuplicate=check.visit.ipdReferralKey&&[...(referralIndex.get(check.visit.ipdReferralKey)||[])].some(r=>r!==ignored);
   return {conflict,duplicate,overlap,boundary,referralDuplicate,bagDuplicate};
 }
-function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;pregnancyAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
+function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;pregnancyAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value=allowedAgeUnits(age)[0];editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
 function render(){
   $('count').textContent=records.length.toLocaleString()+' local record'+(records.length===1?'':'s')+(changed?' • Excel backup recommended':'');
   for(const id of ['download','copy','tsv'])$(id).disabled=!records.length;
@@ -422,7 +424,7 @@ $('lock').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;if(f
 $('resetDataset').addEventListener('click',async()=>{if(!vaultReady||vaultWorking||!records.length)return;if(!confirm('This permanently removes ALL '+records.length.toLocaleString()+' records from this local workspace. Confirm that your Excel backup is safely saved and verified before continuing.'))return;if(!confirm('Start a new empty local dataset?'))return;busy(true);try{await commitVault({replace:true});records.length=0;resetForm();rebuildIndex();changed=false;render();setStatus('New empty local dataset ready. Previous Excel exports are unchanged.');}catch(e){setStatus('Dataset was not reset: '+e.message,'error');}finally{if(vaultReady)busy(false);}});
 function freezeVault(message){vaultReady=false;vaultKey=null;busy(true);$('form').hidden=true;$('recent').replaceChildren();setStatus(message,'error');}
 async function startVault(){busy(true);$('form').hidden=true;setStatus('Opening encrypted local storage…');try{await initializeVault();$('form').hidden=false;refresh();render();busy(false);setStatus(records.length?'Unlocked '+records.length.toLocaleString()+' encrypted local records. Download Excel backups regularly.':'Encrypted local register ready. Enter a record below.');}catch(e){freezeVault('Local data entry is locked: '+e.message+' Do not clear browser storage unless you have an encrypted backup / Excel export.');}}
-if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';
+if(!age.ageUnit)controls.get(age.id+'unit').input.value=allowedAgeUnits(age)[0];
 startVault();
 
 })();

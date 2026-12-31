@@ -300,11 +300,11 @@ const registerSections = [
     { title: 'SRH-OPD', department: 'srh', myEditRequests: true, description: 'Sexual and reproductive health consultations and referrals.' },
     { title: 'EPI', department:'epi', myEditRequests:true, description: 'Routine immunization and vaccination follow-up.' },
     { title: 'IYCF-E', department: 'iycf', description: 'Infant and Young Child Feeding in Emergencies, including feeding counselling and support.' },
-    { title: 'Rehabilitation', description: 'Functional assessment, therapy and rehabilitation follow-up.' }
+    { title: 'Rehabilitation', department:'rehab', myEditRequests:true, description: 'Functional assessment, therapy and rehabilitation follow-up.' }
   ] },
   { title: 'IPD', department: 'ipd', myEditRequests: true, description: 'Inpatient admission, referral, observation, ECG and discharge.' },
   { title: 'Emergency Unit', department: 'emergency', myEditRequests: true, description: 'Triage, urgent treatment and emergency referrals.' },
-  { title: 'SCANU', description: 'Special Care Newborn Unit for newborn monitoring and care.' },
+  { title: 'SCANU', department:'scanu', myEditRequests:true, description: 'Special Care Newborn Unit for newborn monitoring and care.' },
   { title: 'OT', department: 'ot', myEditRequests: true, description: 'Operation theatre procedures and perioperative care.' },
   { title: 'Maternity Department', department: 'maternity', myEditRequests: true, description: 'Antenatal care, labour, delivery and postnatal care.' },
   { title: 'MHPSS', description: 'Mental health and psychosocial support, including counselling and referrals.' },
@@ -526,7 +526,7 @@ function searchOptions(field, select, options, addOption, isAvailable = () => tr
   const section = node('div', '', 'option-search');
   const search = node('input');
   search.type = 'search';
-  const searchLabels = { clinician: 'Search clinicians', registrar: 'Search registrars', medications: 'Search medications' };
+  const searchLabels = { clinician: 'Search clinicians', registrar: 'Search registrars', medications: 'Search medications', controlledChoices:'Search choices' };
   search.placeholder = searchLabels[field.options] || 'Search diseases';
   search.setAttribute('aria-label', searchLabels[field.options] || 'Search ' + field.label);
   search.autocomplete = 'off';
@@ -587,14 +587,16 @@ const medicationOptions = medicationNames.map(name => ({ label: expandDataverseA
 
 function renderMedicationPicker(field, value, label) {
   const picker = node('div', '', 'medication-picker');
+  const controlled=Array.isArray(field.multiChoices);
+  const choiceOptions=controlled?field.multiChoices.map(value=>({value,label:expandDataverseAbbreviations(value)})):medicationOptions;
   const select = node('select');
   select.id = field.id + '-choices';
   const description = field.id + '-medication-hint error-' + field.id;
   select.setAttribute('aria-describedby', description);
   label.htmlFor = select.id;
   const selected = node('ul', '', 'medication-selected');
-  selected.setAttribute('aria-label', 'Selected medications');
-  const hint = node('small', 'Select only the items listed on the prescription. Leave blank if none were prescribed.', 'option-search-status');
+  selected.setAttribute('aria-label', controlled?'Selected choices':'Selected medications');
+  const hint = node('small', controlled?'Select each documented item. Remove any incorrect choice before saving.':'Select only the items listed on the prescription. Leave blank if none were prescribed.', 'option-search-status');
   hint.id = field.id + '-medication-hint';
   const status = node('small');
   status.setAttribute('role', 'status');
@@ -611,14 +613,14 @@ function renderMedicationPicker(field, value, label) {
     if (!item || !available(item)) return;
     const next = [value.value.trim().replace(/(?:;\s*)+$/, ''), item].filter(Boolean).join('; ');
     if (next.length <= value.maxLength) setValue(next);
-    else status.textContent = 'This medication list is too long. Remove an item before adding another.';
+    else status.textContent = 'This list is too long. Remove an item before adding another.';
   }
 
-  const searchArea = searchOptions({ ...field, options: 'medications' }, select, medicationOptions, addMedication, available);
+  const searchArea = searchOptions({ ...field, options: controlled?'controlledChoices':'medications' }, select, choiceOptions, addMedication, available);
   const search = searchArea.querySelector('input');
   search.setAttribute('aria-describedby', description);
-  select.add(new Option('Add a medication…', ''));
-  optionList(select, medicationOptions, false);
+  select.add(new Option(controlled?'Add a choice…':'Add a medication…', ''));
+  optionList(select, choiceOptions, false);
   select.addEventListener('change', () => {
     addMedication(select.value);
     select.value = '';
@@ -703,12 +705,12 @@ function renderField(field, number) {
     const unit = node('select');
     unit.name = field.id + 'unit';
     unit.setAttribute('aria-label', 'Age unit');
-    const units = [{value:'years',label:'Years'},{value:'months',label:'Months'}];
-    optionList(unit, field.ageUnit ? units.filter(option => option.value === field.ageUnit) : units, false);
+    const units=allowedAgeUnits(field).map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}));
+    optionList(unit,units,false);
     pair.append(control, unit);
     wrapper.append(pair);
   } else {
-    wrapper.append(field.medicationPicker ? renderMedicationPicker(field, control, label) : control);
+    wrapper.append(field.medicationPicker||field.multiChoices ? renderMedicationPicker(field, control, label) : control);
   }
   if (field.id === 'childWhz') {
     const row = node('div', '', 'whz-result');
@@ -733,7 +735,7 @@ function renderField(field, number) {
     row.append(control, score);
     wrapper.append(row, measurement, hint);
   }
-  const writingTopic = clinicalWritingTopic(field, active);
+  const writingTopic = field.multiChoices?null:clinicalWritingTopic(field, active);
   if (writingTopic) addWritingAssist(control, writingTopic, wrapper);
   const error = node('small');
   error.id = 'error-' + field.id;
@@ -1011,7 +1013,7 @@ async function renderRegister(register, restore = true, edit = null) {
       const value = edit.values[field.id];
       if (!value || field.fixed || field.type === 'calculated') continue;
       if (field.type === 'age') {
-        const match = String(value).match(/^(\d+) (years|months)$/);
+        const match = String(value).match(/^(\d+) (years|months|days)$/);
         if (match) {
           control.value = match[1];
           form.elements.namedItem(field.id + 'unit').value = match[2];
@@ -1279,7 +1281,9 @@ function refresh(all = false) {
   for (const field of fieldsFor(active)) {
     if (!field.when) continue;
     const control = byId(field.id);
-    control.disabled = byId(field.when).value !== conditionalValue(field);
+    const parent=byId(field.when);
+    control.disabled = parent.disabled||!matchesConditional(field,parent.value);
+    if(control.disabled&&field.whenContains)control.value='';
     control.closest('.field').hidden = control.disabled;
   }
   if (['OPD', 'NCD'].includes(active.tab)) {
@@ -1296,7 +1300,7 @@ function refresh(all = false) {
     for(const field of fieldsFor(active)){
       if(!/^srhBaby2/.test(field.id)&&field.id!=='srhGestationWeeks')continue;
       const control=byId(field.id);if(!control)continue;
-      const visible=srhActiveField(active,field,{srhBirthOutcome:birth,srhDateMethod:method})&&(!field.when||byId(field.when).value===conditionalValue(field));
+      const visible=srhActiveField(active,field,{srhBirthOutcome:birth,srhDateMethod:method})&&(!field.when||matchesConditional(field,byId(field.when).value));
       control.disabled=!visible;control.closest('.field').hidden=!visible;
     }
   }
@@ -1325,11 +1329,11 @@ function refresh(all = false) {
   };
   let result = evaluate();
   const sexField = fieldsFor(active).find(field => field.options === 'sex');
-  const sex = byId(sexField.id);
+  const sex = sexField?byId(sexField.id):null;
   const ageValue = result.errors[active.ageField] || result.errors.dob
     ? '' : String(result.values[active.ageField] || '').split(' ')[0];
-  const options = sexOptions(ageValue, data[active.ageField + 'unit']);
-  if (sex.tagName === 'SELECT') {
+  const options = sexOptions(ageValue, data[active.ageField + 'unit'],validDate(data[active.serviceDateField])?data[active.serviceDateField]:today);
+  if (sex?.tagName === 'SELECT') {
     const available = Array.from(sex.options).slice(1).map(option => option.value).join();
     if (available !== options.map(option => option.value).join()) {
       const selected = sex.value;

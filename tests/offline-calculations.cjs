@@ -126,7 +126,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
           await fill('srhOtStartDate','2025-05-01');await fill('srhOtStartTime','23:30');await fill('srhOtEndDate','2025-05-02');await fill('srhOtEndTime','01:00');await expect('srhOtMinutes','90');
         }
       }
-      if(r.department==='lab'){
+      if(r.tab==='Lab Blood Transfusion Issue'){
         await page.locator('#clear').click();const synthetic={...sample(r,8100),dob:'1995-04-21',c5:'Female'};
         await page.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const e=document.getElementById('field-'+id);if(e)e.value=value;}document.querySelector('#fields input').dispatchEvent(new Event('input',{bubbles:true}));},synthetic);
         // DOB mode is only set by direct input; make the reported DOB explicit.

@@ -304,7 +304,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 
 function editWorkbooks_(books) {
   const workbooks = books.editScope === 'iycf' ? [books.iycf] :
-    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh, books.epi, books.lab] : [books.general, books.iycf, books.emergency, books.ipd, books.srh, books.epi, books.lab];
+    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh, books.epi, books.lab, books.scanu, books.rehab] : [books.general, books.iycf, books.emergency, books.ipd, books.srh, books.epi, books.lab, books.scanu, books.rehab];
   return [...new Set(workbooks.filter(Boolean))];
 }
 
@@ -444,7 +444,7 @@ function scopedEditResult_(register, original, input, approved, today) {
   if (Object.keys(input).some(key => !allowedInputs.has(key))) {
     return { error: 'Only approved fields may be changed.' };
   }
-  const age = /^(\d+) (years|months)$/.exec(original[ageId]);
+  const age = /^(\d+) (years|months|days)$/.exec(original[ageId]);
   const existing = { ...original, [ageId]: age?.[1] ?? original[ageId], [ageUnit]: age?.[2] ?? 'years',
     dobMode: original.dobSource === 'Estimated from age' ? 'age' : 'reported' };
   const baseline = checkRecord(register, existing, today);
@@ -547,7 +547,7 @@ function saveApprovedEdit(token, id, input, revision) {
     const original = recordFromRow_(register, row).values;
     if (request.status === 'Applied' || original.lastEditRequest === id) {
       if (request.status !== 'Applied') markEditApplied_(queue, request.number);
-      return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.department==='lab'?{monthlySerial:original.labMonthlySerial}:{}) };
+      return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.tab==='Lab Blood Transfusion Issue'?{monthlySerial:original.labMonthlySerial}:{}) };
     }
     if ((revision ?? '') !== original.lastEditRequest) {
       return { error: 'This record changed while it was open. Reopen the edit to load the latest values.' };
@@ -571,9 +571,13 @@ function saveApprovedEdit(token, id, input, revision) {
     if(srhConflict)return {errors:srhConflict};
     const epiConflict=epiEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
     if(epiConflict)return {errors:epiConflict};
+    const scanuConflict=scanuEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt,serial);
+    if(scanuConflict)return {errors:scanuConflict};
+    const rehabConflict=rehabEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
+    if(rehabConflict)return {errors:rehabConflict};
     const labConflict=labEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
     if(labConflict)return {errors:labConflict};
-    if(register.department==='lab')result.values.labMonthlySerial=original.labMonthlySerial;
+    if(register.tab==='Lab Blood Transfusion Issue')result.values.labMonthlySerial=original.labMonthlySerial;
     ensureRegisterHeaders_(sheet, register);
     const serialKey = sheet.getRange(number, 5).getValue();
     const identity = register.clinicalIdentity;
@@ -625,7 +629,7 @@ function saveApprovedEdit(token, id, input, revision) {
       const actualChanges=fields.filter(field=>field.id!=='lastEditRequest'&&changedFields.has(field.id)&&String(original[field.id]??'')!==String(result.values[field.id]??'')).map(field=>field.id);
       liveAuditRecord_({userId:request.user,iycfBridge:!books.general&&register.department==='iycf'},'record edited',register,1,[request.receipt],actualChanges);
     }
-    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.department==='lab'?{monthlySerial:original.labMonthlySerial}:{}) };
+    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.tab==='Lab Blood Transfusion Issue'?{monthlySerial:original.labMonthlySerial}:{}) };
   } finally {
     lock.releaseLock();
   }

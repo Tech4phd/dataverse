@@ -81,7 +81,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    await p.locator('#role-creator-form button[type=submit]').click();
    await p.waitForFunction(()=>document.querySelector('#role-creator-status').textContent.includes('Role saved'));
    const save=calls.find(([action,args])=>action==='roleCreator'&&args.length>1)[1][1];
-   assert.equal(save.registers.length,37);
+   assert.equal(save.registers.length,46);
    assert.equal(save.registers[0].read,'own');
    assert.ok(save.registers.every(r=>r.write&&['all','own'].includes(r.read)));
    await el('role-existing').selectOption('custom-assigned');
@@ -135,6 +135,6 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    assert.equal(await el('account-access-select').locator('option[value=synthetic-staff]').count(),0);
    assert.match(await el('account-access-status').textContent(),/16 minutes/);
    assert.deepEqual(errors,[]);
-   console.log('PASS 37-register select all/clear/partial synchronization, existing read-own preservation, user/role protection, typed confirmation, cancellation, failed removal retained, success removed, four viewport widths.');
+   console.log('PASS 46-register select all/clear/partial synchronization, existing read-own preservation, user/role protection, typed confirmation, cancellation, failed removal retained, success removed, four viewport widths.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

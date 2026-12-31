@@ -1,6 +1,6 @@
 // All new clinical visits use the main deployment's script lock, including IYCF-E.
 // Cache only a rebuildable projection. The register rows remain authoritative.
-const entryIndexVersion_ = 'clinical-index-v9-lab';
+const entryIndexVersion_ = 'clinical-index-v10-registers';
 const entryEpochTab_ = '_Dataverse IYCF revision';
 const entryErrors_ = [
   'Clinical identity check unavailable. The main deployment needs access to all three clinical workbooks.',
@@ -28,7 +28,7 @@ function clinicalEditRevision_(books, register, busy) {
 function entryEpoch_(books) {
   const remote = books.iycf.getSheetByName(entryEpochTab_)?.getRange(1,1).getValue() || '';
   if (String(remote).startsWith('editing:') && Date.now()-Number(remote.split(':')[1])<420000) throw new Error(entryErrors_[2]);
-  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', books.srh?.getId()||'srh-not-configured', books.epi?.getId()||'epi-not-configured', books.lab?.getId()||'lab-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
+  return [entryIndexVersion_, books.general.getId(), books.iycf.getId(), books.emergency.getId(), books.ipd?.getId()||'ipd-not-configured', books.srh?.getId()||'srh-not-configured', books.epi?.getId()||'epi-not-configured', books.lab?.getId()||'lab-not-configured',books.scanu?.getId()||'scanu-not-configured',books.rehab?.getId()||'rehab-not-configured', PropertiesService.getScriptProperties().getProperty('CLINICAL_INDEX_EPOCH') || '0', remote].join('/');
 }
 
 // Bound key length and remove superseded projections. Thousands of small
@@ -123,6 +123,8 @@ function readEntryTable_(register, source) {
 function entryIndex_(books, target) {
   if (!books.general || !books.iycf || !books.emergency) throw new Error(entryErrors_[0]);
   if((books.ipdConfigured||target?.department==='ipd')&&!books.ipd)throw new Error(ipdConfigurationError_);
+  if((books.scanuConfigured||target?.department==='scanu')&&!books.scanu)throw new Error(scanuConfigurationError_);
+  if((books.rehabConfigured||target?.department==='rehab')&&!books.rehab)throw new Error(rehabConfigurationError_);
   if((books.labConfigured||target?.department==='lab')&&!books.lab)throw new Error(labConfigurationError_);
   if((books.epiConfigured||target?.department==='epi')&&!books.epi)throw new Error(epiConfigurationError_);
   if((books.srhConfigured||target?.srh)&&!books.srh)throw new Error(srhConfigurationError_);
@@ -135,6 +137,8 @@ function entryIndex_(books, target) {
     if(register.department==='ipd'&&!books.ipd)continue;
     if(register.srh&&!books.srh)continue;
     if(register.department==='epi'&&!books.epi)continue;
+    if(register.department==='scanu'&&!books.scanu)continue;
+    if(register.department==='rehab'&&!books.rehab)continue;
     if(register.department==='lab'&&!books.lab)continue;
     const table = snapshot.tables[register.tab];
     if (table && register !== target) continue;
@@ -161,7 +165,7 @@ function entryIndex_(books, target) {
       receipts.set(v.receipt,{tab,visit:v});
     }
   }
-  return {epoch,scope,cacheEpoch,snapshot,destination,byKey,byPatient,byDate,receipts,ipd:['ipd','lab'].includes(target?.department)?ipdIndex_(snapshot):null,lab:target?.department==='lab'?labIndex_(snapshot):null,srh:target?.srh&&!target.sensitive?srhIndex_(snapshot):null,epi:target?.department==='epi'?epiIndex_(snapshot):null};
+  return {epoch,scope,cacheEpoch,snapshot,destination,byKey,byPatient,byDate,receipts,ipd:['ipd','lab'].includes(target?.department)?ipdIndex_(snapshot):null,lab:target?.tab==='Lab Blood Transfusion Issue'?labIndex_(snapshot):null,srh:target?.srh&&!target.sensitive?srhIndex_(snapshot):null,epi:target?.department==='epi'?epiIndex_(snapshot):null,scanu:target?.department==='scanu'?scanuIndex_(snapshot):null,rehab:target?.department==='rehab'?rehabIndex_(snapshot):null};
 }
 
 function clinicalOperator_(token,tab) {
@@ -331,7 +335,7 @@ function labIndex_(snapshot){
  return {bags,monthly,put,next:month=>{const n=(monthly.get(month)||0)+1;if(!Number.isSafeInteger(n))throw Error('Monthly issue serial limit reached.');monthly.set(month,n);return n;}};
 }
 function labEditRelations_(books,register,values,receipt){
- if(register.department!=='lab')return null;
+ if(register.tab!=='Lab Blood Transfusion Issue')return null;
  const index=entryIndex_(books,register),visit=visitSummary(register,values);
  const original=index.receipts.get(receipt)?.visit;
  if(!original)return {record:'Original issue record not found.'};
@@ -339,6 +343,76 @@ function labEditRelations_(books,register,values,receipt){
  if(original.date.slice(0,7)!==visit.date.slice(0,7))return {c2:'A saved monthly issue serial cannot be moved to another month. Ask the laboratory administrator to reconcile the month and issue log before correction.'};
  return null;
 }
+// Index the source-specific registration identifiers, not family IDs.
+function scanuIndex_(snapshot){
+  const serials=new Map(),byRegistration=new Map(),byPatient=new Map(),byKey=new Map(),linked=new Map();
+  const add=(map,key,value)=>{if(!key)return;if(!map.has(key))map.set(key,[]);map.get(key).push(value);};
+  const put=v=>{if(v.serial)add(serials,String(v.serial),v);add(byRegistration,v.scanuAdmissionNo,v);add(byPatient,v.patient,v);add(byKey,v.key,v);};
+  for(const v of snapshot.tables['SCANU Admission']?.visits||[])put(v);
+  for(const v of snapshot.tables['SCANU Referral Out']?.visits||[])add(linked,v.scanuAdmissionRef,v);
+  return {serials,byRegistration,byPatient,byKey,linked,put};
+}
+function scanuAdmissionIssue_(index,visit,excludeReceipt){
+  const registration=index.byRegistration.get(visit.scanuAdmissionNo)||[];
+  if(registration.some(v=>v.receipt!==excludeReceipt&&differentIdentity(v,visit)))return {scanuAdmissionNo:'This registration number is already linked to a different newborn identity. Verify the source.'};
+  if(registration.some(v=>v.receipt!==excludeReceipt&&!visit.patient&&patientIdValid(v.patient)))return {patientId:'This facility registration already has an infant Patient ID. Link that verified ID before saving a new admission.'};
+  // A shared number or name alone NEVER establishes patient identity. Check
+  // overlapping episodes for linked individual identities. Unknown exit time
+  // on the same calendar date is handled as a review, not a false overlap.
+  const candidates=new Set([...registration,...(index.byPatient.get(visit.patient)||[]),...(index.byKey.get(visit.key)||[])]);
+  const overlaps=(a,b)=>{
+    if(a.scanuExitDate&&a.scanuExitDate<b.date||b.scanuExitDate&&b.scanuExitDate<a.date)return false;
+    if(a.scanuExitDate===b.date&&(!a.scanuExitTime||!b.time||a.scanuExitTime<=b.time))return false;
+    if(b.scanuExitDate===a.date&&(!b.scanuExitTime||!a.time||b.scanuExitTime<=a.time))return false;
+    return true;
+  };
+  if([...candidates].some(v=>v.receipt!==excludeReceipt&&overlaps(v,visit)))return {c2:'This newborn has an overlapping admission. Resolve the earlier exit or verify a separate episode.'};
+  return null;
+}
+function scanuLinkEntry_(register,item,index){
+  if(register.scanuKind!=='referral-out'||!item.visit.scanuAdmissionRef)return null;
+  const matches=index.scanu.serials.get(item.visit.scanuAdmissionRef)||[];
+  if(matches.length!==1)return entryReview_('conflict',{scanuAdmissionRef:'Linked SCANU admission is unavailable or ambiguous. Verify its saved serial.'});
+  const issue=scanuReferenceIssue(register,item.visit,matches[0]);
+  if(issue)return entryReview_('conflict',{scanuAdmissionRef:issue});
+  item.visit.patient=matches[0].patient;
+  return null;
+}
+function scanuEditRelations_(books,register,values,receipt,serial){
+  if(register.department!=='scanu')return null;
+  const index=entryIndex_(books,register).scanu,visit={...visitSummary(register,values),receipt,serial};
+  if(register.scanuKind==='admission'){
+    const issue=scanuAdmissionIssue_(index,visit,receipt);if(issue)return issue;
+    for(const linked of index.linked.get(String(serial))||[]){const msg=scanuReferenceIssue(register,linked,visit);if(msg)return {scanuExitDate:'This change conflicts with an existing linked referral. Resolve the linked record first.'};}
+  }else if(visit.scanuAdmissionRef){
+    const matches=index.serials.get(visit.scanuAdmissionRef)||[];
+    if(matches.length!==1)return {scanuAdmissionRef:'Linked SCANU admission is unavailable or ambiguous.'};
+    const msg=scanuReferenceIssue(register,visit,matches[0]);if(msg)return {scanuAdmissionRef:msg};
+  }
+  return null;
+}
+function rehabIndex_(snapshot){
+  const byRegistration=new Map();
+  const put=v=>{if(!v.rehabRegistration)return;if(!byRegistration.has(v.rehabRegistration))byRegistration.set(v.rehabRegistration,[]);byRegistration.get(v.rehabRegistration).push(v);};
+  for(const v of snapshot.tables['Rehabilitation Consultation']?.visits||[])put(v);
+  return {byRegistration,put};
+}
+function rehabRegistrationIssue_(index,visit,excludeReceipt){
+  if(!visit.rehabRegistration)return null;
+  const matches=(index.byRegistration.get(visit.rehabRegistration)||[]).filter(v=>v.receipt!==excludeReceipt);
+  if(matches.some(v=>differentIdentity(visit,v)))return {rehabRegistration:'This organisation registration is associated with a different identity. Verify both records.'};
+  if(matches.length&&(!visit.patient||matches.some(v=>!v.patient||v.patient!==visit.patient)))return {patientId:'Link the existing verified Patient ID from the rehabilitation registration; the organisation number alone cannot merge identities.'};
+  return null;
+}
+function rehabEditRelations_(books,register,values,receipt){
+  if(register.department!=='rehab')return null;
+  const index=entryIndex_(books,register),visit=visitSummary(register,values);
+  const original=index.receipts.get(receipt)?.visit;
+  if(original?.rehabRegistration&&original.rehabRegistration!==visit.rehabRegistration&&
+    (index.rehab.byRegistration.get(original.rehabRegistration)||[]).some(v=>v.receipt!==receipt))return {rehabRegistration:'Other visits share the old registration number. Reconcile those records before changing it.'};
+  return rehabRegistrationIssue_(index.rehab,visit,receipt);
+}
+
 function prepareEntries_(register,items,index,commit) {
   const pending = [];
   for (const item of items) {
@@ -351,7 +425,7 @@ function prepareEntries_(register,items,index,commit) {
       continue;
     }
     if (Object.keys(item.errors).length) { item.result = entryReview_('error',item.errors,item.warnings); continue; }
-    item.result = epiLinkEntry_(register,item,index) || ipdLinkEntry_(register,item,index) || srhLinkEntry_(register,item,index) || matchEntry_(item,index);
+    item.result = epiLinkEntry_(register,item,index) || ipdLinkEntry_(register,item,index) || srhLinkEntry_(register,item,index) || scanuLinkEntry_(register,item,index) || matchEntry_(item,index);
     if (!item.result) pending.push(item);
   }
   // A known patient may present an identifier for the first time. Don't
@@ -395,7 +469,7 @@ function prepareEntries_(register,items,index,commit) {
     const epiPrior=register.department==='epi'?(index.epi.byRegistration.get(visit.epiRegistration)||[]):[];
     const epiEarlier=epiPrior.filter(v=>v.date<=visit.date);
     const sibling = (visit.key && assigned.get(visit.key)) || (register.department==='epi'?epiEarlier[0]:null);
-    if(register.department==='lab'&&(index.lab.bags.get(visit.labBagNo)||[]).length){
+    if(register.tab==='Lab Blood Transfusion Issue'&&(index.lab.bags.get(visit.labBagNo)||[]).length){
       item.result=entryReview_('conflict',{labBagNo:'This blood-unit number already has an issue record. Check the original receipt. A documented return/reissue requires the laboratory reconciliation process.'});continue;
     }
     if(bagConflicts.has(item)){item.result=entryReview_('conflict',{labBagNo:'The same physical blood unit appears more than once in this batch. Review the duplicated unit records.'});continue;}
@@ -418,14 +492,18 @@ function prepareEntries_(register,items,index,commit) {
       item.result = entryReview_('error',{patientId:'Follow-up needs a verified earlier visit. Submit or link that visit first.'});
       continue;
     }
+    if(register.scanuKind==='admission'){const issue=scanuAdmissionIssue_(index.scanu,visit,null);if(issue){item.result=entryReview_('conflict',issue);continue;}
+      const earlier=new Set([...(index.scanu.byPatient.get(visit.patient)||[]),...(index.scanu.byKey.get(visit.key)||[])]);
+      if([...earlier].some(v=>v.scanuExitDate===visit.date&&!v.scanuExitTime||visit.scanuExitDate===v.date&&!visit.scanuExitTime))item.warnings.push('A same-day exit and admission have missing exit time. Verify the distinct episodes.');}
+    if(register.department==='rehab'){const issue=rehabRegistrationIssue_(index.rehab,visit,null);if(issue){item.result=entryReview_('conflict',issue);continue;}}
     if(register.ipdKind==='admission'&&ipdOverlap_(index.ipd,visit,null)){
       item.result=entryReview_('conflict',{c2:'This admission overlaps an earlier or pending admission. Verify and record the earlier discharge before creating another admission.'});
       continue;
     }
     if(register.ipdKind==='admission')item.warnings.push(...ipdTimelineWarnings_(index.ipd,visit));
     if(visit.ipdReferralKey&&index.ipd.referralForms.has(visit.ipdReferralKey))item.warnings.push('The same referral form number, date and facility already occur in this register. Verify the source before accepting a distinct referral.');
-    if(register.department==='lab'&&visit.labPatientGroup!=='Not mentioned'&&history.some(v=>v.labPatientGroup&&v.labPatientGroup!=='Not mentioned'&&v.labPatientGroup!==visit.labPatientGroup))item.warnings.push('Patient blood group differs from an earlier documented Lab issue record. Verify the laboratory source and patient identity.');
-    const duplicate = register.department==='lab'?false:duplicates.has(item) || existsEarlier(visit);
+    if(register.tab==='Lab Blood Transfusion Issue'&&visit.labPatientGroup!=='Not mentioned'&&history.some(v=>v.labPatientGroup&&v.labPatientGroup!=='Not mentioned'&&v.labPatientGroup!==visit.labPatientGroup))item.warnings.push('Patient blood group differs from an earlier documented Lab issue record. Verify the laboratory source and patient identity.');
+    const duplicate = register.tab==='Lab Blood Transfusion Issue'?false:duplicates.has(item) || existsEarlier(visit);
     if (duplicate && !item.distinct) {
       item.result = entryReview_('duplicate',{record:'Possible repeat visit on the same date. Check the time and previous record.'});
       continue;
@@ -442,8 +520,10 @@ function prepareEntries_(register,items,index,commit) {
     if (visit.key && !sibling) assigned.set(visit.key,visit);
     item.result = {state:'ready',warnings:item.warnings,link:history.length?'Existing patient':sibling?'Same batch':'New patient'};
     ready.push(item);
+    if(register.scanuKind==='admission')index.scanu.put(visit);
+    if(register.department==='rehab')index.rehab.put(visit);
     if(register.department==='epi')index.epi.put(visit);
-    if(register.department==='lab')index.lab.put(visit);
+    if(register.tab==='Lab Blood Transfusion Issue')index.lab.put(visit);
     if(register.ipdKind==='admission')index.ipd.put(visit);
     if(visit.ipdReferralKey)index.ipd.putReferral(visit);
   }
@@ -465,7 +545,7 @@ function commitEntries_(books,index,register,ready) {
     const serial = ++table.serial;
     if (!Number.isSafeInteger(serial)) throw new Error('Register serial limit reached.');
     Object.assign(values,{c1:serial,patientId:visit.patient,entrySignature:signature});
-    if(register.department==='lab'){const n=index.lab.next(visit.date.slice(0,7));values.labMonthlySerial=n;visit.labMonthlySerial=n;}
+    if(register.tab==='Lab Blood Transfusion Issue'){const n=index.lab.next(visit.date.slice(0,7));values.labMonthlySerial=n;visit.labMonthlySerial=n;}
     table.visits.push({...visit,receipt:id,user,serial,signature,flagged:Boolean(warnings.length),missing:!visit.name || !visit.date});
     item.result = {state:'saved',ok:true,id,serial,patientId:visit.patient,...(visit.labMonthlySerial?{monthlySerial:visit.labMonthlySerial}:{})};
     return [id,new Date(),sheetText_(user),sheetText_(warnings.join(' | ')),String(serial),...fields.map(f=>sheetText_(values[f.id]))];

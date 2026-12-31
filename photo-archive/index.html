@@ -641,7 +641,9 @@ function contextIndex(topic) {
 }
 function registerWritingDomain(register={}) {
   const s=[register.department,register.tab,register.title].filter(Boolean).join(' ').toLowerCase();
-  if (/blood transfusion|\blab\b/.test(s)) return 'transfusion';
+  if (/blood transfusion/.test(s)) return 'transfusion';
+  if (/hepatitis|hep-c|hepc/.test(s)) return 'hepatitis';
+  if (/\blab\b|laboratory/.test(s)) return 'laboratory';
   if (/immuni[sz]ation|\bepi\b|vaccin/.test(s)) return 'immunization';
   if (/iycf|nutrition|growth monitoring|cimami/.test(s)) return 'nutrition';
   if (/newborn|neonat/.test(s)) return 'newborn';
@@ -651,12 +653,13 @@ function registerWritingDomain(register={}) {
   if (/emergency/.test(s)) return 'emergency';
   if (/\bipd\b|inpatient|observation|\becg\b/.test(s)) return 'inpatient';
   if (/\bncd\b|noncommunicable/.test(s)) return 'ncd';
-  if (/disabilit|\bpwd\b/.test(s)) return 'disability';
+  if (/rehabilitation|disabilit|\bpwd\b/.test(s)) return 'disability';
+  if(/scanu|special care newborn|neonatal/.test(s))return 'newborn';
   if (/hepatitis|hep-c/.test(s)) return 'hepatitis';
   return '';
 }
 function clinicalWritingTopic(field, register={}) {
-  if (!['text','textarea','paragraph'].includes(field.type)||field.medicationPicker||field.derivedOnly||field.fixed||field.readOnly||field.options||
+  if (!['text','textarea','paragraph'].includes(field.type)||field.medicationPicker||field.multiChoices||field.derivedOnly||field.fixed||field.readOnly||field.options||
       ['numeric','decimal','tel','email'].includes(field.inputMode)) return '';
   const id=field.id||'', label=(field.entryLabel||field.label||field.displayLabel||'').toLowerCase();
   const domain=registerWritingDomain(register);
@@ -675,6 +678,7 @@ function clinicalWritingTopic(field, register={}) {
   if (/anaesthe|anesthe/.test(label))return 'anaesthesia';
   if (/ultrasound|ultrason|\busg\b|imaging|radiograph/.test(label))return 'imaging';
   if (/urine analysis|urinalysis|rdt assay|lab investigation|laboratory|examination findings/.test(label))return 'laboratory';
+  if(register.department==='lab'&&/result|sample|specimen|test|remarks|reason/.test(label)&&!/identifier|sample id|sample code|test name/.test(label))return 'laboratory';
   if (/exact component|blood component|blood transfusion/.test(label))return 'transfusion';
   if (/name of (?:ot|operation)|\boperation\b|\bot\b|pre.operat|post.operat/.test(label))return 'surgery';
   if (/newborn|baby [12]|baby note/.test(label))return 'newborn';

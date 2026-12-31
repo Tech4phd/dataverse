@@ -185,7 +185,7 @@ const base='https://tech4phd.github.io/dataverse/';
      }
      return tests;
    });
-   assert.equal(all.length,37);
+   assert.equal(all.length,46);
    for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
    // All clinical labels and dropdown choices use display expansions only.
    await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.tab==='NCD'),false));

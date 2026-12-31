@@ -23,7 +23,10 @@ function validDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function allowedAgeUnits(field){return field.ageUnit?[field.ageUnit]:field.ageUnits||['years','months'];}
+function ageUnitMaximum(field,unit){return field.ageUnit?field.max:unit==='months'?125*12:unit==='days'?125*366:field.max;}
 function ageFromBirth(dob, today, unit) {
+  if(unit==='days')return String((Date.parse(today+'T00:00:00Z')-Date.parse(dob+'T00:00:00Z'))/86400000);
   const [year, month, day] = today.split('-').map(Number);
   const [birthYear, birthMonth, birthDay] = dob.split('-').map(Number);
   const months = (year - birthYear) * 12 + month - birthMonth;
@@ -34,6 +37,7 @@ function ageFromBirth(dob, today, unit) {
 }
 
 function birthFromAge(age, today, unit) {
+  if(unit==='days')return new Date(Date.parse(today+'T00:00:00Z')-Number(age)*86400000).toISOString().slice(0,10);
   const [year, month, day] = today.split('-').map(Number);
   const target = new Date(Date.UTC(year, month - 1 - Number(age) * (unit === 'years' ? 12 : 1), 1));
   const monthEnd = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
@@ -71,13 +75,19 @@ function patientSearchPrefix(value) {
   return /^[A-Z0-9]{3,32}$/.test(suffix) ? 'PHD-' + suffix : '';
 }
 
-function sexOptions(age, unit) {
+function sexOptions(age, unit, serviceDate) {
   if (age === '' || age == null || !/^\d+(?:\.0+)?$/.test(String(age)) ||
-      !['years', 'months'].includes(unit)) return [];
-  const adult = Number(age) >= (unit === 'years' ? 19 : 228);
+      !['years', 'months','days'].includes(unit)) return [];
+  const adult = unit==='days'?(validDate(serviceDate)?Number(ageFromBirth(birthFromAge(age,serviceDate,'days'),serviceDate,'years'))>=19:Number(age)>=Math.ceil(365.25*19)):Number(age)>=(unit==='years'?19:228);
   return schema.options.sex.filter(option => (adult ? ['Male', 'Female', 'GDP'] : ['Boy', 'Girl', 'GDP']).includes(option.value));
 }
 
+function matchesConditional(field,parentValue){return field.whenContains?String(parentValue||'').split(';').some(value=>value.trim().toLowerCase()===field.whenContains.toLowerCase()):parentValue===conditionalValue(field);}
+function recordConditionActive(register,field,input){
+  if(!field.when)return true;
+  const parent=fieldsFor(register).find(f=>f.id===field.when);
+  return (!parent?.when||recordConditionActive(register,parent,input))&&matchesConditional(field,input[field.when]);
+}
 function conditionalValue(field) {
   return field.whenValue || 'Yes';
 }
@@ -97,6 +107,16 @@ function applyRegisterCalculations(register, values, errors, dobValid, serviceDa
     if (!field.calculation || field.derivedFrom.some(id => errors[id] || values[id] === '' || values[id] == null)) continue;
     const input = values[field.derivedFrom[0]];
     const number = parseFloat(input);
+    if(field.calculation.startsWith('scanu')){
+      const output=scanuCalculate(field,values,errors,dobValid,serviceDate);
+      if(output!==undefined)values[field.id]=output;
+      continue;
+    }
+    if(field.calculation.startsWith('rehab')){
+      const output=rehabCalculate(field,values,dobValid,serviceDate);
+      if(output!==undefined)values[field.id]=output;
+      continue;
+    }
     if(field.calculation.startsWith('epi')){
       const output=epiCalculate(field,values,dobValid,serviceDate);
       if(output!==undefined)values[field.id]=output;
@@ -160,7 +180,7 @@ function checkRecord(register, input, today) {
   const serviceDate = validDate(enteredServiceDate) && enteredServiceDate <= today ? enteredServiceDate : today;
   const suppliedDob = input.dobMode === 'age' ? '' : input.dob;
   const validDob = validDate(suppliedDob) && suppliedDob <= serviceDate;
-  if (validDob && ['years', 'months'].includes(unit)) {
+  if (validDob && allowedAgeUnits(ageField).includes(unit)) {
     input = { ...input, [register.ageField]: ageFromBirth(suppliedDob, serviceDate, unit) };
   } else if (input.dobMode === 'age') {
     input = { ...input, dob: '' };
@@ -190,7 +210,7 @@ function checkRecord(register, input, today) {
   }
   for (const field of fieldsFor(register)) {
     if (['calculated', 'serial'].includes(field.type) || inactiveLocations.includes(field.id) || inactiveIdentifiers.includes(field.id) || !srhActiveField(register,field,input)) continue;
-    if (field.when && input[field.when] !== conditionalValue(field)) continue;
+    if(field.when&&!recordConditionActive(register,field,input))continue;
     if (['OPD', 'NCD'].includes(register.tab) && field.id === 'c14' && input.c13 !== 'Yes') {
       if (input.c13 === 'No') values.c14 = 'Not applicable';
       continue;
@@ -211,16 +231,20 @@ function checkRecord(register, input, today) {
     } else if (field.type === 'patientId') {
       values[field.id] = value.toUpperCase();
       if (!patientIdValid(values[field.id])) errors[field.id] = 'Enter a valid Dataverse Patient ID.';
+    } else if (field.multiChoices) {
+      const parts=value.split(';').map(part=>part.trim());
+      const choices=parts.map(part=>field.multiChoices.find(choice=>choice.toLowerCase()===part.toLowerCase()));
+      if(!choices.length||choices.some(part=>!part)||new Set(choices).size!==choices.length)errors[field.id]='Choose exact documented options once each; separate multiple items with semicolon.';
+      else values[field.id]=choices.join('; ');
     } else if (field.type === 'select' && !clinicalOptionAllowed(schema.options[field.options],value)) {
       errors[field.id] = 'Choose an option from the list.';
     } else if (field.type === 'number' || field.type === 'age') {
       const number = Number(value);
-      const maximumInMonths = field.ageUnit === 'months' ? field.max : 125 * 12;
-      const max = field.type === 'age' && unit === 'months' ? maximumInMonths : field.max;
+      const max = field.type==='age'?ageUnitMaximum(field,unit):field.max;
       if (!/^\d+(\.\d+)?$/.test(value) || ((field.type === 'age' || field.integer) && !Number.isInteger(number)) || !Number.isFinite(number) || number < field.min || number > (max ?? 1000000)) {
         errors[field.id] = max === undefined ? 'Enter a valid non-negative number.' : 'Enter a number between ' + field.min + ' and ' + max + '.';
-      } else if (field.type === 'age' && !['years', 'months'].includes(unit)) {
-        errors[field.id] = 'Select years or months.';
+      } else if (field.type === 'age' && !allowedAgeUnits(field).includes(unit)) {
+        errors[field.id] = 'Select an approved age unit.';
       } else {
         values[field.id] = field.type === 'age' ? number + ' ' + unit : number;
       }
@@ -239,7 +263,7 @@ function checkRecord(register, input, today) {
   const age = String(input[register.ageField] ?? '').trim();
   const sexField = fieldsFor(register).find(field => field.options === 'sex');
   if (sexField && values[sexField.id] && !errors[register.ageField] &&
-      !sexOptions(age, unit).some(option => option.value === values[sexField.id])) {
+      !sexOptions(age, unit,serviceDate).some(option => option.value === values[sexField.id])) {
     errors[sexField.id] = 'Choose a sex option that matches the patient’s age.';
   }
   if (register.serviceDateField && validDate(suppliedDob) && suppliedDob > serviceDate) {
@@ -321,6 +345,9 @@ function checkRecord(register, input, today) {
   srhRowValidation(register,input,values,errors,warnings,today);
   epiRowValidation(register,input,values,errors,warnings,validDob,serviceDate);
   labRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
+  scanuRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
+  rehabRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
+  labExtraRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

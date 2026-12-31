@@ -77,7 +77,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -230,6 +230,10 @@ const ipdBootstrapId_ = '';
 const srhBootstrapId_ = '';
 const epiBootstrapId_ = '';
 const labBootstrapId_ = '';
+const scanuBootstrapId_ = '';
+const rehabBootstrapId_ = '';
+const scanuConfigurationError_ = 'Configure SCANU_SPREADSHEET_ID and give Dataverse Editor access to the separate SCANU workbook.';
+const rehabConfigurationError_ = 'Configure REHAB_SPREADSHEET_ID and give Dataverse Editor access to the separate Rehabilitation workbook.';
 const labConfigurationError_ = 'Configure LAB_SPREADSHEET_ID and give Dataverse Editor access to the separate Lab workbook.';
 const epiConfigurationError_ = 'Configure EPI_SPREADSHEET_ID and give Dataverse Editor access to the separate EPI workbook.';
 const srhConfigurationError_ = 'Configure SRH_SPREADSHEET_ID with Editor access to the separate SRH workbook.';
@@ -250,7 +254,7 @@ function selectedIycfWorkbookId_(operator) {
 function clinicalBooks_(operator,readTarget=null) {
   // Narrow single-register reads only. Entry validation and cross-register
   // searches still open every configured workbook and retain fail-closed DQA.
-  const scope=readTarget?(readTarget.srh?'srh':['iycf','emergency','ipd','epi','lab'].includes(readTarget.department)?readTarget.department:'general'):null;
+  const scope=readTarget?(readTarget.srh?'srh':['iycf','emergency','ipd','epi','lab','scanu','rehab'].includes(readTarget.department)?readTarget.department:'general'):null;
   const needs=key=>!scope||scope===key;
   const selectedIycf = selectedIycfWorkbookId_(operator);
   let general = null;
@@ -304,10 +308,26 @@ function clinicalBooks_(operator,readTarget=null) {
      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi].includes(selectedLab)){
     try{lab=SpreadsheetApp.openById(selectedLab);if(labBootstrapId_&&storedLab!==selectedLab)settings.setProperty('LAB_SPREADSHEET_ID',selectedLab);}catch(e){lab=null;}
   }
-  return { lab, labConfigured:Boolean(selectedLab), epi, epiConfigured:Boolean(selectedEpi), general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), srh, srhConfigured:Boolean(selectedSrh), editScope:operator.editScope, connected:new Map(), connections:new Map() };
+  const storedScanu=settings.getProperty('SCANU_SPREADSHEET_ID');
+  const selectedScanu=!operator.iycfBridge?(scanuBootstrapId_||storedScanu||''):'';
+  let scanu=null;
+  if(needs('scanu')&&selectedScanu&&/^[A-Za-z0-9_-]{20,}$/.test(selectedScanu)&&
+     ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi,selectedLab].includes(selectedScanu)){
+    try{scanu=SpreadsheetApp.openById(selectedScanu);if(scanuBootstrapId_&&storedScanu!==selectedScanu)settings.setProperty('SCANU_SPREADSHEET_ID',selectedScanu);}catch(e){scanu=null;}
+  }
+  const storedRehab=settings.getProperty('REHAB_SPREADSHEET_ID');
+  const selectedRehab=!operator.iycfBridge?(rehabBootstrapId_||storedRehab||''):'';
+  let rehab=null;
+  if(needs('rehab')&&selectedRehab&&/^[A-Za-z0-9_-]{20,}$/.test(selectedRehab)&&
+     ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi,selectedLab,selectedScanu].includes(selectedRehab)){
+    try{rehab=SpreadsheetApp.openById(selectedRehab);if(rehabBootstrapId_&&storedRehab!==selectedRehab)settings.setProperty('REHAB_SPREADSHEET_ID',selectedRehab);}catch(e){rehab=null;}
+  }
+  return { scanu,scanuConfigured:Boolean(selectedScanu),rehab,rehabConfigured:Boolean(selectedRehab),lab, labConfigured:Boolean(selectedLab), epi, epiConfigured:Boolean(selectedEpi), general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), srh, srhConfigured:Boolean(selectedSrh), editScope:operator.editScope, connected:new Map(), connections:new Map() };
 }
 
 function clinicalBaseBook_(books, register) {
+  if(register.department==='scanu')return books.scanu;
+  if(register.department==='rehab')return books.rehab;
   if(register.department==='lab')return books.lab;
   if(register.department==='epi')return books.epi;
   if(register.srh)return books.srh;
@@ -337,6 +357,8 @@ function requiredRegisterBook_(books, register) {
   const book = registerBook_(books, register);
   if (!book && register.department === 'emergency') throw new Error(emergencyWorkbookError);
   if (!book && register.department === 'ipd') throw new Error(ipdConfigurationError_);
+  if (!book && register.department==='scanu') throw new Error(scanuConfigurationError_);
+  if (!book && register.department==='rehab') throw new Error(rehabConfigurationError_);
   if (!book && register.department==='lab') throw new Error(labConfigurationError_);
   if (!book && register.department==='epi') throw new Error(epiConfigurationError_);
   if (!book && register.srh) throw new Error(srhConfigurationError_);

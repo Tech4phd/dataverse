@@ -11,7 +11,7 @@ function entryColumns(register) {
     columns.push({...field, label, legacyLabel, options: field.type === 'select' ? schema.options[field.options] : null});
     if (field.type === 'age' && !field.ageUnit) columns.push({
       type:'select',id:field.id+'unit', label:'Age unit', required:true,
-      options:['years','months'].map(value => ({value,label:value}))
+      options:allowedAgeUnits(field).map(value => ({value,label:value}))
     });
     if (field.id === 'childWhz') columns.push({type:'select',id:'measurementPosition',label:'Measurement position',
       options:['length','height'].map(value => ({value,label:value}))});
@@ -46,17 +46,20 @@ function entryIdentity(register, values) {
 function visitSummary(register, values) {
   const fields = fieldsFor(register);
   const name = register.sensitive?fields.find(f=>f.id==='c3'):fields.find(f => /^(patient name|name of patient|name)$/i.test(f.label));
-  const sex = fields.find(f => f.options === 'sex');
+  const sex = fields.find(f => f.options === 'sex'||f.id==='c5');
   const consultation = fields.find(f => f.options === 'consultation');
   const time = fields.find(f => f.type === 'time');
   const gender = values[sex?.id];
-  const kind = values[consultation?.id] || values.iycfServiceType || values.ipdAdmissionType || values.srhGVisit;
+  const kind = values[consultation?.id] || values.iycfServiceType || values.ipdAdmissionType || values.srhGVisit || (['OLD','FU-AD','Discharge'].includes(values.rehabSessionStatus)?'Follow-up':values.rehabSessionStatus);
   return {patient:values.patientId || '', key:entryIdentity(register,values), name:clinicalKey(values[name?.id]),
     sex:gender === 'Boy' ? 'Male' : gender === 'Girl' ? 'Female' : gender || '',
     dob:values.dobSource === 'Reported' ? values.dob : '',
     date:values[register.serviceDateField] || '', time:values[time?.id] || '',
+    variant:register.duplicateKeyFields?.length?JSON.stringify(register.duplicateKeyFields.map(id=>clinicalKey(values[id]))):'',
     kind:kind === 'FC' || kind === 'Follow-up' || kind==='Revisit' ? 'follow' : kind === 'NC' || kind === 'New' || kind==='First visit' ? 'new' : 'other',
-    ...(register.department==='lab'?{labBagNo:labUnitKey(values.labBagNo),labPatientGroup:values.labPatientGroup||'',labFacilityReg:labUnitKey(values.labFacilityReg),labMonthlySerial:Number(values.labMonthlySerial)||0,ipdAdmissionRef:String(values.ipdAdmissionRef||'')}:{}),
+    ...(register.tab==='Lab Blood Transfusion Issue'?{labBagNo:labUnitKey(values.labBagNo),labPatientGroup:values.labPatientGroup||'',labFacilityReg:labUnitKey(values.labFacilityReg),labMonthlySerial:Number(values.labMonthlySerial)||0,ipdAdmissionRef:String(values.ipdAdmissionRef||'')}:{}),
+    ...(register.department==='scanu'?{scanuKind:register.scanuKind,scanuAdmissionNo:scanuIdentifierKey(values.scanuAdmissionNo),scanuAdmissionRef:String(values.scanuAdmissionRef||''),scanuExitDate:values.scanuExitDate||'',scanuExitTime:values.scanuExitTime||''}:{}),
+    ...(register.department==='rehab'?{rehabRegistration:rehabRegistrationKey(values.rehabRegistration)}:{}),
     ...(register.department==='epi'?{epiRegistration:clinicalKey(values.epiRegistration),epiRegistrationDate:values.epiRegistrationDate||'',epiScope:values.epiScope||'',epiReceivedDoses:[...epiChildDoseIds,...epiAdultDoseIds].filter(id=>values[id]==='1')}:{}),
     ...(register.department==='ipd'?{ipdKind:register.ipdKind,ipdAdmissionRef:String(values.ipdAdmissionRef||''),
       ipdExitDate:values.ipdExitDate||'',ipdExitTime:values.ipdExitTime||'',
@@ -73,7 +76,7 @@ function differentIdentity(a,b) {
 
 function sameVisit(a,b) {
   if(a.labBagNo||b.labBagNo)return Boolean(a.labBagNo&&a.labBagNo===b.labBagNo);
-  if (a.date !== b.date || (a.time && b.time && a.time !== b.time)) return false;
+  if ((a.variant||'')!==(b.variant||'') || a.date !== b.date || (a.time && b.time && a.time !== b.time)) return false;
   if (a.patient && b.patient) return a.patient === b.patient;
   if (a.key && b.key) return a.key === b.key;
   return a.name && a.name === b.name && a.sex === b.sex && (!a.dob || !b.dob || a.dob === b.dob);
@@ -84,7 +87,7 @@ function sameVisit(a,b) {
 function visitMatchIndex(visits) {
   const groups=new Map(),bagCounts=new Map();
   const mask=v=>(v.patient?1:0)|(v.key?2:0);
-  const group=(kind,v,m)=>JSON.stringify(kind==='patient'?[kind,v.patient,v.date]:kind==='key'?[kind,v.key,v.date,m]:[kind,v.name,v.sex,v.date,m]);
+  const group=(kind,v,m)=>JSON.stringify(kind==='patient'?[kind,v.patient,v.date,v.variant||'']:kind==='key'?[kind,v.key,v.date,v.variant||'',m]:[kind,v.name,v.sex,v.date,v.variant||'',m]);
   const plus=(map,k)=>map.set(k,(map.get(k)||0)+1);
   function add(k,time,dob){
     let b=groups.get(k);if(!b){b={n:0,t:new Map(),d:new Map(),td:new Map()};groups.set(k,b);}
@@ -166,7 +169,7 @@ function entryCheck(register, input, today, bulk, columns) {
         errors[field.id] = !srhActiveField(register,field,input)?'This field is inactive for the selected birth or dating status. Clear the value.':field.when ? 'Check the parent answer or clear this inactive field.' :
           'Check the community and identification type or clear this field.';
       }
-      if (field.when && !(field.cvdOutput&&whoRiskMode(input.cvdMethod)) && input[field.when] !== conditionalValue(field)) errors[field.id] = 'Clear this field or correct the related answer.';
+      if (field.when && !(field.cvdOutput&&whoRiskMode(input.cvdMethod)) && !recordConditionActive(register,field,input)) errors[field.id] = 'Clear this field or correct the related answer.';
       if(register.srh&&field.id==='srhGestationWeeks'&&['Recorded LMP','Recorded clinical EDD'].includes(input.srhDateMethod)&&!errors.srhDateMethod&&Number(raw)!==values.srhGestationWeeks)errors.srhGestationWeeks='Reported gestation conflicts with the recorded dating source. Clear weeks to calculate from the date.';
       if (field.id === age && values.dobSource === 'Reported' && Number(raw) !== parseFloat(values[age])) {
         errors[age] = 'Age disagrees with date of birth. Check the unit or leave age blank.';
@@ -211,7 +214,7 @@ function entryCheck(register, input, today, bulk, columns) {
   if (temp && typeof values[temp.id] === 'number' && (values[temp.id] < 30 || values[temp.id] > 45)) {
     warnings.push('Check temperature ('+values[temp.id]+' °C) and confirm the unit. No conversion has been applied.');
   }
-  if (bulk && input[age+'unit'] && !['months','years'].includes(input[age+'unit'])) errors[age+'unit']='Select years or months.';
+  if (bulk && input[age+'unit'] && !allowedAgeUnits(fieldsFor(register).find(f=>f.id===age)).includes(input[age+'unit'])) errors[age+'unit']='Select an approved age unit.';
   if (input.measurementPosition && fieldsFor(register).some(f=>f.id==='childWhz')) {
     if (!['length','height'].includes(input.measurementPosition)) errors.measurementPosition = 'Choose length or height.';
     else if (values.oedema === 'No' && values.childHeight && values.childWeight && values[age]) {

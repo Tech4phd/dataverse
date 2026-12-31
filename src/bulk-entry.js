@@ -468,7 +468,7 @@ bulkControl('receipts').onclick=()=>{
     if(/^[=+@-]/.test(text.trimStart())||/^[\t\r]/.test(text))text="'"+text;
     return '"'+text.replaceAll('"','""')+'"';
   };
-  const lab=b.register.department==='lab';
+  const lab=b.register.tab==='Lab Blood Transfusion Issue';
   const lines=[['Excel row','Status','Receipt ID','Patient ID','Register serial',...(lab?['Monthly issue serial']:[]),'Check / reason'].map(csv).join(',')];
   for(const r of b.rows)lines.push([r.number,bulkLabels[r.state],r.id,r.patientId||'',r.serial||'',...(lab?[r.monthlySerial||'']:[]),r.state==='uncertain'?'Revalidate original receipt':bulkIssue(b,r)].map(csv).join(','));
   const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));

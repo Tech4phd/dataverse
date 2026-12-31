@@ -9,6 +9,9 @@ import { addIpdRegisters } from './src/ipd-schema.mjs';
 import { addLabRegisters } from './src/lab-schema.mjs';
 import { addEpiRegister } from './src/epi-schema.mjs';
 import { addSrhRegisters } from './src/srh-schema.mjs';
+import { addScanuRegisters } from './src/scanu-schema.mjs';
+import { addRehabRegisters } from './src/rehab-schema.mjs';
+import { addLabExtraRegisters } from './src/lab-extra-schema.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const write = (path, content) => writeFileSync(new URL(path, import.meta.url), content);
@@ -19,6 +22,9 @@ addIpdRegisters(registerSchema);
 addSrhRegisters(registerSchema);
 addEpiRegister(registerSchema);
 addLabRegisters(registerSchema);
+addScanuRegisters(registerSchema);
+addRehabRegisters(registerSchema);
+addLabExtraRegisters(registerSchema);
 addCvdInputs(registerSchema);
 for (const register of registerSchema.registers) {
   const fields = register.groups.flatMap(group=>group.fields);
@@ -59,7 +65,7 @@ for(const options of Object.values(registerSchema.options))for(const option of o
   option.legacyLabel??=option.label;
   option.label=optionOverrides[option.legacyLabel]||expand(option.legacyLabel);
 }
-const validation = abbreviations + '\n' + read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
+const validation = abbreviations + '\n' + read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/scanu-validation.js') + '\n' + read('src/rehab-validation.js') + '\n' + read('src/lab-extra-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
 clinicalTemplates(registerSchema, validation);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const deployment = JSON.parse(read('deployment.json'));

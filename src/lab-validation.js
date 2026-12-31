@@ -7,7 +7,7 @@ function labIdentifierValid(v){
  !/^[+-]?\d+(\.\d+)?e[+-]?\d+$/i.test(v);
 }
 function labRowValidation(register,input,values,errors,warnings,dobValid,serviceDate,today){
- if(register.department!=='lab')return;
+ if(register.tab!=='Lab Blood Transfusion Issue')return;
  if(values.labBagNo&&!labIdentifierValid(values.labBagNo))errors.labBagNo='Enter the full unique unit identifier exactly as printed on the label; no placeholders or scientific notation.';
  if(values.labFacilityReg&&!labIdentifierValid(values.labFacilityReg))errors.labFacilityReg='Enter the recorded hospital admission or temporary registration identifier.';
  if(values.ipdAdmissionRef&&!/^[1-9]\d{0,14}$/.test(values.ipdAdmissionRef))errors.ipdAdmissionRef='Enter the saved IPD admission serial (positive whole number).';

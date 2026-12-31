@@ -99,10 +99,10 @@ function workbook(register,fields) {
     if([ident.hostType,ident.holding,ident.nid,ident.birthRegistration].includes(f.id))active.push(community+'="HC"');
     if(f.id===ident.nid)active.push(get(ident.hostType)+'="NID"');
     if(f.id===ident.birthRegistration)active.push(get(ident.hostType)+'="Birth registration"');
-    const parent=get(f.when); if(parent)active.push(parent+'='+quote(f.whenValue||'Yes'));
+    const parent=get(f.when); if(parent)active.push(f.whenContains?'ISNUMBER(SEARCH('+quote(';'+f.whenContains+';')+',";"&SUBSTITUTE('+parent+',"; ",";")&";"))':parent+'='+quote(f.whenValue||'Yes'));
     const condition=active.length?active.length===1?active[0]:'AND('+active.join(',')+')':'TRUE';
     let required=f.required||(f.when&&!f.whenValue), hint='', type, f1, f2, style='stop', extra=[];
-    const ageMissing=ageCell?ageCell+'=""':'TRUE'; const ageMonths='IF('+unit+'="years",'+ageCell+'*12,'+ageCell+')';
+    const ageMissing=ageCell?ageCell+'=""':'TRUE'; const ageMonths='IF('+unit+'="years",'+ageCell+'*12,IF('+unit+'="days",'+ageCell+'/30.4375,'+ageCell+'))';
     const disability=['OPD','NCD'].includes(register.tab)&&f.id==='c14';
     if(disability){required=true;active.push(get('c13')+'="Yes"');}
     if([ident.nid,ident.birthRegistration].includes(f.id))required=true;
@@ -118,7 +118,7 @@ function workbook(register,fields) {
       }
       if(disability){const applicable=list('Disability · applicable',fieldList.filter(x=>x!=='Not applicable'));const na=list('Disability · not applicable',['Not applicable']);f1='IF('+get('c13')+'="Yes",'+applicable+','+na+')';}
       else if(condition!=='TRUE')f1='IF('+condition+','+f1+','+blank+')';
-    }else if(f.medicationPicker){type='list';f1=medList;style='warning';hint='Select a listed medication, or copy exact names from Options separated by semicolon + space.';}
+    }else if(f.multiChoices?.length){type='list';f1=list(f.label,f.multiChoices);style='warning';hint='Choose an approved item or combine exact listed items with semicolon + space.';}else if(f.medicationPicker){type='list';f1=medList;style='warning';hint='Select a listed medication, or copy exact names from Options separated by semicolon + space.';}
     else if(locationLists.has(f.id)){type='list';f1=locationLists.get(f.id);style='warning';hint='Choose an official location. Lists follow known parent selections; enter an exact source label if Other is needed.';}
     else if(f.type==='date'){
       type='date';f1='DATE(1900,1,1)';f2=f.past?'TODAY()':'DATE(9999,12,31)';hint='Enter a valid date in YYYY-MM-DD format.';
@@ -133,14 +133,14 @@ function workbook(register,fields) {
     }else if(f.type==='time'){type='time';f1='0';f2='TIME(23,59,59)';hint='Enter 24-hour time, HH:MM.';}
     else if(f.type==='number'||f.type==='age'){
       type=f.type==='age'||f.integer?'whole':'decimal';f1=String(f.min??0);f2=String(f.max??1000000);
-      if(f.type==='age'&&!f.ageUnit)f2='IF('+unit+'="months",1500,'+f2+')';
+      if(f.type==='age'&&!f.ageUnit)f2='IF('+unit+'="months",1500,IF('+unit+'="days",45750,'+f2+'))';
       hint=(type==='whole'?'Enter a whole number. ':'Enter a number. ')+'Minimum '+f1+'; '+(f.type==='age'&&!f.ageUnit?'maximum depends on selected age unit.':'maximum '+f2+'.');
       extra.push('AND('+x+'<>"",OR(NOT(ISNUMBER('+x+')),'+x+'<'+f1+','+x+'>'+f2+'))');
     }else if([ident.nid,ident.birthRegistration].includes(f.id)){
       type='custom';const stripped=Array.from({length:10},(_,n)=>n).reduce((a,n)=>'SUBSTITUTE('+a+',"'+n+'","")',x);f1='AND(ISTEXT('+x+'),LEN('+x+')<=30,LEN('+stripped+')=0)';hint='Enter 1–30 digits as text; preserve leading zeros.';
     }else if(f.type==='patientId'){type='custom';f1='AND(LEFT(UPPER('+x+'),4)="PHD-",OR(LEN('+x+')=14,LEN('+x+')=36))';hint='Existing Dataverse Patient ID: PHD- followed by 10 or 32 characters; blank for new patient.';}
     else{type='textLength';f1='0';f2=String(f.type==='textarea'?2000:f.id===ident.progress?80:250);hint='Enter source text (maximum '+f2+' characters).';if([ident.progress,ident.fcn].includes(f.id))hint+=' Preserve original identifier and leading zeros.';}
-    if(parent)hint+=' Active when '+fields.find(p=>p.id===f.when).label+' = '+(f.whenValue||'Yes')+'.';
+    if(parent)hint+=' Active when '+fields.find(p=>p.id===f.when).label+(f.whenContains?' includes '+f.whenContains:' = '+(f.whenValue||'Yes'))+'.';
     if(active.length&&condition!=='TRUE'&&!disability)extra.push('AND('+x+'<>"",NOT('+condition+'))');
     if(required)extra.push('AND('+requiredCondition+','+x+'="")');
     if(disability)extra.push('AND('+get('c13')+'="Yes",'+x+'="Not applicable")');
@@ -200,17 +200,19 @@ export function clinicalTemplates(schema,validation) {
   const dir=new URL('../dataverse/templates/',import.meta.url);
   mkdirSync(dir,{recursive:true});
   const archive={};
+  const only=process.env.PHD_TEMPLATE_TARGETS?new Set(process.env.PHD_TEMPLATE_TARGETS.split('|')):null;
   for (const register of schema.registers) {
     const path=register.tab.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.xlsx';
     register.template='dataverse/templates/'+path;
-    archive[path]=workbook(register,getColumns(register));
-    writeFileSync(new URL(path,dir),archive[path]);
     const offlinePath=path.replace(/\.xlsx$/,'-offline.html');
     register.offlineTemplate='dataverse/templates/'+offlinePath;
-    const html=offlineApp(schema,register,getColumns(register),validation,archive[path],path);
-    writeFileSync(new URL(offlinePath,dir),html);
     const kitPath=offlinePath.replace(/\.html$/,'-app.zip');
     register.offlineZip='dataverse/templates/'+kitPath;
+    if(only&&!only.has(register.tab)){archive[path]=readFileSync(new URL(path,dir));continue;}
+    archive[path]=workbook(register,getColumns(register));
+    writeFileSync(new URL(path,dir),archive[path]);
+    const html=offlineApp(schema,register,getColumns(register),validation,archive[path],path);
+    writeFileSync(new URL(offlinePath,dir),html);
     writeFileSync(new URL(kitPath,dir),fflate.zipSync({[offlinePath]:fflate.strToU8(html)},{level:6,mtime:new Date(2021,0,1)}));
   }
   writeFileSync(new URL('clinical-templates.zip',dir),fflate.zipSync(archive,{level:0,mtime:new Date(2021,0,1)}));

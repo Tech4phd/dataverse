@@ -16,4 +16,4 @@ for(const r of schema.registers){
 for(const [key,value,label] of [['sex','GDP','GDP (Gender Diverse Population)'],['ncd','COPD','COPD (Chronic Obstructive Pulmonary Disease)'],['community','RC','RC (Rohingya Community)'],['srhFpTiming','PPCS','PPCS (Postplacental insertion during Caesarean Section)']]){
  const opt=schema.options[key].find(o=>o.value===value);assert.equal(opt.label,label);assert.ok(opt.legacyLabel);
 }
-console.log('PASS all 37 expanded schemas; original/current bulk headers; clinical, humanitarian and organisation abbreviation labels with canonical values preserved.');
+console.log('PASS all 46 expanded schemas; original/current bulk headers; clinical, humanitarian and organisation abbreviation labels with canonical values preserved.');
