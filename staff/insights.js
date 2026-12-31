@@ -1,7 +1,8 @@
 'use strict';
 // Local, read-only aggregate explorer. Existing server authorization and
 // dashboard filter state remain authoritative; no new requests or data copies.
-const siState={tab:'matrix',row:0,col:0,bound:false};
+const siTabs=['programme','matrix','compare','quality'];
+const siState={tab:'programme',row:0,col:0,bound:false};
 const siLabel=(k,v)=>v||'Unspecified';
 const siPct=(n,d)=>d?staffPercent.format(n/d):'—';
 const siDims=()=>['location','designation','award',...(employmentFields?['status']:[])];
@@ -156,8 +157,8 @@ function siQualityExport(){
 }
 function siSelectTab(tab){
  siState.tab=tab;
- for(const value of ['matrix','compare','quality']){const active=value===tab;const b=$('si-tab-'+value);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;$('si-panel-'+value).hidden=!active;}
- if(tab==='matrix')siMatrix();else if(tab==='compare')siCompare();else siQuality();
+ for(const value of siTabs){const active=value===tab;const b=$('si-tab-'+value);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;$('si-panel-'+value).hidden=!active;}
+ if(tab==='programme')piRender();else if(tab==='matrix')siMatrix();else if(tab==='compare')siCompare();else siQuality();
 }
 function renderStaffInsights(){
  if(!siState.bound){siBind();siState.bound=true;}
@@ -167,12 +168,13 @@ function renderStaffInsights(){
  siOptions($('si-site-a'),sites,sites[0]?.[0]);siOptions($('si-site-b'),sites,sites.find(([v])=>v!==$('si-site-a').value)?.[0]);
  if($('si-site-a').value===$('si-site-b').value&&sites.length>1)$('si-site-b').value=sites.find(([v])=>v!==$('si-site-a').value)[0];
  siOptions($('si-compare-dim'),dims.filter(([k])=>k!=='location'),'designation');
- siSelectTab(siState.tab);
+ piSync();siSelectTab(siState.tab);
 }
 function siBind(){
  document.querySelector('.staff-brief-head a').addEventListener('click',e=>{e.preventDefault();$('staff-explorer').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});$('si-tab-'+siState.tab).focus({preventScroll:true});});
-for(const [i,tab] of ['matrix','compare','quality'].entries()){
- const b=$('si-tab-'+tab);b.onclick=()=>siSelectTab(tab);b.onkeydown=e=>{const tabs=['matrix','compare','quality'];let next=e.key==='ArrowRight'?tabs[(i+1)%3]:e.key==='ArrowLeft'?tabs[(i+2)%3]:e.key==='Home'?tabs[0]:e.key==='End'?tabs[2]:null;if(next){e.preventDefault();siSelectTab(next);$('si-tab-'+next).focus();}};
+piBind();
+for(const [i,tab] of siTabs.entries()){
+ const b=$('si-tab-'+tab);b.onclick=()=>siSelectTab(tab);b.onkeydown=e=>{const tabs=siTabs;let next=e.key==='ArrowRight'?tabs[(i+1)%tabs.length]:e.key==='ArrowLeft'?tabs[(i+tabs.length-1)%tabs.length]:e.key==='Home'?tabs[0]:e.key==='End'?tabs[tabs.length-1]:null;if(next){e.preventDefault();siSelectTab(next);$('si-tab-'+next).focus();}};
 }
 $('si-rows').onchange=()=>{siOptions($('si-cols'),siDims().filter(k=>k!==$('si-rows').value).map(k=>[k,fields[k]]),'designation');siState.row=siState.col=0;siMatrix();};
 $('si-cols').onchange=$('si-sort').onchange=()=>{siState.row=siState.col=0;siMatrix();};

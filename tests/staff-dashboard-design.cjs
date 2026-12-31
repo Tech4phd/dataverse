@@ -26,7 +26,30 @@ const people=Array.from({length:112},(_,i)=>({id:'DEMO-'+i,name:'Synthetic staff
  assert.equal(await p.locator('#staff-metrics strong').first().innerText(),'112');
  assert.equal(await p.locator('#staff-scope-summary').innerText(),'112 of 112 available records shown');
  assert.equal(await p.locator('#staff-brief-items .si-brief-item').count(),4);
- assert.equal(await p.locator('#si-matrix tfoot td').last().innerText(),'112');
+ assert.equal(await p.locator('#si-tab-programme').getAttribute('aria-selected'),'true');
+ const totals=await p.evaluate(()=>{const m=piReadModel();return [m.total,m.scope,m.locations,m.designations,m.portfolio.reduce((n,[,g])=>n+g.n,0),m.postings.reduce((n,[,g])=>n+g.n,0),m.roles.reduce((n,[,g])=>n+g.n,0)];});
+ assert.deepEqual(totals,[112,112,5,13,112,112,112]);
+ const edge=await p.evaluate(()=>{const m=piModel([{award:'A',location:'X',designation:'D'},{award:'A',location:'X',designation:'D'},{award:'A',location:'Y',designation:'D'},{award:'B',location:'X',designation:'D'},{award:'A',location:'',designation:''}], 'A',1);return {total:m.total,scope:m.scope,missing:m.missing,unclassified:m.unclassified,loc:m.locations,roles:m.designations,observed:m.observed,denom:m.postingBase.get('X')};});
+ assert.deepEqual(edge,{total:4,scope:5,missing:1,unclassified:1,loc:2,roles:1,observed:[{location:'Y',designation:'D',n:1}],denom:3});
+ await p.locator('#pi-portfolio .pi-link').first().click();
+ assert.equal(await p.evaluate(()=>piReadModel().total),28);
+ assert.match(await p.locator('#pi-brief').innerText(),/28 staff records/);
+ assert.equal(await p.locator('#staff-scope-summary').innerText(),'112 of 112 available records shown');
+ await p.locator('#pi-programme').selectOption('all');
+ const underlying=await p.evaluate(()=>piReadModel().observed.length);
+ await p.locator('#pi-threshold').selectOption('3');assert.ok(await p.evaluate(()=>piReadModel().observed.length)>=underlying);
+ await p.locator('#pi-search').fill('no-such-combination');assert.match(await p.locator('#pi-review-count').innerText(),/^0 of/);await p.locator('#pi-search').fill('');
+ const dp=p.waitForEvent('download');await p.locator('#pi-export').click();assert.match((await dp).suggestedFilename(),/Programme workforce briefing/);
+ await p.evaluate(()=>{window.print=()=>{window.printSnapshot=document.querySelector('#pi-print-sheet').textContent;window.dispatchEvent(new Event('afterprint'));};});
+ await p.locator('#pi-print').click();assert.ok(await p.evaluate(()=>window.printSnapshot.includes('Programme workforce briefing')&&!window.printSnapshot.includes('Synthetic staff')&&!window.printSnapshot.includes('DEMO-')&&!document.body.classList.contains('pi-printing')));
+ if(process.env.SHOTS){
+  await p.locator('#staff-explorer').screenshot({path:path.join(process.env.SHOTS,'programme.png')});
+  await p.evaluate(()=>{window.print=()=>{};});await p.locator('#pi-print').click();
+  await p.pdf({path:path.join(process.env.SHOTS,'programme-brief.pdf'),preferCSSPageSize:true,printBackground:true});
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+ }
+
+
  const results=[];
  for(const theme of ['dark','light']){
   if(await p.evaluate(()=>document.documentElement.dataset.dvTheme)!==theme)await p.locator('[data-dv-theme-toggle]').click();
@@ -37,7 +60,7 @@ const people=Array.from({length:112},(_,i)=>({id:'DEMO-'+i,name:'Synthetic staff
     if(document.documentElement.scrollWidth>innerWidth+1)r.push('page overflow '+document.documentElement.scrollWidth);
     if(s.backgroundColor!=='rgba(0, 0, 0, 0)'||s.boxShadow!=='none'||s.borderTopWidth!=='0px')r.push('chart is styled as a raised button '+s.backgroundColor);
     if(metric.boxShadow!=='none'||metric.backgroundColor!=='rgba(0, 0, 0, 0)')r.push('metric raised');
-    for(const el of document.querySelectorAll('.staff-metric,.overview-grid>section,.staff-map,.staff-chart-head,.map-breakdown,.visual-row,.staff-chart-row,.staff-brief,.si-brief-item,.staff-explorer,.si-toolbar')){
+    for(const el of document.querySelectorAll('.staff-metric,.overview-grid>section,.staff-map,.staff-chart-head,.map-breakdown,.visual-row,.staff-chart-row,.staff-brief,.si-brief-item,.staff-explorer,.si-toolbar,.pi-brief,.pi-metric,.pi-section,.pi-toolbar')){
      if(el.getClientRects().length&&el.scrollWidth>el.clientWidth+3)r.push('horizontal layout overflow '+el.className+' '+el.scrollWidth+'/'+el.clientWidth);
     }
     return r;
@@ -45,6 +68,8 @@ const people=Array.from({length:112},(_,i)=>({id:'DEMO-'+i,name:'Synthetic staff
    if(process.env.SHOTS&&[390,1440].includes(width))await p.screenshot({path:path.join(process.env.SHOTS,theme+'-'+width+'.png'),fullPage:true});
   }
  }
+ await p.locator('#pi-locations .pi-link').first().click();assert.notEqual(await p.locator('#staff-scope-summary').innerText(),'112 of 112 available records shown');await p.locator('#filters button[type=reset]').click();
+ await p.locator('#si-tab-matrix').click();assert.equal(await p.locator('#si-matrix tfoot td').last().innerText(),'112');
  // Verify the underlying aggregate math, all display modes, pagination, and
  // exactly scoped drill-down, plus local aggregate export and role gating.
  assert.equal(await p.evaluate(()=>siMatrixModel().rows.reduce((sum,[,n])=>sum+n,0)),112);
@@ -75,6 +100,6 @@ const people=Array.from({length:112},(_,i)=>({id:'DEMO-'+i,name:'Synthetic staff
  await p.locator('#city-staff-open').click();await p.locator('#city-staff-dialog').waitFor();assert.ok(await p.locator('#city-staff-list tr').count()>0);await p.locator('#city-staff-dialog button[type=submit]').click();
  await p.locator('#pivot-panel>summary').click();assert.ok(await p.locator('#pivot-table tbody tr').count()>0);
  authorized=false;await p.reload();await p.locator('#workspace').waitFor();await p.locator('#si-tab-quality').click();assert.match(await p.locator('#si-status-rows').innerText(),/not available/);assert.match(await p.locator('#si-joining-rows').innerText(),/not available/);assert.equal(await p.locator('#si-rows option[value=status]').count(),0);
- assert.deepEqual(errors,[]);console.log('PASS workforce explorer, permissions, XLSX, matrix drilldown, comparison math, profile; dashboard: 10 responsive theme checks, chart filter/reset, KPI drilldown, camp/city rosters, pivot, no JavaScript errors; synthetic fixture only.');
+ assert.deepEqual(errors,[]);console.log('PASS programme intelligence, aggregate-only briefing print/export, programme lens, threshold, missing classification, workforce explorer, permissions, XLSX, matrix drilldown, comparison math, profile; dashboard: 10 responsive theme checks, chart filter/reset, KPI drilldown, camp/city rosters, pivot, no JavaScript errors; synthetic fixture only.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
