@@ -25,7 +25,10 @@ function doPost(event) {
       case 'myProfile': data = myProfile(args[0], args[1]); break;
       case 'roleCreator': data = roleCreator(args[0], args[1]); break;
       case 'accountAdminList': data = accountAdminList(args[0]); break;
-      case 'requestAdminOtp': data = requestAdminOtp(args[0],args[1],args[2],args[3]); break;
+      case 'adminVerificationOptions': data=adminVerificationOptions(args[0]); break;
+      case 'beginAdminTotpSetup': data=beginAdminTotpSetup(args[0],args[1]); break;
+      case 'finishAdminTotpSetup': data=finishAdminTotpSetup(args[0],args[1],args[2]); break;
+      case 'requestAdminOtp': data = requestAdminOtp(args[0],args[1],args[2],args[3],args[4]??'email'); break;
       case 'accountManagementList': data = accountManagementList(args[0]); break;
       case 'updateManagedAccount': data = updateManagedAccount(args[0], args[1], args[2], args[3]); break;
       case 'resetManagedPassword': data = resetManagedPassword(args[0], args[1], args[2], args[3], args[4]); break;

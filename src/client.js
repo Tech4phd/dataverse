@@ -1800,6 +1800,7 @@ window.addEventListener('message', async event => {
 });
 
 function endSession(message) {
+  if(typeof cancelAdminVerification==='function')cancelAdminVerification();
   const token = operator?.token;
   const iycfToken = iycfSession?.token;
   operator = null;

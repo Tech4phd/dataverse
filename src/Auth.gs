@@ -201,12 +201,15 @@ function accountManagementRevision_(userId,account) {
 // Changing ADMIN_OTP_EMAIL in Script Properties requires deployment-owner access.
 const adminOtpBootstrapEmail_ = '';
 const adminOtpErrors_ = {
-  required:'Administrator changes require a fresh email OTP.',
+  required:'Administrator changes require a fresh OTP verification code.',
   unavailable:'Administrator OTP is not configured. Ask the deployment owner.',
   wait:'Too many OTP requests. Wait before requesting another code.',
   invalid:'The OTP is incorrect, expired, or no longer valid. Request a new code if necessary.',
   delivery:'OTP delivery failed. No administrator change was made.',
-  last:'At least one other active, valid administrator must remain. Create and verify a replacement first.'
+  last:'At least one other active, valid administrator must remain. Create and verify a replacement first.',
+  totpUnavailable:'Google Authenticator is not set up. Use email verification or enroll the security phone.',
+  totpSetup:'Authenticator setup expired or was replaced. Start setup again using email OTP.',
+  totpInvalid:'Authenticator code is incorrect, expired or already used. Wait for a new code and try again.'
 };
 function adminOtpEmail_(settings=PropertiesService.getScriptProperties()) {
   const value=(settings.getProperty('ADMIN_OTP_EMAIL')||adminOtpBootstrapEmail_).trim();
@@ -221,22 +224,132 @@ function adminOtpEqual_(a,b){
   if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;
   let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;
 }
+// RFC 4226 / RFC 6238, SHA-1, six digits, 30-second step. The single
+// institutional security phone belongs to the same designated verifier as the
+// fixed mailbox. No enrolled secret is ever included in a list or audit event.
+const adminTotpAlphabet_='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function adminTotpEncode_(bytes){
+  let bits=0,acc=0,result='';
+  for(const raw of bytes){acc=(acc<<8)|(raw&255);bits+=8;while(bits>=5){bits-=5;result+=adminTotpAlphabet_[(acc>>>bits)&31];}acc&=(1<<bits)-1;}
+  if(bits)result+=adminTotpAlphabet_[(acc<<(5-bits))&31];return result;
+}
+function adminTotpDecode_(text){
+  if(typeof text!=='string'||!/^[A-Z2-7]{32}$/.test(text))throw new Error(adminOtpErrors_.totpUnavailable);
+  let acc=0,bits=0;const bytes=[];
+  for(const ch of text){acc=(acc<<5)|adminTotpAlphabet_.indexOf(ch);bits+=5;if(bits>=8){bits-=8;const n=(acc>>>bits)&255;bytes.push(n>127?n-256:n);acc&=(1<<bits)-1;}}
+  return bytes;
+}
+function adminTotpAt_(secret,step,digits=6){
+  if(!Number.isSafeInteger(step)||step<0)throw new Error(adminOtpErrors_.totpInvalid);
+  const counter=Array(8).fill(0);let n=step;
+  for(let i=7;i>=0;i--){const b=n%256;counter[i]=b>127?b-256:b;n=Math.floor(n/256);}
+  const mac=Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_1,counter,adminTotpDecode_(secret));
+  const offset=mac[mac.length-1]&15;
+  const binary=((mac[offset]&127)*16777216+(mac[offset+1]&255)*65536+(mac[offset+2]&255)*256+(mac[offset+3]&255));
+  return String(binary%(10**digits)).padStart(digits,'0');
+}
+function adminTotpMatch_(secret,code,now,lastStep){
+  const step=Math.floor(now/30000);
+  // Accept at most one adjacent step for phone clock skew, but never replay
+  // an accepted step, even from a different account or browser session.
+  let match=-1;
+  for(const candidate of [step-1,step,step+1])if(candidate>=0&&adminOtpEqual_(adminTotpAt_(secret,candidate),code)&&candidate>lastStep)match=Math.max(match,candidate);
+  return match;
+}
+function adminTotpConfig_(){
+  const config=propertyJson_('ADMIN_TOTP_CONFIG');
+  return config&&typeof config.version==='string'&&/^[a-f0-9-]{36}$/i.test(config.version)&&
+    typeof config.secret==='string'&&/^[A-Z2-7]{32}$/.test(config.secret)&&Number.isSafeInteger(config.lastStep)?config:null;
+}
+function adminVerificationOptions(token){
+  operator_(token,'','admin-edit');
+  return {email:!!adminOtpEmail_(),authenticator:!!adminTotpConfig_()};
+}
+function adminTotpSeed_(id,serverSecret){
+  return adminTotpEncode_(Utilities.computeHmacSha256Signature('dataverse-admin-totp:'+id,serverSecret).slice(0,20));
+}
+function beginAdminTotpSetup(token,otp){
+  return locked_(()=>{
+    const actor=operator_(token,'','admin-edit'),settings=PropertiesService.getScriptProperties();
+    // Enrolling/replacing the security phone must be authorized by the
+    // preconfigured EMAIL mailbox, never by a new or existing TOTP code.
+    if(otp?.method==='authenticator')throw new Error(adminOtpErrors_.required);
+    consumeAdminOtp_(settings,actor,token,'totp-setup',actor.userId,'',otp);
+    const id=Utilities.getUuid(),existing=adminTotpConfig_(),secret=adminTotpSeed_(id,settings.getProperty('SESSION_SECRET'));
+    settings.setProperty('ADMIN_TOTP_PENDING.'+actor.userId,JSON.stringify({id,session:digest_(token),expires:Date.now()+600000,
+      attempts:0,priorVersion:existing?.version||''}));
+    return {setupId:id,setupKey:secret,accountName:'PHD Dataverse Security',expiresSeconds:600,replacing:!!existing};
+  });
+}
+function finishAdminTotpSetup(token,setupId,code){
+  if(typeof setupId!=='string'||typeof code!=='string'||!/^\d{6}$/.test(code))throw new Error(adminOtpErrors_.totpInvalid);
+  return locked_(()=>{
+    const actor=operator_(token,'','admin-edit'),settings=PropertiesService.getScriptProperties(),key='ADMIN_TOTP_PENDING.'+actor.userId;
+    const pending=propertyJson_(key),existing=adminTotpConfig_();
+    if(!pending||pending.id!==setupId||pending.session!==digest_(token)||pending.expires<=Date.now()||pending.attempts>=5||
+      pending.priorVersion!==(existing?.version||''))throw new Error(adminOtpErrors_.totpSetup);
+    const secret=adminTotpSeed_(pending.id,settings.getProperty('SESSION_SECRET')),step=adminTotpMatch_(secret,code,Date.now(),-1);
+    pending.attempts++;
+    settings.setProperty(key,JSON.stringify(pending));
+    if(step<0)throw new Error(adminOtpErrors_.totpInvalid);
+    // New key becomes active only after a real matching code. Existing key is
+    // retained until that moment. Enrollment code itself is already consumed.
+    settings.setProperty('ADMIN_TOTP_CONFIG',JSON.stringify({version:pending.id,secret,lastStep:step,activatedAt:new Date().toISOString()}));
+    pending.expires=0;settings.setProperty(key,JSON.stringify(pending));
+    if(typeof liveAuditRecord_==='function')liveAuditRecord_(actor,existing?'authenticator replaced':'authenticator enrolled',null,1,[],[],actor.userId);
+    return {enabled:true,replaced:!!existing};
+  });
+}
+function issueAdminTotpChallenge_(settings,actor,token,action,target,revision){
+  const config=adminTotpConfig_();
+  if(!config)throw new Error(adminOtpErrors_.totpUnavailable);
+  const now=Date.now(),key='ADMIN_TOTP_CHALLENGE.'+actor.userId,old=propertyJson_(key);
+  if(old&&!old.used&&now-old.sentAt<5000)throw new Error(adminOtpErrors_.wait);
+  const id=Utilities.getUuid();
+  settings.setProperty(key,JSON.stringify({id,session:digest_(token),action,target,revision,version:config.version,sentAt:now,
+    expires:now+300000,attempts:0,used:false}));
+  return {challengeId:id,method:'authenticator',expiresSeconds:300};
+}
+function consumeAdminTotp_(settings,actor,token,action,target,revision,otp){
+  if(action==='totp-setup')throw new Error(adminOtpErrors_.required);
+  const config=adminTotpConfig_(),now=Date.now(),key='ADMIN_TOTP_CHALLENGE.'+actor.userId,record=propertyJson_(key);
+  if(!config||!record||record.used||record.attempts>=5||record.expires<=now||record.id!==otp.challengeId||record.version!==config.version||
+    record.session!==digest_(token)||record.action!==action||record.target!==target||record.revision!==revision)throw new Error(adminOtpErrors_.totpInvalid);
+  const window=Math.floor(now/300000),failures=config.failureWindow===window?Number(config.failures||0):0;
+  if(failures>=10)throw new Error(adminOtpErrors_.wait);
+  record.attempts++;
+  const step=adminTotpMatch_(config.secret,otp.code,now,config.lastStep);
+  if(step<0){
+    config.failureWindow=window;config.failures=failures+1;
+    settings.setProperty('ADMIN_TOTP_CONFIG',JSON.stringify(config));
+    if(record.attempts>=5)record.used=true;
+    settings.setProperty(key,JSON.stringify(record));throw new Error(adminOtpErrors_.totpInvalid);
+  }
+  // This global replay marker is persisted BEFORE allowing any protected
+  // change, within that change's lock. A failed mutation still consumes OTP.
+  config.lastStep=step;settings.setProperty('ADMIN_TOTP_CONFIG',JSON.stringify(config));
+  record.used=true;settings.setProperty(key,JSON.stringify(record));
+}
+
 // One challenge per actor, bound to the authenticated session, operation,
 // exact target and optimistic revision. No code, token or recipient is logged.
-function requestAdminOtp(token,action,target,revision){
+function requestAdminOtp(token,action,target,revision,method='email'){
   operator_(token,'','admin-edit');
-  if(!['create','update','reset','remove'].includes(action)||typeof target!=='string'||!accessUserIdPattern_.test(target)||systemAccessAccount_(target)||
+  if(!['email','authenticator'].includes(method)||!['create','update','reset','remove','totp-setup'].includes(action)||typeof target!=='string'||!accessUserIdPattern_.test(target)||systemAccessAccount_(target)||
       typeof revision!=='string'||revision.length>100)throw new Error('Invalid request.');
   const challenge=locked_(()=>{
     const actor=operator_(token,'','admin-edit'),settings=PropertiesService.getScriptProperties();
     const email=adminOtpEmail_(settings),secret=settings.getProperty('SESSION_SECRET');
-    if(!email||!/^([a-f0-9]{64})$/.test(secret||''))throw new Error(adminOtpErrors_.unavailable);
-    if(action==='create'){
+    if(!/^([a-f0-9]{64})$/.test(secret||'')||(method==='email'&&!email))throw new Error(adminOtpErrors_.unavailable);
+    if(action==='totp-setup'){
+      if(method!=='email'||target!==actor.userId||revision!=='')throw new Error('Invalid request.');
+    }else if(action==='create'){
       if(revision!==''||unavailableLoginId_(settings,target))throw new Error(accountCreatorErrors[4]);
     }else{
       const current=editableAccount_(settings,actor,target);
       if(revision!==accountManagementRevision_(target,current))throw new Error(accountManagementErrors_.stale);
     }
+    if(method==='authenticator')return issueAdminTotpChallenge_(settings,actor,token,action,target,revision);
     const now=Date.now(), key='ADMIN_OTP.'+actor.userId;
     const previous=propertyJson_(key);
     if(previous&&now-previous.sentAt<60000)throw new Error(adminOtpErrors_.wait);
@@ -253,6 +366,7 @@ function requestAdminOtp(token,action,target,revision){
     settings.setProperty(key,JSON.stringify(record));
     return {id,code,email,key};
   });
+  if(method==='authenticator')return challenge;
   try{
     if(MailApp.getRemainingDailyQuota()<1)throw new Error('quota');
     MailApp.sendEmail(challenge.email,'PHD Dataverse | Administrator change verification',
@@ -266,8 +380,10 @@ function requestAdminOtp(token,action,target,revision){
   return {challengeId:challenge.id,expiresSeconds:300,method:'email',destination:challenge.email.replace(/^(.{1,2})[^@]*@/,'$1***@')};
 }
 function consumeAdminOtp_(settings,actor,token,action,target,revision,otp){
-  if(!adminOtpEmail_(settings))throw new Error(adminOtpErrors_.unavailable);
   if(!otp||typeof otp.challengeId!=='string'||typeof otp.code!=='string'||!/^\d{6}$/.test(otp.code))throw new Error(adminOtpErrors_.required);
+  if(otp.method==='authenticator')return consumeAdminTotp_(settings,actor,token,action,target,revision,otp);
+  if(otp.method!==undefined&&otp.method!=='email')throw new Error(adminOtpErrors_.invalid);
+  if(!adminOtpEmail_(settings))throw new Error(adminOtpErrors_.unavailable);
   const key='ADMIN_OTP.'+actor.userId,record=propertyJson_(key),secret=settings.getProperty('SESSION_SECRET');
   if(!record||record.used||record.attempts>=5||record.expires<=Date.now()||record.id!==otp.challengeId||
     record.session!==digest_(token)||record.action!==action||record.target!==target||record.revision!==revision)throw new Error(adminOtpErrors_.invalid);
@@ -288,8 +404,10 @@ function preserveAdministrator_(settings,userId,previous,role,enabled){
   if(!another)throw new Error(adminOtpErrors_.last);
 }
 
+function adminVerificationConfigured_(settings=PropertiesService.getScriptProperties()){return !!adminOtpEmail_(settings)||!!adminTotpConfig_();}
+
 function accountManagementRow_(actor,userId,account,roleLabel=accessRoleLabel_(account.role)) {
-  const editable=!protectedAccessAccount_(userId,account.role,actor.userId)||(privilegedAccount_(account.role)&&!systemAccessAccount_(userId)&&!!adminOtpEmail_());
+  const editable=!protectedAccessAccount_(userId,account.role,actor.userId)||(privilegedAccount_(account.role)&&!systemAccessAccount_(userId)&&adminVerificationConfigured_());
   return {userId,loginId:managedLoginId_(userId,account),role:account.role,roleLabel,
     enabled:account.enabled===true,profile:managementProfile_(account),
     editable,removable:editable,passwordResettable:editable,reason:editable?'':accountManagementErrors_.protected,
@@ -297,7 +415,7 @@ function accountManagementRow_(actor,userId,account,roleLabel=accessRoleLabel_(a
 }
 
 function editableManagedRoles_() {
-  return manageableRoles_().filter(({value})=>!hasFullAccess_(value)||!!adminOtpEmail_());
+  return manageableRoles_().filter(({value})=>!hasFullAccess_(value)||adminVerificationConfigured_());
 }
 
 function accountManagementList(token) {
@@ -310,7 +428,7 @@ function accountManagementList(token) {
     if (!labels.has(account.role)) labels.set(account.role,accessRoleLabel_(account.role));
     return accountManagementRow_(actor,userId,account,labels.get(account.role));
   }).sort((a,b)=>a.loginId.localeCompare(b.loginId));
-  return {accounts,roles:editableManagedRoles_()};
+  return {accounts,roles:editableManagedRoles_(),verification:{email:!!adminOtpEmail_(settings),authenticator:!!adminTotpConfig_()}};
 }
 
 function editableAccount_(settings,actor,userId) {
@@ -322,7 +440,7 @@ function editableAccount_(settings,actor,userId) {
   if (!account||typeof account!=='object'||Array.isArray(account)||typeof account.role!=='string'||
       !accessRoleKeyPattern_.test(account.role)) throw new Error(accessRemovalErrors_.directoryInvalid);
   if (account.removed===true) throw new Error(accessRemovalErrors_.accountMissing);
-  if (protectedAccessAccount_(userId,account.role,actor.userId)&&!(privilegedAccount_(account.role)&&!systemAccessAccount_(userId)&&!!adminOtpEmail_(settings))) throw new Error(accountManagementErrors_.protected);
+  if (protectedAccessAccount_(userId,account.role,actor.userId)&&!(privilegedAccount_(account.role)&&!systemAccessAccount_(userId)&&adminVerificationConfigured_(settings))) throw new Error(accountManagementErrors_.protected);
   const loginId=managedLoginId_(userId,account);
   if (typeof loginId!=='string'||!accessUserIdPattern_.test(loginId)||
       (loginId===userId&&settings.getProperty('LOGIN.'+loginId)!=null)||
@@ -351,7 +469,7 @@ function updateManagedAccount(token,userId,input,otp) {
     }
     if (loginId!==currentLogin&&unavailableLoginId_(settings,loginId)) throw new Error(accountCreatorErrors[4]);
     const role=has('role')?input.role:previous.role;
-    if (typeof role!=='string'||!accessRoleKeyPattern_.test(role)||(hasFullAccess_(role)&&!adminOtpEmail_(settings))) throw new Error(accountManagementErrors_.role);
+    if (typeof role!=='string'||!accessRoleKeyPattern_.test(role)||(hasFullAccess_(role)&&!adminVerificationConfigured_(settings))) throw new Error(accountManagementErrors_.role);
     if (has('enabled')&&typeof input.enabled!=='boolean') throw new Error(accountManagementErrors_.invalid);
     const enabled=has('enabled')?input.enabled:previous.enabled===true;
     if ((role!==previous.role||enabled&&previous.enabled!==true)&&!editableManagedRoles_().some(item=>item.value===role)) {
@@ -465,7 +583,7 @@ function removeAccount(token, userId, expectedRevision, otp) {
           Object.prototype.hasOwnProperty.call(previous,'profile')) throw new Error(accessRemovalErrors_.directoryInvalid);
       return {userId,removed:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
     }
-    if (protectedAccessAccount_(userId,previous.role,actor.userId)&&!(privilegedAccount_(previous.role)&&!systemAccessAccount_(userId)&&!!adminOtpEmail_(settings))) throw new Error(accessRemovalErrors_.accountProtected);
+    if (protectedAccessAccount_(userId,previous.role,actor.userId)&&!(privilegedAccount_(previous.role)&&!systemAccessAccount_(userId)&&adminVerificationConfigured_(settings))) throw new Error(accessRemovalErrors_.accountProtected);
     if (expectedRevision!==undefined&&expectedRevision!==accountManagementRevision_(userId,previous)) {
       throw new Error(accountManagementErrors_.stale);
     }

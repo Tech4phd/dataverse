@@ -86,7 +86,7 @@ const camps = campUpazilas + '\n' + 'const campLocations = ' + JSON.stringify(JS
 const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-assist.js') + '\n' + read('src/writing-spelling.js');
 const writingStyles = read('src/writing-assist.css');
 const whz = 'const whoWhzReference = ' + read('src/who-whz.json').trim() + ';';
-const client = [photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js')].join('\n');
+const client = [photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js')].join('\n');
 const views = ['landing', 'administration', 'live-audit', 'clinical-workspace', 'edit-requests', 'coding-guide'];
 const template = read('src/Index.html');
 const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css');

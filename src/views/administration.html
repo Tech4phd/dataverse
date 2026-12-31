@@ -28,9 +28,14 @@
 </dialog>
 <dialog id="account-dashboard" class="panel records-dialog account-dashboard" aria-labelledby="account-dashboard-title">
   <div class="records-dialog-header account-dashboard-header">
-    <div><p class="eyebrow">Administration · restricted access</p><h2 id="account-dashboard-title">Account Management Dashboard</h2><p class="muted">Review and manage Dataverse accounts. Active means sign-in is enabled, not currently online. Administrator changes require a fresh email OTP.</p></div>
+    <div><p class="eyebrow">Administration · restricted access</p><h2 id="account-dashboard-title">Account Management Dashboard</h2><p class="muted">Review and manage Dataverse accounts. Active means sign-in is enabled, not currently online. Administrator changes require email OTP or the enrolled Google Authenticator.</p></div>
     <form method="dialog"><button class="button">Close</button></form>
   </div>
+  <section class="account-dashboard-section">
+    <h3>Administrator verification</h3>
+    <p id="account-authenticator-state" class="muted">Loading verification status…</p>
+    <button type="button" class="button" id="account-authenticator-setup" disabled>Set up Google Authenticator</button>
+  </section>
   <div class="account-dashboard-stats" id="account-dashboard-stats" aria-label="Account summary"></div>
   <section class="account-dashboard-section" aria-labelledby="account-dashboard-roles-title">
     <h3 id="account-dashboard-roles-title">Accounts by role</h3>

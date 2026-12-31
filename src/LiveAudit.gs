@@ -6,7 +6,7 @@ const liveAuditSheetName_ = 'Activity metadata';
 const liveAuditBookProperty_ = 'LIVE_AUDIT_SPREADSHEET_ID';
 const liveAuditHeader_ = ['UTC time','Account','Action','Register','Records','Receipts','Changed field IDs','Target account/role'];
 const liveAuditAdminFields_={loginId:'Login User ID',role:'Role',enabled:'Sign-in status',fullName:'Full name',email:'Email',phone:'Contact number',designation:'Designation',station:'Work station',supervisorName:'Supervisor name',supervisorPhone:'Supervisor contact',profile:'Account profile',tools:'Tool permissions',registers:'Register permissions',label:'Role name'};
-const liveAuditActions_ = ['record saved','batch saved','record edited','account created','account updated','account enabled','account disabled','password reset','account removed','role created','role updated','role removed'];
+const liveAuditActions_ = ['record saved','batch saved','record edited','account created','account updated','account enabled','account disabled','password reset','account removed','authenticator enrolled','authenticator replaced','role created','role updated','role removed'];
 const liveAreas_ = {
   workspace:'Dataverse workspace', guide:'Guide', clinical:'Clinical register',
   bulk:'Bulk entry', quality:'Clinical dashboard', records:'Saved records',

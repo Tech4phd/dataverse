@@ -1,34 +1,111 @@
-// High-privilege operations always request a fresh, server-issued code.
-// This dialog grants no persistent unlock and stores no OTP in browser storage.
+// High-privilege operations use a method-specific, scoped server challenge.
+// No verification code or authenticator setup secret is stored in the browser.
 const privilegedRole=role=>role==='admin'||role==='project-coordinator';
-async function administratorOtp(session,action,target,revision=''){
-  if(session!==operator||!session?.canManageRecords)throw Error('Sign in again.');
-  const challenge=await callBackend('requestAdminOtp',session.token,action,target,revision);
-  if(session!==operator||!challenge?.challengeId||challenge.method!=='email')throw Error('OTP verification is unavailable. Deploy the latest Apps Script.');
+let adminVerificationCleanup=null;
+function cancelAdminVerification(){if(adminVerificationCleanup)adminVerificationCleanup();}
+function adminVerificationModal(title,id){
+  const dialog=node('dialog',null,'panel records-dialog');dialog.style.maxWidth='min(460px, 94vw)';
+  dialog.setAttribute('aria-labelledby',id);
+  const heading=node('h2',title);heading.id=id;
+  dialog.append(heading);document.body.append(dialog);return dialog;
+}
+function adminChooseMethod(session,options){
   return new Promise((resolve,reject)=>{
-    const dialog=node('dialog',null,'panel records-dialog');
-    dialog.style.maxWidth='min(440px, 94vw)';
-    dialog.setAttribute('aria-labelledby','admin-otp-title');
-    const heading=node('h2','Administrator verification');heading.id='admin-otp-title';
-    const description=node('p','A six-digit code was sent to '+challenge.destination+'. It expires in five minutes and authorizes only '+action+' for '+target+'.');
+    const dialog=adminVerificationModal('Choose verification method','admin-method-title');
+    const description=node('p','Verify this protected Administrator account change.');
+    const actions=node('div',null,'actions'),email=node('button','Email OTP','button'),app=node('button','Google Authenticator','button primary'),cancel=node('button','Cancel','button');
+    email.type=app.type=cancel.type='button';email.disabled=!options.email;app.disabled=!options.authenticator;
+    actions.append(email,app,cancel);dialog.append(description,actions);
+    let done=false;
+    function finish(value){
+      if(done)return;done=true;adminVerificationCleanup=null;dialog.close();dialog.remove();
+      if(!value||session!==operator)reject(Error('Verification cancelled. No change was made.'));else resolve(value);
+    }
+    adminVerificationCleanup=()=>finish(null);email.onclick=()=>finish('email');app.onclick=()=>finish('authenticator');cancel.onclick=()=>finish(null);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});dialog.addEventListener('close',()=>finish(null));dialog.showModal();
+  });
+}
+async function administratorOtp(session,action,target,revision='',forceEmail=false){
+  if(session!==operator||!session?.canManageRecords)throw Error('Sign in again.');
+  let method='email';
+  if(!forceEmail){
+    const options=await callBackend('adminVerificationOptions',session.token);
+    if(session!==operator)throw Error('Sign in again.');
+    if(options?.authenticator===true)method=options.email===true?await adminChooseMethod(session,options):'authenticator';
+  }
+  const challenge=method==='email'?await callBackend('requestAdminOtp',session.token,action,target,revision):
+    await callBackend('requestAdminOtp',session.token,action,target,revision,method);
+  if(session!==operator||!challenge?.challengeId||challenge.method!==method)throw Error('OTP verification is unavailable. Deploy the latest Apps Script.');
+  return new Promise((resolve,reject)=>{
+    const dialog=adminVerificationModal(method==='email'?'Administrator verification':'Google Authenticator verification','admin-otp-title');
+    const description=node('p',method==='email'?'A six-digit code was sent to '+challenge.destination+'. It expires in five minutes and authorizes only '+action+' for '+target+'.':
+      'Open Google Authenticator on the registered security phone and enter the current six-digit PHD Dataverse Security code. Codes change every 30 seconds.');
     const form=node('form'),label=node('label','One-time verification code'),input=node('input');
     input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;
     label.append(input);const actions=node('div',null,'actions');
     const submit=node('button','Verify & continue','button primary');submit.type='submit';
     const cancel=node('button','Cancel','button');cancel.type='button';
-    actions.append(submit,cancel);form.append(label,actions);dialog.append(heading,description,form);document.body.append(dialog);
+    actions.append(submit,cancel);form.append(label,actions);dialog.append(description,form);
     let done=false,timer;
     function finish(value,error){
-      if(done)return;done=true;clearTimeout(timer);input.value='';dialog.close();dialog.remove();
+      if(done)return;done=true;adminVerificationCleanup=null;clearTimeout(timer);input.value='';dialog.close();dialog.remove();
       if(error)reject(error);else resolve(value);
     }
-    cancel.onclick=()=>finish(null,Error('Verification cancelled. No change was made.'));
+    adminVerificationCleanup=()=>finish(null,Error('Verification cancelled. No change was made.'));
+    cancel.onclick=adminVerificationCleanup;
     dialog.addEventListener('cancel',event=>{event.preventDefault();cancel.click();});
     dialog.addEventListener('close',()=>{if(!done)cancel.click();});
     form.onsubmit=event=>{event.preventDefault();if(session!==operator)return finish(null,Error('Sign in again.'));
       if(!/^\d{6}$/.test(input.value))return;
-      finish({challengeId:challenge.challengeId,code:input.value});};
-    timer=setTimeout(()=>finish(null,Error('OTP expired. Request a new code.')),Math.min(300,Number(challenge.expiresSeconds)||300)*1000);
+      const proof={challengeId:challenge.challengeId,code:input.value};if(method==='authenticator')proof.method=method;finish(proof);};
+    timer=setTimeout(()=>finish(null,Error('Verification expired. Request a new code.')),Math.min(300,Number(challenge.expiresSeconds)||300)*1000);
+    dialog.showModal();input.focus();
+  });
+}
+
+function administratorTotpEnroll(session,setup){
+  return new Promise((resolve,reject)=>{
+    if(session!==operator||!setup?.setupId||!(/^[A-Z2-7]{32}$/.test(setup.setupKey||'')))return reject(Error('Unable to start Google Authenticator setup.'));
+    const dialog=adminVerificationModal(setup.replacing?'Replace Google Authenticator':'Set up Google Authenticator','admin-totp-title');
+    const instructions=node('p','Open Google Authenticator on your security phone, tap + and scan this QR code. If scanning is unavailable, choose Enter a setup key, use the account name PHD Dataverse Security, and select Time based.');
+    const canvas=node('canvas');canvas.setAttribute('aria-label','Scan with Google Authenticator');canvas.style.cssText='display:block;max-width:100%;height:auto;margin:12px auto;background:white';
+    // Entirely local QR generation. The setup key is never sent to a QR website.
+    try{
+      const qr=qrcode(0,'M');qr.addData('otpauth://totp/PHD%20Dataverse%3ASecurity?secret='+setup.setupKey+'&issuer=PHD%20Dataverse&algorithm=SHA1&digits=6&period=30');qr.make();
+      const size=qr.getModuleCount(),scale=5;canvas.width=canvas.height=(size+8)*scale;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
+      for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(qr.isDark(r,c))ctx.fillRect((c+4)*scale,(r+4)*scale,scale,scale);
+    }catch{canvas.hidden=true;}
+    const keyLabel=node('p','Manual setup key (keep private):'),key=node('code',setup.setupKey);
+    key.style.cssText='display:block;overflow-wrap:anywhere;user-select:all;margin-bottom:14px';
+    const warning=node('p',setup.replacing?'Your existing phone remains valid until the new code is verified. Never share this QR or key.':'Never share this QR or key; it is shown only during this setup.');
+    const form=node('form'),label=node('label','Enter the current six-digit code from your phone'),input=node('input');
+    input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;label.append(input);
+    const status=node('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const actions=node('div',null,'actions'),verify=node('button','Activate Authenticator','button primary'),cancel=node('button','Cancel','button');verify.type='submit';cancel.type='button';
+    actions.append(verify,cancel);form.append(label,status,actions);dialog.append(instructions,canvas,keyLabel,key,warning,form);
+    let done=false,timer,busy=false;const setupId=setup.setupId;
+    // Erase the only UI copy (including QR pixels) on cancel, expiry or logout.
+    setup.setupKey='';
+    function finish(value,error){
+      if(done)return;done=true;adminVerificationCleanup=null;clearTimeout(timer);input.value='';key.textContent='';canvas.width=canvas.height=0;dialog.close();dialog.remove();if(error)reject(error);else resolve(value);
+    }
+    adminVerificationCleanup=()=>finish(null,Error('Setup cancelled. Existing verification methods were not changed.'));
+    cancel.onclick=adminVerificationCleanup;
+    dialog.addEventListener('cancel',event=>{event.preventDefault();if(!busy)cancel.click();});
+    dialog.addEventListener('close',()=>{if(!done)cancel.click();});
+    form.onsubmit=async event=>{
+      event.preventDefault();if(done||busy||session!==operator||!/^\d{6}$/.test(input.value))return;
+      busy=true;verify.disabled=cancel.disabled=true;status.textContent='Verifying phone…';const code=input.value;input.value='';
+      try{
+        const result=await callBackend('finishAdminTotpSetup',session.token,setupId,code);
+        if(done||session!==operator)return;
+        if(result?.enabled!==true)throw Error('Activation could not be confirmed. Refresh before retrying.');
+        finish(result);
+      }catch(error){if(!done){status.textContent=error.message;input.focus();}}
+      finally{if(!done){busy=false;verify.disabled=cancel.disabled=false;}}
+    };
+    timer=setTimeout(()=>finish(null,Error('Setup expired. Start again with email verification.')),Math.min(600,Number(setup.expiresSeconds)||600)*1000);
     dialog.showModal();input.focus();
   });
 }

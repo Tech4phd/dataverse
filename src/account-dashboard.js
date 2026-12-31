@@ -15,6 +15,12 @@ const accountDashboardColumns=[
 ];
 let dashboardAccounts=[],dashboardRoles=[],dashboardPage=1,dashboardGeneration=0,dashboardBusy=false,dashboardTarget=null,dashboardMode='',dashboardDirty=false,dashboardFacet=null;
 const dashboardFilters=new Map();
+let dashboardVerification={email:false,authenticator:false};
+function dashboardRenderVerification(){
+  byId('account-authenticator-state').textContent=dashboardVerification.authenticator?'Google Authenticator is active. Email OTP remains available when configured.':'Google Authenticator is not enrolled. Set it up using the designated Gmail verification.';
+  byId('account-authenticator-setup').textContent=dashboardVerification.authenticator?'Replace Google Authenticator':'Set up Google Authenticator';
+  byId('account-authenticator-setup').disabled=dashboardBusy||!dashboardVerification.email;
+}
 const dashboardLogin=row=>String(row.loginId||row.userId);
 const dashboardValue=(row,key)=>key==='loginId'?dashboardLogin(row):key==='role'?String(row.role||''):
   key==='status'?(row.enabled===true?'Active':'Inactive'):String(row.profile?.[key]||'');
@@ -43,7 +49,7 @@ function dashboardCloseFacet(){
 function dashboardWipe(){
   ++dashboardGeneration;
   dashboardAccounts=[];dashboardRoles=[];dashboardFilters.clear();
-  dashboardPage=1;dashboardBusy=false;dashboardCloseEditor(true);dashboardCloseFacet();
+  dashboardPage=1;dashboardBusy=false;dashboardVerification={email:false,authenticator:false};dashboardRenderVerification();dashboardCloseEditor(true);dashboardCloseFacet();
   for(const id of ['account-dashboard-stats','account-dashboard-roles','account-dashboard-head','account-dashboard-rows','account-dashboard-filter-chips'])byId(id).replaceChildren();
   accountDashboardSearch.value='';accountDashboardStatus.value='';accountDashboardSize.value='20';
   accountDashboardRole.replaceChildren(new Option('All roles',''));
@@ -172,7 +178,7 @@ byId('account-dashboard-facet-apply').onclick=()=>{
 };
 byId('account-dashboard-facet-clear').onclick=()=>{if(dashboardFacet)dashboardFilters.delete(dashboardFacet.key);dashboardCloseFacet();dashboardPage=1;dashboardRender();};
 function dashboardSetBusy(busy){
-  dashboardBusy=busy;
+  dashboardBusy=busy;dashboardRenderVerification();
   for(const id of ['account-dashboard-refresh','account-dashboard-create','account-dashboard-live','account-dashboard-clear','account-dashboard-facet-apply','account-dashboard-facet-clear','account-dashboard-search','account-dashboard-role','account-dashboard-status','account-dashboard-size','account-dashboard-remove-confirm','account-dashboard-remove-cancel'])byId(id).disabled=busy;
   for(const form of [accountDashboardEdit,accountDashboardPassword]){
     for(const control of form.querySelectorAll('input,select,button'))control.disabled=busy;
@@ -191,6 +197,7 @@ async function dashboardLoad(message=''){
     if(!Array.isArray(catalog?.accounts)||!Array.isArray(catalog?.roles))throw Error('Deploy the latest Main Dataverse Apps Script to enable the account dashboard.');
     dashboardAccounts=catalog.accounts.filter(row=>typeof row.userId==='string');
     dashboardRoles=catalog.roles.filter(role=>typeof role.value==='string');
+    dashboardVerification={email:catalog.verification?.email===true,authenticator:catalog.verification?.authenticator===true};dashboardRenderVerification();
     dashboardSyncRoleSelect();
     byId('account-dashboard-updated').textContent='Updated '+new Date().toLocaleString('en-GB',{timeZone:'Asia/Dhaka'});
     accountDashboardMessage.textContent=message||'';
@@ -202,6 +209,23 @@ async function dashboardLoad(message=''){
     if(session===operator&&generation===dashboardGeneration&&dashboardAllowed())dashboardSetBusy(false);
   }
 }
+byId('account-authenticator-setup').onclick=async()=>{
+  if(dashboardBusy||!dashboardAllowed()||!dashboardVerification.email||!dashboardCloseEditor())return;
+  if(dashboardVerification.authenticator&&!confirm('Replace the registered security phone? The previous code will stop working only after the new phone is verified.'))return;
+  const session=operator,generation=dashboardGeneration;
+  dashboardSetBusy(true);accountDashboardMessage.textContent='Requesting email verification for phone setup…';
+  try{
+    const otp=await administratorOtp(session,'totp-setup',session.userId,'',true);
+    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
+    const setup=await callBackend('beginAdminTotpSetup',session.token,otp);
+    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
+    const result=await administratorTotpEnroll(session,setup);
+    if(session!==operator||generation!==dashboardGeneration||!dashboardAllowed())return;
+    if(result?.enabled!==true)throw Error('Activation could not be confirmed.');
+    await dashboardLoad('Google Authenticator is active. Choose it or email OTP for future administrator changes.');
+  }catch(error){if(session===operator&&generation===dashboardGeneration&&dashboardAllowed())accountDashboardMessage.textContent=error.message;}
+  finally{if(session===operator&&generation===dashboardGeneration&&dashboardAllowed())dashboardSetBusy(false);}
+};
 function openAccountDashboard(){
   if(!operator?.canManageRecords)return;
   dashboardWipe();accountDashboard.showModal();dashboardLoad();

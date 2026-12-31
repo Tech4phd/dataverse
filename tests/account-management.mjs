@@ -293,3 +293,94 @@ assert.match(otpRequest(admin,'update',target,row(target).revision).error,/deliv
 assert.equal(parse('ADMIN_OTP.admin-demo').used,true);
 assert.equal(parse('ADMIN_OTP.admin-demo').proof,undefined);
 console.log('PASS administrator OTP fixed destination; non-admin denied; creation/promotion guarded; throttle, incorrect attempts, session/action/target binding, replay, expiry, delivery failure, last-administrator protection and session revocation.');
+
+// RFC 6238 reference vectors and institutional security-phone enrollment.
+// The phone key is generated only after fixed-mailbox authorization; setup
+// confirmation, replay state, rotation and mutation all use the script lock.
+context.Utilities.MacAlgorithm={HMAC_SHA_1:'sha1'};
+context.Utilities.computeHmacSignature=(algorithm,bytes,key)=>createHmac(algorithm,Buffer.from(key.map(x=>x&255))).update(Buffer.from(bytes.map(x=>x&255))).digest();
+const rfcSecret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+assert.equal(context.adminTotpEncode_(Buffer.from('12345678901234567890')),rfcSecret);
+for(const [seconds,expected] of [[59,'94287082'],[1111111109,'07081804'],[1111111111,'14050471'],[1234567890,'89005924'],[2000000000,'69279037'],[20000000000,'65353130']]){
+  assert.equal(context.adminTotpAt_(rfcSecret,Math.floor(seconds/30),8),expected);
+}
+let fakeNow=Date.now()+120000;
+context.Date=class extends Date{static now(){return fakeNow;}};
+context.MailApp.sendEmail=(to,subject,body)=>mailed.push({to,subject,body});
+assert.equal(posted('adminVerificationOptions',[admin]).data.authenticator,false);
+expectDenied('adminVerificationOptions',[worker.token]);
+expectDenied('beginAdminTotpSetup',[admin,{}]);
+expectDenied('requestAdminOtp',[admin,'totp-setup','coordinator-demo','','email']);
+expectDenied('requestAdminOtp',[admin,'totp-setup','admin-demo','','authenticator']);
+const setupOtp=issue(admin,'totp-setup','admin-demo');
+const setupResult=posted('beginAdminTotpSetup',[admin,setupOtp]);
+assert.equal(setupResult.ok,true,setupResult.error);
+const setup=setupResult.data;
+assert.match(setup.setupKey,/^[A-Z2-7]{32}$/);
+assert.equal(posted('adminVerificationOptions',[admin]).data.authenticator,false);
+assert.equal(JSON.stringify(parse('ADMIN_TOTP_PENDING.admin-demo')).includes(setup.setupKey),false);
+const setupCode=context.adminTotpAt_(setup.setupKey,Math.floor(fakeNow/30000));
+expectDenied('finishAdminTotpSetup',[secondSession,setup.setupId,setupCode]);
+expectDenied('finishAdminTotpSetup',[admin,setup.setupId,setupCode==='000000'?'000001':'000000']);
+assert.equal(posted('finishAdminTotpSetup',[admin,setup.setupId,setupCode]).data.enabled,true);
+assert.equal(posted('adminVerificationOptions',[admin]).data.authenticator,true);
+assert.equal(JSON.stringify(adminList()).includes(setup.setupKey),false);
+assert.equal(JSON.stringify(posted('adminVerificationOptions',[admin])).includes(setup.setupKey),false);
+expectDenied('finishAdminTotpSetup',[admin,setup.setupId,setupCode]);
+expectDenied('beginAdminTotpSetup',[admin,setupOtp]);
+const phoneRequest=(token,action,target,revision)=>posted('requestAdminOtp',[token,action,target,revision,'authenticator']);
+const phoneProof=(challenge,code)=>({method:'authenticator',challengeId:challenge.data.challengeId,code});
+const revision1=row('admin-demo').revision;
+let challenge=phoneRequest(admin,'update','admin-demo',revision1);
+assert.equal(challenge.ok,true,challenge.error);
+assert.equal(challenge.data.method,'authenticator');
+assert.equal('destination' in challenge.data,false);
+assert.equal('code' in challenge.data,false);
+assert.equal('setupKey' in challenge.data,false);
+// Initial setup code must not also authorize an account mutation.
+expectDenied('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'Replay setup code'},expectedRevision:revision1},phoneProof(challenge,setupCode)]);
+fakeNow+=30000;
+const currentCode=context.adminTotpAt_(setup.setupKey,Math.floor(fakeNow/30000));
+const proof=phoneProof(challenge,currentCode);
+expectDenied('updateManagedAccount',[secondSession,'admin-demo',{profile:{designation:'Wrong session'},expectedRevision:revision1},proof]);
+expectDenied('resetManagedPassword',[admin,'admin-demo',replacementPassword,revision1,proof]);
+assert.equal(posted('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'Phone approved'},expectedRevision:revision1},proof]).ok,true);
+assert.equal(row('admin-demo').profile.designation,'Phone approved');
+const revision2=row('admin-demo').revision;
+challenge=phoneRequest(admin,'update','admin-demo',revision2);
+assert.equal(challenge.ok,true,challenge.error);
+expectDenied('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'Replay'},expectedRevision:revision2},phoneProof(challenge,currentCode)]);
+// Rotation needs EMAIL authorization, keeps previous key until confirmation,
+// and rejects the previous key and any already-issued previous-version challenge.
+fakeNow+=120000;
+const rotateOtp=issue(admin,'totp-setup','admin-demo');
+const rotation=posted('beginAdminTotpSetup',[admin,rotateOtp]).data;
+assert.ok(rotation.replacing);
+assert.notEqual(rotation.setupKey,setup.setupKey);
+assert.equal(parse('ADMIN_TOTP_CONFIG').secret,setup.setupKey);
+const rotationCode=context.adminTotpAt_(rotation.setupKey,Math.floor(fakeNow/30000));
+assert.equal(posted('finishAdminTotpSetup',[admin,rotation.setupId,rotationCode]).data.replaced,true);
+assert.equal(parse('ADMIN_TOTP_CONFIG').secret,rotation.setupKey);
+expectDenied('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'Old key'},expectedRevision:revision2},phoneProof(challenge,context.adminTotpAt_(setup.setupKey,Math.floor(fakeNow/30000)))]);
+fakeNow+=30000;
+challenge=phoneRequest(admin,'update','admin-demo',revision2);
+assert.equal(challenge.ok,true,challenge.error);
+const rotatedCode=context.adminTotpAt_(rotation.setupKey,Math.floor(fakeNow/30000));
+assert.equal(posted('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'Rotated phone'},expectedRevision:revision2},phoneProof(challenge,rotatedCode)]).ok,true);
+// Global failure budget and per-challenge attempt count survive sessions.
+fakeNow+=30000;
+const revision3=row('admin-demo').revision;
+challenge=phoneRequest(admin,'update','admin-demo',revision3);
+const validNow=context.adminTotpAt_(rotation.setupKey,Math.floor(fakeNow/30000));
+const wrong=validNow==='000000'?'000001':'000000';
+for(let i=0;i<5;i++)expectDenied('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'invalid'},expectedRevision:revision3},phoneProof(challenge,wrong)]);
+expectDenied('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'locked challenge'},expectedRevision:revision3},phoneProof(challenge,validNow)]);
+fakeNow+=6000;
+challenge=phoneRequest(admin,'update','admin-demo',revision3);
+assert.equal(challenge.ok,true,challenge.error);
+for(let i=0;i<5;i++)expectDenied('updateManagedAccount',[admin,'admin-demo',{profile:{designation:'invalid'},expectedRevision:revision3},phoneProof(challenge,wrong)]);
+const budget=parse('ADMIN_TOTP_CONFIG');
+assert.ok(budget.failures>=5);
+assert.equal(row('admin-demo').profile.designation,'Rotated phone');
+assert.equal(locked,false);
+console.log('PASS RFC 6238 vectors, email-only enrollment, secret confidentiality, real matching phone code, replay prevention, session/action binding, rotation and throttled attempts.');
