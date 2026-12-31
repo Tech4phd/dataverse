@@ -74,7 +74,23 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
    assert.equal((await counts()).checked,permissionCount);
    await el('role-registers-all').uncheck();
    assert.deepEqual(await counts(),{all:permissionCount,checked:0,master:false,partial:false});
+   const roleId=el('role-id'),format=el('role-id-help'),reason=el('role-id-error');
+   assert.ok(await format.isVisible());
+   assert.match(await format.innerText(),/2–32.*phd-mis-02/);
+   assert.equal(await roleId.getAttribute('placeholder'),'e.g. phd-mis-02');
+   await p.locator('#role-creator-form [name=label]').fill('MIS Officer');
+   for(const [invalid,hint] of [['',/Enter a role ID/],['1-MIS',/Start/],['a',/2–32/],['PHD MIS 02',/spaces/],['phd_mis',/hyphens/]]){
+     await roleId.fill(invalid);
+     await p.locator('#role-creator-form button[type=submit]').click();
+     assert.ok(await reason.isVisible());
+     assert.match(await roleId.evaluate(e=>e.validationMessage),hint);
+     assert.equal(await roleId.getAttribute('aria-invalid'),'true');
+     assert.ok(await format.isVisible());
+   }
+   assert.equal(calls.filter(([action,args])=>action==='roleCreator'&&args.length>1).length,0);
    await el('role-existing').selectOption('custom-partial');
+   assert.ok(await roleId.evaluate(e=>e.readOnly));
+   assert.ok(await format.isHidden()&&await reason.isHidden());
    assert.deepEqual(await counts(),{all:permissionCount,checked:2,master:false,partial:true});
    await el('role-registers-all').click();
    assert.equal(await p.locator('#role-registers [value=read]').first().getAttribute('data-scope'),'own');
@@ -110,6 +126,21 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
     const overflow=await el('role-registers-all').evaluate(e=>{const r=e.getBoundingClientRect();return r.left<0||r.right>innerWidth;});
     assert.equal(overflow,false,'master width '+width);
    }
+   await p.locator('#role-creator-form [name=label]').fill('MIS Officer');
+   for(const id of ['ab','a'.repeat(32),'phd-mis-02','PHD-MIS-02']){
+     await roleId.fill(id);
+     assert.ok(await roleId.evaluate(e=>e.checkValidity()));
+     assert.ok(await format.isVisible()&&await reason.isHidden());
+   }
+   await p.locator('#role-tools input[value=staff]').check();
+   await p.locator('#role-creator-form button[type=submit]').click();
+   await p.waitForFunction(()=>document.querySelector('#role-existing').value==='custom-phd-mis-02');
+   const created=calls.find(([action,args])=>action==='roleCreator'&&args[1]?.update===false)[1][1];
+   assert.equal(created.id,'phd-mis-02');
+   assert.equal(created.label,'MIS Officer');
+   assert.equal(await roleId.inputValue(),'phd-mis-02');
+   assert.ok(await roleId.evaluate(e=>e.readOnly));
+   console.log('PASS role ID examples, actionable errors, length boundaries, uppercase normalization and existing role protection');
    await el('role-creator').locator('.records-dialog-header button').click();
    await el('open-account-creator').click();
    await p.waitForFunction(()=>!document.querySelector('#account-creator-form button[type=submit]').disabled);

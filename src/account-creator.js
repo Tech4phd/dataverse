@@ -304,6 +304,23 @@ const roleForm=byId('role-creator-form');
 attachWritingFields(roleForm,{'input[name=label]':'designation'});
 const roleStatus=byId('role-creator-status');
 const roleSelect=byId('role-existing');
+const roleId=byId('role-id'),roleIdHelp=byId('role-id-help'),roleIdError=byId('role-id-error');
+function checkRoleId(showRequired=false){
+  const value=roleId.value;
+  let message='';
+  if(!roleId.readOnly&&(value||showRequired)){
+    if(!value)message='Enter a role ID, for example phd-mis-02.';
+    else if(!/^[A-Za-z]/.test(value))message='Start with an English letter (A–Z).';
+    else if(/[^A-Za-z0-9-]/.test(value))message='Use only English letters, digits and hyphens (-). Remove spaces or other symbols.';
+    else if(value.length<2||value.length>32)message='Use 2–32 characters.';
+  }
+  roleId.setCustomValidity(message);
+  roleId.setAttribute('aria-invalid',String(Boolean(message)));
+  roleIdError.textContent=message;
+  roleIdError.hidden=!message;
+}
+roleId.addEventListener('input',()=>checkRoleId());
+roleId.addEventListener('invalid',()=>checkRoleId(true));
 const roleSave=roleForm.querySelector('[type=submit]');
 let roleCatalog,roleRequest=0,roleRemovalKey='',roleRemoving=false;
 const roleRegisterList=byId('role-registers'),roleRegisterAll=byId('role-registers-all');
@@ -386,10 +403,16 @@ function roleCheck(label,value,checked) {
 
 const roleOptionValue=role=>role.key||role.id;
 
+function setRoleId(selected) {
+  roleId.value=selected?.id||'';
+  roleId.readOnly=Boolean(selected);
+  roleIdHelp.hidden=roleId.readOnly;
+  checkRoleId();
+}
+
 function renderRoleForm() {
   const selected=roleCatalog.roles.find(role=>roleOptionValue(role)===roleSelect.value);
-  roleForm.elements.id.value=selected?.id||'';
-  roleForm.elements.id.readOnly=Boolean(selected);
+  setRoleId(selected);
   roleSave.textContent=selected?'Update permissions':'Create role';
   roleForm.elements.label.value=selected?.label||'';
   byId('role-tools').replaceChildren(...Object.entries(roleCatalog.tools).map(([key,label])=>
@@ -422,7 +445,7 @@ byId('open-role-creator').onclick=async()=>{
   roleRemoving=false;roleCatalog=null;roleSelect.disabled=true;
   roleRemoveKey.disabled=false;byId('cancel-role-remove').disabled=false;cancelRoleRemoval();
   roleRegisterList.replaceChildren();byId('role-tools').replaceChildren();
-  roleForm.reset();roleSave.disabled=true;syncRoleRegisterAll();refreshRoleRemoval();
+  roleForm.reset();setRoleId();roleSave.disabled=true;syncRoleRegisterAll();refreshRoleRemoval();
   roleStatus.textContent='Loading permissions…';
   roleDialog.showModal();
   try {
@@ -453,7 +476,7 @@ roleForm.onsubmit=async event=>{
       write:row.querySelector('[value=write]').checked
     }));
     const role=await callBackend('roleCreator',session.token,{
-      id:roleForm.elements.id.value,label:roleForm.elements.label.value,update:Boolean(roleSelect.value),key:roleCatalog.roles.find(item=>roleOptionValue(item)===roleSelect.value)?.key,tools,registers
+      id:roleId.readOnly?roleId.value:roleId.value.toLowerCase(),label:roleForm.elements.label.value,update:Boolean(roleSelect.value),key:roleCatalog.roles.find(item=>roleOptionValue(item)===roleSelect.value)?.key,tools,registers
     });
     if(request!==roleRequest||session!==operator)return;
     roleCatalog.roles=roleCatalog.roles.filter(item=>roleOptionValue(item)!==roleOptionValue(role)).concat(role);

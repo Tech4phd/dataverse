@@ -110,11 +110,19 @@
 <div class="records-dialog-header"><h2 id="role-creator-title">Role Creator</h2><form method="dialog"><button class="button">Close</button></form></div>
 <form id="role-creator-form">
 <div class="identity-fields">
-<label class="field">Role to edit<select id="role-existing"><option value="">New role</option></select></label>
-<label class="field">Role name<input name="label" required maxlength="80"></label>
-<label class="field">Role ID<input name="id" required pattern="[a-z][a-z0-9\-]{1,31}" maxlength="32"></label>
+<div class="field">
+<label for="role-existing">Role to edit</label>
+<select id="role-existing"><option value="">New role</option></select>
+<span class="muted">Choose a role to edit its permissions or select New role.</span>
 </div>
-<p class="muted">Choose an existing role to change its permissions, or select New role to create one.</p>
+<label class="field">Role name<input name="label" required maxlength="80"></label>
+<div class="field">
+<label for="role-id">Role ID</label>
+<input id="role-id" name="id" required pattern="[A-Za-z][A-Za-z0-9\-]{1,31}" maxlength="32" placeholder="e.g. phd-mis-02" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="role-id-help role-id-error">
+<span id="role-id-help" class="muted">Start with a letter. Use 2–32 English letters, digits or hyphens (-). Saved in lowercase, e.g. <strong>phd-mis-02</strong>.</span>
+<small id="role-id-error" class="field-error" aria-live="polite" hidden></small>
+</div>
+</div>
 <fieldset><legend>Dataverse tools</legend><div id="role-tools" class="identity-fields"></div></fieldset>
 <fieldset><legend>Clinical registers</legend>
 <label class="role-check role-registers-master"><input type="checkbox" id="role-registers-all" aria-controls="role-registers" disabled> <strong>Select all (View &amp; Enter)</strong></label>

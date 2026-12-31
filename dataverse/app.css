@@ -620,6 +620,10 @@ button.entry-stat:is(:hover,[aria-pressed=true]):not(:disabled){border-color:var
 .role-registers > div > span { min-width: 0; overflow-wrap: anywhere; }
 .role-check input { min-height: 1rem; flex: none; }
 #role-creator fieldset { min-width: 0; margin: 0; }
+#role-creator .records-dialog-header > form { flex: none; }
+@media (max-width: 360px) {
+  #role-creator-title { font-size: 1.4rem; }
+}
 
 /* Keep review actions visible without painting them over editable form cells.
    The fields, not the whole dialog, scroll between a header and the footer. */
