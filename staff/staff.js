@@ -35,6 +35,7 @@ function render(){
  visible=records.filter(row=>activeFilters.every(([key,values])=>values.has(fieldValue(row,key)))&&
   (!term||searchColumns.some(key=>filterText(row[key]||'').includes(term))));
  renderStaffOverview();
+ renderStaffInsights();
  const key=$('category').value, groups=new Map();
  for(const row of visible){const value=fieldValue(row,key);groups.set(value,(groups.get(value)||0)+1);}
  chartRows=[...groups].sort((a,b)=>compareStaffGroups(key,a,b));

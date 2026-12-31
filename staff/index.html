@@ -5,6 +5,7 @@
 <script src="../media/theme.js?v=1"></script>
 <link rel="stylesheet" href="../media/theme.css?v=crystal-v2">
 <link rel="stylesheet" href="dashboard.css?v=1">
+<link rel="stylesheet" href="insights.css?v=1">
 </head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a class="staff-close" href="../" aria-label="Close Staff Database">Close</a></header>
 <main><div class="staff-heading"><div class="staff-title"><p class="staff-kicker">People &amp; operations · PHD Information Management</p><h1>Staff Database</h1><p class="staff-subtitle">Workforce intelligence &amp; staff directory</p></div><div class="staff-actions">
@@ -33,6 +34,7 @@
  <section class="overview panel" aria-labelledby="overview-title">
   <div class="staff-overview-heading"><div><p class="staff-kicker">Workforce intelligence</p><h2 id="overview-title">Workforce overview</h2><p class="staff-overview-note">Staffing footprint, programme coverage and professional composition.</p></div><p id="staff-scope-summary" class="staff-scope-summary" aria-live="polite"></p></div>
   <div id="staff-metrics" class="staff-metrics"></div>
+  <div class="staff-brief" aria-label="Workforce insights"><div class="staff-brief-head"><span>At a glance</span><a href="#staff-explorer">Explore workforce analysis ↓</a></div><div id="staff-brief-items" class="staff-brief-items"></div></div>
   <div class="overview-grid">
    <section class="programme-card"><div class="staff-chart-head"><div><h3>Programme distribution</h3><p id="programme-base" class="staff-chart-caption"></p></div><div class="facet-buttons chart-facets" data-chart-filter="award"></div></div><div id="programme-share-ring" class="staff-programme-ring" aria-hidden="true"></div><div id="programmes" class="visual-list"></div></section>
    <section class="location-programme-card"><div class="staff-chart-head"><div><h3>Programmes by location</h3><p class="staff-chart-caption">Staff mix by posting location</p></div><div class="facet-buttons chart-facets" data-chart-filter="location award"></div></div><div id="location-programmes" class="visual-list"></div><div id="location-programme-legend"></div></section>
@@ -83,6 +85,35 @@
   </div>
  </section>
 
+ <section class="panel staff-explorer" id="staff-explorer" aria-labelledby="staff-explorer-title">
+  <div class="si-head"><div><p class="staff-kicker">Analysis workspace</p><h2 id="staff-explorer-title">Workforce explorer</h2><p>Compare workforce distribution, investigate the underlying records, and export aggregate insights.</p></div><span class="si-scope" id="si-scope" role="status"></span></div>
+  <div class="si-tabs" role="tablist" aria-label="Workforce analysis">
+   <button type="button" role="tab" id="si-tab-matrix" aria-controls="si-panel-matrix" aria-selected="true">Coverage matrix</button>
+   <button type="button" role="tab" id="si-tab-compare" aria-controls="si-panel-compare" aria-selected="false" tabindex="-1">Facility comparison</button>
+   <button type="button" role="tab" id="si-tab-quality" aria-controls="si-panel-quality" aria-selected="false" tabindex="-1">Profile &amp; data quality</button>
+  </div>
+  <div id="si-panel-matrix" role="tabpanel" aria-labelledby="si-tab-matrix">
+   <div class="si-toolbar">
+    <label>Rows<select id="si-rows"></select></label><label>Columns<select id="si-cols"></select></label>
+    <label>Measure<select id="si-measure"><option value="count">Staff records</option><option value="row">Share of row</option><option value="column">Share of column</option><option value="total">Share of selection</option></select></label>
+    <label>Order<select id="si-sort"><option value="source">Designation / label order</option><option value="high">Largest first</option><option value="low">Smallest first</option></select></label>
+    <label>Find row<input type="search" id="si-search" placeholder="Search groups" autocomplete="off"></label>
+    <button type="button" id="si-swap">Swap axes</button><button type="button" id="si-matrix-export">Export full matrix</button>
+   </div>
+   <p class="si-note" id="si-matrix-context">Select a cell to open the matching records. All calculations use the current dashboard filters.</p>
+   <div class="si-matrix-wrap scroll" tabindex="0" aria-label="Interactive workforce matrix"><table id="si-matrix"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+   <div class="si-pagination"><div id="si-row-page" class="si-pager"><button type="button" id="si-row-prev">←</button><span id="si-row-range"></span><button type="button" id="si-row-next">→</button></div><div id="si-col-page" class="si-pager"><button type="button" id="si-col-prev">←</button><span id="si-col-range"></span><button type="button" id="si-col-next">→</button></div><span class="si-heat-key"><i></i> Lower <i></i> Higher</span></div>
+  </div>
+  <div id="si-panel-compare" role="tabpanel" aria-labelledby="si-tab-compare" hidden>
+   <div class="si-toolbar"><label>Facility A<select id="si-site-a"></select></label><label>Facility B<select id="si-site-b"></select></label><label>Compare by<select id="si-compare-dim"></select></label><button type="button" id="si-compare-export">Export comparison</button></div>
+   <div id="si-compare-summary" class="si-compare-summary"></div><p class="si-note">Bars show recorded headcounts, not staffing targets or shortages. Select a count to inspect matching records.</p>
+   <div id="si-compare-rows" class="si-compare-rows"></div>
+  </div>
+  <div id="si-panel-quality" role="tabpanel" aria-labelledby="si-tab-quality" hidden>
+   <div class="si-toolbar"><p class="si-note">Profile indicators and completeness are calculated only from authorized, filtered records.</p><button type="button" id="si-quality-export">Export profile</button></div>
+   <div class="si-profile-grid"><section><h3>Core record completeness</h3><div id="si-quality-rows"></div></section><section><h3>Employment status</h3><div id="si-status-rows"></div></section><section><h3>Recorded joining cohorts</h3><div id="si-joining-rows"></div></section></div>
+  </div>
+ </section>
  <details class="panel" id="pivot-panel"><summary>Pivot workspace</summary>
   <div class="pivot-areas">
    <section><h3>Rows</h3><select id="pivot-rows" aria-label="First row field"></select><div id="pivot-row-fields"></div><select id="pivot-row-add" aria-label="Add row field"></select></section>
@@ -173,4 +204,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script><script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=6"></script><script src="overview.js?v=15"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=4"></script><script src="../media/choice-search.js?v=2"></script><script src="../media/form-entry.js?v=2"></script><script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script><script src="../src/writing-grammar.js"></script><script src="../src/writing-assist.js?v=context-v2"></script><script src="../src/writing-spelling.js?v=context-v2"></script><script src="staff.js?v=22"></script><script src="../src/live-presence-bridge.js?v=1"></script></body></html>
+<script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script><script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=6"></script><script src="overview.js?v=15"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=4"></script><script src="../media/choice-search.js?v=2"></script><script src="../media/form-entry.js?v=2"></script><script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script><script src="../src/writing-grammar.js"></script><script src="../src/writing-assist.js?v=context-v2"></script><script src="../src/writing-spelling.js?v=context-v2"></script><script src="insights.js?v=1"></script><script src="staff.js?v=23"></script><script src="../src/live-presence-bridge.js?v=1"></script></body></html>
