@@ -310,18 +310,36 @@ function connectRegisterTree(collection) {
       });
       if (!targets.length) continue;
 
-      // Each level has an empty connector lane. Draw its shared line once.
+      // All levels share the same open lane and rounded ribbon geometry.
+      // The parent stem divides tangentially into a common upper/lower spine;
+      // each child meets that spine with a rounded exit, never a square corner.
       const lane = desktop ? (x1 + Math.min(...targets.map(target => target.x))) / 2 : x1;
       for (const target of targets) {
-        const radius = Math.min(9, target.x - lane, Math.abs(target.y - y1));
-        target.start = target.y - Math.sign(target.y - y1) * radius;
-        target.radius = radius;
+        const dy = target.y - y1;
+        target.direction = Math.abs(dy) < .5 ? 0 : Math.sign(dy);
+        target.radius = Math.max(0, Math.min(desktop ? 16 : 11, target.x - lane, Math.abs(dy) / (desktop ? 2 : 1)));
+        target.start = target.y - target.direction * target.radius;
       }
-      const top = Math.min(y1, ...targets.map(target => target.start));
-      const bottom = Math.max(y1, ...targets.map(target => target.start));
-      setPath(summary, `M ${x1} ${y1} H ${lane} V ${top} M ${lane} ${y1} V ${bottom}`, 0);
-      targets.forEach(({ child, x, y, start, radius }, order) => {
-        setPath(child, `M ${lane} ${start} Q ${lane} ${y} ${lane + radius} ${y} H ${x}`, order + 1);
+      const vertical = targets.filter(target => target.direction);
+      const nearest = Math.min(...vertical.map(target => Math.abs(target.start - y1)));
+      const bend = desktop && vertical.length ? Math.max(0, Math.min(16, lane - x1, nearest)) : 0;
+      const junction = lane - bend;
+      let spine = `M ${x1} ${y1} H ${junction}`;
+      for (const direction of [-1, 1]) {
+        const branches = vertical.filter(target => target.direction === direction);
+        if (!branches.length) continue;
+        const last = direction < 0 ? Math.min(...branches.map(target => target.start))
+          : Math.max(...branches.map(target => target.start));
+        spine += ` M ${junction} ${y1}`;
+        if (bend) spine += ` Q ${lane} ${y1} ${lane} ${y1 + direction * bend}`;
+        spine += ` V ${last}`;
+      }
+      setPath(summary, spine, 0);
+      targets.forEach(({ child, x, y, start, radius, direction }, order) => {
+        const commands = direction
+          ? `M ${lane} ${start} Q ${lane} ${y} ${lane + radius} ${y} H ${x}`
+          : `M ${junction} ${y1} H ${x}`;
+        setPath(child, commands, order + 1);
       });
     }
     for (const [child, path] of paths) {

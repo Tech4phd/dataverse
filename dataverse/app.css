@@ -200,7 +200,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 .photo-card-art::after{content:"";position:absolute;inset:32% 0 0;background:linear-gradient(120deg,#80efd4,#a9d6ff);clip-path:polygon(0 78%,32% 15%,55% 62%,73% 36%,100% 88%,100% 100%,0 100%)}
 /* Clinical register tree */
 .register-tree{overflow-x:auto;padding:8px}
-.register-collection{--tree-gap:clamp(44px,7vw,104px);--tree-edge:#75b8fc;--tree-node-width:11rem;width:max-content;max-width:none}
+.register-collection{--tree-gap:clamp(44px,7vw,104px);--tree-edge:#83c5ff;--tree-node-width:11rem;width:max-content;max-width:none}
 .register-section{position:relative;width:max-content}
 .register-section[open]{display:grid;grid-template-columns:var(--tree-node-width) max-content;grid-template-rows:1fr auto}
 .register-section>summary{grid-area:1/1;align-self:center}
@@ -238,7 +238,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   display:grid;grid-template-columns:max-content;gap:14px;margin:0
 }
 .register-tree-edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.register-tree-edges path{fill:none;stroke:var(--tree-edge);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.register-tree-edges path{fill:none;stroke:var(--tree-edge);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #75b8fc38)}
 .register-section>summary>.register-empty-label{display:none}
 .register-section[open]>summary>.register-empty-label{display:block;font-size:.72rem;color:var(--muted)}
 .register-section-description{font-size:.85rem;font-weight:400;color:var(--muted)}
@@ -265,7 +265,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .register-section>p.register-section-empty[role]{grid-row:4;align-self:start}
   .register-section[open]::details-content{display:contents}
   .register-section>:is(.register-sections,.register-subsections,.cards){
-    grid-area:1/2/span 4;width:max-content;min-width:0
+    grid-area:1/2/span 4;width:max-content;min-width:0;margin-inline-start:var(--tree-gap)
   }
   .register-subsections>.register-section{--tree-node-width:var(--subsection-width)}
   .register-sections,.register-subsections,.register-section>.cards{gap:var(--tree-row-gap)}
@@ -293,7 +293,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
   .staff-database{--tree-node-width:10.5rem;width:max-content}
   :is(.register-collection,.staff-database)>summary{width:min(100%,10.5rem);aspect-ratio:1;padding:0}
   .register-section>.register-sections,.register-section>.register-subsections,.register-section>.cards{
-    margin:8px 0 0 16px;grid-template-columns:minmax(0,1fr);gap:8px
+    margin:8px 0 0 24px;grid-template-columns:minmax(0,1fr);gap:8px
   }
   .register-section-empty{max-width:none;margin-inline-start:16px}
 }
