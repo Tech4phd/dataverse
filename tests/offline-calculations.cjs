@@ -126,6 +126,16 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
           await fill('srhOtStartDate','2025-05-01');await fill('srhOtStartTime','23:30');await fill('srhOtEndDate','2025-05-02');await fill('srhOtEndTime','01:00');await expect('srhOtMinutes','90');
         }
       }
+      if(r.department==='lab'){
+        await page.locator('#clear').click();const synthetic={...sample(r,8100),dob:'1995-04-21',c5:'Female'};
+        await page.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const e=document.getElementById('field-'+id);if(e)e.value=value;}document.querySelector('#fields input').dispatchEvent(new Event('input',{bubbles:true}));},synthetic);
+        // DOB mode is only set by direct input; make the reported DOB explicit.
+        await fill('dob','1995-04-21');await expect('labExactAge','360 months 10 days');await expect('reportingMonth','2025-05');await expect('labMonthlySerial','');
+        await fill('labComponent','Other');assert.ok(await el('labOtherComponent').isVisible());await fill('labComponent','Whole blood');assert.equal(await el('labOtherComponent').isVisible(),false);
+        await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Record saved locally successfully'));
+        await page.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const e=document.getElementById('field-'+id);if(e)e.value=value;}document.querySelector('#fields input').dispatchEvent(new Event('input',{bubbles:true}));},{...synthetic,c2:'2025-05-02'});
+        await page.locator('#save').click();assert.match(await page.locator('#status').textContent(),/already has an issue/);
+      }
       if(r.department==='epi'){
         await page.locator('#clear').click();await fill('c2','2025-05-01');await fill('epiBeneficiary','Child Immunization');await fill('dob','2024-04-28');
         await fill('epiScope','Current service only');await fill('epiMode','Mark received doses only (unselected = not received)');await fill('epiBcg','1');await expect('epiChildAge','12 months 3 days');await expect('epiReceived','1');await expect('epiNotReceived','14');assert.equal(await el('epiTd1').isVisible(),false);
@@ -133,6 +143,6 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
       }
       console.log('PASS',r.tab);
     }
-    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS 35 routine + coded GBV DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
+    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);console.log('PASS 36 routine + coded GBV DOB/age, dependent calculations, measured WHZ, source preservation and zero network');
   }finally{await ctx.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

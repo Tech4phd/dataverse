@@ -310,6 +310,7 @@ function checkRecord(register, input, today) {
   ipdRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   srhRowValidation(register,input,values,errors,warnings,today);
   epiRowValidation(register,input,values,errors,warnings,validDob,serviceDate);
+  labRowValidation(register,input,values,errors,warnings,validDob,serviceDate,today);
   if (register.serviceDateField) {
     if (!errors[register.serviceDateField] && validDate(values[register.serviceDateField])) {
       if (fieldsFor(register).some(f=>f.id==='reportingMonth') || !values.reportingMonth && !errors.reportingMonth) {

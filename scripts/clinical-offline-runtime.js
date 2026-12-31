@@ -62,7 +62,7 @@ for(const f of displayFields){
   if(f.id==='cvdMethod'){const hint=make('small','WHO chart calculations appear automatically after verified measurements.');hint.id='cvd-chart-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.id==='expectedDelivery'){const hint=make('small','Enter the clinically recorded EDD. Completed weeks alone can only estimate a due-date range.');hint.id='pregnancy-timing-note';hint.setAttribute('aria-live','polite');box.append(hint);}
   if(f.id==='childWhz'){const hint=make('small','Enter age, sex, weight, length/height, measurement position and oedema.');hint.id='child-whz-note';hint.setAttribute('aria-live','polite');box.append(hint);}
-  if(f.derivedOnly){const hint=make('small',f.calculation==='ageInMonthsAndDays'?'Exact age requires a reported date of birth and service date.':'Calculated automatically from verified source fields.');box.append(hint);}
+  if(f.derivedOnly){const hint=make('small',f.calculation==='labMonthlySerial'?'Assigned after successful server submission, not locally.':f.calculation==='ageInMonthsAndDays'?'Exact age requires a reported date of birth and service date.':'Calculated automatically from verified source fields.');box.append(hint);}
   if(f.type==='patientId')box.append(make('small',R.sensitive?'Previous GBV receipt reference only; leave blank to link by coded client ID. Never use the ordinary patient ID.':'Blank for a new patient; use the previous receipt for a known patient.'));
   if(R.department==='ipd'&&f.hint)box.append(make('small',f.hint));
   if(f.id===ident.progress||f.id===ident.nid||f.id===ident.birthRegistration||f.id===ident.fcn)box.append(make('small','Preserve the original identifier including leading zeros.'));
@@ -232,7 +232,7 @@ function showErrors(errors){
   setStatus('Record not saved locally. Correct the following:\n'+lines.join('\n'),'error');
   focus?.focus();focus?.scrollIntoView({block:'center'});
 }
-function identityKeys(v){return unique([v.key,v.patient,v.name&&'name:'+v.name+'|'+v.date]);}
+function identityKeys(v){return unique([v.key,v.patient,v.name&&'name:'+v.name+'|'+v.date,v.labBagNo&&'bag:'+v.labBagNo]);}
 function addIndex(record){for(const k of identityKeys(record.visit)){if(!index.has(k))index.set(k,new Set());index.get(k).add(record);}const key=record.visit.ipdReferralKey;if(key){if(!referralIndex.has(key))referralIndex.set(key,new Set());referralIndex.get(key).add(record);}}
 function rebuildIndex(){index.clear();referralIndex.clear();for(const rec of records)addIndex(rec);}
 function relationships(check){
@@ -243,8 +243,9 @@ function relationships(check){
     if(!k.startsWith('name:')&&differentIdentity(check.visit,rec.visit))conflict=true;
     else if(sameVisit(check.visit,rec.visit))duplicate=true;
   }
+  const bagDuplicate=check.visit.labBagNo&&[...(index.get('bag:'+check.visit.labBagNo)||[])].some(r=>r!==ignored);
   const referralDuplicate=check.visit.ipdReferralKey&&[...(referralIndex.get(check.visit.ipdReferralKey)||[])].some(r=>r!==ignored);
-  return {conflict,duplicate,overlap,boundary,referralDuplicate};
+  return {conflict,duplicate,overlap,boundary,referralDuplicate,bagDuplicate};
 }
 function resetForm(){refreshing=true;for(const {input} of controls.values())input.value='';dobMode='age';whzAuto=false;pregnancyAuto=false;if(!age.ageUnit)controls.get(age.id+'unit').input.value='years';editing=-1;formDirty=false;refreshing=false;clearErrors();refresh();$('save').textContent='Save locally & Next';}
 function render(){
@@ -262,7 +263,8 @@ function editRecord(i){if(!vaultReady||vaultWorking)return;if(formDirty&&!confir
 async function removeRecord(i){if(!vaultReady||vaultWorking)return;if(!confirm('Remove local row '+(i+1)+' from this dataset?'))return;busy(true);try{await commitVault({deletes:[records[i].uid]});records.splice(i,1);if(editing===i)resetForm();else if(editing>i)editing--;rebuildIndex();changed=true;render();setStatus('Local row removed from encrypted storage. Download an updated backup.');}catch(e){setStatus('Row was not removed: '+e.message,'error');}finally{if(vaultReady)busy(false);}}
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();if(!vaultReady||vaultWorking)return;if(editing<0&&records.length>=1048575){setStatus('Excel worksheet is full (1,048,575 records). Download a backup before removing old rows.','error');return;}
-  const raw=values(), check=currentCheck(raw), {conflict,duplicate,overlap,boundary,referralDuplicate}=relationships(check);
+  const raw=values(), check=currentCheck(raw), {conflict,duplicate,overlap,boundary,referralDuplicate,bagDuplicate}=relationships(check);
+  if(bagDuplicate)check.errors.labBagNo='This blood unit already has an issue in the local dataset. Check the previous row.';
   if(overlap)check.errors.c2='This admission overlaps another saved local admission. Record the earlier exit before creating a new admission.';
   if(conflict)check.errors.patientId='Conflicting identity against another local row. Review the patient identifier and details.';
   if(Object.keys(check.errors).length){showErrors(check.errors);return;}
@@ -356,6 +358,7 @@ $('import').addEventListener('change',async()=>{
   busy(true);setStatus('Reading local workbook…');
   try{
     const incoming=fromWorkbook(new Uint8Array(await file.arrayBuffer()));
+    if(R.department==='lab'){const seen=new Set();for(const r of incoming){const bag=r.visit.labBagNo;if(seen.has(bag))throw Error('The same physical blood unit appears more than once in the workbook. Correct the duplicate before import.');seen.add(bag);}}
     const loaded=incoming.map(r=>assignRecord(r.raw,r.visit));await commitVault({replace:true,puts:loaded});resetForm();records.length=0;for(const rec of loaded)records.push(rec);rebuildIndex();changed=false;render();setStatus('Imported '+records.length.toLocaleString()+' records into encrypted local storage. No data was sent to Dataverse.');
   }catch(e){setStatus('Import failed: '+e.message+'. Your current local dataset has not changed.','error');}finally{if(vaultReady)busy(false);}
 });

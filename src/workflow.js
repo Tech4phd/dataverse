@@ -58,7 +58,7 @@ byId('patient-lookup-form').addEventListener('submit', async event => {
         persistDraft(readForm());
         results.replaceChildren();
         status.textContent = 'Patient linked. Review the details and enter information for this visit.';
-        if(register.department==='ipd'&&register.ipdKind!=='admission'&&byId('ipdAdmissionRef')){
+        if(['ipd','lab'].includes(register.department)&&register.ipdKind!=='admission'&&byId('ipdAdmissionRef')){
           if(match.ipdAdmissions?.length){
             status.textContent='Patient linked. Choose the correct admission episode if applicable.';
             for(const episode of match.ipdAdmissions){

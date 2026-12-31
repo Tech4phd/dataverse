@@ -52,6 +52,7 @@ function visitSummary(register, values) {
     dob:values.dobSource === 'Reported' ? values.dob : '',
     date:values[register.serviceDateField] || '', time:values[time?.id] || '',
     kind:kind === 'FC' || kind === 'Follow-up' || kind==='Revisit' ? 'follow' : kind === 'NC' || kind === 'New' || kind==='First visit' ? 'new' : 'other',
+    ...(register.department==='lab'?{labBagNo:labUnitKey(values.labBagNo),labPatientGroup:values.labPatientGroup||'',labFacilityReg:labUnitKey(values.labFacilityReg),labMonthlySerial:Number(values.labMonthlySerial)||0,ipdAdmissionRef:String(values.ipdAdmissionRef||'')}:{}),
     ...(register.department==='epi'?{epiRegistration:clinicalKey(values.epiRegistration),epiRegistrationDate:values.epiRegistrationDate||'',epiScope:values.epiScope||'',epiReceivedDoses:[...epiChildDoseIds,...epiAdultDoseIds].filter(id=>values[id]==='1')}:{}),
     ...(register.department==='ipd'?{ipdKind:register.ipdKind,ipdAdmissionRef:String(values.ipdAdmissionRef||''),
       ipdExitDate:values.ipdExitDate||'',ipdExitTime:values.ipdExitTime||'',
@@ -67,6 +68,7 @@ function differentIdentity(a,b) {
 }
 
 function sameVisit(a,b) {
+  if(a.labBagNo||b.labBagNo)return Boolean(a.labBagNo&&a.labBagNo===b.labBagNo);
   if (a.date !== b.date || (a.time && b.time && a.time !== b.time)) return false;
   if (a.patient && b.patient) return a.patient === b.patient;
   if (a.key && b.key) return a.key === b.key;
@@ -76,7 +78,7 @@ function sameVisit(a,b) {
 // Compatible dates/times, IDs and name fallback without pairwise scans.
 // Presence masks enforce sameVisit's precedence: patient > scoped identifier > name/sex/DOB.
 function visitMatchIndex(visits) {
-  const groups=new Map();
+  const groups=new Map(),bagCounts=new Map();
   const mask=v=>(v.patient?1:0)|(v.key?2:0);
   const group=(kind,v,m)=>JSON.stringify(kind==='patient'?[kind,v.patient,v.date]:kind==='key'?[kind,v.key,v.date,m]:[kind,v.name,v.sex,v.date,m]);
   const plus=(map,k)=>map.set(k,(map.get(k)||0)+1);
@@ -86,6 +88,7 @@ function visitMatchIndex(visits) {
   }
   for(const v of visits){
     if(!v)continue;
+    if(v.labBagNo){plus(bagCounts,v.labBagNo);continue;}
     const t=v.time||'',d=v.dob||'';
     if(v.patient)add(group('patient',v),t,'');
     if(v.key)add(group('key',v,mask(v)&1),t,'');
@@ -100,6 +103,7 @@ function visitMatchIndex(visits) {
     return get(b.td,JSON.stringify([t,d]))+get(b.td,JSON.stringify([t,'']))+get(b.td,JSON.stringify(['',d]))+get(b.td,JSON.stringify(['','']));
   }
   function matches(v,self=false){
+    if(v.labBagNo)return (bagCounts.get(v.labBagNo)||0)>(self?1:0);
     const t=v.time||'',d=v.dob||'',m=mask(v),deduct=self?1:0;
     if(v.patient&&count(group('patient',v),t,'')>deduct)return true;
     if(v.key){
@@ -134,9 +138,12 @@ function batchRelationships(entries) {
     for(const i of g){const key=i.visit.key;if(!key)continue;const kind=key.split(':')[0];let set=kinds.get(kind);if(!set){set=new Set();kinds.set(kind,set);}set.add(key);}
     for(const i of g){const key=i.visit.key;if(key&&kinds.get(key.split(':')[0]).size>1)conflicts.add(i);}
   }
+  const bags=new Map(),bagConflicts=new Set();
+  for(const item of entries){const k=item.visit?.labBagNo;if(k){if(!bags.has(k))bags.set(k,[]);bags.get(k).push(item);}}
+  for(const group of bags.values())if(group.length>1)for(const item of group){conflicts.add(item);bagConflicts.add(item);}
   const matches=visitMatchIndex(entries.map(i=>i.visit));
   for(const i of entries)if(i.visit&&matches.matches(i.visit,true))duplicates.add(i);
-  return {conflicts,duplicates};
+  return {conflicts,duplicates,bagConflicts};
 }
 
 function entryCheck(register, input, today, bulk, columns) {

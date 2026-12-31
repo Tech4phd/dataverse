@@ -185,8 +185,22 @@ const base='https://tech4phd.github.io/dataverse/';
      }
      return tests;
    });
-   assert.equal(all.length,36);
+   assert.equal(all.length,37);
    for(const test of all) assert.ok(test.nextOnly&&test.visible&&test.href.endsWith('.xlsx')&&test.count>10);
+   // Lab actual online form: dependent fields and server-issued monthly serial.
+   const lab=schema.registers.find(r=>r.department==='lab');
+   await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.department==='lab'),false));
+   await get('c2').fill('2025-05-01');await get('dob').fill('1995-04-21');
+   assert.equal(await get('labExactAge').inputValue(),'360 months 10 days');
+   assert.equal(await get('reportingMonth').inputValue(),'2025-05');
+   assert.equal(await get('labMonthlySerial').inputValue(),'');assert.ok(await get('labMonthlySerial').evaluate(e=>e.readOnly));
+   await get('labComponent').selectOption('Other');assert.ok(await get('labOtherComponent').isVisible());
+   await get('labComponent').selectOption('Whole blood');assert.equal(await get('labOtherComponent').isVisible(),false);
+   await get('labBagGroup').selectOption('O+ (O positive)');await get('labPatientGroup').selectOption('A+ (A positive)');
+   assert.equal(await get('labCompatibility').inputValue(),'','No compatibility result inferred from groups');
+   const labSample={...sample(lab,8100),dob:'1995-04-21',c5:'Female'};
+   await page.evaluate(raw=>{for(const [id,value] of Object.entries(raw)){const c=form.elements.namedItem(id);if(c)c.value=value;}refresh();},labSample);
+   await get('save-next').click();await page.waitForFunction(()=>document.getElementById('next-receipt').textContent.includes('Monthly serial: 1'));
    // EPI online branch, age, month and mutually exclusive status fields.
    await page.evaluate(async()=>renderRegister(schema.registers.find(r=>r.department==='epi'),false));
    await get('c2').fill('2025-05-01');await get('epiBeneficiary').selectOption('Child Immunization');

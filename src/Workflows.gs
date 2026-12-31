@@ -206,7 +206,7 @@ function lookupPatient(token, tab, method, value) {
     copyPatientIdentity_(target, identityByMode[location?.mode]?.identity, location?.mode, data);
     if (details.dob) data.dob = details.dob;
     return { id, name: details.name || '', dob: details.dob || '', data,
-      ...(target.department==='ipd'&&target.ipdKind!=='admission'?{ipdAdmissions:(ipdAdmissions||[]).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.serial)-Number(a.serial)).slice(0,20)}:{}) };
+      ...(['ipd','lab'].includes(target.department)&&target.ipdKind!=='admission'?{ipdAdmissions:(ipdAdmissions||[]).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.serial)-Number(a.serial)).slice(0,20)}:{}) };
   });
   return { matches, unlinked };
 }
@@ -303,7 +303,7 @@ function requestRecordEdit(token, tab, receipt, reason, details) {
 
 function editWorkbooks_(books) {
   const workbooks = books.editScope === 'iycf' ? [books.iycf] :
-    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh, books.epi] : [books.general, books.iycf, books.emergency, books.ipd, books.srh, books.epi];
+    books.editScope === 'general' ? [books.general, books.emergency, books.ipd, books.srh, books.epi, books.lab] : [books.general, books.iycf, books.emergency, books.ipd, books.srh, books.epi, books.lab];
   return [...new Set(workbooks.filter(Boolean))];
 }
 
@@ -544,7 +544,7 @@ function saveApprovedEdit(token, id, input, revision) {
     const original = recordFromRow_(register, row).values;
     if (request.status === 'Applied' || original.lastEditRequest === id) {
       if (request.status !== 'Applied') markEditApplied_(queue, request.number);
-      return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
+      return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.department==='lab'?{monthlySerial:original.labMonthlySerial}:{}) };
     }
     if ((revision ?? '') !== original.lastEditRequest) {
       return { error: 'This record changed while it was open. Reopen the edit to load the latest values.' };
@@ -568,6 +568,9 @@ function saveApprovedEdit(token, id, input, revision) {
     if(srhConflict)return {errors:srhConflict};
     const epiConflict=epiEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
     if(epiConflict)return {errors:epiConflict};
+    const labConflict=labEditRelations_(books,register,{...result.values,patientId:original.patientId},request.receipt);
+    if(labConflict)return {errors:labConflict};
+    if(register.department==='lab')result.values.labMonthlySerial=original.labMonthlySerial;
     ensureRegisterHeaders_(sheet, register);
     const serialKey = sheet.getRange(number, 5).getValue();
     const identity = register.clinicalIdentity;
@@ -615,7 +618,7 @@ function saveApprovedEdit(token, id, input, revision) {
       if (register.department==='iycf') clinicalEditRevision_(books,register,false);
     }
     markEditApplied_(queue, request.number);
-    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId };
+    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.department==='lab'?{monthlySerial:original.labMonthlySerial}:{}) };
   } finally {
     lock.releaseLock();
   }

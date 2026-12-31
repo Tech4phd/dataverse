@@ -38,7 +38,7 @@ export function fixture() {
       return range;
     }
   }
-  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map([['IPD_SPREADSHEET_ID','ipd_test_workbook_0123456789'],['SRH_SPREADSHEET_ID','srh_test_workbook_0123456789'],['EPI_SPREADSHEET_ID','epi_test_workbook_0123456789']]);
+  const sheets=new Map(), sheetOwners=new Map(), cache=new Map(), props=new Map([['IPD_SPREADSHEET_ID','ipd_test_workbook_0123456789'],['SRH_SPREADSHEET_ID','srh_test_workbook_0123456789'],['EPI_SPREADSHEET_ID','epi_test_workbook_0123456789'],['LAB_SPREADSHEET_ID','lab_test_workbook_0123456789']]);
   const permissions=Object.fromEntries(schema.registers.map(r=>[r.tab,{write:true,read:'all'}]));
   const accounts={admin:{userId:'demo',admin:true,permissions},writer:{userId:'writer',permissions:{OPD:{write:true,read:'own'}}},
     reader:{userId:'reader',permissions:{OPD:{write:false,read:'all'}}}};
@@ -63,7 +63,7 @@ export function fixture() {
     digest_:s=>createHash('sha256').update(s).digest('hex'),
     whoWhzReference:JSON.parse(read('src/who-whz.json'))
   });
-  for(const file of ['who-cvd-south-asia.js','ipd-validation.js','srh-validation.js','epi-validation.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
+  for(const file of ['who-cvd-south-asia.js','ipd-validation.js','srh-validation.js','epi-validation.js','lab-validation.js','validation.js','child-whz.js','clinical-entry.js','Server.gs','Workflows.gs','ClinicalIndex.gs','ClinicalQuality.gs'])
     vm.runInContext(read('src/'+file),context,{filename:file});
   return {api:context,permissions,sheets,sheetOwners,ops,cache,props};
 }
@@ -82,6 +82,7 @@ export function sample(register,n=1) {
     else if (field.type==='select') data[field.id]=schema.options[field.options][0].value;
     else data[field.id]='Demo '+n;
   }
+  if(register.department==='lab'){data.labBagNo='BAG-SYNTH-'+n;data.labFacilityReg='ADMIT-SYNTH-'+n;data.labIssuedBy='Synthetic issuer';data.labReceivedBy='Synthetic receiver';data.labCompatibility='Yes';data.labBagGroup='A+ (A positive)';data.labPatientGroup='A+ (A positive)';}
   if(register.department==='epi'){data.epiRegistration='EPI-SYNTH-'+n;data.c4='12';data.c4unit='months';data.c5='Girl';data.epiBcg='1';}
   if(register.ipdKind==='referral-in'||register.ipdKind==='referral-out')data.ipdMissingFormReason='Synthetic case: form unavailable';
   if(register.ipdKind==='ecg')data.ipdEcgDepartment='OPD';

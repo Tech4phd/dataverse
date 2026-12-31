@@ -395,17 +395,17 @@ async function runBatch(mode) {
     if(b!==batch)return;
     // Include all pending rows, not just a resumed chunk, when detecting in-paste conflicts.
     const today=clinicalToday(), checks=pending.map(row=>({row,...entryCheck(b.register,row.data,today,true,b.columns)}));
-    const {conflicts,duplicates}=batchRelationships(checks);
+    const {conflicts,duplicates,bagConflicts}=batchRelationships(checks);
     const lookup=new Map(checks.map(check=>[check.row.id,check]));
     const todo=rows.map(r=>lookup.get(r.id));
     if(!commit&&!resume)for(const r of rows)if(r.state!=='uncertain')r.state='unchecked';
     // Preview rechecks the entire paste; known conflicts never get sent for commitment even if a stale row was marked ready.
-    if(commit)for(const c of todo){if(conflicts.has(c)||duplicates.has(c)&&!c.row.distinct){c.row.state=conflicts.has(c)?'conflict':'duplicate';c.row.errors={record:'Review conflicting or repeated visits before submission.'};b.dirty=true;}}
+    if(commit)for(const c of todo){if(conflicts.has(c)||duplicates.has(c)&&!c.row.distinct){c.row.state=conflicts.has(c)?'conflict':'duplicate';c.row.errors=bagConflicts.has(c)?{labBagNo:'The same blood unit appears more than once in this batch.'}:{record:'Review conflicting or repeated visits before submission.'};b.dirty=true;}}
     const sorted=todo.filter(c=>!commit||c.row.state==='ready').sort((a,b)=>(a.visit.key||a.visit.patient).localeCompare(b.visit.key||b.visit.patient)||a.visit.date.localeCompare(b.visit.date)||a.visit.time.localeCompare(b.visit.time));
     const chunks=entryChunks(sorted.map(c=>entryPayload(c.row)));
     if(b.dirty||!b.persisted||!commit&&!resume){if(!await storeBatch(b)){message.textContent='Could not securely save this batch draft. Free browser storage or sign in again, then retry. No rows submitted.';return;}b.dirty=false;}
     if(!clinicalEntryReady){
-      for(const c of checks){if(c.row.state==='uncertain')continue;c.row.errors=c.errors;c.row.warnings=c.warnings;c.row.state=Object.keys(c.errors).length?'error':conflicts.has(c)?'conflict':duplicates.has(c)?'duplicate':c.warnings.length?'review':'unchecked';if(c.row.state==='conflict')c.row.errors={patientId:'Personal details differ for the same identifier.'};if(c.row.state==='duplicate')c.row.errors={record:'Check for a repeated visit in this paste.'};}
+      for(const c of checks){if(c.row.state==='uncertain')continue;c.row.errors=c.errors;c.row.warnings=c.warnings;c.row.state=Object.keys(c.errors).length?'error':conflicts.has(c)?'conflict':duplicates.has(c)?'duplicate':c.warnings.length?'review':'unchecked';if(c.row.state==='conflict')c.row.errors=bagConflicts.has(c)?{labBagNo:'The same blood unit appears more than once in this batch.'}:{patientId:'Personal details differ for the same identifier.'};if(c.row.state==='duplicate')c.row.errors={record:'Check for a repeated visit in this paste.'};}
       await storeBatch(b,checks.map(c=>c.row));message.textContent='Local checks only. Update the Dataverse Apps Script to verify patients and enable bulk submission.';return;
     }
     b.resume=!commit;
@@ -434,8 +434,8 @@ async function runBatch(mode) {
       for(const result of response.rows){
         const check=lookup.get(result.id),r=check.row;
         Object.assign(r,{state:result.state,errors:result.errors||{},warnings:result.warnings||[],link:result.link||''});
-        if(r.state==='saved')Object.assign(r,{serial:result.serial,patientId:result.patientId});
-        else if(conflicts.has(check)){r.state='conflict';r.errors={patientId:'Another row with this identifier has different personal details.'};}
+        if(r.state==='saved')Object.assign(r,{serial:result.serial,patientId:result.patientId,...(result.monthlySerial?{monthlySerial:result.monthlySerial}:{})});
+        else if(conflicts.has(check)){r.state='conflict';r.errors=bagConflicts.has(check)?{labBagNo:'The same blood unit appears more than once in this batch.'}:{patientId:'Another row with this identifier has different personal details.'};}
         else if(duplicates.has(check)&&!r.distinct&&r.state==='ready'){r.state='duplicate';r.errors={record:'Check for a repeated visit in this paste.'};}
       }
       if(!await storeBatch(b,changed)){for(const r of changed)r.state='uncertain';throw new Error('Receipt response could not be stored securely. Revalidate original receipt IDs.');}
@@ -465,8 +465,9 @@ bulkControl('receipts').onclick=()=>{
     if(/^[=+@-]/.test(text.trimStart())||/^[\t\r]/.test(text))text="'"+text;
     return '"'+text.replaceAll('"','""')+'"';
   };
-  const lines=[['Excel row','Status','Receipt ID','Patient ID','Register serial','Check / reason'].map(csv).join(',')];
-  for(const r of b.rows)lines.push([r.number,bulkLabels[r.state],r.id,r.patientId||'',r.serial||'',r.state==='uncertain'?'Revalidate original receipt':bulkIssue(b,r)].map(csv).join(','));
+  const lab=b.register.department==='lab';
+  const lines=[['Excel row','Status','Receipt ID','Patient ID','Register serial',...(lab?['Monthly issue serial']:[]),'Check / reason'].map(csv).join(',')];
+  for(const r of b.rows)lines.push([r.number,bulkLabels[r.state],r.id,r.patientId||'',r.serial||'',...(lab?[r.monthlySerial||'']:[]),r.state==='uncertain'?'Revalidate original receipt':bulkIssue(b,r)].map(csv).join(','));
   const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const link=node('a');link.href=url;link.download=b.register.tab.replace(/[^a-z0-9_-]+/gi,'-')+'-receipts.csv';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);

@@ -265,7 +265,7 @@ const registerSections = [
   { title: 'Maternity Department', department: 'maternity', myEditRequests: true, description: 'Antenatal care, labour, delivery and postnatal care.' },
   { title: 'MHPSS', description: 'Mental health and psychosocial support, including counselling and referrals.' },
   { title: 'CHW', description: 'Community health worker outreach, household visits and referrals.' },
-  { title: 'Lab', description: 'Laboratory test requests, specimen collection and results.' }
+  { title: 'Lab', department:'lab', myEditRequests:true, description: 'Laboratory test requests, specimen collection and results.' }
 ];
 
 const desktopRegisterTree = matchMedia('(min-width: 900px)');
@@ -635,6 +635,7 @@ function renderField(field, number) {
     if (field.type === 'calculated') {
       control.readOnly = true;
       control.placeholder = {
+        labMonthlySerial: 'Assigned on successful server save',
         ageInMonthsAndDays: 'Enter date of birth and date of service',
         ageCategory: 'Calculated from age',
         femaleAgeBand: 'Calculated from age',
@@ -1291,7 +1292,7 @@ function refresh(all = false) {
 
   for (const field of fieldsFor(active).filter(field => field.calculation)) {
     const control = byId(field.id);
-    control.value = result.values[field.id] ?? '';
+    control.value = field.id==='labMonthlySerial'&&activeEdit?activeEdit.values?.labMonthlySerial??'':result.values[field.id] ?? '';
     if (field.calculation === 'ageInMonthsAndDays') {
       const serviceDate = data[active.serviceDateField];
       control.placeholder = !validDate(serviceDate) || result.errors[active.serviceDateField] ?
@@ -1486,7 +1487,7 @@ form.addEventListener('submit', event => {
       receipt.replaceChildren(
         node('strong','✓ Record saved successfully','saved-heading'),
         node('span','Previous patient record confirmed by the server. You can enter the next patient.','saved-next-note'),
-        node('span','Patient ID: '+response.patientId+' · Serial: '+response.serial+' · Saved in '+elapsed+' s','saved-detail'),
+        node('span','Patient ID: '+response.patientId+' · Serial: '+response.serial+(response.monthlySerial?' · Monthly serial: '+response.monthlySerial:'')+' · Saved in '+elapsed+' s','saved-detail'),
         node('span','Receipt ID: '+response.id,'saved-detail')
       );
       byId(register.serviceDateField)?.focus({preventScroll:true});

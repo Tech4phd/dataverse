@@ -215,6 +215,8 @@ const iycfWorkbookId = '1Clfw_q2xCfT05IhCZxZWgGzU76okS8MuYzx0lUZTZWI';
 const ipdBootstrapId_ = '';
 const srhBootstrapId_ = '';
 const epiBootstrapId_ = '';
+const labBootstrapId_ = '';
+const labConfigurationError_ = 'Configure LAB_SPREADSHEET_ID and give Dataverse Editor access to the separate Lab workbook.';
 const epiConfigurationError_ = 'Configure EPI_SPREADSHEET_ID and give Dataverse Editor access to the separate EPI workbook.';
 const srhConfigurationError_ = 'Configure SRH_SPREADSHEET_ID with Editor access to the separate SRH workbook.';
 const ipdConfigurationError_ = 'Configure IPD_SPREADSHEET_ID and give the Dataverse deployment account Editor access to the separate IPD Google workbook.';
@@ -277,10 +279,18 @@ function clinicalBooks_(operator) {
      ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh].includes(selectedEpi)){
     try{epi=SpreadsheetApp.openById(selectedEpi);if(epiBootstrapId_&&storedEpi!==selectedEpi)settings.setProperty('EPI_SPREADSHEET_ID',selectedEpi);}catch(e){epi=null;}
   }
-  return { epi, epiConfigured:Boolean(selectedEpi), general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), srh, srhConfigured:Boolean(selectedSrh), editScope:operator.editScope, connected:new Map(), connections:new Map() };
+  const storedLab=settings.getProperty('LAB_SPREADSHEET_ID');
+  const selectedLab=!operator.iycfBridge?(labBootstrapId_||storedLab||''):'';
+  let lab=null;
+  if(selectedLab&&/^[A-Za-z0-9_-]{20,}$/.test(selectedLab)&&
+     ![operator.spreadsheetId,selectedIycf,iycfWorkbookId,emergencyWorkbookId,selectedIpd,selectedSrh,selectedEpi].includes(selectedLab)){
+    try{lab=SpreadsheetApp.openById(selectedLab);if(labBootstrapId_&&storedLab!==selectedLab)settings.setProperty('LAB_SPREADSHEET_ID',selectedLab);}catch(e){lab=null;}
+  }
+  return { lab, labConfigured:Boolean(selectedLab), epi, epiConfigured:Boolean(selectedEpi), general, iycf, emergency, ipd, ipdConfigured:Boolean(selectedIpd), srh, srhConfigured:Boolean(selectedSrh), editScope:operator.editScope, connected:new Map(), connections:new Map() };
 }
 
 function clinicalBaseBook_(books, register) {
+  if(register.department==='lab')return books.lab;
   if(register.department==='epi')return books.epi;
   if(register.srh)return books.srh;
   if (register.department === 'emergency') return books.emergency;
@@ -309,6 +319,7 @@ function requiredRegisterBook_(books, register) {
   const book = registerBook_(books, register);
   if (!book && register.department === 'emergency') throw new Error(emergencyWorkbookError);
   if (!book && register.department === 'ipd') throw new Error(ipdConfigurationError_);
+  if (!book && register.department==='lab') throw new Error(labConfigurationError_);
   if (!book && register.department==='epi') throw new Error(epiConfigurationError_);
   if (!book && register.srh) throw new Error(srhConfigurationError_);
   if (!book) throw new Error('The IYCF Google Sheet is unavailable. Ask the Dataverse deployer to check its access.');
