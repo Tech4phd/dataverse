@@ -16,6 +16,7 @@
     if(visibleAdmin)area=visibleAdmin[1];
     else if(isOpen('training-dialog'))area=byId('training-dialog-title')?.textContent==='Form Creator'?'forms':'training';
     else if(currentSection==='guide')area='guide';
+    else if(currentSection==='mhpss-workspace')area='mhpss';
     else if(currentSection==='workspace'&&active){
       area=isOpen('record-dialog')?'records':!byId('bulk-panel')?.hidden?'bulk':'clinical';
       tab=active.tab;
@@ -27,7 +28,7 @@
         if(candidate&&fieldsFor(active).some(f=>f.id===candidate))field=candidate;
       }
     }
-    const activity=Date.now()-lastActivity>=30000?'idle':field||saving?'working':'viewing';
+    const activity=Date.now()-lastActivity>=30000?'idle':field||saving||area==='mhpss'&&document.activeElement?.closest('#mhpss-content')?'working':'viewing';
     return {area,tab,field,activity};
   }
   async function pulse(){

@@ -13,7 +13,7 @@ const liveAreas_ = {
   editRequests:'Edit requests', account:'Account management', role:'Role management',
   accountCreator:'Account Creator', profile:'My profile', connections:'Google Sheet connections',
   audit:'Live activity & audit', forms:'Form Creator', training:'Training Database',
-  staff:'Staff Database', photo:'Photo Archive'
+  staff:'Staff Database', photo:'Photo Archive', mhpss:'MHPSS confidential workspace'
 };
 
 function liveMetadata_(actor, input) {
@@ -35,6 +35,7 @@ function liveMetadata_(actor, input) {
   if (area==='editRequests' && !actor.reviewer && !Object.values(actor.permissions).some(r=>r.write)) throw new Error('Invalid request.');
   if (area==='quality' && !Object.values(actor.permissions).some(r=>r.read!=='none')) throw new Error('Invalid request.');
   const tool={staff:'staff',forms:'forms',training:'training',photo:'photo'}[area];
+  if(area==='mhpss'&&!actor.tools.some(t=>['mhpssClinical','mhpssReport'].includes(t)))throw new Error('Invalid request.');
   if(tool && !actor.tools.includes(tool)) throw new Error('Invalid request.');
   if (input.field && (!['clinical','bulk'].includes(area) || typeof input.field!=='string' || !actor.permissions[input.tab].write)) throw new Error('Invalid request.');
   const field=input.field && register && fieldsFor(register).find(f=>f.id===input.field);
@@ -148,7 +149,7 @@ function liveAuditEvents(token,before) {
   for(const row of sheet.getRange(start,1,last-start+1,liveAuditHeader_.length).getDisplayValues().reverse()) {
     const [at,userId,action,tab,count,receiptsJson,fieldsJson,target]=row;
     if(!liveAuditActions_.includes(action)||!Number.isFinite(Date.parse(at))||!accessUserIdPattern_.test(userId))continue;
-    const register=schema.registers.find(r=>r.tab===tab);
+    const register=schema.registers.find(r=>r.tab===tab)||(tab==='MHPSS Support Services'?{tab,title:'MHPSS Support Services',sensitive:true,groups:[]}:null);
     if(tab&&!register)continue;
     const fields=register?fieldsFor(register):[];
     let receipts=[],changes=[];

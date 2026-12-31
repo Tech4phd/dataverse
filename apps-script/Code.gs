@@ -2693,7 +2693,7 @@ function rolePermissions_(name) {
 const assignableTools_ = {
   staff:'Staff Database', staffEdit:'Staff enrollment and editing', forms:'Form Creator',
   training:'Training Database, invitations and attendance', photo:'Photo Archive',
-  review:'Review clinical edit requests'
+  review:'Review clinical edit requests', mhpssClinical:'MHPSS confidential clinical entry (assigned facility)', mhpssReport:'MHPSS aggregate reports', mhpssReview:'MHPSS restricted correction review (clinical assignment required)'
 };
 
 function toolPermissions_(role) {
@@ -3305,6 +3305,7 @@ function roleCreator(token, input) {
     if (item.read !== 'none' || item.write) registers[item.tab] = {read:item.read,write:item.write};
   }
   const tools = [...new Set(input.tools)];
+  if(tools.includes('mhpssReview')&&!tools.includes('mhpssClinical'))throw new Error(accountCreatorErrors[6]);
   if (tools.includes('staffEdit') && !tools.includes('staff')) throw new Error(accountCreatorErrors[10]);
   if (!tools.length && !Object.keys(registers).length && input.update!==true) throw new Error(accountCreatorErrors[2]);
   if (tools.includes('review') && !schema.registers.some(register=>(centralClinicalEnabled_() || register.department!=='iycf') && registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
@@ -4329,6 +4330,31 @@ const dataverseHtml = [
   "#live-event-history details{padding:7px 0;border-top:1px solid var(--line)}",
   "@media(max-width:600px){.live-audit-dialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}.live-audit-detail dl{grid-template-columns:minmax(0,1fr);gap:3px}.live-audit-detail dd{margin-bottom:7px}}",
   "",
+  ".mhpss-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0}",
+  ".mhpss-actions button[aria-pressed=true]{background:var(--accent,#7de6d3);color:#08222b}",
+  "#mhpss-content .panel{margin-bottom:1rem;min-width:0}",
+  "#mhpss-content .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:1rem;align-items:start}",
+  "#mhpss-content .field{min-width:0;display:flex;flex-direction:column;gap:.4rem}",
+  "#mhpss-content .field input,#mhpss-content .field select,#mhpss-content .field textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box}",
+  ".mhpss-wide{grid-column:1/-1}",
+  ".mhpss-choice-list{max-height:260px;overflow:auto;display:grid;gap:.4rem;padding:.5rem}",
+  ".mhpss-choice-list label{display:flex;align-items:flex-start;gap:.6rem;line-height:1.4;overflow-wrap:anywhere}",
+  ".mhpss-choice-list input[type=checkbox]{width:auto!important;flex:none;margin-top:.2rem}",
+  ".mhpss-member-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.55rem;margin:.65rem 0;align-items:end}",
+  ".mhpss-result{padding:.9rem;border-radius:.6rem;margin:.7rem 0;border:1px solid #426573;overflow-wrap:anywhere}",
+  ".mhpss-result[data-state=success]{color:#86f2cb;border-color:#429f85;background:#114136}",
+  ".mhpss-result[data-state=error]{color:#ffb3b3;border-color:#a54c4c;background:#401e28}",
+  ".mhpss-result[data-state=uncertain]{color:#ffe49e;border-color:#a98a37;background:#40351c}",
+  ".mhpss-history{display:grid;gap:.6rem}",
+  ".mhpss-history article{border:1px solid #385a68;padding:.7rem;border-radius:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}",
+  ".mhpss-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:1rem 0}",
+  ".mhpss-metric{border:1px solid #345664;border-radius:.7rem;padding:.8rem}",
+  ".mhpss-metric strong{display:block;font-size:1.55em}",
+  ".mhpss-table{width:100%;border-collapse:collapse}",
+  ".mhpss-table th,.mhpss-table td{text-align:left;border-bottom:1px solid #385663;padding:.6rem;vertical-align:top;overflow-wrap:anywhere}",
+  ".mhpss-table-wrap{overflow:auto}",
+  "#mhpss-content [hidden]{display:none!important}",
+  "",
   "/* Clinical names, roles and custom answers can be much longer than one line. */",
   ":where(form, label, dialog) select {",
   "  min-inline-size: 0;",
@@ -4703,6 +4729,16 @@ const dataverseHtml = [
   "  <button class=\"button\" id=\"quality-rebuild\" type=\"button\" hidden>Rebuild patient index</button>",
   " </details>",
   "</dialog>",
+  "",
+  "<section id=\"mhpss-workspace\" hidden aria-labelledby=\"mhpss-title\">",
+  "  <div class=\"workspace-head\"><button type=\"button\" class=\"button\" id=\"mhpss-back\">← All registers</button>",
+  "    <p class=\"eyebrow\">Clinical registers · restricted</p><h2 id=\"mhpss-title\" tabindex=\"-1\">Mental Health and Psychosocial Support (MHPSS)</h2>",
+  "    <p>Register participants once, record services and follow-up, and generate de-identified aggregate reports.</p>",
+  "  </div>",
+  "  <div class=\"notice\" id=\"mhpss-access-status\" role=\"status\">Checking assigned access…</div>",
+  "  <div id=\"mhpss-action\" class=\"mhpss-actions\" aria-label=\"MHPSS action\"></div>",
+  "  <div id=\"mhpss-content\"></div>",
+  "</section>",
   "<dialog class=\"panel records-dialog\" id=\"edits-dialog\" aria-labelledby=\"edit-title\">",
   "<div class=\"records-dialog-header\"><h2 id=\"edit-title\">Edit requests</h2><form method=\"dialog\"><button class=\"button\" autofocus>Close</button></form></div>",
   "<form id=\"edit-request-form\" class=\"edit-request-form\" hidden>",
@@ -6907,6 +6943,732 @@ const dataverseHtml = [
   "  };",
   "}",
   "",
+  "const mhpssCatalog = {",
+  "  \"1\": {",
+  "    \"title\": \"01.New Participant Referred to MHPSS: Participants Flow\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"1:B\",",
+  "        \"label\": \"1.SC Community Based Service (CHW, CMHW, Volunteer etc.)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"1:M\",",
+  "        \"label\": \"2.SC Health Clinical Service (OPD, SRH, IPD etc.)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"1:Y\",",
+  "        \"label\": \"3.SC Child Protection Sector (CM, CBCPC)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"1:AK\",",
+  "        \"label\": \"4.SC Nutrition Sector (OTP, SC, BSFP, IYCF etc.)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"1:AW\",",
+  "        \"label\": \"5.SC Other Sectors (Education, FSL, WASH, Shelter)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"1:BI\",",
+  "        \"label\": \"6.Self-Referral or Referred by Community People\"",
+  "      },",
+  "      {",
+  "        \"id\": \"1:BU\",",
+  "        \"label\": \"7.External (Non – SCI) Agencies or Offices (e.g., CiC)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"1:CG\",",
+  "        \"label\": \"8.Any Other Referring Way\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"2\": {",
+  "    \"title\": \"02.Participants Received Basic Service from Trained Worker or Staff: Service Type and Participant Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"2:CS\",",
+  "        \"label\": \"1.New Participant Linked to Service through PFA\"",
+  "      },",
+  "      {",
+  "        \"id\": \"2:DA\",",
+  "        \"label\": \"2.Returning Participant Linked to Service through PFA\"",
+  "      },",
+  "      {",
+  "        \"id\": \"2:DI\",",
+  "        \"label\": \"3.New Participant Received General Psychoeducation (Based on Participant’s Problem)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"2:DQ\",",
+  "        \"label\": \"4.Returning Participant Received General Psychoeducation (Based on Participant’s Problem)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"2:DY\",",
+  "        \"label\": \"5.Other Need Based Basic Service by Trained Worker (e.g., Instant or On-Call Basic Service)\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"3\": {",
+  "    \"title\": \"03.Provisional Screening on Mental Health and Psychosocial Problems: Participant Need Focused Services\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"3:EG\",",
+  "        \"label\": \"1.Alcohol/ Drug/ Substance use Disorder\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:ES\",",
+  "        \"label\": \"2.Dementia or Delirium Problems\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:FE\",",
+  "        \"label\": \"3.Epilepsy or Seizure (Convulsion)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:FQ\",",
+  "        \"label\": \"4.Developmental Disorder & Intellectual Disability (e.g., Autism, Speaking Problem)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:GC\",",
+  "        \"label\": \"5.Medically Unexplained Somatic Complaint (Psychosomatic Problems)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:GO\",",
+  "        \"label\": \"6.Moderate to severe emotional disorder (chronic stress/PTSD, anxiety, depression)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:HA\",",
+  "        \"label\": \"7.Bipolar Disorder (Both Depressed & Manic Episode) or Psychosis\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:HM\",",
+  "        \"label\": \"8.Harmful Behaviour or Suicidal Behavior (Thought/ History/ Firmed Plan)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:HY\",",
+  "        \"label\": \"9.1 OTH: Child with Mental & Behavioural Problem (e.g., ADHD or Conduct, Emotional etc.)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:IK\",",
+  "        \"label\": \"9.2 OTH: Mild Emotional Disorder (Acute Stress, Mild Anxiety, Mild Depression etc.)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:IW\",",
+  "        \"label\": \"9.3 OTH: Loss and Mouring Related Complaints\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:JI\",",
+  "        \"label\": \"9.4 OTH: Complaints Direct to GBV Issues\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:JU\",",
+  "        \"label\": \"9.5 OTH: Complaint Related to Non – Communicable Diseases (NCD)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"3:KG\",",
+  "        \"label\": \"9.6 OTH: Other Psychological (MHPSS) Complaints\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"4\": {",
+  "    \"title\": \"04.Participants Linked with Proper Services by PSSO: Consultation Type and Participant Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"4:KS\",",
+  "        \"label\": \"1.New Participant Supported through PFA\"",
+  "      },",
+  "      {",
+  "        \"id\": \"4:LE\",",
+  "        \"label\": \"2.Returning Participant Supported through PFA\"",
+  "      },",
+  "      {",
+  "        \"id\": \"4:LQ\",",
+  "        \"label\": \"3.Other Need Based Support for Referral (e.g., On-Call Support, Emergency Patient)\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"5\": {",
+  "    \"title\": \"05.Participants Flow Tracking for External Referral: Participant Referred to External Agencies\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"5:MC\",",
+  "        \"label\": \"1.Refer to PHCC/ Field Hospital\"",
+  "      },",
+  "      {",
+  "        \"id\": \"5:MO\",",
+  "        \"label\": \"2.Refer to Ukhiya Health Complex\"",
+  "      },",
+  "      {",
+  "        \"id\": \"5:NA\",",
+  "        \"label\": \"3.Refer to Teknaf Health Complex\"",
+  "      },",
+  "      {",
+  "        \"id\": \"5:NM\",",
+  "        \"label\": \"4.Refer to Cox’s Bazar Sadar Hospital\"",
+  "      },",
+  "      {",
+  "        \"id\": \"5:NY\",",
+  "        \"label\": \"5.Refer to Legal Aid or GBV (Incl. CM) Service\"",
+  "      },",
+  "      {",
+  "        \"id\": \"5:OK\",",
+  "        \"label\": \"6.Refer to Child Protection (Incl. CM) Service\"",
+  "      },",
+  "      {",
+  "        \"id\": \"5:OW\",",
+  "        \"label\": \"7.PWD referred to PWD dedicated external service\"",
+  "      },",
+  "      {",
+  "        \"id\": \"5:PI\",",
+  "        \"label\": \"8.Refer To Responsible Organization for Other Services\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"6\": {",
+  "    \"title\": \"06. Participants Received Individual Support Service: Consultation Type and Participant Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"6:PU\",",
+  "        \"label\": \"1.New Participant Received mhGAP Consultation from CSP (both CSP & PSSO)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"6:QG\",",
+  "        \"label\": \"2.Returning Participant Received mhGAP Consultation from CSP (both CSP & PSSO)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"6:QS\",",
+  "        \"label\": \"3.New Participant Received Psychosocial Support (PSS) Service from PSSO\"",
+  "      },",
+  "      {",
+  "        \"id\": \"6:RE\",",
+  "        \"label\": \"4.Returning Participant Received Psychosocial Support Service from PSSO\"",
+  "      },",
+  "      {",
+  "        \"id\": \"6:RQ\",",
+  "        \"label\": \"5.Participant received other need-based consultation (e.g., On Emergency Basis)\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"7.1\": {",
+  "    \"title\": \"7.1 Group Support Session by MHPSS Staffs: Total Session for Family and Peer\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"7.1:SC\",",
+  "        \"label\": \"1.New Family Received New Group Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.1:SD\",",
+  "        \"label\": \"2.Returning Family Received Group Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.1:SE\",",
+  "        \"label\": \"3.New Peer Group Received New Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.1:SF\",",
+  "        \"label\": \"4.Returning Peer Group Received Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.1:SG\",",
+  "        \"label\": \"5.Number of Need Based Group Session\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"7.2\": {",
+  "    \"title\": \"7.2 Participants Received Group Support Session: Group Type and Participants Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"7.2:SH\",",
+  "        \"label\": \"1.New Participants in New Family Group Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.2:ST\",",
+  "        \"label\": \"2.Returning Participants in F/U Family Group Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.2:TF\",",
+  "        \"label\": \"3.New Participants in New Peer Group Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.2:TR\",",
+  "        \"label\": \"4.Returning Participants in F/U Peer Group Session\"",
+  "      },",
+  "      {",
+  "        \"id\": \"7.2:UD\",",
+  "        \"label\": \"5.Participants for Need Based Group Session\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"8\": {",
+  "    \"title\": \"08. Participants for Each Specific Psychoeducation (SPE): Psychoeducation Topic and Participant Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"8:UP\",",
+  "        \"label\": \"1.Alcohol/ Drug/ Substance used Problems\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:UX\",",
+  "        \"label\": \"2.Dementia and Delirium Related Problems\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:VF\",",
+  "        \"label\": \"3.Epilepsy or Seizure Related Problems\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:VN\",",
+  "        \"label\": \"4.Intellectual Disorder and Developmental Related Complaint\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:VV\",",
+  "        \"label\": \"5.Psychosomatic complaint or accepting ageing/ transition crisis\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:WD\",",
+  "        \"label\": \"6.Emotional Problem/ Anxiety Disorder/ Severe Stress (Incd. PTSD)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:WL\",",
+  "        \"label\": \"7.Bipolar Disorder or Psychosis Related Problems\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:WT\",",
+  "        \"label\": \"8.Self Harm or Suicidal Problem or Hopelessness\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:XB\",",
+  "        \"label\": \"9.Support for Caregiver of Child with Mental or Behavioural Problems (Care for Caregiver)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:XJ\",",
+  "        \"label\": \"10.Mild Stress/ Mild Anxiety/ Anger Problem\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:XR\",",
+  "        \"label\": \"11.Recovering from Loss/ Grief or Restoring the Self – Resilience\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:XZ\",",
+  "        \"label\": \"12.Support Session for SGBV Survivor or Session for Self – Empowerment\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:YH\",",
+  "        \"label\": \"13.Self – Care Related Difficulties or Care Practices for NCD Participant\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:YP\",",
+  "        \"label\": \"14.Sleeping Problems (Strengthening Sleep Hygiene)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:YX\",",
+  "        \"label\": \"15.(Understanding) Psychosexual Related Complaints\"",
+  "      },",
+  "      {",
+  "        \"id\": \"8:ZF\",",
+  "        \"label\": \"16.Support Session for Other MHPSS Complaints\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"9\": {",
+  "    \"title\": \"09.Participants Flow Tracking for Internal Referrals: SCI Internal Service for MHPSS Participant\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"9:ZN\",",
+  "        \"label\": \"1.To Clinical Service (excld. mhGAP or MH Consultation)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"9:ZZ\",",
+  "        \"label\": \"2.To SRH (Incd. ASRH) and FP Service\"",
+  "      },",
+  "      {",
+  "        \"id\": \"9:AAL\",",
+  "        \"label\": \"3.To Nutrition Service (Incd. IYCF – E)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"9:AAX\",",
+  "        \"label\": \"4.To Child Protection (Incd. CM) Service\"",
+  "      },",
+  "      {",
+  "        \"id\": \"9:ABJ\",",
+  "        \"label\": \"5.To Other SCI Internal Services\"",
+  "      },",
+  "      {",
+  "        \"id\": \"9:ABV\",",
+  "        \"label\": \"6.To Partner Organization within SCI Facility\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"10\": {",
+  "    \"title\": \"10.Home Visit Follow-up (HVFU) and Support for MHPSS Participant: Purpose and F/U Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"10:ACH\",",
+  "        \"label\": \"1.MHPSS Focused or Internally Referred High Risk Participants (Only by CMHW or PSSO)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"10:ACP\",",
+  "        \"label\": \"2.After Externally Referred (Focused Participants) (Only by CMHW or PSSO)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"10:ACX\",",
+  "        \"label\": \"3.After Absent from MHPSS Services\"",
+  "      },",
+  "      {",
+  "        \"id\": \"10:ADF\",",
+  "        \"label\": \"4.Observing Home Status (e.g., Relapse Case)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"10:ADN\",",
+  "        \"label\": \"5.After Properly Discharged from (MHPSS) Services\"",
+  "      },",
+  "      {",
+  "        \"id\": \"10:ADV\",",
+  "        \"label\": \"6.Other Need Based Issues (e.g., Invitation)\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"11\": {",
+  "    \"title\": \"11.Participant Flow Tracking for Discharged (D/C): Discontinuation Nature and Participant Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"11:AED\",",
+  "        \"label\": \"1.Completed service package or Participant Feeling Better\"",
+  "      },",
+  "      {",
+  "        \"id\": \"11:AEL\",",
+  "        \"label\": \"2.Properly Referred to Other Sector/ Agency\"",
+  "      },",
+  "      {",
+  "        \"id\": \"11:AET\",",
+  "        \"label\": \"3.Drop out: Relocated/ Living away from facility\"",
+  "      },",
+  "      {",
+  "        \"id\": \"11:AFB\",",
+  "        \"label\": \"4.Drop out: Dissatisfied with service/ Different expectation of client\"",
+  "      },",
+  "      {",
+  "        \"id\": \"11:AFJ\",",
+  "        \"label\": \"5.Drop out: Unable to trace/ Unknown reason/ Other issues\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"12\": {",
+  "    \"title\": \"12.Screening Person with Disability (PWD) in Facility Based Services: Service Type and PWD Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"12:AFR\",",
+  "        \"label\": \"1.New PWD Screened for Vision Related Disability\"",
+  "      },",
+  "      {",
+  "        \"id\": \"12:AFZ\",",
+  "        \"label\": \"2.New PWD Screened for Hearing Related Disability\"",
+  "      },",
+  "      {",
+  "        \"id\": \"12:AGH\",",
+  "        \"label\": \"3.New PWD Screened for Mobility Related Disability\"",
+  "      },",
+  "      {",
+  "        \"id\": \"12:AGP\",",
+  "        \"label\": \"4.New PWD Screened for Cognition Related Disability\"",
+  "      },",
+  "      {",
+  "        \"id\": \"12:AGX\",",
+  "        \"label\": \"5.New PWD Screened for Self-Care Related Disability\"",
+  "      },",
+  "      {",
+  "        \"id\": \"12:AHF\",",
+  "        \"label\": \"6.New PWD Screened for Communication Related Disability\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"13.1\": {",
+  "    \"title\": \"13.1 Sessions for Awareness Session (AS): Type and Session Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"13.1:AHN\",",
+  "        \"label\": \"1.Awareness Session on MHPSS Key Messages\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AHP\",",
+  "        \"label\": \"2.Strengthening Mother – Baby Bonding\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AHR\",",
+  "        \"label\": \"3.Improving Family Bonding\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AHT\",",
+  "        \"label\": \"4.Improving Self Care Practices\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AHV\",",
+  "        \"label\": \"5.Enriching & Strengthening Coping Mechanism\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AHX\",",
+  "        \"label\": \"6.Understanding PFA for Screening and Referral\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AHZ\",",
+  "        \"label\": \"7.Effective Communication with Empathy & Respect\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AIB\",",
+  "        \"label\": \"8.Understanding Maturity or Early Marriage and Pregnancy\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AID\",",
+  "        \"label\": \"9.Session for Target Participant of Other Service (e.g., ASRH or FP group)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.1:AIF\",",
+  "        \"label\": \"10.Other Need Based Awareness Session (e.g., On-call Session, Instant Meeting, Croud Management Session)\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"13.2\": {",
+  "    \"title\": \"13.2 Participants for Awareness Session (AS): Session Type and Participant Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"13.2:AIH\",",
+  "        \"label\": \"1.Awareness Session on MHPSS Key Messages\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AIP\",",
+  "        \"label\": \"2.Enhancing Mother – Baby Bonding\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AIX\",",
+  "        \"label\": \"3.Improving Family Bonding\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AJF\",",
+  "        \"label\": \"4.Improving Self Care Practices\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AJN\",",
+  "        \"label\": \"5.Enriching Coping Mechanism\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AJV\",",
+  "        \"label\": \"6.Understanding PFA for Screening & Referral\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AKD\",",
+  "        \"label\": \"7.Effective Communication with Empathy & Respect\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AKL\",",
+  "        \"label\": \"8.Understanding Maturity or Early Marriage and Pregnancy\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:AKT\",",
+  "        \"label\": \"9.Session for Target Participant of Other Service (e.g., ASRH or FP group)\"",
+  "      },",
+  "      {",
+  "        \"id\": \"13.2:ALB\",",
+  "        \"label\": \"10.Other Need Based Awareness Session (e.g., On-call Session, Instant Meeting, Croud Management Session)\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"14.1\": {",
+  "    \"title\": \"14.1 Sessions on PSG (Peer Support Group) Session: Group Type and Session Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"14.1:ALJ\",",
+  "        \"label\": \"1.Session for Adolescent Peer Group\"",
+  "      },",
+  "      {",
+  "        \"id\": \"14.1:ALL\",",
+  "        \"label\": \"2.Session for Parents Peer Group\"",
+  "      },",
+  "      {",
+  "        \"id\": \"14.1:ALN\",",
+  "        \"label\": \"3.Session for Elderly Peer Group\"",
+  "      },",
+  "      {",
+  "        \"id\": \"14.1:ALP\",",
+  "        \"label\": \"4.Session for Study Group\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"14.2\": {",
+  "    \"title\": \"14.2 Group Members Received PSG Session: Group Type and Participants Number\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"14.2:ALR\",",
+  "        \"label\": \"1.Session for Adolescent Peer Group\"",
+  "      },",
+  "      {",
+  "        \"id\": \"14.2:ALZ\",",
+  "        \"label\": \"2.Session for Parents Peer Group\"",
+  "      },",
+  "      {",
+  "        \"id\": \"14.2:AMH\",",
+  "        \"label\": \"3.Session for Elderly Peer Group\"",
+  "      },",
+  "      {",
+  "        \"id\": \"14.2:AMP\",",
+  "        \"label\": \"4.Session for Study Group\"",
+  "      }",
+  "    ]",
+  "  },",
+  "  \"15\": {",
+  "    \"title\": \"15.Staff Engagements in Program Delivery and Promotion: Activity Types and Frequency\",",
+  "    \"options\": [",
+  "      {",
+  "        \"id\": \"15:AMX\",",
+  "        \"label\": \"1.Total Home Visit for Follow up & Support\"",
+  "      }",
+  "    ]",
+  "  }",
+  "};",
+  "",
+  "// Shared pure checks; source vocabulary is versioned with the application.",
+  "const mhpssTables = {",
+  " new:'MHPSS Participants', returning:'MHPSS Encounters', group:'MHPSS Sessions', staff:'MHPSS Staff Activities'",
+  "};",
+  "const mhpssHeaders=['Receipt','Request hash','Submitted at','Submitted by','Action','Facility','Event date','Participant ID','Paper client ID','Participant name or alias','Community','Reported DOB','Estimated DOB','Age value','Age unit','Gender','Disability status','Location (restricted)','Respondent','Guardian or caregiver (restricted)','Episode ID','Episode status','Referral source','Primary service code','Additional service codes','Screening codes','Clinical note (restricted)','Rating instrument','Pre-service rating','Post-service rating','Feedback score','Referral destination','Referral slip','Referral status','Follow-up outcome','Closure reason','Group ID','Session mode','Session phase','Coded attendance IDs','Anonymous attendance breakdown','Staff activity code','Provider role','Event status','Session sequence','Assessment date','Medication update (restricted)','Next contact date'];",
+  "const mhpssCorrectionHeaders=['Correction ID','Receipt','Facility','Requested by','Requested at','Reason','Original hash','Requested changes (restricted)','Status','Reviewed by','Reviewed at','Review reason'];",
+  "const mhpssCorrectionFields={note:2000,medication:500,instrument:100,preScore:40,postScore:40,feedback:40,followOutcome:300,nextContact:10,referralStatus:40};",
+  "const mhpssRuleHeaders=['Donor','Indicator ID','Facility','Start date','End date','Service code','Unit','Approved by','Approved on'];",
+  "const mhpssCommunity=['Rohingya','Host','Other','Unknown'];",
+  "const mhpssGender=['Male','Female','Gender diverse','Not disclosed','Unknown'];",
+  "const mhpssDisability=['With disability','Without disability','Not assessed','Not disclosed'];",
+  "const mhpssAgeUnits=['Years','Months','Days'];",
+  "const mhpssModes=['Individual','Group'];",
+  "const mhpssProviders=['Clinical psychologist','Clinical service provider (CSP)','Psychosocial support officer (PSSO)','Community mental health worker (CMHW)','Community health worker (CHW)','Trained worker','Other authorized provider'];",
+  "function mhDate(s){if(typeof s!=='string'||!/^\\d{4}-\\d\\d-\\d\\d$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}",
+  "function mhYears(dob,date){if(!mhDate(dob)||!mhDate(date)||dob>date)return null;let y=+date.slice(0,4)-+dob.slice(0,4);if(date.slice(5)<dob.slice(5))y--;return y;}",
+  "function mhEstimate(date,age,unit){const d=new Date(date+'T00:00:00Z');if(unit==='Days'){d.setUTCDate(d.getUTCDate()-age);return d.toISOString().slice(0,10);}const months=unit==='Years'?age*12:age;const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-months);const max=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,max));return d.toISOString().slice(0,10);}",
+  "function mhGroup(code){return typeof code==='string'?code.split(':')[0]:'';}",
+  "function mhValidCode(code,groups){return groups.includes(mhGroup(code))&&Boolean(mhpssCatalog[mhGroup(code)]?.options.some(o=>o.id===code));}",
+  "function mhCodeLabel(code){return mhpssCatalog[mhGroup(code)]?.options.find(o=>o.id===code)?.label||code;}",
+  "function mhAgeBand(dob,date){const n=mhYears(dob,date);return n===null?'Unknown':n<18?'0–17':'18+';}",
+  "function mhText(v,max=240){return typeof v==='string'?v.trim().slice(0,max):'';}",
+  "function mhId(s){return typeof s==='string'&&/^MH-[A-Z0-9]{16}$/.test(s);}",
+  "function mhUUID(s){return typeof s==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(s);}",
+  "function mhCodeList(v,groups){return Array.isArray(v)&&v.length<=25&&v.every(x=>mhValidCode(x,groups))&&new Set(v).size===v.length;}",
+  "function mhValidate(input,today,facilities){",
+  " const e={},v={};",
+  " if(!input||typeof input!=='object'||Array.isArray(input))return {ok:false,errors:{form:'Invalid form.'}};",
+  " const mode=input.action;",
+  " const required=(k,values)=>{if(!values.includes(input[k]))e[k]='Select a valid option.';else v[k]=input[k];};",
+  " const text=(k,max,req=false)=>{const s=typeof input[k]==='string'?input[k].trim():'';if(s.length>max||req&&!s)e[k]=req?'Required; check length.':'Check length.';else v[k]=s;};",
+  " const date=(k,req=false,future=false)=>{const x=input[k]||'';if(x&&(!mhDate(x)||!future&&x>today)||req&&!x)e[k]='Enter a valid date.';else v[k]=x;};",
+  " if(!Object.prototype.hasOwnProperty.call(mhpssTables,mode))return {ok:false,errors:{action:'Choose an action.'}};",
+  " v.action=mode;required('facility',facilities);date('date',true);required('provider',mhpssProviders);",
+  " if(mode==='new'){",
+  "  text('name',160,true);text('paperId',40);if(v.paperId&&!/^[A-Z0-9-]{3,40}$/i.test(v.paperId))e.paperId='Use the original assigned code, not a name or national ID.';",
+  "  required('community',mhpssCommunity);required('gender',mhpssGender);required('disability',mhpssDisability);",
+  "  date('dob');text('location',200);text('respondent',80);text('guardian',160);",
+  "  const rawAge=input.age;",
+  "  if(v.dob){ if(v.dob>v.date||mhYears(v.dob,v.date)>120)e.dob='DOB must be on or before service date; check age.';v.age=mhYears(v.dob,v.date);v.ageUnit='Years';v.estimatedDob='';}",
+  "  else if(rawAge!==''&&rawAge!==undefined&&rawAge!==null&&mhpssAgeUnits.includes(input.ageUnit)&&Number.isInteger(Number(rawAge))&&Number(rawAge)>=0&&Number(rawAge)<={Years:120,Months:1440,Days:43830}[input.ageUnit]&&v.date){v.age=Number(rawAge);v.ageUnit=input.ageUnit;v.estimatedDob=mhEstimate(v.date,v.age,v.ageUnit);}",
+  "  else {e.age='Provide DOB or a valid reported age and unit.';}",
+  "  if(!mhValidCode(input.referralSource,['1']))e.referralSource='Select original referral source.';else v.referralSource=input.referralSource;",
+  " }",
+  " if(mode==='returning'){if(!mhId(input.participantId))e.participantId='Look up an existing MHPSS participant.';else v.participantId=input.participantId;required('episodeAction',['Existing episode','Relapse / new episode']);}",
+  " if(mode==='new'||mode==='returning'){",
+  "  const allowed=['2','3','4','5','6','8','9','10','11','12'];",
+  "  const code=input.primary||'';",
+  "  if((mode==='returning'&&!code)||code&&!mhValidCode(code,allowed))e.primary='Choose a valid activity.';else v.primary=code;",
+  "  if(!mhCodeList(input.extra||[],['2','3','4','5','6','8','9','10','12']))e.extra='Invalid additional activity.';else v.extra=(input.extra||[]).filter(x=>x!==code);",
+  "  if(!mhCodeList(input.screening||[],['3','12']))e.screening='Invalid screening code.';else v.screening=input.screening||[];",
+  "  text('note',2000);text('instrument',100);text('preScore',40);text('postScore',40);text('feedback',40);",
+  "  if((v.preScore||v.postScore||v.feedback)&&!v.instrument)e.instrument='Record the approved scale or instrument name.';",
+  "  const all=[code,...(v.extra||[]),...(v.screening||[])];",
+  "  if(all.some(x=>['5','9'].includes(mhGroup(x)))){text('destination',160,true);text('slip',60);required('referralStatus',['Issued','Accepted','Completed','Not completed','Unknown']);}",
+  "  if(all.some(x=>mhGroup(x)==='10'))text('followOutcome',300,true);",
+  "  if(mhGroup(code)==='11'){v.closure=code;if(mode==='new')e.primary='Close an existing episode, not a new registration.';if(input.episodeAction==='Relapse / new episode')e.primary='Open a relapse episode before closing it.';}",
+  "  date('assessmentDate');if(v.assessmentDate>v.date)e.assessmentDate='Assessment cannot follow the event date.';",
+  "  text('medication',500);date('nextContact',false,true);if(v.nextContact&&v.nextContact<v.date)e.nextContact='Next contact cannot precede this event.';",
+  "  required('status',['Delivered / completed','Recorded only','Scheduled / not delivered']);",
+  "  if(mode==='returning'&&mhGroup(code)==='11'&&v.status!=='Delivered / completed')e.status='Record only an actual completed closure.';",
+  "  if(mode==='returning'&&input.episodeAction==='Relapse / new episode'&&v.status==='Scheduled / not delivered')e.status='A relapse episode needs an actual recorded event.';",
+  " }",
+  " if(mode==='group'){",
+  "  if(!mhValidCode(input.primary,['7.1','13.1','14.1']))e.primary='Select session topic/type.';else v.primary=input.primary;",
+  "  text('groupId',100,mhGroup(v.primary)!=='13.1');required('sessionMode',mhpssModes);required('phase',['New','Follow-up']);required('status',['Delivered / completed','Scheduled / not delivered']);",
+  "  if(!Array.isArray(input.attendance)||input.attendance.length>1000||new Set(input.attendance).size!==input.attendance.length||!input.attendance.every(mhId))e.attendance='Use distinct existing MHPSS IDs.';else v.attendance=input.attendance;",
+  "  const rows=input.anonymous||[];",
+  "  if(!Array.isArray(rows)||rows.length>100||!rows.every(r=>r&&['0–17','18+','Unknown'].includes(r.ageBand)&&mhpssCommunity.includes(r.community)&&mhpssGender.includes(r.gender)&&mhpssDisability.includes(r.disability)&&Number.isSafeInteger(Number(r.count))&&Number(r.count)>0&&Number(r.count)<=100000))e.anonymous='Check anonymous attendance counts and categories.';else v.anonymous=rows.map(r=>({ageBand:r.ageBand,community:r.community,gender:r.gender,disability:r.disability,count:Number(r.count)}));",
+  "  if(v.status==='Delivered / completed'&&!v.attendance?.length&&!v.anonymous?.length)e.attendance='Record actual participant attendance or anonymous attendance totals.';",
+  "  if(v.status!=='Delivered / completed'&&(v.attendance?.length||v.anonymous?.length))e.attendance='Do not enter attendance until delivered.';",
+  "  if(v.sessionMode==='Individual'&&(v.attendance?.length||0)+(v.anonymous||[]).reduce((a,r)=>a+r.count,0)>1)e.sessionMode='Individual session permits one participant.';",
+  " }",
+  " if(mode==='staff'){if(!mhValidCode(input.primary,['15']))e.primary='Select staff activity.';else v.primary=input.primary;required('status',['Delivered / completed','Scheduled / not delivered']);text('note',300);}",
+  " return {ok:!Object.keys(e).length,errors:e,values:v};",
+  "}",
+  "function mhDemographic(p,date){const dob=p.dob||p.estimatedDob;return {ageBand:mhAgeBand(dob,date),community:p.community||'Unknown',gender:p.gender||'Unknown',disability:p.disability||'Not assessed'};}",
+  "function mhBucket(d){return [d.community,d.ageBand,d.gender,d.disability].join(' | ');}",
+  "function mhAggregate(events,participants,rules,from,to,facility){",
+  " const tally={}, totals={registered:0,individualContacts:0,sessions:0,attendance:0,staffActivities:0,referrals:0,closures:0,anonymousAttendance:0};",
+  " const people=new Map(),clinicalPeople=new Map(),candidateDonors={};",
+  " const donorKeys=[['DFAT AHP V','OP1.4','Contact'],['UNOCHA','1.1.3 / HEA/C-CA13/H.9','Unique person'],['UNOCHA','1.1.1 / HEA/C-CA1/H.8','Consultation'],['UNOCHA','1.1.1 / HEA/C-CA1/H.8','Unique person'],['Total Reach','MHPSS contribution','Unique person']];",
+  " const activeRules=rules.filter(r=>(!facility||r[2]===facility||r[2]==='All')&&r[3]<=to&&r[4]>=from);",
+  " const report={};for(const [donor,id,unit] of donorKeys){const key=[donor,id,unit].join('|');report[key]={donor,id,unit,state:activeRules.some(r=>r[0]===donor&&r[1]===id&&r[6]===unit)?'Approved rules present':'Awaiting approved definition',total:0,breakdown:{},anonymousNotDeduplicated:0,coverageWarning:false,keys:new Set()};}",
+  " function addTally(code,d,n=1){if(!code)return;const t=tally[code]||(tally[code]={code,label:mhCodeLabel(code),component:mhpssCatalog[mhGroup(code)]?.title||'',total:0,breakdown:{}});t.total+=n;if(d){let k=mhBucket(d);t.breakdown[k]=(t.breakdown[k]||0)+n;}}",
+  " function remember(map,id,d){if(id&&!map.has(id))map.set(id,d);}",
+  " function countForRules(e,codes,person,d,n,unitKey,unitType){",
+  "  for(const result of Object.values(report)){",
+  "   const eligible=activeRules.some(r=>r[0]===result.donor&&r[1]===result.id&&r[6]===result.unit&&(r[2]==='All'||r[2]===e.facility)&&r[3]<=e.date&&e.date<=r[4]&&codes.includes(r[5]));",
+  "   if(!eligible)continue;",
+  "   if(result.unit==='Consultation'&&unitType!=='clinical')continue;",
+  "   if(result.unit==='Session'&&unitType!=='session')continue;",
+  "   if(result.unit!=='Session'&&unitType==='session')continue;",
+  "   if(result.unit==='Unique person'&&!person){result.anonymousNotDeduplicated+=n;continue;}",
+  "   const key=result.unit==='Unique person'?person:unitKey;if(result.keys.has(key))continue;result.keys.add(key);result.total+=n;",
+  "   if(d){const b=mhBucket(d);result.breakdown[b]=(result.breakdown[b]||0)+n;}",
+  "  }",
+  " }",
+  " const delivered=e=>e.eventStatus==='Delivered / completed';",
+  " const serviceGroups=['2','4','6','8','10'];",
+  " const seenMembership=new Set();",
+  " const groupOptions=(g)=>mhpssCatalog[g]?.options||[];",
+  " const joinCode=(e,prior)=>{const g=mhGroup(e.primary),i=groupOptions(g).findIndex(o=>o.id===e.primary);if(g==='7.1'){if(i===0||i===1)return groupOptions('7.2')[prior?1:0]?.id;if(i===2||i===3)return groupOptions('7.2')[prior?3:2]?.id;return groupOptions('7.2')[4]?.id;}return groupOptions(g==='13.1'?'13.2':'14.2')[i]?.id;};",
+  " const sorted=events.filter(e=>mhDate(e.date)&&e.date<=to).sort((a,b)=>a.date.localeCompare(b.date)||String(a.submitted).localeCompare(String(b.submitted)));",
+  " for(const e of sorted){",
+  "  const inScope=e.date>=from&&(!facility||e.facility===facility);",
+  "  if(e.action==='group'&&delivered(e)){",
+  "   const memberRows=[];",
+  "   for(const id of e.attendance||[]){const p=participants.get(id);if(!p)continue;const key=[e.facility,e.groupId,id].join('|'),prior=seenMembership.has(key);seenMembership.add(key);memberRows.push({id,d:mhDemographic(p,e.date),code:joinCode(e,prior)});}",
+  "   if(!inScope)continue;",
+  "   totals.sessions++;addTally(e.primary,null);",
+  "   for(const m of memberRows){totals.attendance++;remember(people,m.id,m.d);addTally(m.code,m.d);countForRules(e,[e.primary,m.code],m.id,m.d,1,e.receipt+'|'+m.id,'attendance');}",
+  "   (e.anonymous||[]).forEach((d,i)=>{totals.attendance+=d.count;totals.anonymousAttendance+=d.count;const g=mhGroup(e.primary);const code=g==='7.1'?null:joinCode(e,false);if(code)addTally(code,d,d.count);else addTally('7.2:unclassified',d,d.count);countForRules(e,[e.primary,code],null,d,d.count,e.receipt+'|anonymous|'+i,'attendance');});",
+  "   countForRules(e,[e.primary],null,null,1,e.receipt,'session');",
+  "   continue;",
+  "  }",
+  "  if(!inScope)continue;",
+  "  if(e.action==='staff'){if(delivered(e)){totals.staffActivities++;addTally(e.primary,null);}continue;}",
+  "  if(!['new','returning'].includes(e.action))continue;",
+  "  const p=participants.get(e.participantId);if(!p)continue;const d=mhDemographic(p,e.date);",
+  "  if(e.action==='new'){totals.registered++;addTally(e.referralSource,d);}",
+  "  if(e.eventStatus==='Scheduled / not delivered')continue;",
+  "  const codes=[...new Set([e.primary,...(e.extra||[]),...(e.screening||[])].filter(Boolean))];",
+  "  for(const code of codes){const g=mhGroup(code);",
+  "   if(delivered(e)||['3','12'].includes(g)||['5','9'].includes(g)&&e.referralStatus){addTally(code,d);}",
+  "   if(['5','9'].includes(g)&&e.referralStatus)totals.referrals++;",
+  "   if(g==='11'&&delivered(e))totals.closures++;",
+  "  }",
+  "  if(delivered(e)&&codes.some(c=>serviceGroups.includes(mhGroup(c)))){totals.individualContacts++;remember(people,e.participantId,d);",
+  "   const clinical=codes.some(c=>mhGroup(c)==='6');if(clinical)remember(clinicalPeople,e.participantId,d);",
+  "   countForRules(e,codes,e.participantId,d,1,e.receipt,clinical?'clinical':'individual');",
+  "  }",
+  " }",
+  " const breakdown=map=>{const out={};for(const d of map.values()){let k=mhBucket(d);out[k]=(out[k]||0)+1;}return out;};",
+  " const validDonor=Object.values(report).map(({keys,...r})=>r);",
+  " return {totals:{...totals,knownUniqueParticipants:people.size,clinicalUnique:clinicalPeople.size},uniqueBreakdown:breakdown(people),clinicalBreakdown:breakdown(clinicalPeople),tally:Object.values(tally).sort((a,b)=>a.code.localeCompare(b.code)),donors:validDonor};",
+  "}",
+  "// Derive paired new/returning service codes from recorded delivered history.",
+  "// The agreed definition can be revised without changing the raw participant ID.",
+  "// MH-specific donor eligibility remains an approved rule, never this heuristic.",
+  "function mhServiceClassification(code,history){",
+  " const g=mhGroup(code),opts=mhpssCatalog[g]?.options||[],i=opts.findIndex(o=>o.id===code);",
+  " const pairs=g==='2'?[[0,1],[2,3]]:g==='4'?[[0,1]]:g==='6'?[[0,1],[2,3]]:[];",
+  " const pair=pairs.find(p=>p.includes(i));if(!pair)return code;",
+  " const related=new Set(pair.map(j=>opts[j].id));",
+  " const previous=history.some(e=>e.eventStatus==='Delivered / completed'&&[e.primary,...(e.extra||[])].some(c=>related.has(c)));",
+  " return opts[pair[previous?1:0]].id;",
+  "}",
+  "",
   "const photoSessionKey = 'phd.photo-session-handoff';",
   "const photoArchiveUrl = 'https://tech4phd.github.io/dataverse/photo-archive/';",
   "const photoApiUrl = 'https://script.google.com/macros/s/AKfycbx1ss06ae2qBYjsum5ma-xviswhqj7uTXRBdaOivbzFD7oGwTdh9ploX5X7NbXw1sgOFg/exec';",
@@ -7496,11 +8258,13 @@ const dataverseHtml = [
   "function show(section) {",
   "  if (saving) return;",
   "  rememberPage(section, section === 'workspace' ? active?.tab : undefined);",
+  "  if(currentSection==='mhpss-workspace'&&section!=='mhpss-workspace')clearMhpssWorkspace();",
   "  currentSection=section;",
-  "  for (const id of ['landing', 'workspace', 'guide']) byId(id).hidden = id !== section;",
+  "  for (const id of ['landing', 'workspace', 'guide','mhpss-workspace']) byId(id).hidden = id !== section;",
   "  syncBackground();",
   "  if (section === 'workspace') byId('form-title').focus();",
   "  if (section === 'guide') byId('guide-title').focus();",
+  "  if(section==='mhpss-workspace')byId('mhpss-title').focus();",
   "}",
   "",
   "const registerSections = [",
@@ -7517,7 +8281,7 @@ const dataverseHtml = [
   "  { title: 'SCANU', department:'scanu', myEditRequests:true, description: 'Special Care Newborn Unit for newborn monitoring and care.' },",
   "  { title: 'OT', department: 'ot', myEditRequests: true, description: 'Operation theatre procedures and perioperative care.' },",
   "  { title: 'Maternity Department', department: 'maternity', myEditRequests: true, description: 'Antenatal care, labour, delivery and postnatal care.' },",
-  "  { title: 'MHPSS', description: 'Mental health and psychosocial support, including counselling and referrals.' },",
+  "  { title: 'MHPSS', mhpss:true, description: 'Mental health and psychosocial support, including counselling and referrals.' },",
   "  { title: 'CHW', description: 'Community health worker outreach, household visits and referrals.' },",
   "  { title: 'Lab', department:'lab', myEditRequests:true, description: 'Laboratory test requests, specimen collection and results.' }",
   "];",
@@ -7638,6 +8402,7 @@ const dataverseHtml = [
   "    }",
   "",
   "    const cards = node('div', '', 'cards');",
+  "    if(section.mhpss&&mhpssAvailable(session)){const card=node('button','','card');card.type='button';card.append(node('strong','MHPSS Support Services and Participants Register'),node('span','Confidential participant records, follow-up, group sessions and aggregate reports','muted'));card.onclick=()=>{if(session===operator)openMhpssWorkspace();};cards.append(card);}",
   "    const accessStatus = node('p', '', 'register-section-empty');",
   "    accessStatus.setAttribute('role', 'status');",
   "    accessStatus.hidden = true;",
@@ -8970,7 +9735,7 @@ const dataverseHtml = [
   "        openTrainingWorkspace(entry.page==='forms');return;",
   "      }",
   "      if(trainingDialog.open){toolCloseSuppressed++;trainingDialog.close();}",
-  "      if(entry.page==='workspace'){",
+  "      if(entry.page==='mhpss-workspace'){if(mhpssAvailable(operator))await openMhpssWorkspace();else goToRegisters();}else if(entry.page==='workspace'){",
   "        const register=registers.get(entry.tab),permission=operator.permissions[entry.tab];",
   "        if(!register||!permission||(!permission.write&&permission.read==='none')){goToRegisters();return;}",
   "        if(!centralClinical&&iycfTabs.has(register.tab))await getIycfSession(operator);",
@@ -9036,6 +9801,7 @@ const dataverseHtml = [
   "  const token = operator?.token;",
   "  const iycfToken = iycfSession?.token;",
   "  operator = null;",
+  "  clearMhpssWorkspace();",
   "  try {",
   "    sessionStorage.removeItem(staffSessionKey);",
   "    sessionStorage.removeItem(navigationKey);",
@@ -9259,7 +10025,7 @@ const dataverseHtml = [
   "  trainingLink.hidden = !staffToolAvailable(session,'training');",
   "  byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);",
   "  const custom=(session.managedRole || session.role.startsWith('custom-'));",
-  "  byId('register-collection').hidden = hr || (custom && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));",
+  "  byId('register-collection').hidden = hr || (custom && !mhpssAvailable(session) && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));",
   "  byId('guide-link').hidden = hr;",
   "  byId('open-sheet-connector').hidden = session.canManageRecords !== true;",
   "  byId('open-account-creator').hidden = session.canManageRecords !== true;",
@@ -13228,6 +13994,7 @@ const dataverseHtml = [
   "    if(visibleAdmin)area=visibleAdmin[1];",
   "    else if(isOpen('training-dialog'))area=byId('training-dialog-title')?.textContent==='Form Creator'?'forms':'training';",
   "    else if(currentSection==='guide')area='guide';",
+  "    else if(currentSection==='mhpss-workspace')area='mhpss';",
   "    else if(currentSection==='workspace'&&active){",
   "      area=isOpen('record-dialog')?'records':!byId('bulk-panel')?.hidden?'bulk':'clinical';",
   "      tab=active.tab;",
@@ -13239,7 +14006,7 @@ const dataverseHtml = [
   "        if(candidate&&fieldsFor(active).some(f=>f.id===candidate))field=candidate;",
   "      }",
   "    }",
-  "    const activity=Date.now()-lastActivity>=30000?'idle':field||saving?'working':'viewing';",
+  "    const activity=Date.now()-lastActivity>=30000?'idle':field||saving||area==='mhpss'&&document.activeElement?.closest('#mhpss-content')?'working':'viewing';",
   "    return {area,tab,field,activity};",
   "  }",
   "  async function pulse(){",
@@ -14041,6 +14808,166 @@ const dataverseHtml = [
   "  link.click();",
   "  setTimeout(()=>URL.revokeObjectURL(link.href),30000);",
   "};",
+  "",
+  "// MHPSS is session-only in the browser: no localStorage, IndexedDB, cloud",
+  "// spellcheck, generic drafts, or identifiable offline exports.",
+  "let mhpssViewVersion=0,mhpssAccess=null;",
+  "const mhpssAvailable=s=>Boolean(s?.tools?.some(t=>['mhpssClinical','mhpssReport'].includes(t))||s?.canManageRecords);",
+  "function clearMhpssWorkspace(){",
+  " mhpssViewVersion++;mhpssAccess=null;",
+  " byId('mhpss-content')?.replaceChildren();byId('mhpss-action')?.replaceChildren();",
+  " if(byId('mhpss-access-status'))byId('mhpss-access-status').textContent='';",
+  "}",
+  "async function openMhpssWorkspace(){",
+  " if(!operator||!mhpssAvailable(operator)||saving)return;",
+  " clearMhpssWorkspace();const ticket=mhpssViewVersion,session=operator;",
+  " show('mhpss-workspace');const message=byId('mhpss-access-status');message.textContent='Checking MHPSS permissions and assigned facilities…';",
+  " try{",
+  "  const access=await callBackend('mhpssWorkspace',session.token,'access');",
+  "  if(ticket!==mhpssViewVersion||operator!==session)return;",
+  "  mhpssAccess=access;",
+  "  message.textContent=access.clinical?'Confidential clinical workspace. Identifying data stays in the restricted MHPSS store.':access.report?'Aggregate reports only. Clinical entry requires an assigned MHPSS clinical account.':'No clinical facility or report access is assigned. Contact your administrator.';",
+  "  const choices=access.clinical?[['new','New participant'],['returning','Returning participant'],['group','Group / awareness session'],['staff','Staff activity']]:[];",
+  "  if(access.clinical)choices.push(['corrections',access.review?'Correction review':'My correction requests']);",
+  "  if(access.report)choices.push(['report','Indicator reports']);",
+  "  for(const [mode,label] of choices){const b=node('button',label,'button');b.type='button';b.dataset.action=mode;b.setAttribute('aria-pressed','false');b.onclick=()=>{if(saving)return;for(const child of byId('mhpss-action').children)child.setAttribute('aria-pressed',String(child===b));if(mode==='report')mhpssRenderReport();else if(mode==='corrections')mhpssRenderCorrections();else mhpssRenderEntry(mode);};byId('mhpss-action').append(b);}",
+  "  byId('mhpss-action').firstElementChild?.click();",
+  " }catch(e){if(ticket===mhpssViewVersion&&operator===session&&!handleExpired(e))message.textContent='MHPSS could not open. Deploy the updated Main Apps Script and check the assigned permissions.';}",
+  "}",
+  "byId('mhpss-back').onclick=()=>backToPrevious(goToRegisters);",
+  "function mhpssInput(name,label,opts={}){",
+  " const wrap=node('label','','field');if(opts.wide)wrap.classList.add('mhpss-wide');wrap.append(node('span',label+(opts.required?' *':'')));",
+  " let control;",
+  " if(opts.options){control=node('select');control.add(new Option('Select…',''));for(const x of opts.options){const a=Array.isArray(x)?x:[x,x];control.add(new Option(a[1],a[0]));}}",
+  " else {control=node(opts.type==='textarea'?'textarea':'input');if(control.tagName==='INPUT')control.type=opts.type||'text';if(opts.max)control.maxLength=opts.max;if(opts.type==='number'){control.min='0';control.step='1';}control.spellcheck=false;control.autocomplete='off';}",
+  " control.name=name;control.required=Boolean(opts.required);if(opts.value!==undefined)control.value=opts.value;wrap.append(control);return {wrap,control};",
+  "}",
+  "function mhpssToday(){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}",
+  "function mhpssCodeOptions(groups){return groups.flatMap(g=>(mhpssCatalog[g]?.options||[]).filter((o,i)=>!(['2','6'].includes(g)&&[1,3].includes(i)||g==='4'&&i===1)).map(o=>[o.id,['2','4','6'].includes(g)?o.label.replace(/^([0-9.]+)\\s*New Participant\\s+/i,'$1 Participant '):o.label]));}",
+  "function mhpssRenderEntry(mode){",
+  " const parent=byId('mhpss-content');parent.replaceChildren();const session=operator,access=mhpssAccess,view=mhpssViewVersion;",
+  " let receipt=crypto.randomUUID(),selected=null,uncertain=false;",
+  " const form=node('form');form.noValidate=true;form.autocomplete='off';const controls={};",
+  " const notice=node('div','','mhpss-result');notice.hidden=true;notice.setAttribute('role','status');",
+  " function feedback(message,state){notice.hidden=false;notice.textContent=message;notice.dataset.state=state;}",
+  " function panel(title){const p=node('fieldset','','panel');p.append(node('legend',title));const grid=node('div','','fields');p.append(grid);form.append(p);return grid;}",
+  " function add(grid,name,label,opts){const f=mhpssInput(name,label,opts);controls[name]=f;grid.append(f.wrap);return f.control;}",
+  " function hide(name,flag){const f=controls[name];if(!f)return;f.wrap.hidden=flag;f.control.disabled=flag;if(flag)f.control.value='';}",
+  " const common=panel('Service context');",
+  " add(common,'facility','Facility / Camp',{options:access.facilities,value:access.facilities.length===1?access.facilities[0]:'',required:true});",
+  " const date=add(common,'date','Event date',{type:'date',value:mhpssToday(),required:true});",
+  " add(common,'provider','Service provider role',{options:mhpssProviders,required:true});",
+  " const status=add(common,'status','Actual service status',{options:mode==='new'||mode==='returning'?['Delivered / completed','Recorded only','Scheduled / not delivered']:['Delivered / completed','Scheduled / not delivered'],required:true,value:mode==='new'?'Recorded only':'Delivered / completed'});",
+  " if(mode==='new'){",
+  "  const p=panel('Participant details (complete once)');",
+  "  add(p,'name','Name or approved alias',{max:160,required:true});",
+  "  add(p,'paperId','Existing paper client ID (if any)',{max:40});",
+  "  add(p,'community','Community',{options:mhpssCommunity,required:true});",
+  "  add(p,'gender','Gender',{options:mhpssGender,required:true});",
+  "  add(p,'disability','Disability status',{options:mhpssDisability,required:true});",
+  "  const dob=add(p,'dob','Date of birth (if known)',{type:'date'});",
+  "  const age=add(p,'age','Age (if DOB unknown)',{type:'number'}),unit=add(p,'ageUnit','Age unit',{options:mhpssAgeUnits,value:'Years'});",
+  "  const ageResult=node('p','','muted mhpss-wide');p.append(ageResult);",
+  "  function updateAge(){if(mhDate(dob.value)&&mhDate(date.value)){const n=mhYears(dob.value,date.value);age.value=n===null?'':n;unit.value='Years';age.readOnly=true;unit.disabled=true;ageResult.textContent=n===null?'Check event date and DOB.':'Automatic age: '+n+' years · '+(n<18?'0–17':'18+');}else{age.readOnly=false;unit.disabled=false;ageResult.textContent=age.value!==''&&mhDate(date.value)&&mhpssAgeUnits.includes(unit.value)&&Number.isInteger(Number(age.value))&&Number(age.value)>=0&&Number(age.value)<={Years:120,Months:1440,Days:43830}[unit.value]?'Estimated DOB: '+mhEstimate(date.value,Number(age.value),unit.value)+' (not reported DOB)':'';}}",
+  "  [dob,date,age,unit].forEach(el=>el.addEventListener('input',updateAge));",
+  "  add(p,'location','Living address (only if necessary)',{max:200});add(p,'respondent','Direct respondent',{options:['Self','Caregiver','Guardian','Family focal person','Other authorized respondent']});",
+  "  add(p,'guardian','Guardian / caregiver (only if necessary)',{max:160});",
+  "  add(p,'referralSource','How participant was referred',{options:mhpssCodeOptions(['1']),required:true,wide:true});updateAge();",
+  " }",
+  " if(mode==='returning'){",
+  "  const p=panel('Find an existing participant');",
+  "  const look=add(p,'lookup','MHPSS ID or paper client code',{max:40,required:true});const btn=node('button','Find participant','button');btn.type='button';p.append(btn);",
+  "  const result=node('div','','mhpss-wide');p.append(result);",
+  "  const ep=add(p,'episodeAction','Episode',{options:['Existing episode','Relapse / new episode'],value:'Existing episode',required:true});",
+  "  btn.onclick=async()=>{if(saving)return;selected=null;result.textContent='Checking…';btn.disabled=true;",
+  "   try{const found=await callBackend('mhpssWorkspace',session.token,'lookup',look.value.trim());if(operator!==session||!form.isConnected)return;if(!found){result.textContent='No exact participant in your assigned facility. Check the ID; do not create a duplicate.';return;}selected=found;controls.facility.control.value=found.facility;ep.value=found.status==='Closed'?'Relapse / new episode':'Existing episode';",
+  "    result.replaceChildren(node('strong',found.name+' · '+found.participantId),node('p',found.community+' · '+found.gender+' · '+found.disability+' · Last contact '+found.lastDate+' · '+found.status,'muted'));",
+  "    const details=node('details');details.append(node('summary','Recent clinical history (restricted)'));const list=node('div','','mhpss-history');",
+  "    for(const e of found.history||[]){const r=node('article');r.append(node('strong',e.date+' · '+(e.service||'Enrollment')+' · '+e.eventStatus),node('p',[...e.additional,...e.screening,e.note,e.medication,e.followOutcome,e.destination,e.referralStatus,e.instrument,e.preScore,e.postScore,e.feedback].filter(Boolean).join('\\n')));if(e.receipt){const edit=node('button','Request correction','button');edit.type='button';const editBox=node('div');edit.onclick=()=>{editBox.replaceChildren();const f=mhpssInput('correctionField','Field to correct',{options:Object.keys(mhpssCorrectionFields).map(k=>[k,mhpssCorrectionLabels[k]])}),val=mhpssInput('correctionValue','Correct value',{type:'textarea',max:2000}),reason=mhpssInput('correctionReason','Reason',{max:300,required:true}),send=node('button','Submit for review','button primary'),msg=node('p','','muted');send.type='button';f.control.onchange=()=>{val.control.value=f.control.value==='note'?e.note||'':e[f.control.value]||'';};send.onclick=async()=>{send.disabled=true;try{const response=await callBackend('mhpssWorkspace',session.token,'requestCorrection',{receipt:e.receipt,reason:reason.control.value,changes:{[f.control.value]:val.control.value}});if(operator===session&&editBox.isConnected){msg.textContent=response.ok?'Correction requested; original record remains until approval.':'Not submitted.';if(response.ok){send.disabled=true;return;}}}catch(err){if(operator===session&&!handleExpired(err))msg.textContent='Correction not confirmed: '+err.message;}finally{if(!msg.textContent.startsWith('Correction requested'))send.disabled=false;}};editBox.append(f.wrap,val.wrap,reason.wrap,send,msg);};r.append(edit,editBox);}list.append(r);}details.append(list);result.append(details);",
+  "   }catch(e){if(operator===session&&!handleExpired(e))result.textContent='Lookup not available. Check your assigned access.';}finally{btn.disabled=false;}};",
+  "  look.oninput=()=>{selected=null;result.replaceChildren();};",
+  " }",
+  " const selectionLists={};function choices(grid,name,label,groups){const d=node('details','','mhpss-wide');d.append(node('summary',label));const search=node('input');search.type='search';search.placeholder='Search categories…';search.spellcheck=false;search.autocomplete='off';d.append(search);const list=node('div','','mhpss-choice-list');for(const [id,label] of mhpssCodeOptions(groups)){const l=node('label');const box=node('input');box.type='checkbox';box.value=id;l.append(box,node('span',label));list.append(l);}d.append(list);grid.append(d);search.oninput=()=>{const q=search.value.toLowerCase();for(const label of list.children)label.hidden=!label.textContent.toLowerCase().includes(q)&&!label.firstChild.checked;};selectionLists[name]=list;return d;}",
+  " let extra,screening,attendanceGrid,roster;",
+  " if(mode==='new'||mode==='returning'){",
+  "  const g=panel('Service details');",
+  "  const primary=add(g,'primary',mode==='new'?'First service delivered (optional)':'Service / follow-up action',{options:mhpssCodeOptions(['2','3','4','5','6','8','9','10','11','12']),wide:true,required:mode==='returning'});",
+  "  extra=choices(g,'extra','Additional service activities (optional)',['2','4','5','6','8','9','10']);screening=choices(g,'screening','Documented provisional screening / disability screening (optional)',['3','12']);",
+  "  add(g,'destination','Referral destination / agency',{max:160});add(g,'slip','Referral slip / reference',{max:60});add(g,'referralStatus','Referral status',{options:['Issued','Accepted','Completed','Not completed','Unknown']});",
+  "  add(g,'followOutcome','Home visit / follow-up findings',{max:300,wide:true});",
+  "  const assess=panel('Clinical assessment, ratings and next contact (optional)');",
+  "  add(assess,'assessmentDate','Assessment completion date',{type:'date'});",
+  "  add(assess,'instrument','Approved rating scale / version',{max:100});add(assess,'preScore','Pre-service self-rating',{max:40});add(assess,'postScore','Post-service self-rating',{max:40});add(assess,'feedback','Feedback score',{max:40});",
+  "  add(assess,'medication','Documented medication update',{max:500,type:'textarea',wide:true});",
+  "  add(assess,'note','Restricted clinical note / presenting concerns',{max:2000,type:'textarea',wide:true});",
+  "  add(assess,'nextContact','Planned next contact',{type:'date'});",
+  "  const sync=()=>{const codes=[primary.value,...[...selectionLists.extra.querySelectorAll(':checked')].map(x=>x.value)];const referral=codes.some(c=>['5','9'].includes(mhGroup(c))),follow=codes.some(c=>mhGroup(c)==='10');for(const k of ['destination','slip','referralStatus'])hide(k,!referral);hide('followOutcome',!follow);if(primary.value&&mode==='new'&&status.value==='Recorded only')status.value='Delivered / completed';};primary.onchange=sync;extra.onchange=sync;sync();",
+  " }else if(mode==='group'){",
+  "  const g=panel('Group / awareness or peer support session');",
+  "  const primary=add(g,'primary','Session type / topic',{options:mhpssCodeOptions(['7.1','13.1','14.1']),required:true,wide:true});",
+  "  add(g,'groupId','Existing group code (for follow-up)',{max:100});add(g,'sessionMode','Session format',{options:mhpssModes,required:true,value:'Group'});add(g,'phase','New or follow-up session',{options:['New','Follow-up'],required:true,value:'New'});",
+  "  roster=add(g,'attendance','Coded participant IDs (one per line; optional)',{type:'textarea',wide:true,max:20000});",
+  "  const anonymous=panel('Anonymous attendance (only when no coded participant ID)');",
+  "  anonymous.append(node('p','Do not enter the same participant in both the coded list and anonymous attendance. Unknown / anonymous people are not counted as confirmed unique reach.','muted mhpss-wide'));",
+  "  attendanceGrid=node('div','','mhpss-wide');anonymous.append(attendanceGrid);",
+  "  function addRow(){const r=node('div','','mhpss-member-row');for(const [n,l,o] of [['community','Community',mhpssCommunity],['ageBand','Age band',['0–17','18+','Unknown']],['gender','Gender',mhpssGender],['disability','Disability',mhpssDisability],['count','Number',null]]){const f=mhpssInput(n,l,o?{options:o,required:true}:{type:'number',required:true});r.append(f.wrap);}const del=node('button','Remove','button');del.type='button';del.onclick=()=>r.remove();r.append(del);attendanceGrid.append(r);}",
+  "  const addButton=node('button','Add demographic count','button');addButton.type='button';addButton.onclick=addRow;anonymous.append(addButton);",
+  " }else {",
+  "  const g=panel('Staff activity');add(g,'primary','Activity type',{options:mhpssCodeOptions(['15']),required:true,wide:true});add(g,'note','Short operational note (no patient identifiers)',{max:300,type:'textarea',wide:true});",
+  " }",
+  " const actions=node('div','','actions'),save=node('button','Save & Next','button primary'),clear=node('button','Clear Form','button');save.type='submit';clear.type='button';clear.onclick=()=>{if(!saving&&!uncertain&&confirm('Clear this unsaved form?'))mhpssRenderEntry(mode);};actions.append(save,clear);form.append(actions,notice);parent.append(form);",
+  " function getInput(){const v={action:mode};for(const [k,f] of Object.entries(controls)){if(!f.control.disabled&&k!=='lookup')v[k]=f.control.value;}if(mode==='returning')v.participantId=selected?.participantId||'';",
+  "  for(const [k,list] of Object.entries(selectionLists))v[k]=[...list.querySelectorAll(':checked')].map(x=>x.value);",
+  "  if(mode==='group'){v.attendance=roster.value.split(/[\\s,;]+/).filter(Boolean).map(x=>x.toUpperCase());v.anonymous=[...attendanceGrid.children].map(r=>Object.fromEntries([...r.querySelectorAll('input,select')].map(c=>[c.name,c.value])));}",
+  "  return v;}",
+  " let pending=null;",
+  " form.onsubmit=async(event)=>{event.preventDefault();if(saving||operator!==session)return;const data=uncertain?pending:getInput(),checked=mhValidate(data,mhpssToday(),access.facilities);",
+  "  if(!checked.ok){feedback(Object.entries(checked.errors).map(([k,v])=>(controls[k]?.wrap.firstChild.textContent||k)+': '+v).join(' · '),'error');return;}",
+  "  saving=true;save.disabled=true;clear.disabled=true;pending=data;",
+  "  for(const f of form.querySelectorAll('input,select,textarea,button'))if(f!==save&&f!==clear){if(!('mhWasDisabled' in f.dataset))f.dataset.mhWasDisabled=String(f.disabled);f.disabled=true;}",
+  "  feedback('Saving securely…','uncertain');",
+  "  try{const r=await callBackend('mhpssWorkspace',session.token,'save',data,receipt);",
+  "   if(operator!==session||!form.isConnected)return;",
+  "   if(r?.ok===true&&r.receipt===receipt){saving=false;mhpssRenderEntry(mode);const result=node('div','✓ Record saved successfully. Receipt: '+r.receipt+(r.participantId?' · MHPSS ID: '+r.participantId:''),'mhpss-result');result.dataset.state='success';result.setAttribute('role','status');parent.prepend(result);return;}",
+  "   uncertain=false;pending=null;feedback('Record not saved. '+Object.values(r?.errors||{}).join(' · '),'error');",
+  "  }catch(e){if(operator!==session||handleExpired(e))return;const message=e.message||'';const known=['not configured','not assigned','not found','already registered','episode is closed','Close the existing','Event date precedes','headers do not match','receipt already exists'].some(s=>message.includes(s));uncertain=!known;",
+  "   feedback(known?'Record not saved. '+message:'Save not confirmed. Retry the same submission; the receipt prevents duplicate records. Do not re-enter this record.',''+(known?'error':'uncertain'));",
+  "  }finally{saving=false;if(form.isConnected){save.disabled=false;clear.disabled=uncertain;for(const f of form.querySelectorAll('[data-mh-was-disabled]')){f.disabled=uncertain||f.dataset.mhWasDisabled==='true';if(!uncertain)delete f.dataset.mhWasDisabled;}save.textContent=uncertain?'Retry same submission':'Save & Next';}}",
+  " };",
+  "}",
+  "function mhpssRenderReport(){",
+  " const parent=byId('mhpss-content');parent.replaceChildren();const session=operator;",
+  " const form=node('form','','panel');const grid=node('div','','fields');const today=mhpssToday(),from=mhpssInput('from','From',{type:'date',value:today.slice(0,7)+'-01',required:true}),to=mhpssInput('to','To',{type:'date',value:today,required:true}),facility=mhpssInput('facility','Facility',{options:[]});facility.control.options[0].text='All facilities';const b=node('button','Generate report','button primary');b.type='submit';grid.append(from.wrap,to.wrap,facility.wrap,b);form.append(grid);",
+  " const result=node('div'),status=node('p','','muted');status.setAttribute('role','status');parent.append(form,status,result);",
+  " let report=null;",
+  " function table(headers,rows){const wrap=node('div','','mhpss-table-wrap'),t=node('table','','mhpss-table'),h=node('thead'),hr=node('tr');for(const x of headers)hr.append(node('th',x));h.append(hr);t.append(h);const body=node('tbody');for(const row of rows){const tr=node('tr');for(const x of row)tr.append(node('td',String(x??'')));body.append(tr);}t.append(body);wrap.append(t);return wrap;}",
+  " function breakdown(obj){return Object.entries(obj||{}).map(([k,v])=>[...k.split(' | '),v]);}",
+  " form.onsubmit=async e=>{e.preventDefault();b.disabled=true;status.textContent='Calculating aggregate totals…';result.replaceChildren();",
+  "  try{const r=await callBackend('mhpssWorkspace',session.token,'report',{from:from.control.value,to:to.control.value,facility:facility.control.value});if(operator!==session||!form.isConnected)return;report=r;",
+  "   const previous=facility.control.value;facility.control.replaceChildren(new Option('All facilities',''),...(r.facilities||[]).map(x=>new Option(x,x)));facility.control.value=previous;",
+  "   status.textContent='Aggregate internal report. Approved donor definitions are required before export as final donor actuals.';",
+  "   const cards=node('div','','mhpss-report-grid');const labels={registered:'New registrations',individualContacts:'Individual contacts',sessions:'Delivered sessions',attendance:'Attendances',staffActivities:'Staff activities',referrals:'Referrals',closures:'Closures',anonymousAttendance:'Anonymous attendance',knownUniqueParticipants:'Known unique people',clinicalUnique:'Clinical unique people'};",
+  "   for(const [key,val] of Object.entries(r.totals)){const card=node('div','','mhpss-metric');card.append(node('strong',String(val)),node('span',labels[key]||key));cards.append(card);}",
+  "   result.append(cards,node('h3','Donor indicator readiness'),table(['Donor','Indicator','Unit','Status','Verified eligible count','Anonymous not deduplicated'],r.donors.map(d=>[d.donor,d.id,d.unit,d.state,d.state.startsWith('Awaiting')?'Not configured':d.total,d.anonymousNotDeduplicated])),node('h3','Known unique participants (deduplicated)'),table(['Community','Age','Gender','Disability','Count'],breakdown(r.uniqueBreakdown)),node('h3','Daily tally categories — selected period'),table(['Component','Source category','Count'],r.tally.map(t=>[t.component,t.label,t.total])));",
+  "   const dl=node('button','Download aggregate CSV','button');dl.type='button';dl.onclick=()=>{",
+  "    const rows=[['Metric','Category','Community','Age','Gender','Disability','Count','Note'],...Object.entries(report.totals).map(([k,v])=>['Operational',k,'','','','',v,'Internal; not donor actual']),...breakdown(report.uniqueBreakdown).map(x=>['Known unique','All',...x,'Distinct coded people']),...report.tally.flatMap(t=>[[t.component,t.label,'','','','',t.total,'Operational tally'],...breakdown(t.breakdown).map(x=>[t.component,t.label,...x,'Demographic breakdown'])]),...report.donors.map(d=>[d.donor,d.id+' / '+d.unit,'','','','',d.state.startsWith('Awaiting')?'':d.total,d.state+'; review coverage'])];",
+  "    const csv=rows.map(r=>r.map(v=>'\"'+String(v??'').replace(/\"/g,'\"\"')+'\"').join(',')).join('\\r\\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='MHPSS-aggregate-'+from.control.value+'-'+to.control.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};",
+  "   result.prepend(dl);",
+  "  }catch(e){if(operator===session&&!handleExpired(e))status.textContent='Report unavailable. Check date range, MHPSS storage and permissions.';}finally{b.disabled=false;}};",
+  "}",
+  "",
+  "const mhpssCorrectionLabels={note:'Clinical note',medication:'Medication update',instrument:'Rating instrument',preScore:'Pre-service rating',postScore:'Post-service rating',feedback:'Feedback score',followOutcome:'Follow-up findings',nextContact:'Next contact date',referralStatus:'Referral status'};",
+  "async function mhpssRenderCorrections(){",
+  " const parent=byId('mhpss-content'),session=operator,access=mhpssAccess;parent.replaceChildren(node('p','Loading restricted correction requests…','muted'));",
+  " try{const rows=await callBackend('mhpssWorkspace',session.token,'corrections');if(operator!==session||!parent.isConnected||currentSection!=='mhpss-workspace'||byId('mhpss-action').querySelector('[aria-pressed=true]')?.dataset.action!=='corrections')return;",
+  " parent.replaceChildren(node('h3','Correction requests'),node('p','The original entry is retained. A different authorized clinical reviewer must approve a correction.','muted'));",
+  " if(!rows.length){parent.append(node('p','No requests.'));return;}",
+  " for(const r of rows){const card=node('article','','panel');card.append(node('strong',r.status+' · '+r.facility),node('p','Requested by '+r.requestedBy+' · '+r.requestedAt),node('p',r.reason));",
+  " if(access.review&&r.status==='Pending'&&r.requestedBy!==session.userId){const btn=node('button','Review requested change','button'),details=node('div');btn.type='button';btn.onclick=async()=>{btn.disabled=true;try{const d=await callBackend('mhpssWorkspace',session.token,'correctionDetail',r.id);if(operator!==session||!card.isConnected)return;details.replaceChildren();for(const [k,v] of Object.entries(d.changes)){details.append(node('h4',mhpssCorrectionLabels[k]||k),node('p','Current: '+v.old),node('p','Requested: '+v.next));}if(d.stale)details.append(node('p','Original version changed. Reject this request and ask for a fresh one.'));const reason=mhpssInput('reviewReason','Review note',{max:300});details.append(reason.wrap);for(const decision of ['Approved','Rejected']){const action=node('button',decision==='Approved'?'Approve correction':'Reject correction','button');action.type='button';action.disabled=d.stale&&decision==='Approved';action.onclick=async()=>{action.disabled=true;try{await callBackend('mhpssWorkspace',session.token,'reviewCorrection',{id:r.id,decision,reason:reason.control.value});if(operator===session&&card.isConnected)mhpssRenderCorrections();}catch(err){if(operator===session&&!handleExpired(err)){details.append(node('p','Not confirmed: '+err.message,'notice'));action.disabled=false;}}};details.append(action);}}",
+  " catch(err){if(operator===session&&!handleExpired(err))details.textContent='Cannot load correction detail.';}finally{btn.disabled=false;}};card.append(btn,details);}",
+  " parent.append(card);}",
+  " }catch(e){if(operator===session&&!handleExpired(e))parent.textContent='Restricted correction requests are unavailable.';}",
+  "}",
   "",
   "</script>",
   "</body>",
@@ -15174,6 +16101,7 @@ function doPost(event) {
     let data;
     switch (action) {
       case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
+      case 'mhpssWorkspace': data=mhpssWorkspace(args[0],args[1],args[2],args[3]); break;
       case 'livePresence': data = livePresence(args[0],args[1]); break;
       case 'livePresenceList': data = livePresenceList(args[0]); break;
       case 'liveAuditEvents': data = liveAuditEvents(args[0],args[1]); break;
@@ -15234,7 +16162,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...(typeof mhpssSafeErrors_==='undefined'?[]:mhpssSafeErrors_), ...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -17104,7 +18032,7 @@ const liveAreas_ = {
   editRequests:'Edit requests', account:'Account management', role:'Role management',
   accountCreator:'Account Creator', profile:'My profile', connections:'Google Sheet connections',
   audit:'Live activity & audit', forms:'Form Creator', training:'Training Database',
-  staff:'Staff Database', photo:'Photo Archive'
+  staff:'Staff Database', photo:'Photo Archive', mhpss:'MHPSS confidential workspace'
 };
 
 function liveMetadata_(actor, input) {
@@ -17126,6 +18054,7 @@ function liveMetadata_(actor, input) {
   if (area==='editRequests' && !actor.reviewer && !Object.values(actor.permissions).some(r=>r.write)) throw new Error('Invalid request.');
   if (area==='quality' && !Object.values(actor.permissions).some(r=>r.read!=='none')) throw new Error('Invalid request.');
   const tool={staff:'staff',forms:'forms',training:'training',photo:'photo'}[area];
+  if(area==='mhpss'&&!actor.tools.some(t=>['mhpssClinical','mhpssReport'].includes(t)))throw new Error('Invalid request.');
   if(tool && !actor.tools.includes(tool)) throw new Error('Invalid request.');
   if (input.field && (!['clinical','bulk'].includes(area) || typeof input.field!=='string' || !actor.permissions[input.tab].write)) throw new Error('Invalid request.');
   const field=input.field && register && fieldsFor(register).find(f=>f.id===input.field);
@@ -17239,7 +18168,7 @@ function liveAuditEvents(token,before) {
   for(const row of sheet.getRange(start,1,last-start+1,liveAuditHeader_.length).getDisplayValues().reverse()) {
     const [at,userId,action,tab,count,receiptsJson,fieldsJson,target]=row;
     if(!liveAuditActions_.includes(action)||!Number.isFinite(Date.parse(at))||!accessUserIdPattern_.test(userId))continue;
-    const register=schema.registers.find(r=>r.tab===tab);
+    const register=schema.registers.find(r=>r.tab===tab)||(tab==='MHPSS Support Services'?{tab,title:'MHPSS Support Services',sensitive:true,groups:[]}:null);
     if(tab&&!register)continue;
     const fields=register?fieldsFor(register):[];
     let receipts=[],changes=[];
@@ -17269,4 +18198,932 @@ function liveAuditRecordDetail(token,tab,receipt) {
     return {register:register.displayTitle||register.title||register.tab,receipt,current:true,asOf:new Date().toISOString(),
       fields:fieldsFor(register).map(field=>({label:field.displayLabel||field.label,value:String(values[field.id]??'')}))};
   } finally { lock.releaseLock(); }
+}
+
+const mhpssCatalog = {
+  "1": {
+    "title": "01.New Participant Referred to MHPSS: Participants Flow",
+    "options": [
+      {
+        "id": "1:B",
+        "label": "1.SC Community Based Service (CHW, CMHW, Volunteer etc.)"
+      },
+      {
+        "id": "1:M",
+        "label": "2.SC Health Clinical Service (OPD, SRH, IPD etc.)"
+      },
+      {
+        "id": "1:Y",
+        "label": "3.SC Child Protection Sector (CM, CBCPC)"
+      },
+      {
+        "id": "1:AK",
+        "label": "4.SC Nutrition Sector (OTP, SC, BSFP, IYCF etc.)"
+      },
+      {
+        "id": "1:AW",
+        "label": "5.SC Other Sectors (Education, FSL, WASH, Shelter)"
+      },
+      {
+        "id": "1:BI",
+        "label": "6.Self-Referral or Referred by Community People"
+      },
+      {
+        "id": "1:BU",
+        "label": "7.External (Non – SCI) Agencies or Offices (e.g., CiC)"
+      },
+      {
+        "id": "1:CG",
+        "label": "8.Any Other Referring Way"
+      }
+    ]
+  },
+  "2": {
+    "title": "02.Participants Received Basic Service from Trained Worker or Staff: Service Type and Participant Number",
+    "options": [
+      {
+        "id": "2:CS",
+        "label": "1.New Participant Linked to Service through PFA"
+      },
+      {
+        "id": "2:DA",
+        "label": "2.Returning Participant Linked to Service through PFA"
+      },
+      {
+        "id": "2:DI",
+        "label": "3.New Participant Received General Psychoeducation (Based on Participant’s Problem)"
+      },
+      {
+        "id": "2:DQ",
+        "label": "4.Returning Participant Received General Psychoeducation (Based on Participant’s Problem)"
+      },
+      {
+        "id": "2:DY",
+        "label": "5.Other Need Based Basic Service by Trained Worker (e.g., Instant or On-Call Basic Service)"
+      }
+    ]
+  },
+  "3": {
+    "title": "03.Provisional Screening on Mental Health and Psychosocial Problems: Participant Need Focused Services",
+    "options": [
+      {
+        "id": "3:EG",
+        "label": "1.Alcohol/ Drug/ Substance use Disorder"
+      },
+      {
+        "id": "3:ES",
+        "label": "2.Dementia or Delirium Problems"
+      },
+      {
+        "id": "3:FE",
+        "label": "3.Epilepsy or Seizure (Convulsion)"
+      },
+      {
+        "id": "3:FQ",
+        "label": "4.Developmental Disorder & Intellectual Disability (e.g., Autism, Speaking Problem)"
+      },
+      {
+        "id": "3:GC",
+        "label": "5.Medically Unexplained Somatic Complaint (Psychosomatic Problems)"
+      },
+      {
+        "id": "3:GO",
+        "label": "6.Moderate to severe emotional disorder (chronic stress/PTSD, anxiety, depression)"
+      },
+      {
+        "id": "3:HA",
+        "label": "7.Bipolar Disorder (Both Depressed & Manic Episode) or Psychosis"
+      },
+      {
+        "id": "3:HM",
+        "label": "8.Harmful Behaviour or Suicidal Behavior (Thought/ History/ Firmed Plan)"
+      },
+      {
+        "id": "3:HY",
+        "label": "9.1 OTH: Child with Mental & Behavioural Problem (e.g., ADHD or Conduct, Emotional etc.)"
+      },
+      {
+        "id": "3:IK",
+        "label": "9.2 OTH: Mild Emotional Disorder (Acute Stress, Mild Anxiety, Mild Depression etc.)"
+      },
+      {
+        "id": "3:IW",
+        "label": "9.3 OTH: Loss and Mouring Related Complaints"
+      },
+      {
+        "id": "3:JI",
+        "label": "9.4 OTH: Complaints Direct to GBV Issues"
+      },
+      {
+        "id": "3:JU",
+        "label": "9.5 OTH: Complaint Related to Non – Communicable Diseases (NCD)"
+      },
+      {
+        "id": "3:KG",
+        "label": "9.6 OTH: Other Psychological (MHPSS) Complaints"
+      }
+    ]
+  },
+  "4": {
+    "title": "04.Participants Linked with Proper Services by PSSO: Consultation Type and Participant Number",
+    "options": [
+      {
+        "id": "4:KS",
+        "label": "1.New Participant Supported through PFA"
+      },
+      {
+        "id": "4:LE",
+        "label": "2.Returning Participant Supported through PFA"
+      },
+      {
+        "id": "4:LQ",
+        "label": "3.Other Need Based Support for Referral (e.g., On-Call Support, Emergency Patient)"
+      }
+    ]
+  },
+  "5": {
+    "title": "05.Participants Flow Tracking for External Referral: Participant Referred to External Agencies",
+    "options": [
+      {
+        "id": "5:MC",
+        "label": "1.Refer to PHCC/ Field Hospital"
+      },
+      {
+        "id": "5:MO",
+        "label": "2.Refer to Ukhiya Health Complex"
+      },
+      {
+        "id": "5:NA",
+        "label": "3.Refer to Teknaf Health Complex"
+      },
+      {
+        "id": "5:NM",
+        "label": "4.Refer to Cox’s Bazar Sadar Hospital"
+      },
+      {
+        "id": "5:NY",
+        "label": "5.Refer to Legal Aid or GBV (Incl. CM) Service"
+      },
+      {
+        "id": "5:OK",
+        "label": "6.Refer to Child Protection (Incl. CM) Service"
+      },
+      {
+        "id": "5:OW",
+        "label": "7.PWD referred to PWD dedicated external service"
+      },
+      {
+        "id": "5:PI",
+        "label": "8.Refer To Responsible Organization for Other Services"
+      }
+    ]
+  },
+  "6": {
+    "title": "06. Participants Received Individual Support Service: Consultation Type and Participant Number",
+    "options": [
+      {
+        "id": "6:PU",
+        "label": "1.New Participant Received mhGAP Consultation from CSP (both CSP & PSSO)"
+      },
+      {
+        "id": "6:QG",
+        "label": "2.Returning Participant Received mhGAP Consultation from CSP (both CSP & PSSO)"
+      },
+      {
+        "id": "6:QS",
+        "label": "3.New Participant Received Psychosocial Support (PSS) Service from PSSO"
+      },
+      {
+        "id": "6:RE",
+        "label": "4.Returning Participant Received Psychosocial Support Service from PSSO"
+      },
+      {
+        "id": "6:RQ",
+        "label": "5.Participant received other need-based consultation (e.g., On Emergency Basis)"
+      }
+    ]
+  },
+  "7.1": {
+    "title": "7.1 Group Support Session by MHPSS Staffs: Total Session for Family and Peer",
+    "options": [
+      {
+        "id": "7.1:SC",
+        "label": "1.New Family Received New Group Session"
+      },
+      {
+        "id": "7.1:SD",
+        "label": "2.Returning Family Received Group Session"
+      },
+      {
+        "id": "7.1:SE",
+        "label": "3.New Peer Group Received New Session"
+      },
+      {
+        "id": "7.1:SF",
+        "label": "4.Returning Peer Group Received Session"
+      },
+      {
+        "id": "7.1:SG",
+        "label": "5.Number of Need Based Group Session"
+      }
+    ]
+  },
+  "7.2": {
+    "title": "7.2 Participants Received Group Support Session: Group Type and Participants Number",
+    "options": [
+      {
+        "id": "7.2:SH",
+        "label": "1.New Participants in New Family Group Session"
+      },
+      {
+        "id": "7.2:ST",
+        "label": "2.Returning Participants in F/U Family Group Session"
+      },
+      {
+        "id": "7.2:TF",
+        "label": "3.New Participants in New Peer Group Session"
+      },
+      {
+        "id": "7.2:TR",
+        "label": "4.Returning Participants in F/U Peer Group Session"
+      },
+      {
+        "id": "7.2:UD",
+        "label": "5.Participants for Need Based Group Session"
+      }
+    ]
+  },
+  "8": {
+    "title": "08. Participants for Each Specific Psychoeducation (SPE): Psychoeducation Topic and Participant Number",
+    "options": [
+      {
+        "id": "8:UP",
+        "label": "1.Alcohol/ Drug/ Substance used Problems"
+      },
+      {
+        "id": "8:UX",
+        "label": "2.Dementia and Delirium Related Problems"
+      },
+      {
+        "id": "8:VF",
+        "label": "3.Epilepsy or Seizure Related Problems"
+      },
+      {
+        "id": "8:VN",
+        "label": "4.Intellectual Disorder and Developmental Related Complaint"
+      },
+      {
+        "id": "8:VV",
+        "label": "5.Psychosomatic complaint or accepting ageing/ transition crisis"
+      },
+      {
+        "id": "8:WD",
+        "label": "6.Emotional Problem/ Anxiety Disorder/ Severe Stress (Incd. PTSD)"
+      },
+      {
+        "id": "8:WL",
+        "label": "7.Bipolar Disorder or Psychosis Related Problems"
+      },
+      {
+        "id": "8:WT",
+        "label": "8.Self Harm or Suicidal Problem or Hopelessness"
+      },
+      {
+        "id": "8:XB",
+        "label": "9.Support for Caregiver of Child with Mental or Behavioural Problems (Care for Caregiver)"
+      },
+      {
+        "id": "8:XJ",
+        "label": "10.Mild Stress/ Mild Anxiety/ Anger Problem"
+      },
+      {
+        "id": "8:XR",
+        "label": "11.Recovering from Loss/ Grief or Restoring the Self – Resilience"
+      },
+      {
+        "id": "8:XZ",
+        "label": "12.Support Session for SGBV Survivor or Session for Self – Empowerment"
+      },
+      {
+        "id": "8:YH",
+        "label": "13.Self – Care Related Difficulties or Care Practices for NCD Participant"
+      },
+      {
+        "id": "8:YP",
+        "label": "14.Sleeping Problems (Strengthening Sleep Hygiene)"
+      },
+      {
+        "id": "8:YX",
+        "label": "15.(Understanding) Psychosexual Related Complaints"
+      },
+      {
+        "id": "8:ZF",
+        "label": "16.Support Session for Other MHPSS Complaints"
+      }
+    ]
+  },
+  "9": {
+    "title": "09.Participants Flow Tracking for Internal Referrals: SCI Internal Service for MHPSS Participant",
+    "options": [
+      {
+        "id": "9:ZN",
+        "label": "1.To Clinical Service (excld. mhGAP or MH Consultation)"
+      },
+      {
+        "id": "9:ZZ",
+        "label": "2.To SRH (Incd. ASRH) and FP Service"
+      },
+      {
+        "id": "9:AAL",
+        "label": "3.To Nutrition Service (Incd. IYCF – E)"
+      },
+      {
+        "id": "9:AAX",
+        "label": "4.To Child Protection (Incd. CM) Service"
+      },
+      {
+        "id": "9:ABJ",
+        "label": "5.To Other SCI Internal Services"
+      },
+      {
+        "id": "9:ABV",
+        "label": "6.To Partner Organization within SCI Facility"
+      }
+    ]
+  },
+  "10": {
+    "title": "10.Home Visit Follow-up (HVFU) and Support for MHPSS Participant: Purpose and F/U Number",
+    "options": [
+      {
+        "id": "10:ACH",
+        "label": "1.MHPSS Focused or Internally Referred High Risk Participants (Only by CMHW or PSSO)"
+      },
+      {
+        "id": "10:ACP",
+        "label": "2.After Externally Referred (Focused Participants) (Only by CMHW or PSSO)"
+      },
+      {
+        "id": "10:ACX",
+        "label": "3.After Absent from MHPSS Services"
+      },
+      {
+        "id": "10:ADF",
+        "label": "4.Observing Home Status (e.g., Relapse Case)"
+      },
+      {
+        "id": "10:ADN",
+        "label": "5.After Properly Discharged from (MHPSS) Services"
+      },
+      {
+        "id": "10:ADV",
+        "label": "6.Other Need Based Issues (e.g., Invitation)"
+      }
+    ]
+  },
+  "11": {
+    "title": "11.Participant Flow Tracking for Discharged (D/C): Discontinuation Nature and Participant Number",
+    "options": [
+      {
+        "id": "11:AED",
+        "label": "1.Completed service package or Participant Feeling Better"
+      },
+      {
+        "id": "11:AEL",
+        "label": "2.Properly Referred to Other Sector/ Agency"
+      },
+      {
+        "id": "11:AET",
+        "label": "3.Drop out: Relocated/ Living away from facility"
+      },
+      {
+        "id": "11:AFB",
+        "label": "4.Drop out: Dissatisfied with service/ Different expectation of client"
+      },
+      {
+        "id": "11:AFJ",
+        "label": "5.Drop out: Unable to trace/ Unknown reason/ Other issues"
+      }
+    ]
+  },
+  "12": {
+    "title": "12.Screening Person with Disability (PWD) in Facility Based Services: Service Type and PWD Number",
+    "options": [
+      {
+        "id": "12:AFR",
+        "label": "1.New PWD Screened for Vision Related Disability"
+      },
+      {
+        "id": "12:AFZ",
+        "label": "2.New PWD Screened for Hearing Related Disability"
+      },
+      {
+        "id": "12:AGH",
+        "label": "3.New PWD Screened for Mobility Related Disability"
+      },
+      {
+        "id": "12:AGP",
+        "label": "4.New PWD Screened for Cognition Related Disability"
+      },
+      {
+        "id": "12:AGX",
+        "label": "5.New PWD Screened for Self-Care Related Disability"
+      },
+      {
+        "id": "12:AHF",
+        "label": "6.New PWD Screened for Communication Related Disability"
+      }
+    ]
+  },
+  "13.1": {
+    "title": "13.1 Sessions for Awareness Session (AS): Type and Session Number",
+    "options": [
+      {
+        "id": "13.1:AHN",
+        "label": "1.Awareness Session on MHPSS Key Messages"
+      },
+      {
+        "id": "13.1:AHP",
+        "label": "2.Strengthening Mother – Baby Bonding"
+      },
+      {
+        "id": "13.1:AHR",
+        "label": "3.Improving Family Bonding"
+      },
+      {
+        "id": "13.1:AHT",
+        "label": "4.Improving Self Care Practices"
+      },
+      {
+        "id": "13.1:AHV",
+        "label": "5.Enriching & Strengthening Coping Mechanism"
+      },
+      {
+        "id": "13.1:AHX",
+        "label": "6.Understanding PFA for Screening and Referral"
+      },
+      {
+        "id": "13.1:AHZ",
+        "label": "7.Effective Communication with Empathy & Respect"
+      },
+      {
+        "id": "13.1:AIB",
+        "label": "8.Understanding Maturity or Early Marriage and Pregnancy"
+      },
+      {
+        "id": "13.1:AID",
+        "label": "9.Session for Target Participant of Other Service (e.g., ASRH or FP group)"
+      },
+      {
+        "id": "13.1:AIF",
+        "label": "10.Other Need Based Awareness Session (e.g., On-call Session, Instant Meeting, Croud Management Session)"
+      }
+    ]
+  },
+  "13.2": {
+    "title": "13.2 Participants for Awareness Session (AS): Session Type and Participant Number",
+    "options": [
+      {
+        "id": "13.2:AIH",
+        "label": "1.Awareness Session on MHPSS Key Messages"
+      },
+      {
+        "id": "13.2:AIP",
+        "label": "2.Enhancing Mother – Baby Bonding"
+      },
+      {
+        "id": "13.2:AIX",
+        "label": "3.Improving Family Bonding"
+      },
+      {
+        "id": "13.2:AJF",
+        "label": "4.Improving Self Care Practices"
+      },
+      {
+        "id": "13.2:AJN",
+        "label": "5.Enriching Coping Mechanism"
+      },
+      {
+        "id": "13.2:AJV",
+        "label": "6.Understanding PFA for Screening & Referral"
+      },
+      {
+        "id": "13.2:AKD",
+        "label": "7.Effective Communication with Empathy & Respect"
+      },
+      {
+        "id": "13.2:AKL",
+        "label": "8.Understanding Maturity or Early Marriage and Pregnancy"
+      },
+      {
+        "id": "13.2:AKT",
+        "label": "9.Session for Target Participant of Other Service (e.g., ASRH or FP group)"
+      },
+      {
+        "id": "13.2:ALB",
+        "label": "10.Other Need Based Awareness Session (e.g., On-call Session, Instant Meeting, Croud Management Session)"
+      }
+    ]
+  },
+  "14.1": {
+    "title": "14.1 Sessions on PSG (Peer Support Group) Session: Group Type and Session Number",
+    "options": [
+      {
+        "id": "14.1:ALJ",
+        "label": "1.Session for Adolescent Peer Group"
+      },
+      {
+        "id": "14.1:ALL",
+        "label": "2.Session for Parents Peer Group"
+      },
+      {
+        "id": "14.1:ALN",
+        "label": "3.Session for Elderly Peer Group"
+      },
+      {
+        "id": "14.1:ALP",
+        "label": "4.Session for Study Group"
+      }
+    ]
+  },
+  "14.2": {
+    "title": "14.2 Group Members Received PSG Session: Group Type and Participants Number",
+    "options": [
+      {
+        "id": "14.2:ALR",
+        "label": "1.Session for Adolescent Peer Group"
+      },
+      {
+        "id": "14.2:ALZ",
+        "label": "2.Session for Parents Peer Group"
+      },
+      {
+        "id": "14.2:AMH",
+        "label": "3.Session for Elderly Peer Group"
+      },
+      {
+        "id": "14.2:AMP",
+        "label": "4.Session for Study Group"
+      }
+    ]
+  },
+  "15": {
+    "title": "15.Staff Engagements in Program Delivery and Promotion: Activity Types and Frequency",
+    "options": [
+      {
+        "id": "15:AMX",
+        "label": "1.Total Home Visit for Follow up & Support"
+      }
+    ]
+  }
+};
+
+// Shared pure checks; source vocabulary is versioned with the application.
+const mhpssTables = {
+ new:'MHPSS Participants', returning:'MHPSS Encounters', group:'MHPSS Sessions', staff:'MHPSS Staff Activities'
+};
+const mhpssHeaders=['Receipt','Request hash','Submitted at','Submitted by','Action','Facility','Event date','Participant ID','Paper client ID','Participant name or alias','Community','Reported DOB','Estimated DOB','Age value','Age unit','Gender','Disability status','Location (restricted)','Respondent','Guardian or caregiver (restricted)','Episode ID','Episode status','Referral source','Primary service code','Additional service codes','Screening codes','Clinical note (restricted)','Rating instrument','Pre-service rating','Post-service rating','Feedback score','Referral destination','Referral slip','Referral status','Follow-up outcome','Closure reason','Group ID','Session mode','Session phase','Coded attendance IDs','Anonymous attendance breakdown','Staff activity code','Provider role','Event status','Session sequence','Assessment date','Medication update (restricted)','Next contact date'];
+const mhpssCorrectionHeaders=['Correction ID','Receipt','Facility','Requested by','Requested at','Reason','Original hash','Requested changes (restricted)','Status','Reviewed by','Reviewed at','Review reason'];
+const mhpssCorrectionFields={note:2000,medication:500,instrument:100,preScore:40,postScore:40,feedback:40,followOutcome:300,nextContact:10,referralStatus:40};
+const mhpssRuleHeaders=['Donor','Indicator ID','Facility','Start date','End date','Service code','Unit','Approved by','Approved on'];
+const mhpssCommunity=['Rohingya','Host','Other','Unknown'];
+const mhpssGender=['Male','Female','Gender diverse','Not disclosed','Unknown'];
+const mhpssDisability=['With disability','Without disability','Not assessed','Not disclosed'];
+const mhpssAgeUnits=['Years','Months','Days'];
+const mhpssModes=['Individual','Group'];
+const mhpssProviders=['Clinical psychologist','Clinical service provider (CSP)','Psychosocial support officer (PSSO)','Community mental health worker (CMHW)','Community health worker (CHW)','Trained worker','Other authorized provider'];
+function mhDate(s){if(typeof s!=='string'||!/^\d{4}-\d\d-\d\d$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}
+function mhYears(dob,date){if(!mhDate(dob)||!mhDate(date)||dob>date)return null;let y=+date.slice(0,4)-+dob.slice(0,4);if(date.slice(5)<dob.slice(5))y--;return y;}
+function mhEstimate(date,age,unit){const d=new Date(date+'T00:00:00Z');if(unit==='Days'){d.setUTCDate(d.getUTCDate()-age);return d.toISOString().slice(0,10);}const months=unit==='Years'?age*12:age;const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-months);const max=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,max));return d.toISOString().slice(0,10);}
+function mhGroup(code){return typeof code==='string'?code.split(':')[0]:'';}
+function mhValidCode(code,groups){return groups.includes(mhGroup(code))&&Boolean(mhpssCatalog[mhGroup(code)]?.options.some(o=>o.id===code));}
+function mhCodeLabel(code){return mhpssCatalog[mhGroup(code)]?.options.find(o=>o.id===code)?.label||code;}
+function mhAgeBand(dob,date){const n=mhYears(dob,date);return n===null?'Unknown':n<18?'0–17':'18+';}
+function mhText(v,max=240){return typeof v==='string'?v.trim().slice(0,max):'';}
+function mhId(s){return typeof s==='string'&&/^MH-[A-Z0-9]{16}$/.test(s);}
+function mhUUID(s){return typeof s==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(s);}
+function mhCodeList(v,groups){return Array.isArray(v)&&v.length<=25&&v.every(x=>mhValidCode(x,groups))&&new Set(v).size===v.length;}
+function mhValidate(input,today,facilities){
+ const e={},v={};
+ if(!input||typeof input!=='object'||Array.isArray(input))return {ok:false,errors:{form:'Invalid form.'}};
+ const mode=input.action;
+ const required=(k,values)=>{if(!values.includes(input[k]))e[k]='Select a valid option.';else v[k]=input[k];};
+ const text=(k,max,req=false)=>{const s=typeof input[k]==='string'?input[k].trim():'';if(s.length>max||req&&!s)e[k]=req?'Required; check length.':'Check length.';else v[k]=s;};
+ const date=(k,req=false,future=false)=>{const x=input[k]||'';if(x&&(!mhDate(x)||!future&&x>today)||req&&!x)e[k]='Enter a valid date.';else v[k]=x;};
+ if(!Object.prototype.hasOwnProperty.call(mhpssTables,mode))return {ok:false,errors:{action:'Choose an action.'}};
+ v.action=mode;required('facility',facilities);date('date',true);required('provider',mhpssProviders);
+ if(mode==='new'){
+  text('name',160,true);text('paperId',40);if(v.paperId&&!/^[A-Z0-9-]{3,40}$/i.test(v.paperId))e.paperId='Use the original assigned code, not a name or national ID.';
+  required('community',mhpssCommunity);required('gender',mhpssGender);required('disability',mhpssDisability);
+  date('dob');text('location',200);text('respondent',80);text('guardian',160);
+  const rawAge=input.age;
+  if(v.dob){ if(v.dob>v.date||mhYears(v.dob,v.date)>120)e.dob='DOB must be on or before service date; check age.';v.age=mhYears(v.dob,v.date);v.ageUnit='Years';v.estimatedDob='';}
+  else if(rawAge!==''&&rawAge!==undefined&&rawAge!==null&&mhpssAgeUnits.includes(input.ageUnit)&&Number.isInteger(Number(rawAge))&&Number(rawAge)>=0&&Number(rawAge)<={Years:120,Months:1440,Days:43830}[input.ageUnit]&&v.date){v.age=Number(rawAge);v.ageUnit=input.ageUnit;v.estimatedDob=mhEstimate(v.date,v.age,v.ageUnit);}
+  else {e.age='Provide DOB or a valid reported age and unit.';}
+  if(!mhValidCode(input.referralSource,['1']))e.referralSource='Select original referral source.';else v.referralSource=input.referralSource;
+ }
+ if(mode==='returning'){if(!mhId(input.participantId))e.participantId='Look up an existing MHPSS participant.';else v.participantId=input.participantId;required('episodeAction',['Existing episode','Relapse / new episode']);}
+ if(mode==='new'||mode==='returning'){
+  const allowed=['2','3','4','5','6','8','9','10','11','12'];
+  const code=input.primary||'';
+  if((mode==='returning'&&!code)||code&&!mhValidCode(code,allowed))e.primary='Choose a valid activity.';else v.primary=code;
+  if(!mhCodeList(input.extra||[],['2','3','4','5','6','8','9','10','12']))e.extra='Invalid additional activity.';else v.extra=(input.extra||[]).filter(x=>x!==code);
+  if(!mhCodeList(input.screening||[],['3','12']))e.screening='Invalid screening code.';else v.screening=input.screening||[];
+  text('note',2000);text('instrument',100);text('preScore',40);text('postScore',40);text('feedback',40);
+  if((v.preScore||v.postScore||v.feedback)&&!v.instrument)e.instrument='Record the approved scale or instrument name.';
+  const all=[code,...(v.extra||[]),...(v.screening||[])];
+  if(all.some(x=>['5','9'].includes(mhGroup(x)))){text('destination',160,true);text('slip',60);required('referralStatus',['Issued','Accepted','Completed','Not completed','Unknown']);}
+  if(all.some(x=>mhGroup(x)==='10'))text('followOutcome',300,true);
+  if(mhGroup(code)==='11'){v.closure=code;if(mode==='new')e.primary='Close an existing episode, not a new registration.';if(input.episodeAction==='Relapse / new episode')e.primary='Open a relapse episode before closing it.';}
+  date('assessmentDate');if(v.assessmentDate>v.date)e.assessmentDate='Assessment cannot follow the event date.';
+  text('medication',500);date('nextContact',false,true);if(v.nextContact&&v.nextContact<v.date)e.nextContact='Next contact cannot precede this event.';
+  required('status',['Delivered / completed','Recorded only','Scheduled / not delivered']);
+  if(mode==='returning'&&mhGroup(code)==='11'&&v.status!=='Delivered / completed')e.status='Record only an actual completed closure.';
+  if(mode==='returning'&&input.episodeAction==='Relapse / new episode'&&v.status==='Scheduled / not delivered')e.status='A relapse episode needs an actual recorded event.';
+ }
+ if(mode==='group'){
+  if(!mhValidCode(input.primary,['7.1','13.1','14.1']))e.primary='Select session topic/type.';else v.primary=input.primary;
+  text('groupId',100,mhGroup(v.primary)!=='13.1');required('sessionMode',mhpssModes);required('phase',['New','Follow-up']);required('status',['Delivered / completed','Scheduled / not delivered']);
+  if(!Array.isArray(input.attendance)||input.attendance.length>1000||new Set(input.attendance).size!==input.attendance.length||!input.attendance.every(mhId))e.attendance='Use distinct existing MHPSS IDs.';else v.attendance=input.attendance;
+  const rows=input.anonymous||[];
+  if(!Array.isArray(rows)||rows.length>100||!rows.every(r=>r&&['0–17','18+','Unknown'].includes(r.ageBand)&&mhpssCommunity.includes(r.community)&&mhpssGender.includes(r.gender)&&mhpssDisability.includes(r.disability)&&Number.isSafeInteger(Number(r.count))&&Number(r.count)>0&&Number(r.count)<=100000))e.anonymous='Check anonymous attendance counts and categories.';else v.anonymous=rows.map(r=>({ageBand:r.ageBand,community:r.community,gender:r.gender,disability:r.disability,count:Number(r.count)}));
+  if(v.status==='Delivered / completed'&&!v.attendance?.length&&!v.anonymous?.length)e.attendance='Record actual participant attendance or anonymous attendance totals.';
+  if(v.status!=='Delivered / completed'&&(v.attendance?.length||v.anonymous?.length))e.attendance='Do not enter attendance until delivered.';
+  if(v.sessionMode==='Individual'&&(v.attendance?.length||0)+(v.anonymous||[]).reduce((a,r)=>a+r.count,0)>1)e.sessionMode='Individual session permits one participant.';
+ }
+ if(mode==='staff'){if(!mhValidCode(input.primary,['15']))e.primary='Select staff activity.';else v.primary=input.primary;required('status',['Delivered / completed','Scheduled / not delivered']);text('note',300);}
+ return {ok:!Object.keys(e).length,errors:e,values:v};
+}
+function mhDemographic(p,date){const dob=p.dob||p.estimatedDob;return {ageBand:mhAgeBand(dob,date),community:p.community||'Unknown',gender:p.gender||'Unknown',disability:p.disability||'Not assessed'};}
+function mhBucket(d){return [d.community,d.ageBand,d.gender,d.disability].join(' | ');}
+function mhAggregate(events,participants,rules,from,to,facility){
+ const tally={}, totals={registered:0,individualContacts:0,sessions:0,attendance:0,staffActivities:0,referrals:0,closures:0,anonymousAttendance:0};
+ const people=new Map(),clinicalPeople=new Map(),candidateDonors={};
+ const donorKeys=[['DFAT AHP V','OP1.4','Contact'],['UNOCHA','1.1.3 / HEA/C-CA13/H.9','Unique person'],['UNOCHA','1.1.1 / HEA/C-CA1/H.8','Consultation'],['UNOCHA','1.1.1 / HEA/C-CA1/H.8','Unique person'],['Total Reach','MHPSS contribution','Unique person']];
+ const activeRules=rules.filter(r=>(!facility||r[2]===facility||r[2]==='All')&&r[3]<=to&&r[4]>=from);
+ const report={};for(const [donor,id,unit] of donorKeys){const key=[donor,id,unit].join('|');report[key]={donor,id,unit,state:activeRules.some(r=>r[0]===donor&&r[1]===id&&r[6]===unit)?'Approved rules present':'Awaiting approved definition',total:0,breakdown:{},anonymousNotDeduplicated:0,coverageWarning:false,keys:new Set()};}
+ function addTally(code,d,n=1){if(!code)return;const t=tally[code]||(tally[code]={code,label:mhCodeLabel(code),component:mhpssCatalog[mhGroup(code)]?.title||'',total:0,breakdown:{}});t.total+=n;if(d){let k=mhBucket(d);t.breakdown[k]=(t.breakdown[k]||0)+n;}}
+ function remember(map,id,d){if(id&&!map.has(id))map.set(id,d);}
+ function countForRules(e,codes,person,d,n,unitKey,unitType){
+  for(const result of Object.values(report)){
+   const eligible=activeRules.some(r=>r[0]===result.donor&&r[1]===result.id&&r[6]===result.unit&&(r[2]==='All'||r[2]===e.facility)&&r[3]<=e.date&&e.date<=r[4]&&codes.includes(r[5]));
+   if(!eligible)continue;
+   if(result.unit==='Consultation'&&unitType!=='clinical')continue;
+   if(result.unit==='Session'&&unitType!=='session')continue;
+   if(result.unit!=='Session'&&unitType==='session')continue;
+   if(result.unit==='Unique person'&&!person){result.anonymousNotDeduplicated+=n;continue;}
+   const key=result.unit==='Unique person'?person:unitKey;if(result.keys.has(key))continue;result.keys.add(key);result.total+=n;
+   if(d){const b=mhBucket(d);result.breakdown[b]=(result.breakdown[b]||0)+n;}
+  }
+ }
+ const delivered=e=>e.eventStatus==='Delivered / completed';
+ const serviceGroups=['2','4','6','8','10'];
+ const seenMembership=new Set();
+ const groupOptions=(g)=>mhpssCatalog[g]?.options||[];
+ const joinCode=(e,prior)=>{const g=mhGroup(e.primary),i=groupOptions(g).findIndex(o=>o.id===e.primary);if(g==='7.1'){if(i===0||i===1)return groupOptions('7.2')[prior?1:0]?.id;if(i===2||i===3)return groupOptions('7.2')[prior?3:2]?.id;return groupOptions('7.2')[4]?.id;}return groupOptions(g==='13.1'?'13.2':'14.2')[i]?.id;};
+ const sorted=events.filter(e=>mhDate(e.date)&&e.date<=to).sort((a,b)=>a.date.localeCompare(b.date)||String(a.submitted).localeCompare(String(b.submitted)));
+ for(const e of sorted){
+  const inScope=e.date>=from&&(!facility||e.facility===facility);
+  if(e.action==='group'&&delivered(e)){
+   const memberRows=[];
+   for(const id of e.attendance||[]){const p=participants.get(id);if(!p)continue;const key=[e.facility,e.groupId,id].join('|'),prior=seenMembership.has(key);seenMembership.add(key);memberRows.push({id,d:mhDemographic(p,e.date),code:joinCode(e,prior)});}
+   if(!inScope)continue;
+   totals.sessions++;addTally(e.primary,null);
+   for(const m of memberRows){totals.attendance++;remember(people,m.id,m.d);addTally(m.code,m.d);countForRules(e,[e.primary,m.code],m.id,m.d,1,e.receipt+'|'+m.id,'attendance');}
+   (e.anonymous||[]).forEach((d,i)=>{totals.attendance+=d.count;totals.anonymousAttendance+=d.count;const g=mhGroup(e.primary);const code=g==='7.1'?null:joinCode(e,false);if(code)addTally(code,d,d.count);else addTally('7.2:unclassified',d,d.count);countForRules(e,[e.primary,code],null,d,d.count,e.receipt+'|anonymous|'+i,'attendance');});
+   countForRules(e,[e.primary],null,null,1,e.receipt,'session');
+   continue;
+  }
+  if(!inScope)continue;
+  if(e.action==='staff'){if(delivered(e)){totals.staffActivities++;addTally(e.primary,null);}continue;}
+  if(!['new','returning'].includes(e.action))continue;
+  const p=participants.get(e.participantId);if(!p)continue;const d=mhDemographic(p,e.date);
+  if(e.action==='new'){totals.registered++;addTally(e.referralSource,d);}
+  if(e.eventStatus==='Scheduled / not delivered')continue;
+  const codes=[...new Set([e.primary,...(e.extra||[]),...(e.screening||[])].filter(Boolean))];
+  for(const code of codes){const g=mhGroup(code);
+   if(delivered(e)||['3','12'].includes(g)||['5','9'].includes(g)&&e.referralStatus){addTally(code,d);}
+   if(['5','9'].includes(g)&&e.referralStatus)totals.referrals++;
+   if(g==='11'&&delivered(e))totals.closures++;
+  }
+  if(delivered(e)&&codes.some(c=>serviceGroups.includes(mhGroup(c)))){totals.individualContacts++;remember(people,e.participantId,d);
+   const clinical=codes.some(c=>mhGroup(c)==='6');if(clinical)remember(clinicalPeople,e.participantId,d);
+   countForRules(e,codes,e.participantId,d,1,e.receipt,clinical?'clinical':'individual');
+  }
+ }
+ const breakdown=map=>{const out={};for(const d of map.values()){let k=mhBucket(d);out[k]=(out[k]||0)+1;}return out;};
+ const validDonor=Object.values(report).map(({keys,...r})=>r);
+ return {totals:{...totals,knownUniqueParticipants:people.size,clinicalUnique:clinicalPeople.size},uniqueBreakdown:breakdown(people),clinicalBreakdown:breakdown(clinicalPeople),tally:Object.values(tally).sort((a,b)=>a.code.localeCompare(b.code)),donors:validDonor};
+}
+// Derive paired new/returning service codes from recorded delivered history.
+// The agreed definition can be revised without changing the raw participant ID.
+// MH-specific donor eligibility remains an approved rule, never this heuristic.
+function mhServiceClassification(code,history){
+ const g=mhGroup(code),opts=mhpssCatalog[g]?.options||[],i=opts.findIndex(o=>o.id===code);
+ const pairs=g==='2'?[[0,1],[2,3]]:g==='4'?[[0,1]]:g==='6'?[[0,1],[2,3]]:[];
+ const pair=pairs.find(p=>p.includes(i));if(!pair)return code;
+ const related=new Set(pair.map(j=>opts[j].id));
+ const previous=history.some(e=>e.eventStatus==='Delivered / completed'&&[e.primary,...(e.extra||[])].some(c=>related.has(c)));
+ return opts[pair[previous?1:0]].id;
+}
+
+// MHPSS is deliberately outside ordinary clinical patient lookup, generic
+// records export, offline clinical templates, and general-record edit/audit.
+const mhpssBootstrapId_='';
+const mhpssConfigError_='MHPSS storage is not configured or unavailable.';
+const mhpssSafeErrors_=[mhpssConfigError_,'MHPSS clinical access is not assigned.','MHPSS report access is not assigned.','MHPSS record could not be validated.','MHPSS receipt already exists with different content.','MHPSS storage headers do not match.','MHPSS participant not found in your assigned facility.','The participant is already registered. Use Returning Participant.','The episode is closed. Select relapse / new episode.','Close the existing episode before creating a relapse episode.','Event date precedes the latest case record.','MHPSS is busy. Retry using the same form.'];
+function mhpssAccess_(token){
+ const a=operator_(token,'','profile');
+ if(a.iycfBridge||a.role==='hr')throw Error('MHPSS clinical access is not assigned.');
+ const prop=PropertiesService.getScriptProperties(), account=account_(a.userId);
+ let assigned={};
+ try{assigned=JSON.parse(prop.getProperty('MHPSS_CLINICAL_ACCESS')||'{}');}catch{}
+ const explicit=Object.prototype.hasOwnProperty.call(assigned,a.userId)&&Array.isArray(assigned[a.userId])?assigned[a.userId]:[];
+ const station=account?.profile?.station||'';
+ const mappedStation=/^camp\s*[- ]?\s*(\d{1,2}[a-z]?)$/i.exec(station.trim());
+ const automatic=!a.admin&&a.tools.includes('mhpssClinical')&&mappedStation?['Camp '+mappedStation[1].toUpperCase()]:[];
+ const facilities=(a.tools.includes('mhpssClinical')?[...new Set([...explicit,...automatic])]:[]).filter(s=>typeof s==='string'&&s.trim()===s&&s.length<=80&&s.length>0);
+ return {a,facilities,clinical:facilities.length>0,review:facilities.length>0&&a.tools.includes('mhpssReview'),report:a.tools.includes('mhpssReport'),provider:a.userId};
+}
+function mhpssBook_(actor){
+ const prop=PropertiesService.getScriptProperties(),id=mhpssBootstrapId_||prop.getProperty('MHPSS_SPREADSHEET_ID')||'';
+ if(!/^[A-Za-z0-9_-]{20,}$/.test(id)||[actor.spreadsheetId,iycfWorkbookId,emergencyWorkbookId,...['IYCF','IPD','SRH','EPI','LAB','SCANU','REHAB'].map(k=>prop.getProperty(k+'_SPREADSHEET_ID'))].includes(id))throw Error(mhpssConfigError_);
+ try{const b=SpreadsheetApp.openById(id);if(mhpssBootstrapId_&&prop.getProperty('MHPSS_SPREADSHEET_ID')!==id)prop.setProperty('MHPSS_SPREADSHEET_ID',id);return b;}catch{throw Error(mhpssConfigError_);}
+}
+function mhpssSheet_(book,name,headers=mhpssHeaders){
+ const sheet=book.getSheetByName(name);
+ if(!sheet||sheet.getLastRow()<1||JSON.stringify(sheet.getRange(1,1,1,headers.length).getDisplayValues()[0])!==JSON.stringify(headers))throw Error('MHPSS storage headers do not match.');
+ return sheet;
+}
+function mhpssFind_(sheet,column,value){
+ if(sheet.getLastRow()<2)return [];
+ return sheet.getRange(2,column,sheet.getLastRow()-1,1).createTextFinder(value).matchEntireCell(true).matchCase(true).useRegularExpression(false).findAll().map(r=>sheet.getRange(r.getRow(),1,1,mhpssHeaders.length).getDisplayValues()[0]);
+}
+function mhpssObject_(r){
+ const [receipt,hash,submitted,user,action,facility,date,participantId,paperId,name,community,dob,estimatedDob,age,ageUnit,gender,disability,location,respondent,guardian,episode,status,referralSource,primary,extra,screening,note,instrument,preScore,postScore,feedback,destination,slip,referralStatus,followOutcome,closure,groupId,sessionMode,phase,attendance,anonymous,staffCode,provider,eventStatus,sequence,assessmentDate,medication,nextContact]=r;
+ function parse(v){try{const a=JSON.parse(v||'[]');return Array.isArray(a)?a:[];}catch{return [];}}
+ return {receipt,hash,submitted,user,action,facility,date,participantId,paperId,name,community,dob,estimatedDob,age,ageUnit,gender,disability,location,respondent,guardian,episode,status,referralSource,primary,extra:parse(extra),screening:parse(screening),note,instrument,preScore,postScore,feedback,destination,slip,referralStatus,followOutcome,closure,groupId,sessionMode,phase,attendance:parse(attendance),anonymous:parse(anonymous),staffCode,provider,eventStatus,sequence,assessmentDate,medication,nextContact};
+}
+function mhpssParticipant_(book,id,facilities){
+ if(!mhId(id))return null;
+ const found=mhpssFind_(mhpssSheet_(book,mhpssTables.new),8,id);
+ if(found.length!==1)return null;
+ const p=mhpssObject_(found[0]);return facilities.includes(p.facility)?p:null;
+}
+function mhpssCaseHistory_(book,id,facilities){
+ const p=mhpssParticipant_(book,id,facilities);
+ if(!p)throw Error('MHPSS participant not found in your assigned facility.');
+ const visits=mhpssFind_(mhpssSheet_(book,mhpssTables.returning),8,id).map(mhpssObject_).filter(x=>x.facility===p.facility);
+ visits.sort((x,y)=>Number(x.sequence)-Number(y.sequence));
+ const latest=visits[visits.length-1]||p;
+ return {p,visits,latest};
+}
+function mhpssLookup_(book,id,access){
+ const q=mhText(id,40).toUpperCase();
+ let p;
+ if(mhId(q))p=mhpssParticipant_(book,q,access.facilities);
+ else if(/^[A-Z0-9-]{3,40}$/.test(q)){
+  const rs=mhpssFind_(mhpssSheet_(book,mhpssTables.new),9,q).map(mhpssObject_).filter(x=>access.facilities.includes(x.facility));
+  if(rs.length===1)p=rs[0];
+ }
+ if(!p)return null;
+ const {latest,visits}=mhpssCaseHistory_(book,p.participantId,access.facilities);
+ // Restricted clinical account, exact ID lookup. No names or case details
+ // appear in global patient lookup, reporting, or general audit.
+ const corrected=mhpssApprovedCorrections_(book,[p,...visits]);
+ return {participantId:p.participantId,name:p.name,paperId:p.paperId,facility:p.facility,community:p.community,gender:p.gender,disability:p.disability,dob:p.dob,estimatedDob:p.estimatedDob,episode:latest.episode,status:latest.status,lastDate:latest.date,sequence:Number(latest.sequence)||1,
+  history:corrected.slice(-30).reverse().map(x=>({receipt:x.receipt,date:x.date,episode:x.episode,sequence:x.sequence,service:mhCodeLabel(x.primary),additional:x.extra.map(mhCodeLabel),screening:x.screening.map(mhCodeLabel),eventStatus:x.eventStatus,note:x.note,medication:x.medication,preScore:x.preScore,postScore:x.postScore,instrument:x.instrument,feedback:x.feedback,followOutcome:x.followOutcome,closure:x.closure,referralStatus:x.referralStatus,destination:x.destination,nextContact:x.nextContact}))};
+}
+function mhpssSave_(book,access,input,receipt){
+ if(!mhUUID(receipt))throw Error('MHPSS record could not be validated.');
+ const lock=LockService.getScriptLock();if(!lock.tryLock(20000))throw Error('MHPSS is busy. Retry using the same form.');
+ try{
+  const today=Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy-MM-dd');
+  const checked=mhValidate(input,today,access.facilities);
+  if(!checked.ok)return {ok:false,errors:checked.errors};
+  const v=checked.values,hash=digest_(JSON.stringify(v));
+  for(const n of Object.values(mhpssTables)){
+   const old=mhpssFind_(mhpssSheet_(book,n),1,receipt);
+   if(old.length){const r=mhpssObject_(old[0]);if(old.length!==1||r.user!==access.a.userId||r.hash!==hash)throw Error('MHPSS receipt already exists with different content.');
+    return {ok:true,receipt,participantId:r.participantId,sequence:r.sequence,replay:true};}
+  }
+  const participants=mhpssSheet_(book,mhpssTables.new);
+  let p={},episode='',status='',sequence='',previousServices=[];
+  if(v.action==='new'){
+   v.paperId=v.paperId.toUpperCase();
+   if(v.paperId&&mhpssFind_(participants,9,v.paperId).length)throw Error('The participant is already registered. Use Returning Participant.');
+   if(v.dob&&mhpssFind_(participants,10,v.name).map(mhpssObject_).some(x=>x.dob===v.dob&&x.community===v.community&&x.facility===v.facility))throw Error('The participant is already registered. Use Returning Participant.');
+   let id;do{id='MH-'+Utilities.getUuid().replace(/-/g,'').slice(0,16).toUpperCase();}while(mhpssFind_(participants,8,id).length);
+   v.participantId=id;p=v;episode=Utilities.getUuid();status='Open';sequence=1;
+  }
+  if(v.action==='returning'){
+   const h=mhpssCaseHistory_(book,v.participantId,access.facilities);p=h.p;previousServices=[h.p,...h.visits];
+   if(p.facility!==v.facility)throw Error('MHPSS participant not found in your assigned facility.');
+   if(v.date<h.latest.date)throw Error('Event date precedes the latest case record.');
+   if(v.episodeAction==='Existing episode'&&h.latest.status==='Closed')throw Error('The episode is closed. Select relapse / new episode.');
+   if(v.episodeAction==='Relapse / new episode'&&h.latest.status!=='Closed')throw Error('Close the existing episode before creating a relapse episode.');
+   episode=v.episodeAction==='Relapse / new episode'?Utilities.getUuid():h.latest.episode;
+   sequence=(Number(h.latest.sequence)||1)+1;status=v.closure?'Closed':'Open';
+  }
+  if(v.action==='group'){
+   for(const id of v.attendance){const member=mhpssParticipant_(book,id,access.facilities);if(!member||member.facility!==v.facility||member.date>v.date)throw Error('MHPSS participant not found in your assigned facility.');}
+  }
+  if(['new','returning'].includes(v.action)){v.primary=mhServiceClassification(v.primary,previousServices);v.extra=[...new Set(v.extra.map(code=>mhServiceClassification(code,previousServices)))].filter(code=>code!==v.primary);}
+  // Identifying demographics are written only once in Participants. Subsequent
+  // event rows contain the opaque participant reference, not duplicative names.
+  const row=[receipt,hash,new Date().toISOString(),access.a.userId,v.action,v.facility,v.date,v.participantId||'',v.paperId||'',v.name||'',v.community||'',v.dob||'',v.estimatedDob||'',v.age??'',v.ageUnit||'',v.gender||'',v.disability||'',v.location||'',v.respondent||'',v.guardian||'',episode,status,v.referralSource||'',v.primary||'',JSON.stringify(v.extra||[]),JSON.stringify(v.screening||[]),v.note||'',v.instrument||'',v.preScore||'',v.postScore||'',v.feedback||'',v.destination||'',v.slip||'',v.referralStatus||'',v.followOutcome||'',v.closure||'',v.groupId||'',v.sessionMode||'',v.phase||'',JSON.stringify(v.attendance||[]),JSON.stringify(v.anonymous||[]),v.action==='staff'?v.primary:'',v.provider||'',v.status||'',sequence,v.assessmentDate||'',v.medication||'',v.nextContact||''];
+  const sheet=mhpssSheet_(book,mhpssTables[v.action]),next=sheet.getLastRow()+1;
+  assertWorkbookCapacity_(book,sheet,next,mhpssHeaders.length);
+  if(next>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),next-sheet.getMaxRows());
+  sheet.getRange(next,1,1,row.length).setNumberFormat('@').setValues([row.map(sheetText_)]);
+  SpreadsheetApp.flush();
+  if(typeof liveAuditRecord_==='function')liveAuditRecord_(access.a,'record saved',{tab:'MHPSS Support Services',sensitive:true,groups:[]},1,[],[]);
+  return {ok:true,receipt,participantId:v.participantId||'',sequence};
+ }finally{lock.releaseLock();}
+}
+function mhpssReport_(book,access,filters){
+ if(!access.report)throw Error('MHPSS report access is not assigned.');
+ const {from,to,facility}=filters||{};
+ if(!mhDate(from)||!mhDate(to)||from>to||typeof facility!=='string'||facility.length>80)throw Error('MHPSS record could not be validated.');
+ const tables=Object.fromEntries(Object.entries(mhpssTables).map(([k,n])=>[k,mhpssSheet_(book,n)]));
+ const rows=k=>tables[k].getLastRow()>1?tables[k].getRange(2,1,tables[k].getLastRow()-1,mhpssHeaders.length).getDisplayValues().filter(r=>r[0]).map(mhpssObject_):[];
+ const participants=rows('new'),byId=new Map(participants.map(p=>[p.participantId,p]));
+ const events=mhpssApprovedCorrections_(book,[...participants,...rows('returning'),...rows('group'),...rows('staff')]);
+ const ruleSheet=mhpssSheet_(book,'MHPSS Indicator Rules',mhpssRuleHeaders);
+ const ruleRows=ruleSheet.getLastRow()>1?ruleSheet.getRange(2,1,ruleSheet.getLastRow()-1,mhpssRuleHeaders.length).getDisplayValues():[];
+ const approved=ruleRows.filter(r=>r[0]&&r[1]&&r[2]&&mhDate(r[3])&&mhDate(r[4])&&r[3]<=r[4]&&mhValidCode(r[5],Object.keys(mhpssCatalog))&&['Contact','Unique person','Consultation','Session'].includes(r[6])&&r[7]&&mhDate(r[8]));
+ const r=mhAggregate(events,byId,approved,from,to,facility);
+ // No participant IDs, details, record notes or names leave this endpoint.
+ return {...r,facilities:[...new Set(events.map(e=>e.facility).filter(Boolean))].sort()};
+}
+function mhpssWorkspace(token,action,input,receipt){
+ const access=mhpssAccess_(token);
+ if(action==='access')return {clinical:access.clinical,review:access.review,report:access.report,facilities:access.facilities};
+ if(action==='report'){if(!access.report)throw Error('MHPSS report access is not assigned.');return mhpssReport_(mhpssBook_(access.a),access,input);}
+ if(!access.clinical)throw Error('MHPSS clinical access is not assigned.');
+ const book=mhpssBook_(access.a);
+ if(action==='correctionDetail')return mhpssCorrectionDetail_(book,access,input);
+ if(action==='corrections')return mhpssCorrections_(book,access,input);
+ if(action==='requestCorrection')return mhpssRequestCorrection_(book,access,input);
+ if(action==='reviewCorrection')return mhpssReviewCorrection_(book,access,input);
+ if(action==='lookup')return mhpssLookup_(book,input,access);
+ if(action==='save')return mhpssSave_(book,access,input,receipt);
+ throw Error('Invalid request.');
+}
+// Append-only approved amendments. Original record rows and counting keys
+// remain intact. Only clinical follow-up/notes fields are amendable here.
+function mhpssCorrectionSheet_(book){return mhpssSheet_(book,'MHPSS Corrections',mhpssCorrectionHeaders);}
+function mhpssCorrectionRows_(book){const s=mhpssCorrectionSheet_(book);return s.getLastRow()>1?s.getRange(2,1,s.getLastRow()-1,mhpssCorrectionHeaders.length).getDisplayValues():[];}
+function mhpssApprovedCorrections_(book,records){
+ const byReceipt=new Map(records.map(r=>[r.receipt,{...r}]));
+ for(const row of mhpssCorrectionRows_(book)){if(row[8]!=='Approved'||!byReceipt.has(row[1]))continue;const rec=byReceipt.get(row[1]);try{const patch=JSON.parse(row[7]);for(const k of Object.keys(mhpssCorrectionFields))if(typeof patch[k]==='string')rec[k]=patch[k];}catch{}}
+ return records.map(r=>byReceipt.get(r.receipt));
+}
+function mhpssFindRecord_(book,receipt,access){
+ if(!mhUUID(receipt))throw Error('MHPSS record could not be validated.');
+ for(const n of [mhpssTables.new,mhpssTables.returning]){
+  const r=mhpssFind_(mhpssSheet_(book,n),1,receipt);
+  if(r.length===1){const rec=mhpssObject_(r[0]);if(!access.facilities.includes(rec.facility))break;return mhpssApprovedCorrections_(book,[rec])[0];}
+ }
+ throw Error('MHPSS participant not found in your assigned facility.');
+}
+function mhpssCorrectionVersion_(record){return digest_(JSON.stringify(Object.fromEntries(Object.keys(mhpssCorrectionFields).map(k=>[k,record[k]||'']))));}
+function mhpssRequestCorrection_(book,access,input){
+ const lock=LockService.getScriptLock();if(!lock.tryLock(20000))throw Error('MHPSS is busy. Retry using the same form.');
+ try{
+  const r=mhpssFindRecord_(book,input?.receipt,access),reason=mhText(input?.reason,300),changes=input?.changes;
+  if(!reason||!changes||typeof changes!=='object'||Array.isArray(changes)||!Object.keys(changes).length||Object.keys(changes).some(k=>!Object.prototype.hasOwnProperty.call(mhpssCorrectionFields,k)||typeof changes[k]!=='string'||changes[k].length>mhpssCorrectionFields[k]))throw Error('MHPSS record could not be validated.');
+  const patch={};for(const k of Object.keys(changes))if(changes[k]!==r[k])patch[k]=changes[k].trim();
+  if(!Object.keys(patch).length)throw Error('MHPSS record could not be validated.');
+  const combined={...r,...patch};
+  if((combined.preScore||combined.postScore||combined.feedback)&&!combined.instrument||combined.nextContact&&(!mhDate(combined.nextContact)||combined.nextContact<r.date)||Object.prototype.hasOwnProperty.call(patch,'referralStatus')&&(!r.destination||!['Issued','Accepted','Completed','Not completed','Unknown'].includes(patch.referralStatus)))throw Error('MHPSS record could not be validated.');
+  const s=mhpssCorrectionSheet_(book),next=s.getLastRow()+1,correction=Utilities.getUuid(),rev=mhpssCorrectionVersion_(r);
+  const existing=mhpssCorrectionRows_(book).find(x=>x[1]===r.receipt&&x[3]===access.a.userId&&x[5]===reason&&x[6]===rev&&x[7]===JSON.stringify(patch)&&x[8]==='Pending');
+  if(existing)return {ok:true,id:existing[0],replay:true};
+  assertWorkbookCapacity_(book,s,next,mhpssCorrectionHeaders.length);if(next>s.getMaxRows())s.insertRowsAfter(s.getMaxRows(),next-s.getMaxRows());
+  s.getRange(next,1,1,mhpssCorrectionHeaders.length).setNumberFormat('@').setValues([[correction,r.receipt,r.facility,access.a.userId,new Date().toISOString(),reason,rev,JSON.stringify(patch),'Pending','','',''].map(sheetText_)]);
+  SpreadsheetApp.flush();return {ok:true,id:correction};
+ }finally{lock.releaseLock();}
+}
+function mhpssCorrections_(book,access){
+ const rows=mhpssCorrectionRows_(book).filter(r=>access.facilities.includes(r[2])&&(access.review||r[3]===access.a.userId)).slice(-100).reverse();
+ return rows.map(r=>({id:r[0],receipt:r[1],facility:r[2],requestedBy:r[3],requestedAt:r[4],reason:r[5],changes:access.review?JSON.parse(r[7]):{},status:r[8],reviewedBy:r[9],reviewedAt:r[10]}));
+}
+function mhpssReviewCorrection_(book,access,input){
+ if(!access.review||!mhUUID(input?.id)||!['Approved','Rejected'].includes(input?.decision))throw Error('MHPSS clinical access is not assigned.');
+ const lock=LockService.getScriptLock();if(!lock.tryLock(20000))throw Error('MHPSS is busy. Retry using the same form.');
+ try{
+  const rows=mhpssCorrectionRows_(book),i=rows.findIndex(r=>r[0]===input.id),r=rows[i];
+  if(!r||r[8]!=='Pending'||!access.facilities.includes(r[2])||r[3]===access.a.userId)throw Error('MHPSS record could not be validated.');
+  if(input.decision==='Approved'&&mhpssCorrectionVersion_(mhpssFindRecord_(book,r[1],access))!==r[6])throw Error('MHPSS record could not be validated.');
+  mhpssCorrectionSheet_(book).getRange(i+2,9,1,4).setNumberFormat('@').setValues([[input.decision,access.a.userId,new Date().toISOString(),mhText(input.reason,300)].map(sheetText_)]);
+  SpreadsheetApp.flush();if(input.decision==='Approved'&&typeof liveAuditRecord_==='function')liveAuditRecord_(access.a,'record edited',{tab:'MHPSS Support Services',sensitive:true,groups:[]},1,[],[]);return {ok:true};
+ }finally{lock.releaseLock();}
+}
+
+function mhpssCorrectionDetail_(book,access,id){
+ if(!access.review||!mhUUID(id))throw Error('MHPSS clinical access is not assigned.');
+ const r=mhpssCorrectionRows_(book).find(x=>x[0]===id&&access.facilities.includes(x[2]));
+ if(!r)throw Error('MHPSS record could not be validated.');
+ const rec=mhpssFindRecord_(book,r[1],access),changes=JSON.parse(r[7]);
+ return {status:r[8],reason:r[5],requestedBy:r[3],stale:mhpssCorrectionVersion_(rec)!==r[6],changes:Object.fromEntries(Object.keys(changes).filter(k=>Object.prototype.hasOwnProperty.call(mhpssCorrectionFields,k)).map(k=>[k,{old:rec[k]||'',next:changes[k]}]))};
 }

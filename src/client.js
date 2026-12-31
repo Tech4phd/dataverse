@@ -286,11 +286,13 @@ byId('staff-database').addEventListener('click', event => {
 function show(section) {
   if (saving) return;
   rememberPage(section, section === 'workspace' ? active?.tab : undefined);
+  if(currentSection==='mhpss-workspace'&&section!=='mhpss-workspace')clearMhpssWorkspace();
   currentSection=section;
-  for (const id of ['landing', 'workspace', 'guide']) byId(id).hidden = id !== section;
+  for (const id of ['landing', 'workspace', 'guide','mhpss-workspace']) byId(id).hidden = id !== section;
   syncBackground();
   if (section === 'workspace') byId('form-title').focus();
   if (section === 'guide') byId('guide-title').focus();
+  if(section==='mhpss-workspace')byId('mhpss-title').focus();
 }
 
 const registerSections = [
@@ -307,7 +309,7 @@ const registerSections = [
   { title: 'SCANU', department:'scanu', myEditRequests:true, description: 'Special Care Newborn Unit for newborn monitoring and care.' },
   { title: 'OT', department: 'ot', myEditRequests: true, description: 'Operation theatre procedures and perioperative care.' },
   { title: 'Maternity Department', department: 'maternity', myEditRequests: true, description: 'Antenatal care, labour, delivery and postnatal care.' },
-  { title: 'MHPSS', description: 'Mental health and psychosocial support, including counselling and referrals.' },
+  { title: 'MHPSS', mhpss:true, description: 'Mental health and psychosocial support, including counselling and referrals.' },
   { title: 'CHW', description: 'Community health worker outreach, household visits and referrals.' },
   { title: 'Lab', department:'lab', myEditRequests:true, description: 'Laboratory test requests, specimen collection and results.' }
 ];
@@ -428,6 +430,7 @@ function renderRegisterSections(session) {
     }
 
     const cards = node('div', '', 'cards');
+    if(section.mhpss&&mhpssAvailable(session)){const card=node('button','','card');card.type='button';card.append(node('strong','MHPSS Support Services and Participants Register'),node('span','Confidential participant records, follow-up, group sessions and aggregate reports','muted'));card.onclick=()=>{if(session===operator)openMhpssWorkspace();};cards.append(card);}
     const accessStatus = node('p', '', 'register-section-empty');
     accessStatus.setAttribute('role', 'status');
     accessStatus.hidden = true;
@@ -1760,7 +1763,7 @@ async function restorePage(entry) {
         openTrainingWorkspace(entry.page==='forms');return;
       }
       if(trainingDialog.open){toolCloseSuppressed++;trainingDialog.close();}
-      if(entry.page==='workspace'){
+      if(entry.page==='mhpss-workspace'){if(mhpssAvailable(operator))await openMhpssWorkspace();else goToRegisters();}else if(entry.page==='workspace'){
         const register=registers.get(entry.tab),permission=operator.permissions[entry.tab];
         if(!register||!permission||(!permission.write&&permission.read==='none')){goToRegisters();return;}
         if(!centralClinical&&iycfTabs.has(register.tab))await getIycfSession(operator);
@@ -1826,6 +1829,7 @@ function endSession(message) {
   const token = operator?.token;
   const iycfToken = iycfSession?.token;
   operator = null;
+  clearMhpssWorkspace();
   try {
     sessionStorage.removeItem(staffSessionKey);
     sessionStorage.removeItem(navigationKey);
@@ -2049,7 +2053,7 @@ function activateStaffSession(session) {
   trainingLink.hidden = !staffToolAvailable(session,'training');
   byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);
   const custom=(session.managedRole || session.role.startsWith('custom-'));
-  byId('register-collection').hidden = hr || (custom && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));
+  byId('register-collection').hidden = hr || (custom && !mhpssAvailable(session) && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));
   byId('guide-link').hidden = hr;
   byId('open-sheet-connector').hidden = session.canManageRecords !== true;
   byId('open-account-creator').hidden = session.canManageRecords !== true;

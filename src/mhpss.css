@@ -1,0 +1,24 @@
+.mhpss-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0}
+.mhpss-actions button[aria-pressed=true]{background:var(--accent,#7de6d3);color:#08222b}
+#mhpss-content .panel{margin-bottom:1rem;min-width:0}
+#mhpss-content .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:1rem;align-items:start}
+#mhpss-content .field{min-width:0;display:flex;flex-direction:column;gap:.4rem}
+#mhpss-content .field input,#mhpss-content .field select,#mhpss-content .field textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.mhpss-wide{grid-column:1/-1}
+.mhpss-choice-list{max-height:260px;overflow:auto;display:grid;gap:.4rem;padding:.5rem}
+.mhpss-choice-list label{display:flex;align-items:flex-start;gap:.6rem;line-height:1.4;overflow-wrap:anywhere}
+.mhpss-choice-list input[type=checkbox]{width:auto!important;flex:none;margin-top:.2rem}
+.mhpss-member-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.55rem;margin:.65rem 0;align-items:end}
+.mhpss-result{padding:.9rem;border-radius:.6rem;margin:.7rem 0;border:1px solid #426573;overflow-wrap:anywhere}
+.mhpss-result[data-state=success]{color:#86f2cb;border-color:#429f85;background:#114136}
+.mhpss-result[data-state=error]{color:#ffb3b3;border-color:#a54c4c;background:#401e28}
+.mhpss-result[data-state=uncertain]{color:#ffe49e;border-color:#a98a37;background:#40351c}
+.mhpss-history{display:grid;gap:.6rem}
+.mhpss-history article{border:1px solid #385a68;padding:.7rem;border-radius:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.mhpss-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:1rem 0}
+.mhpss-metric{border:1px solid #345664;border-radius:.7rem;padding:.8rem}
+.mhpss-metric strong{display:block;font-size:1.55em}
+.mhpss-table{width:100%;border-collapse:collapse}
+.mhpss-table th,.mhpss-table td{text-align:left;border-bottom:1px solid #385663;padding:.6rem;vertical-align:top;overflow-wrap:anywhere}
+.mhpss-table-wrap{overflow:auto}
+#mhpss-content [hidden]{display:none!important}

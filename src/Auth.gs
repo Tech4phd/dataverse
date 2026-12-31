@@ -49,7 +49,7 @@ function rolePermissions_(name) {
 const assignableTools_ = {
   staff:'Staff Database', staffEdit:'Staff enrollment and editing', forms:'Form Creator',
   training:'Training Database, invitations and attendance', photo:'Photo Archive',
-  review:'Review clinical edit requests'
+  review:'Review clinical edit requests', mhpssClinical:'MHPSS confidential clinical entry (assigned facility)', mhpssReport:'MHPSS aggregate reports', mhpssReview:'MHPSS restricted correction review (clinical assignment required)'
 };
 
 function toolPermissions_(role) {
@@ -661,6 +661,7 @@ function roleCreator(token, input) {
     if (item.read !== 'none' || item.write) registers[item.tab] = {read:item.read,write:item.write};
   }
   const tools = [...new Set(input.tools)];
+  if(tools.includes('mhpssReview')&&!tools.includes('mhpssClinical'))throw new Error(accountCreatorErrors[6]);
   if (tools.includes('staffEdit') && !tools.includes('staff')) throw new Error(accountCreatorErrors[10]);
   if (!tools.length && !Object.keys(registers).length && input.update!==true) throw new Error(accountCreatorErrors[2]);
   if (tools.includes('review') && !schema.registers.some(register=>(centralClinicalEnabled_() || register.department!=='iycf') && registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);

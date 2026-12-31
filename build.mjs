@@ -93,10 +93,11 @@ const writingAssist = read('src/writing-grammar.js') + '\n' + read('src/writing-
 const writingStyles = read('src/writing-assist.css');
 const formControls = read('media/form-controls.css');
 const whz = 'const whoWhzReference = ' + read('src/who-whz.json').trim() + ';';
-const client = [photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js')].join('\n');
+const mhpssShared=read('src/mhpss-catalog.js')+'\n'+read('src/mhpss-model.js');
+const client = [mhpssShared,photoApi, medications, camps, whz, read('src/child-whz.js'), read('src/client.js'), read('src/workflow.js'), read('src/sheet-connector.js'), read('src/vendor/qrcode.js'), read('src/account-creator.js'), read('src/account-dashboard.js'), read('src/live-audit.js'), read('src/bulk-entry.js'), read('src/clinical-quality.js'),read('src/mhpss-client.js')].join('\n');
 const views = ['landing', 'administration', 'live-audit', 'clinical-workspace', 'edit-requests', 'coding-guide'];
 const template = read('src/Index.html');
-const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+formControls;
+const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+read('src/mhpss.css')+'\n'+formControls;
 const application = (url, mediaPath) => [schema, validation,
   'const deploymentUrl = ' + JSON.stringify(url) + ';',
   'const iycfDeploymentUrl = ' + JSON.stringify(iycfDeploymentUrl) + ';',
@@ -146,7 +147,7 @@ const pageSource = 'const dataverseHtml = [\n' +
 const bcryptServer = read('src/vendor/bcrypt.cjs')
   .replace(': setTimeout;', ': function () { throw new Error("Async bcrypt is unavailable in Apps Script."); };')
   .replace(/[ \t]+$/gm, '');
-write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('staff/pivot-model.js'), read('src/StaffDirectory.gs'), read('src/Server.gs'), read('src/Workflows.gs'), whz, read('src/child-whz.js'), read('src/ClinicalIndex.gs'), read('src/ClinicalQuality.gs'), read('src/LiveAudit.gs')].join('\n'));
+write('apps-script/Code.gs', [bcryptServer, schema, campUpazilas, validation, read('src/Auth.gs'), pageSource, 'const trainingGatewayUrl = ' + JSON.stringify(trainingDeploymentUrl || '') + ';', 'const mchSheetGatewayUrl = ' + JSON.stringify(mchSheetGatewayUrl) + ';', read('src/SheetConnector.gs'), read('src/ClinicalConnector.gs'), read('forms/form-schema.js'), read('src/FormsUtilities.gs'), read('src/CustomForms.gs'), read('staff/pivot-model.js'), read('src/StaffDirectory.gs'), read('src/Server.gs'), read('src/Workflows.gs'), whz, read('src/child-whz.js'), read('src/ClinicalIndex.gs'), read('src/ClinicalQuality.gs'), read('src/LiveAudit.gs'),mhpssShared,read('src/Mhpss.gs')].join('\n'));
 
 // The staff contact form uses a separate Apps Script project and spreadsheet.
 write('mch-staff-apps-script/Code.gs', [read('mch-staff/validation.js'), read('src/SheetConnector.gs'),
