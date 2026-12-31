@@ -44,6 +44,7 @@ function render(){
   const label=node('span',value||'Unspecified'), track=node('span'),fill=node('i'),button=node('button');
   track.className='bar';track.setAttribute('aria-hidden','true');fill.style.width=count/chartMax*100+'%';
   track.append(fill);button.append(label,track,node('strong',number.format(count)));
+  button.type='button';button.className='staff-chart-row';button.setAttribute('aria-pressed',String(filterValues.get(key)?.has(value)===true));
   button.style.setProperty('--motion-order',Math.min(index,10));
   button.onclick=()=>selectStaffFilters([[key,value]]);
   $('chart').append(button);

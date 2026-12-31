@@ -1,6 +1,7 @@
 'use strict';
 
-const staffPalette=['#32e6c5','#a59bff','#ffbf71','#67caff','#ff91b2','#afe47b','#d9a0ff'];
+// Restrained, distinguishable categorical palette; direct values remain visible.
+const staffPalette=['#78C8ED','#67D1BA','#E4BD75','#B3AEF1','#EEA8A5','#B5DB92','#D8B1E6'];
 const staffPercent=new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1});
 let staffCampFeatures, staffCampLoading=false;
 
@@ -24,7 +25,10 @@ function staffBreakdown(target,groups,key,base,{showShare=false,shareScale=false
   button.className='visual-row';
   button.style.setProperty('--motion-order',Math.min(index,10));
   button.setAttribute('aria-pressed',String(filterValues.get(key)?.has(value)===true));
-  button.append(node('span',label),node('strong',number.format(count)+(showShare&&base?' · '+staffPercent.format(count/base):'')));
+  const name=node('span',label),stat=node('strong',number.format(count));
+  name.className='visual-label';stat.className='visual-value';
+  if(showShare&&base){const share=node('small',staffPercent.format(count/base));share.className='visual-share';stat.append(share);}
+  button.append(name,stat);
   const track=node('span'),fill=node('i');
   track.className='visual-track';track.setAttribute('aria-hidden','true');
   fill.style.width=count/(shareScale&&base?base:max)*100+'%';fill.style.background=palette[index%palette.length];
@@ -50,11 +54,11 @@ function renderStaffOverview(){
  const programmeGroups=staffGroups(records,'award').filter(([value])=>value);
  const designations=staffGroups(records,'designation').filter(([value])=>value);
  const cards=[
-  ['Total records',records.length,'All available staff'],
+  ['Total records',records.length,'All available records'],
   ['Matching filters',visible.length,records.length?staffPercent.format(visible.length/records.length)+' of all records':'No records'],
-  ['Total locations',locationGroups.length,'View locations','location',locationGroups],
-  ['Total programmes',programmeGroups.length,'View programmes','award',programmeGroups,{showShare:true}],
-  ['Total designations',designations.length,'View designations','designation',designations]
+  ['Total locations',locationGroups.length,'Explore locations →','location',locationGroups],
+  ['Total programmes',programmeGroups.length,'Explore programmes →','award',programmeGroups,{showShare:true}],
+  ['Total designations',designations.length,'Explore designations →','designation',designations]
  ];
  const metrics=$('staff-metrics');
  const focused=document.activeElement?.dataset.metric;
@@ -62,7 +66,8 @@ function renderStaffOverview(){
   const card=node(key?'button':'div');card.className='staff-metric';
   card.style.setProperty('--accent',staffPalette[index]);
   card.style.setProperty('--motion-order',index);
-  card.append(node('span',title),node('strong',number.format(count)),node('small',sub));
+  const metricLabel=node('span',title);metricLabel.className='metric-label';
+  card.append(metricLabel,node('strong',number.format(count)),node('small',sub));
   if(key){
    card.type='button';card.dataset.metric=key;
    card.onclick=()=>showStaffBreakdown(title,key,groups,options);
@@ -70,37 +75,44 @@ function renderStaffOverview(){
   return card;
  }));
  if(focused)metrics.querySelector('[data-metric="'+focused+'"]')?.focus({preventScroll:true});
+ $('staff-scope-summary').textContent=number.format(visible.length)+' of '+number.format(records.length)+' available records shown';
  $('programme-base').textContent=number.format(visible.length)+' matching records';
- staffBreakdown($('programmes'),staffGroups(visible,'award'),'award',visible.length,{showShare:true});
+ const programmeShares=staffGroups(visible,'award');
+ staffBreakdown($('programmes'),programmeShares,'award',visible.length,{showShare:true,shareScale:true});
+ renderStaffShareRing($('programme-share-ring'),programmeShares,visible.length);
  const locationShares=staffGroups(visible,'location');
  staffBreakdown($('locations'),locationShares,'location',visible.length,{showShare:true,shareScale:true});
- const ringHost=$('location-share-ring');
- ringHost.replaceChildren();
- if(visible.length){
-  let position=0;
-  const segments=locationShares.map(([,count],index)=>{
-   const start=position;position+=count/visible.length*100;
-   return staffPalette[index%staffPalette.length]+' '+start+'% '+position+'%';
-  });
-  const ring=node('div');ring.className='location-ring';
-  ring.style.background='conic-gradient('+segments.join(',')+')';
-  ringHost.append(ring,node('strong',number.format(visible.length)));
-  ringHost.setAttribute('aria-hidden','true');
- }
+ renderStaffShareRing($('location-share-ring'),locationShares,visible.length);
  renderStaffStacks();
  renderStaffCityInset();
  renderStaffCampMap();
 }
 
+function renderStaffShareRing(ringHost,groups,total){
+ ringHost.replaceChildren();
+ if(total){
+  let position=0;
+  const segments=groups.map(([,count],index)=>{
+   const start=position;position+=count/total*100;
+   return staffPalette[index%staffPalette.length]+' '+start+'% '+position+'%';
+  });
+  const ring=node('div');ring.className='location-ring';
+  ring.style.background='conic-gradient('+segments.join(',')+')';
+  ringHost.append(ring,node('strong',number.format(total)));
+  ringHost.setAttribute('aria-hidden','true');
+ }
+}
+
 function renderStaffStacks(){
  const target=$('location-programmes'), locations=staffGroups(visible,'location');
  const programmes=staffGroups(visible,'award');
- target.replaceChildren();
+ target.replaceChildren();$('location-programme-legend').replaceChildren();
  if(!locations.length){target.append(node('p','No matching staff records.'));return;}
  for(const [location,count] of locations){
-  const block=node('div'),track=node('div');
-  track.className='staff-stack';
-  block.append(node('span',(location||'Unspecified')+' · '+number.format(count)),track);
+  const block=node('div'),track=node('div'),label=node('div');
+  block.className='staff-stack-row';track.className='staff-stack';label.className='staff-stack-label';
+  label.append(node('span',location||'Unspecified'),node('strong',number.format(count)));
+  block.append(label,track);
   const shares=new Map(staffGroups(visible.filter(row=>fieldValue(row,'location')===location),'award'));
   for(const [i,[programme]] of programmes.entries()){
    const size=shares.get(programme);
@@ -119,7 +131,7 @@ function renderStaffStacks(){
   const item=node('li',name||'Unspecified');
   item.style.setProperty('--swatch',staffPalette[i%staffPalette.length]);legend.append(item);
  });
- target.append(legend);
+ $('location-programme-legend').append(legend);
 }
 
 const staffCampKey=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -295,18 +307,32 @@ function renderStaffCampMap(){
   const [x,y]=outline.reduce(([sumX,sumY],[px,py])=>[sumX+px/outline.length,sumY+py/outline.length],[0,0]);
   if(x>0&&x<canvas.width&&y>0&&y<canvas.height)labels.push({text:posting?name+' · '+number.format(posting.count):name,x,y,name});
  }
- context.font='bold 15px system-ui';context.textAlign='center';context.lineWidth=4;
+ // Avoid collisions between nearby camp annotations. Keep the source
+ // polygons untouched and draw short leader lines only when necessary.
+ context.font='bold 15px system-ui';context.textAlign='center';const placed=[];
  for(const label of labels){
-  const {text,x,y}=label;
-  label.width=context.measureText(text).width;
-  context.strokeStyle='#0e2336';context.strokeText(text,x,y);context.fillStyle='#fff';context.fillText(text,x,y);
+  const {text,x,y}=label;label.width=context.measureText(text).width;
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),half=label.width/2+4;
+  const candidates=[[0,0],[0,-19],[0,19],[-32,-19],[32,19],[0,-38],[0,38],[-55,0],[55,0],[-55,-38],[55,38]];
+  const boxes=candidates.map(([dx,dy])=>({x:clamp(x+dx,half,canvas.width-half),y:clamp(y+dy,18,canvas.height-6)}));
+  const free=pos=>placed.every(other=>Math.abs(other.x-pos.x)>(other.width+label.width)/2+7||Math.abs(other.y-pos.y)>20);
+  const pos=boxes.find(free);
+  if(!pos){label.hidden=true;continue;} // roster selector still exposes every camp
+  label.anchorX=x;label.anchorY=y;label.x=pos.x;label.y=pos.y;placed.push(label);
+ }
+ for(const label of placed){
+  const {text,x,y,anchorX,anchorY}=label;
+  if(Math.hypot(x-anchorX,y-anchorY)>12){
+   context.lineWidth=1.2;context.strokeStyle='#b8d5e6';context.beginPath();context.moveTo(anchorX,anchorY);context.lineTo(x,y-7);context.stroke();
+  }
+  context.lineWidth=4;context.strokeStyle='#0e2336';context.strokeText(text,x,y);context.fillStyle='#fff';context.fillText(text,x,y);
  }
  canvas.onclick=event=>{
   if(campViewport.skipClick)return;
   const box=canvas.getBoundingClientRect();
   const x=(event.clientX-box.left)*canvas.width/box.width,y=(event.clientY-box.top)*canvas.height/box.height;
-  const hit=campPaths.find(({path})=>context.isPointInPath(path,x,y,'evenodd'))||
-   labels.find(label=>Math.abs(x-label.x)<=label.width/2+3&&y>=label.y-15&&y<=label.y+3);
+  const hit=placed.find(label=>Math.abs(x-label.x)<=label.width/2+3&&y>=label.y-15&&y<=label.y+3)||
+   campPaths.find(({path})=>context.isPointInPath(path,x,y,'evenodd'));
   if(hit){
    $('camp-roster-select').focus({preventScroll:true});
    openCampStaffRoster(hit.name);

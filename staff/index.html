@@ -4,9 +4,10 @@
 <link rel="stylesheet" href="../media/form-controls.css?v=1">
 <script src="../media/theme.js?v=1"></script>
 <link rel="stylesheet" href="../media/theme.css?v=crystal-v2">
+<link rel="stylesheet" href="dashboard.css?v=1">
 </head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a class="staff-close" href="../" aria-label="Close Staff Database">Close</a></header>
-<main><div class="staff-heading"><h1>Staff Database</h1><div class="staff-actions">
+<main><div class="staff-heading"><div class="staff-title"><p class="staff-kicker">People &amp; operations · PHD Information Management</p><h1>Staff Database</h1><p class="staff-subtitle">Workforce intelligence &amp; staff directory</p></div><div class="staff-actions">
  <nav class="staff-history" aria-label="Staff dashboard history"><button id="staff-back" type="button" disabled>← Back</button><button id="staff-forward" type="button" disabled>Forward →</button></nav>
 
  <button id="enrol" hidden>Staff Database Form</button><button id="reload" type="button">Refresh</button>
@@ -22,7 +23,7 @@
 <p id="status" role="status"></p>
 <div id="workspace" hidden>
  <div id="export-status" role="status"></div>
- <form id="filters" class="panel filter-bar" aria-label="Dashboard filters">
+ <form id="filters" class="panel filter-bar" aria-label="Dashboard filters"><span class="staff-filter-caption">Filter scope</span>
   <input type="search" name="search" aria-label="Search records" placeholder="Search staff">
   <div id="main-facets" class="facet-buttons"></div>
   <details><summary>More filters</summary><div id="extra-facets" class="facet-buttons"></div></details>
@@ -30,13 +31,13 @@
   <div id="active-filters" class="facet-buttons" hidden></div>
  </form>
  <section class="overview panel" aria-labelledby="overview-title">
-  <h2 id="overview-title">Workforce overview</h2>
+  <div class="staff-overview-heading"><div><p class="staff-kicker">Workforce intelligence</p><h2 id="overview-title">Workforce overview</h2><p class="staff-overview-note">Staffing footprint, programme coverage and professional composition.</p></div><p id="staff-scope-summary" class="staff-scope-summary" aria-live="polite"></p></div>
   <div id="staff-metrics" class="staff-metrics"></div>
   <div class="overview-grid">
-   <section><h3>Programme distribution</h3><div class="facet-buttons chart-facets" data-chart-filter="award"></div><p id="programme-base"></p><div id="programmes" class="visual-list"></div></section>
-   <section><h3>Programmes by location</h3><div class="facet-buttons chart-facets" data-chart-filter="location award"></div><div id="location-programmes" class="visual-list"></div></section>
-   <section class="category-card"><h3>Staff by category</h3>
-    <div class="section-tools"><select id="category" aria-label="Group chart by"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select><div id="chart-facets" class="facet-buttons"></div><button type="button" id="png">Chart PNG</button></div>
+   <section class="programme-card"><div class="staff-chart-head"><div><h3>Programme distribution</h3><p id="programme-base" class="staff-chart-caption"></p></div><div class="facet-buttons chart-facets" data-chart-filter="award"></div></div><div id="programme-share-ring" class="staff-programme-ring" aria-hidden="true"></div><div id="programmes" class="visual-list"></div></section>
+   <section class="location-programme-card"><div class="staff-chart-head"><div><h3>Programmes by location</h3><p class="staff-chart-caption">Staff mix by posting location</p></div><div class="facet-buttons chart-facets" data-chart-filter="location award"></div></div><div id="location-programmes" class="visual-list"></div><div id="location-programme-legend"></div></section>
+   <section class="category-card"><h3>Staff by category</h3><p class="staff-chart-caption">Distribution by selected category</p>
+    <div class="section-tools"><select id="category" aria-label="Group chart by"><option value="designation">Designation</option><option value="location">Posting location</option><option value="award">Award / programme</option></select><div id="chart-facets" class="facet-buttons"></div><button type="button" id="png" title="Download chart image (PNG)">Export chart</button></div>
     <div id="chart" class="chart"></div>
    </section>
    <div class="staff-map-grid">
@@ -57,7 +58,7 @@
      <p id="camp-source" role="status"></p>
     </section>
     <section class="staff-map" aria-labelledby="city-map-title">
-     <div class="section-tools"><h3 id="city-map-title">Cox’s Bazar PHD Office - Health Project</h3>
+     <div class="section-tools"><h3 id="city-map-title">Cox’s Bazar office · Health project</h3>
       <div class="zoom-controls" aria-label="City map zoom"><button id="city-in" type="button" aria-label="Zoom in city map">+</button><button id="city-out" type="button" aria-label="Zoom out city map">−</button><button id="city-reset" type="button" aria-label="Reset city map">Reset</button></div>
      </div>
      <div class="city-map-layout">
@@ -67,7 +68,7 @@
         <button id="cox-bazar-pin" title="Show all Cox’s Bazar postings and clear other filters" type="button" disabled><span aria-hidden="true"></span>Cox’s Bazar city</button>
        </div></div>
        <button id="city-staff-open" class="staff-metric city-staff-metric" type="button" aria-haspopup="dialog" disabled>
-        <strong id="cox-bazar-count"></strong><span>Program Staff</span><span class="city-staff-arrow" aria-hidden="true">↗</span>
+        <strong id="cox-bazar-count"></strong><span>Program Staff</span><span class="city-staff-arrow" aria-hidden="true">→</span>
        </button>
       </div>
       <div class="map-breakdown" aria-labelledby="city-designation-title">
@@ -172,4 +173,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script><script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=6"></script><script src="overview.js?v=14"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=4"></script><script src="../media/choice-search.js?v=2"></script><script src="../media/form-entry.js?v=2"></script><script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script><script src="../src/writing-grammar.js"></script><script src="../src/writing-assist.js?v=context-v2"></script><script src="../src/writing-spelling.js?v=context-v2"></script><script src="staff.js?v=21"></script><script src="../src/live-presence-bridge.js?v=1"></script></body></html>
+<script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script><script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=6"></script><script src="overview.js?v=15"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=4"></script><script src="../media/choice-search.js?v=2"></script><script src="../media/form-entry.js?v=2"></script><script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script><script src="../src/writing-grammar.js"></script><script src="../src/writing-assist.js?v=context-v2"></script><script src="../src/writing-spelling.js?v=context-v2"></script><script src="staff.js?v=22"></script><script src="../src/live-presence-bridge.js?v=1"></script></body></html>
