@@ -102,7 +102,7 @@ assert.equal(listing.ok,true);
 assert.equal(posted('accountAdminList',[coord]).ok,true);
 assert.equal(posted('status',[]).data.accessRemoval,true);
 assert.equal(listing.data.accounts.length,8);
-assert.ok(listing.data.accounts.every(item=>Object.keys(item).sort().join(',')==='enabled,fullName,reason,removable,role,roleLabel,userId'));
+assert.ok(listing.data.accounts.every(item=>Object.keys(item).sort().join(',')==='enabled,fullName,loginId,reason,removable,role,roleLabel,userId'));
 assert.equal(JSON.stringify(listing).includes('private@example.invalid'),false);
 assert.equal(JSON.stringify(listing).includes(hash),false);
 assert.equal(JSON.stringify(listing).includes('secret-photo'),false);

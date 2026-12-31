@@ -1,0 +1,29 @@
+/* Restricted admin metadata dashboard, shared Dataverse design. */
+.live-audit-dialog{width:min(1420px,calc(100% - 24px));padding:clamp(12px,2vw,24px)}
+.live-audit-dialog p,.live-audit-dialog h2,.live-audit-dialog h3{overflow-wrap:anywhere}
+.live-audit-dialog .records-dialog-header p{margin:0 0 6px}
+.live-audit-panel{border:1px solid var(--line);border-radius:12px;padding:clamp(9px,1.6vw,16px);margin:14px 0;min-width:0}
+.live-audit-panel h3{margin:0 0 8px;font-size:1.08rem}
+.live-audit-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:10px;margin-bottom:14px}
+.live-audit-metrics>div{background:#123344;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.live-audit-metrics strong{display:block;font-size:clamp(1.5rem,3vw,2rem);font-variant-numeric:tabular-nums;color:var(--mint)}
+.live-audit-metrics span{color:var(--muted);font-size:.88rem}
+.live-audit-subhead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.live-audit-subhead p{margin:0}
+.live-audit-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin:10px 0}
+.live-audit-controls label{flex:1 1 220px;min-width:0}
+.live-audit-scroll{overflow:auto;max-width:100%;max-height:45vh;border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.live-audit-table{border-collapse:separate;border-spacing:0;min-width:680px;width:100%;text-align:left;font-size:.9rem}
+.live-audit-table th,.live-audit-table td{padding:9px;border-bottom:1px solid var(--line);vertical-align:top;min-width:100px;max-width:280px;overflow-wrap:anywhere}
+.live-audit-table th{background:#173949;position:sticky;top:0;z-index:1;color:var(--ink)}
+.live-audit-table tbody tr:nth-child(even){background:#14303e}
+.live-audit-table td small{display:block;color:var(--muted)}
+.live-audit-table td button{white-space:normal;max-width:100%;text-align:left;min-height:36px}
+.live-audit-detail{border:1px solid var(--line);background:#0c2532;border-radius:10px;padding:12px;margin-top:9px;min-width:0;overflow-wrap:anywhere}
+.live-audit-detail dl{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,3fr);gap:8px;margin:10px 0}
+.live-audit-detail dt{color:var(--muted);font-weight:650}
+.live-audit-detail dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#live-event-receipts label{margin-bottom:8px}
+#live-event-history{margin-block:10px;max-height:40vh;overflow:auto}
+#live-event-history details{padding:7px 0;border-top:1px solid var(--line)}
+@media(max-width:600px){.live-audit-dialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}.live-audit-detail dl{grid-template-columns:minmax(0,1fr);gap:3px}.live-audit-detail dd{margin-bottom:7px}}

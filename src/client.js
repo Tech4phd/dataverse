@@ -912,7 +912,7 @@ async function renderRegister(register, restore = true, edit = null) {
   touched.clear();
   byId('form-title').textContent = dataverseRegisterTitle(register);
   byId('form-description').textContent = register.displayDescription||register.description;
-  byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + operator.userId;
+  byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + (operator.loginId||operator.userId);
   byId('save').textContent = edit?.direct ? 'Save changes' : 'Submit approved edit';
   byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
   byId('patient-lookup').hidden = register.sensitive || !patientWorkflowReady || !permission.write || Boolean(edit);
@@ -1756,7 +1756,7 @@ async function restorePage(entry) {
 
 window.addEventListener('popstate', event => {
   if (!operator) return;
-  for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
+  for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'account-dashboard', 'live-audit-dialog', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
   restorePage(event.state?.dataverse);
 });
 window.addEventListener('message', async event => {
@@ -1847,6 +1847,10 @@ function endSession(message) {
   trainingActions = [];
   byId('open-sheet-connector').hidden = true;
   byId('open-account-creator').hidden = true;
+  byId('open-account-dashboard').hidden = true;
+  byId('account-dashboard').close();
+  byId('open-live-audit').hidden=true;
+  byId('live-audit-dialog').close();
   byId('account-creator').close();
   byId('role-creator').close();
   byId('open-role-creator').hidden=true;
@@ -2009,7 +2013,7 @@ function activateStaffSession(session) {
   byId('landing').removeAttribute('data-restoring');
   expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
   byId('login-form').hidden = true;
-  byId('login-status').textContent = 'Signed in as ' + session.userId + ' · ' + session.role;
+  byId('login-status').textContent = 'Signed in as ' + (session.loginId||session.userId) + ' · ' + session.role;
   byId('logout').hidden = false;
   byId('registers').hidden = false;
   byId('register-link').hidden = false;
@@ -2026,6 +2030,8 @@ function activateStaffSession(session) {
   byId('guide-link').hidden = hr;
   byId('open-sheet-connector').hidden = session.canManageRecords !== true;
   byId('open-account-creator').hidden = session.canManageRecords !== true;
+  byId('open-account-dashboard').hidden = session.canManageRecords !== true;
+  byId('open-live-audit').hidden = session.canManageRecords !== true;
   byId('open-role-creator').hidden = session.canManageRecords !== true;
   loadMyProfile(session);
   byId('register-heading').textContent = hr ? 'HR workspace' : admin ? 'Administration' : 'Clinical registers';

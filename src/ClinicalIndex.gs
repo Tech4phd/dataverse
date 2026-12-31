@@ -511,7 +511,13 @@ function processClinicalEntries_(token,tab,entries,mode,bulk) {
     const checkedAt = Date.now();
     const index = entryIndex_(books,register);
     const ready = prepareEntries_(register,items,index,mode==='submit');
-    if (mode==='submit' && ready.length) commitEntries_(books,index,register,ready);
+    if (mode==='submit' && ready.length) {
+      commitEntries_(books,index,register,ready);
+      if(typeof liveAuditRecord_==='function'){
+        const submittedFields=fieldsFor(register).filter(field=>!field.fixed&&field.type!=='calculated'&&ready.some(item=>String(item.values?.[field.id]??'')!=='')).map(field=>field.id);
+        liveAuditRecord_(user,bulk?'batch saved':'record saved',register,ready.length,ready.map(item=>item.id),submittedFields);
+      }
+    }
     if (mode==='discard') for (const item of items) if (!item.result.ok) item.result = {state:'discarded'};
     if (bulk) recordChecks_(register.sensitive?requiredRegisterBook_(books,register):books.general,tab,items,today);
     const elapsed = Date.now()-started;

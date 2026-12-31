@@ -1,0 +1,19 @@
+<dialog id="live-audit-dialog" class="panel records-dialog live-audit-dialog" aria-labelledby="live-audit-title">
+  <div class="records-dialog-header"><div><p class="eyebrow">Administration · restricted access</p><h2 id="live-audit-title">Live Activity &amp; Audit</h2></div><form method="dialog"><button class="button">Close</button></form></div>
+  <p class="muted">Near-real-time signed-in workspace activity. Heartbeats are sent about every 15 seconds; online means the last heartbeat is no more than 45 seconds old. No raw typing, unsaved patient values or screen content is collected. Offline entry is not monitored.</p>
+  <section class="live-audit-panel" aria-labelledby="live-activity-title">
+    <div class="live-audit-metrics"><div><strong id="live-online-count">—</strong><span>Online accounts</span></div><div><strong id="live-working-count">—</strong><span>Recently active</span></div><div><strong id="live-idle-count">—</strong><span>Idle / viewing</span></div></div>
+    <div class="live-audit-subhead"><h3 id="live-activity-title">Current workspace activity</h3><p id="live-presence-status" role="status" class="muted"></p></div>
+    <div class="live-audit-controls"><label class="field">Find account or workspace<input id="live-presence-search" type="search" autocomplete="off" spellcheck="false"></label><button id="live-presence-refresh" type="button" class="button">Refresh</button></div>
+    <div class="live-audit-scroll" tabindex="0" role="region" aria-label="Online account activity"><table class="live-audit-table"><thead><tr><th>Account</th><th>Workspace / register</th><th>Current field</th><th>Activity</th><th>Last seen</th></tr></thead><tbody id="live-presence-rows"></tbody></table></div>
+    <section id="live-presence-detail" class="live-audit-detail" hidden><h3>Activity details</h3><dl id="live-presence-detail-list"></dl><button id="live-presence-detail-close" class="button" type="button">Close details</button></section>
+  </section>
+  <section class="live-audit-panel" aria-labelledby="live-event-title">
+    <div class="live-audit-subhead"><h3 id="live-event-title">Committed operation audit</h3><p id="live-event-status" role="status" class="muted"></p></div>
+    <p class="muted">Metadata recorded since this feature was enabled. Batch saves are grouped into one event. Historical record and edit receipts remain available in their authorized registers.</p>
+    <div class="live-audit-controls"><label class="field">Filter loaded events<input id="live-event-search" type="search" autocomplete="off" spellcheck="false" placeholder="Account, action or register"></label><button id="live-event-refresh" type="button" class="button">Latest events</button></div>
+    <div class="live-audit-scroll" tabindex="0" role="region" aria-label="Committed operations"><table class="live-audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Operation</th><th>Register / target</th><th>Records</th><th>Details</th></tr></thead><tbody id="live-event-rows"></tbody></table></div>
+    <button id="live-event-older" class="button" type="button" disabled>Older events</button>
+    <section id="live-event-detail" class="live-audit-detail" hidden><h3>Committed event details</h3><dl id="live-event-detail-list"></dl><div id="live-event-receipts"></div><div id="live-event-history" role="status"></div><button id="live-event-detail-close" class="button" type="button">Close details</button></section>
+  </section>
+</dialog>

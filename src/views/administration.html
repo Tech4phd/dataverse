@@ -8,6 +8,7 @@
 <button type="submit" class="button primary">Create account</button>
 <p id="account-creator-status" role="status"></p>
 </form>
+<div class="actions"><button type="button" class="button" id="account-dashboard-from-creator">Open Account Management Dashboard</button></div>
 <details id="account-access-manager" class="access-manager">
 <summary>Manage existing accounts / Remove access</summary>
 <p class="muted">Permanently remove a Dataverse sign-in account without deleting clinical, staff or historical records. Protected accounts cannot be removed.</p>
@@ -25,6 +26,81 @@
 <p id="account-access-status" role="status" aria-live="polite"></p>
 </details>
 </dialog>
+<dialog id="account-dashboard" class="panel records-dialog account-dashboard" aria-labelledby="account-dashboard-title">
+  <div class="records-dialog-header account-dashboard-header">
+    <div><p class="eyebrow">Administration · restricted access</p><h2 id="account-dashboard-title">Account Management Dashboard</h2><p class="muted">Review and manage Dataverse accounts. Active means sign-in is enabled, not currently online.</p></div>
+    <form method="dialog"><button class="button">Close</button></form>
+  </div>
+  <div class="account-dashboard-stats" id="account-dashboard-stats" aria-label="Account summary"></div>
+  <section class="account-dashboard-section" aria-labelledby="account-dashboard-roles-title">
+    <h3 id="account-dashboard-roles-title">Accounts by role</h3>
+    <div id="account-dashboard-roles" class="account-dashboard-role-grid"></div>
+  </section>
+  <section class="account-dashboard-section">
+    <div class="account-dashboard-subhead"><h3>Account directory</h3><span class="muted" id="account-dashboard-updated"></span></div>
+    <div class="account-dashboard-filters">
+      <label class="field">Search all fields<input type="search" id="account-dashboard-search" autocomplete="off" spellcheck="false" placeholder="User ID, name, email, role, station…"></label>
+      <label class="field">Role<select id="account-dashboard-role"><option value="">All roles</option></select></label>
+      <label class="field">Account status<select id="account-dashboard-status"><option value="">All statuses</option><option value="Active">Active (enabled)</option><option value="Inactive">Inactive (disabled)</option></select></label>
+      <div class="actions account-dashboard-filter-actions"><button type="button" class="button" id="account-dashboard-clear">Clear filters</button><button type="button" class="button" id="account-dashboard-refresh">Refresh</button><button type="button" class="button primary" id="account-dashboard-create">Create account</button><button type="button" class="button" id="account-dashboard-live">Live Activity &amp; Audit</button></div>
+    </div>
+    <div id="account-dashboard-facet" class="account-dashboard-editor" hidden>
+      <div class="account-dashboard-subhead"><strong id="account-dashboard-facet-title">Column filter</strong><button type="button" class="button" id="account-dashboard-facet-close">Cancel</button></div>
+      <label class="field">Search values<input type="search" id="account-dashboard-facet-search" autocomplete="off" spellcheck="false"></label>
+      <label class="role-check"><input type="checkbox" id="account-dashboard-facet-all"> Select all matching values</label>
+      <div id="account-dashboard-facet-options" class="account-dashboard-facet-options"></div>
+      <div class="actions"><button type="button" class="button primary" id="account-dashboard-facet-apply">Apply filter</button><button type="button" class="button" id="account-dashboard-facet-clear">Clear this filter</button></div>
+    </div>
+    <div id="account-dashboard-filter-chips" class="actions account-dashboard-filter-chips" aria-label="Applied column filters"></div>
+    <section id="account-dashboard-edit" class="account-dashboard-editor" hidden aria-labelledby="account-dashboard-edit-title">
+      <h3 id="account-dashboard-edit-title">Edit account</h3>
+      <p id="account-dashboard-edit-context" class="muted"></p>
+      <form id="account-dashboard-edit-form">
+        <div class="account-dashboard-edit-grid">
+          <label class="field">Login User ID<input name="loginId" required minlength="3" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9._@-]{2,63}"></label>
+          <label class="field">Role<select name="role" required></select></label>
+          <label class="role-check account-dashboard-enabled"><input name="enabled" type="checkbox"> Active (sign-in enabled)</label>
+          <label class="field">Full name<input name="fullName" maxlength="160" required autocomplete="off" spellcheck="false"></label>
+          <label class="field">Email address<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
+          <label class="field">Contact number<input name="phone" type="tel" maxlength="30" required autocomplete="off"></label>
+          <label class="field">Designation<input name="designation" maxlength="120" required autocomplete="off"></label>
+          <label class="field">Work station<input name="station" maxlength="160" required autocomplete="off" spellcheck="false"></label>
+          <label class="field">Supervisor name (optional)<input name="supervisorName" maxlength="160" autocomplete="off" spellcheck="false"></label>
+          <label class="field">Supervisor contact (optional)<input name="supervisorPhone" type="tel" maxlength="30" autocomplete="off"></label>
+        </div>
+        <p class="muted">Changing login ID, role, or account status invalidates current central sessions. Historical records retain their original audit ID.</p>
+        <div class="actions"><button type="submit" class="button primary" id="account-dashboard-save">Save changes</button><button type="button" class="button" id="account-dashboard-edit-cancel">Cancel</button></div>
+      </form>
+    </section>
+    <section id="account-dashboard-password" hidden class="account-dashboard-editor" aria-labelledby="account-dashboard-password-title">
+      <h3 id="account-dashboard-password-title">Reset password</h3>
+      <p id="account-dashboard-password-context" class="muted"></p>
+      <p>Passwords are stored as one-way hashes and cannot be displayed. Setting a new password revokes central sessions.</p>
+      <form id="account-dashboard-password-form">
+        <div class="account-dashboard-edit-grid">
+          <label class="field">New password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+          <label class="field">Repeat new password<input name="repeat" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+        </div>
+        <div class="actions"><button type="submit" class="button access-danger" id="account-dashboard-reset">Reset password</button><button type="button" class="button" id="account-dashboard-password-cancel">Cancel</button></div>
+      </form>
+    </section>
+    <section id="account-dashboard-remove-panel" class="access-confirm" hidden>
+      <h3>Remove account permanently</h3><p id="account-dashboard-remove-context"></p>
+      <label class="field">Type the exact Login User ID to confirm<input id="account-dashboard-remove-confirm" autocomplete="off" spellcheck="false"></label>
+      <div class="actions"><button type="button" class="button access-danger" id="account-dashboard-remove-final" disabled>Remove permanently</button><button type="button" class="button" id="account-dashboard-remove-cancel">Cancel</button></div>
+    </section>
+    <p id="account-dashboard-message" class="notice" role="status" aria-live="polite"></p>
+    <div class="account-dashboard-table-scroll" tabindex="0" role="region" aria-label="Editable account directory table">
+      <table class="account-dashboard-table"><thead id="account-dashboard-head"></thead><tbody id="account-dashboard-rows"></tbody></table>
+    </div>
+    <div class="account-dashboard-subhead account-dashboard-pagination">
+      <span id="account-dashboard-range" aria-live="polite"></span>
+      <div class="actions"><label class="field">Rows per page<select id="account-dashboard-size"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label><button type="button" class="button" id="account-dashboard-prev">Previous</button><button type="button" class="button" id="account-dashboard-next">Next</button></div>
+    </div>
+    <p class="muted">Confidential administrator view. Credentials are never returned by the server. Role and access operations are audited; deleted accounts cannot be reused.</p>
+  </section>
+</dialog>
+
 <dialog id="role-creator" class="panel records-dialog" aria-labelledby="role-creator-title">
 <div class="records-dialog-header"><h2 id="role-creator-title">Role Creator</h2><form method="dialog"><button class="button">Close</button></form></div>
 <form id="role-creator-form">
@@ -51,7 +127,7 @@
 <dialog id="my-profile" class="panel records-dialog" aria-labelledby="my-profile-title">
 <div class="records-dialog-header"><h2 id="my-profile-title">My Profile</h2><form method="dialog"><button class="button">Close</button></form></div>
 <form id="my-profile-form">
-<label class="field">User ID<input id="my-profile-user" readonly></label>
+<label class="field">Login User ID<input id="my-profile-user" readonly></label>
 <div class="identity-fields"><label class="field">Full name<input name="fullName" readonly></label><label class="field">Email address<input name="email" readonly></label><label class="field">Contact number<input name="phone" readonly></label><label class="field">Designation<input name="designation" readonly></label><label class="field">Work station<input name="station" readonly></label><label class="field">Supervisor name (optional)<input name="supervisorName" readonly></label><label class="field">Supervisor contact number (optional)<input name="supervisorPhone" readonly></label></div>
 <p class="muted">Account details are managed by your administrator.</p>
 <div class="actions"><label class="field">Profile photo<input type="file" id="profile-photo" accept="image/*"></label><button type="button" class="button" id="remove-profile-photo">Remove photo</button></div>

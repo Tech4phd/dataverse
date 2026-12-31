@@ -38,10 +38,10 @@ function refreshAccountAccessSelection(){
 }
 function renderAccountAccessList(preferred=''){
   const term=accountAccessSearch.value.trim().toLowerCase();
-  const filtered=accountAccessEntries.filter(account=>[account.userId,account.fullName,account.role,account.roleLabel]
+  const filtered=accountAccessEntries.filter(account=>[account.userId,account.loginId,account.fullName,account.role,account.roleLabel]
     .some(value=>String(value||'').toLowerCase().includes(term)));
   accountAccessSelect.replaceChildren(new Option('Select an account',''),...filtered.map(account=>{
-    const label=[account.userId,account.fullName,account.roleLabel||account.role,
+    const label=[account.loginId||account.userId,account.loginId&&account.loginId!==account.userId?'Audit ID: '+account.userId:'',account.fullName,account.roleLabel||account.role,
       account.enabled===false?'Disabled':'',account.removable!==true?'Protected':''].filter(Boolean).join(' · ');
     return new Option(label,account.userId);
   }));
@@ -408,7 +408,7 @@ profileAvatar.onclick=async()=>{
     if(!profile?.userId)throw new Error('Deploy the updated Apps Script to use My Profile.');
     currentMyProfile=profile;
     renderProfileAvatar(profile);
-    byId('my-profile-user').value=profile.userId;
+    byId('my-profile-user').value=session.loginId||profile.userId;
     for(const key of profileKeys)profileForm.elements[key].value=profile[key]||'';
     draftProfilePhoto=profile.photo||'';
     profileSave.disabled=false;

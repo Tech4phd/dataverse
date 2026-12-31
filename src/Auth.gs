@@ -9,6 +9,8 @@ function propertyJson_(name) {
 function account_(userId) {
   const account = propertyJson_('USER.' + userId);
   return account?.removed !== true && account?.enabled === true &&
+    (account.credentialEpoch === undefined || (typeof account.credentialEpoch === 'string' && /^[a-f0-9-]{36}$/i.test(account.credentialEpoch))) &&
+    (account.loginId === undefined || (typeof account.loginId === 'string' && accessUserIdPattern_.test(account.loginId))) &&
     typeof account.role === 'string' && /^[a-z][a-z0-9_-]{0,39}$/.test(account.role) &&
     typeof account.hash === 'string' && /^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(account.hash)
     ? account : null;
@@ -73,6 +75,45 @@ function hasRoleAccess_(role) {
 // revoked the credential/role and when, in the same atomic property write.
 const accessUserIdPattern_ = /^[a-z0-9][a-z0-9._@-]{2,63}$/;
 const accessRoleKeyPattern_ = /^[a-z][a-z0-9_-]{0,39}$/;
+const managedProfileLimits_ = {fullName:160,email:254,phone:30,designation:120,station:160,supervisorName:160,supervisorPhone:30};
+const accountManagementErrors_ = {
+  stale:'This account has changed. Reload the account dashboard and try again.',
+  role:'Choose an available non-administrator role.',
+  invalid:'Enter valid account details and choose at least one change.',
+  protected:'This administrator or system account is protected and cannot be edited or reset here.'
+};
+
+function managedLoginId_(userId,account) {
+  return account?.loginId === undefined ? userId : account.loginId;
+}
+
+// The USER key is immutable and remains the audit/ownership identifier. An
+// alias is an internal reservation, not a credential: the account's current
+// loginId must also match on every sign-in. Old aliases can never grant access.
+function resolveLoginAccount_(loginId) {
+  const settings = PropertiesService.getScriptProperties();
+  const direct = settings.getProperty('USER.'+loginId);
+  const alias = settings.getProperty('LOGIN.'+loginId);
+  // A collision introduced manually is ambiguous; deny both interpretations.
+  if (direct !== null && direct !== undefined && alias !== null && alias !== undefined) return null;
+  const userId = direct !== null && direct !== undefined ? loginId : alias;
+  if (typeof userId !== 'string' || !accessUserIdPattern_.test(userId)) return null;
+  const account = account_(userId);
+  if (!account || managedLoginId_(userId,account) !== loginId) return null;
+  return {userId,account};
+}
+
+function accountCredentialVersion_(secret,account) {
+  // Preserve existing sessions for accounts without an epoch. Once a
+  // credential or access state changes, rotate an epoch even if values later
+  // change back; old sessions must not become valid again.
+  return digest_(secret + account.hash + (account.credentialEpoch ? ':'+account.credentialEpoch : ''));
+}
+
+function unavailableLoginId_(settings,loginId) {
+  return settings.getProperty('USER.'+loginId) != null || settings.getProperty('LOGIN.'+loginId) != null;
+}
+
 const accessRemovalErrors_ = {
   accountMissing:'That account is unavailable or has already been removed.',
   accountProtected:'This account is protected and cannot be removed here.',
@@ -104,6 +145,13 @@ function accessDirectory_(settings) {
           Object.prototype.hasOwnProperty.call(account,'profile')) invalid = true;
       continue;
     }
+    const loginId=managedLoginId_(userId,account);
+    if (typeof loginId!=='string'||!accessUserIdPattern_.test(loginId)||
+        (loginId===userId&&Object.prototype.hasOwnProperty.call(snapshot,'LOGIN.'+loginId))||
+        (loginId!==userId&&(snapshot['LOGIN.'+loginId]!==userId||Object.prototype.hasOwnProperty.call(snapshot,'USER.'+loginId)))) {
+      invalid=true;
+      continue;
+    }
     accounts.push({userId,account});
   }
   return {accounts,invalid};
@@ -120,7 +168,7 @@ function accessRoleLabel_(role) {
   if (role === 'project-coordinator') return 'Project Coordinator (full access)';
   if (role === 'hr') return 'HR (staff records)';
   const label = propertyJson_('ROLE.' + role)?.label;
-  return typeof label === 'string' && label.length <= 80 ? label : standardRoles_[role] || role;
+  return typeof label === 'string' && label.length <= 80 ? label : isStandardRole_(role) ? standardRoles_[role] : role;
 }
 
 function accountAdminList(token) {
@@ -132,12 +180,177 @@ function accountAdminList(token) {
     if (!roleLabels.has(account.role)) roleLabels.set(account.role,accessRoleLabel_(account.role));
     const removable = !protectedAccessAccount_(userId,account.role,actor.userId);
     const fullName = typeof account.profile?.fullName === 'string' ? account.profile.fullName.slice(0,160) : '';
-    return {userId,fullName,role:account.role,roleLabel:roleLabels.get(account.role),
+    return {userId,loginId:managedLoginId_(userId,account),fullName,role:account.role,roleLabel:roleLabels.get(account.role),
       enabled:account.enabled === true,removable,reason:removable?'':accessRemovalErrors_.accountProtected};
   }).sort((a,b)=>a.userId.localeCompare(b.userId))};
 }
 
-function removeAccount(token, userId) {
+function managementProfile_(account) {
+  return Object.fromEntries(Object.entries(managedProfileLimits_).map(([key,max])=>
+    [key, typeof account.profile?.[key]==='string'?account.profile[key].slice(0,max):'']));
+}
+
+function accountManagementRevision_(userId,account) {
+  // This optimistic revision does not hash or include a password hash, photo,
+  // session token or secret. The account update nonce changes on management edits.
+  return digest_(JSON.stringify([userId,managedLoginId_(userId,account),account.role,
+    account.enabled===true,managementProfile_(account),account.managementRevision||'']));
+}
+
+function accountManagementRow_(actor,userId,account,roleLabel=accessRoleLabel_(account.role)) {
+  const editable=!protectedAccessAccount_(userId,account.role,actor.userId);
+  return {userId,loginId:managedLoginId_(userId,account),role:account.role,roleLabel,
+    enabled:account.enabled===true,profile:managementProfile_(account),
+    editable,removable:editable,passwordResettable:editable,reason:editable?'':accountManagementErrors_.protected,
+    revision:accountManagementRevision_(userId,account)};
+}
+
+function editableManagedRoles_() {
+  return manageableRoles_().filter(({value})=>!hasFullAccess_(value));
+}
+
+function accountManagementList(token) {
+  const actor=operator_(token,'','admin-edit');
+  const settings=PropertiesService.getScriptProperties();
+  const directory=accessDirectory_(settings);
+  if (directory.invalid) throw new Error(accessRemovalErrors_.directoryInvalid);
+  const labels=new Map();
+  const accounts=directory.accounts.map(({userId,account})=>{
+    if (!labels.has(account.role)) labels.set(account.role,accessRoleLabel_(account.role));
+    return accountManagementRow_(actor,userId,account,labels.get(account.role));
+  }).sort((a,b)=>a.loginId.localeCompare(b.loginId));
+  return {accounts,roles:editableManagedRoles_()};
+}
+
+function editableAccount_(settings,actor,userId) {
+  if (typeof userId!=='string'||!accessUserIdPattern_.test(userId)) throw new Error('Invalid request.');
+  const raw=settings.getProperty('USER.'+userId);
+  if (!raw) throw new Error(accessRemovalErrors_.accountMissing);
+  let account;
+  try { account=JSON.parse(raw); } catch {}
+  if (!account||typeof account!=='object'||Array.isArray(account)||typeof account.role!=='string'||
+      !accessRoleKeyPattern_.test(account.role)) throw new Error(accessRemovalErrors_.directoryInvalid);
+  if (account.removed===true) throw new Error(accessRemovalErrors_.accountMissing);
+  if (protectedAccessAccount_(userId,account.role,actor.userId)) throw new Error(accountManagementErrors_.protected);
+  const loginId=managedLoginId_(userId,account);
+  if (typeof loginId!=='string'||!accessUserIdPattern_.test(loginId)||
+      (loginId===userId&&settings.getProperty('LOGIN.'+loginId)!=null)||
+      (loginId!==userId&&(settings.getProperty('LOGIN.'+loginId)!==userId||settings.getProperty('USER.'+loginId)!=null))) {
+    throw new Error(accessRemovalErrors_.directoryInvalid);
+  }
+  return account;
+}
+
+function updateManagedAccount(token,userId,input) {
+  operator_(token,'','admin-edit');
+  if (!input||typeof input!=='object'||Array.isArray(input)||
+      Object.keys(input).some(key=>!['loginId','role','enabled','profile','expectedRevision'].includes(key))||
+      typeof input.expectedRevision!=='string'||input.expectedRevision.length>100) throw new Error(accountManagementErrors_.invalid);
+  const has=key=>Object.prototype.hasOwnProperty.call(input,key);
+  if (!['loginId','role','enabled','profile'].some(has)) throw new Error(accountManagementErrors_.invalid);
+  return locked_(()=>{
+    const actor=operator_(token,'','admin-edit');
+    const settings=PropertiesService.getScriptProperties();
+    const previous=editableAccount_(settings,actor,userId);
+    if (input.expectedRevision!==accountManagementRevision_(userId,previous)) throw new Error(accountManagementErrors_.stale);
+    const currentLogin=managedLoginId_(userId,previous);
+    const loginId=has('loginId')&&typeof input.loginId==='string'?input.loginId.trim().toLowerCase():currentLogin;
+    if (has('loginId')&&(typeof input.loginId!=='string'||!accessUserIdPattern_.test(loginId)||/^(?:chw-|photo-admin-)/.test(loginId))) {
+      throw new Error(accountCreatorErrors[1]);
+    }
+    if (loginId!==currentLogin&&unavailableLoginId_(settings,loginId)) throw new Error(accountCreatorErrors[4]);
+    const role=has('role')?input.role:previous.role;
+    if (typeof role!=='string'||!accessRoleKeyPattern_.test(role)||hasFullAccess_(role)) throw new Error(accountManagementErrors_.role);
+    if (has('enabled')&&typeof input.enabled!=='boolean') throw new Error(accountManagementErrors_.invalid);
+    const enabled=has('enabled')?input.enabled:previous.enabled===true;
+    if ((role!==previous.role||enabled&&previous.enabled!==true)&&!editableManagedRoles_().some(item=>item.value===role)) {
+      throw new Error(accountManagementErrors_.role);
+    }
+    if(enabled&&previous.enabled!==true&&(typeof previous.hash!=='string'||!/^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(previous.hash))) {
+      throw new Error(accountManagementErrors_.invalid);
+    }
+    let profile=previous.profile;
+    if (has('profile')) {
+      if (!input.profile||typeof input.profile!=='object'||Array.isArray(input.profile)||
+          Object.keys(input.profile).some(key=>!Object.prototype.hasOwnProperty.call(managedProfileLimits_,key)||typeof input.profile[key]!=='string')) {
+        throw new Error(accountManagementErrors_.invalid);
+      }
+      const current=managementProfile_(previous);
+      const proposed={...current,...input.profile};
+      if (Object.keys(current).some(key=>proposed[key]!==current[key])) {
+        // Retain the user's existing profile photo and unrelated private metadata;
+        // the account editor cannot submit a photo, hash or other hidden fields.
+        profile={...previous.profile,...accountProfile_(proposed)};
+      }
+    }
+    const accessChanged=loginId!==currentLogin||role!==previous.role||enabled!==(previous.enabled===true);
+    const profileChanged=profile!==previous.profile;
+    if (!accessChanged&&!profileChanged) return accountManagementRow_(actor,userId,previous);
+    const updated={...previous,role,enabled,profile,managementRevision:Utilities.getUuid(),
+      updatedAt:new Date().toISOString(),updatedBy:actor.userId};
+    if (loginId!==currentLogin) updated.loginId=loginId;
+    if (accessChanged) updated.credentialEpoch=Utilities.getUuid();
+    // Legacy reviewers are assigned by static User ID. A role reassignment
+    // should not silently preserve that old, independent review privilege;
+    // a managed role with the explicit review tool can still grant it.
+    if (role!==previous.role) updated.disableLegacyReview=true;
+    if (loginId!==currentLogin) {
+      // Reserve first, then atomically switch the account. While only the
+      // reservation exists, old login works and the new alias cannot. If a
+      // later write fails, the unused alias remains reserved, never transferable.
+      settings.setProperty('LOGIN.'+loginId,userId);
+    }
+    settings.setProperty('USER.'+userId,JSON.stringify(updated));
+    if(typeof liveAuditRecord_==='function'){
+      const fields=[];
+      if(loginId!==currentLogin)fields.push('loginId');
+      if(role!==previous.role)fields.push('role');
+      if(enabled!==(previous.enabled===true))fields.push('enabled');
+      const beforeProfile=managementProfile_(previous),afterProfile=managementProfile_(updated);
+      for(const field of Object.keys(beforeProfile))if(beforeProfile[field]!==afterProfile[field])fields.push(field);
+      const action=fields.length===1&&fields[0]==='enabled'?(enabled?'account enabled':'account disabled'):'account updated';
+      liveAuditRecord_(actor,action,null,1,[],fields,userId);
+    }
+    return accountManagementRow_(actor,userId,updated);
+  });
+}
+
+function validateManagedPassword_(password) {
+  if (typeof password!=='string'||password.length>72||Array.from(password).length<12||
+      !password.trim()||globalThis.bcrypt.truncates(password)) throw new Error(accountCreatorErrors[3]);
+}
+
+function dataversePasswordHash_(password,settings) {
+  const secret=settings.getProperty('SESSION_SECRET');
+  if (!/^[a-f0-9]{64}$/.test(secret||'')) throw new Error('Staff access has not been configured.');
+  const saltSeed='dataverse-account-salt:'+Utilities.getUuid()+':'+Utilities.getUuid();
+  const saltBytes=Utilities.computeHmacSha256Signature(saltSeed,secret).slice(0,16).map(byte=>byte&255);
+  const salt='$2b$12$'+globalThis.bcrypt.encodeBase64(saltBytes,16);
+  return globalThis.bcrypt.hashSync(password,salt);
+}
+
+function resetManagedPassword(token,userId,password,expectedRevision) {
+  const actor=operator_(token,'','admin-edit');
+  const settings=PropertiesService.getScriptProperties();
+  const previous=editableAccount_(settings,actor,userId);
+  const revision=accountManagementRevision_(userId,previous);
+  if (expectedRevision!==undefined&&expectedRevision!==revision) throw new Error(accountManagementErrors_.stale);
+  validateManagedPassword_(password);
+  const hash=dataversePasswordHash_(password,settings);
+  return locked_(()=>{
+    const currentActor=operator_(token,'','admin-edit');
+    const current=editableAccount_(settings,currentActor,userId);
+    if (accountManagementRevision_(userId,current)!==revision||current.hash!==previous.hash||
+        current.credentialEpoch!==previous.credentialEpoch) throw new Error(accountManagementErrors_.stale);
+    const updated={...current,hash,credentialEpoch:Utilities.getUuid(),managementRevision:Utilities.getUuid(),
+      passwordResetAt:new Date().toISOString(),passwordResetBy:currentActor.userId};
+    settings.setProperty('USER.'+userId,JSON.stringify(updated));
+    if(typeof liveAuditRecord_==='function')liveAuditRecord_(currentActor,'password reset',null,1,[],[],userId);
+    return {userId,reset:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
+  });
+}
+
+function removeAccount(token, userId, expectedRevision) {
   operator_(token, '', 'admin-edit');
   if (typeof userId !== 'string' || !accessUserIdPattern_.test(userId)) throw new Error('Invalid request.');
   return locked_(()=>{
@@ -159,8 +372,12 @@ function removeAccount(token, userId) {
       return {userId,removed:true,legacyIycfSessionMaxSeconds:345,photoBridgeSessionMaxSeconds:945};
     }
     if (protectedAccessAccount_(userId,previous.role,actor.userId)) throw new Error(accessRemovalErrors_.accountProtected);
+    if (expectedRevision!==undefined&&expectedRevision!==accountManagementRevision_(userId,previous)) {
+      throw new Error(accountManagementErrors_.stale);
+    }
     settings.setProperty(key, JSON.stringify({enabled:false,removed:true,role:previous.role,
       removedAt:new Date().toISOString(),removedBy:actor.userId}));
+    if(typeof liveAuditRecord_==='function')liveAuditRecord_(actor,'account removed',null,1,[],[],userId);
     // All main sessions consult account_ for each authenticated request. Older
     // separately issued IYCF/Photo bridge credentials are time bounded by their
     // receiver and cannot be revoked remotely by this deployment alone.
@@ -184,6 +401,7 @@ function removeRole(token, roleKey) {
     if (directory.invalid) throw new Error(accessRemovalErrors_.directoryInvalid);
     if (directory.accounts.some(({account})=>account.role===roleKey)) throw new Error(accessRemovalErrors_.roleAssigned);
     settings.setProperty(key, JSON.stringify({removed:true,removedAt:new Date().toISOString(),removedBy:actor.userId}));
+    if(typeof liveAuditRecord_==='function')liveAuditRecord_(actor,'role removed',null,1,[],[],roleKey);
     return {key:roleKey,removed:true};
   });
 }
@@ -234,7 +452,7 @@ function roleCreator(token, input) {
   if (tools.includes('review') && !schema.registers.some(register=>(centralClinicalEnabled_() || register.department!=='iycf') && registers[register.tab]?.read==='all')) throw new Error(accountCreatorErrors[7]);
   const key = 'ROLE.' + name;
   return locked_(() => {
-    operator_(token, '', 'admin-edit');
+    const actor=operator_(token, '', 'admin-edit');
     const previous = propertyJson_(key);
     if (previous?.removed === true || Boolean(previous || isStandardRole_(name)) !== (input.update === true)) throw new Error(accountCreatorErrors[8]);
     const directory = accessDirectory_(settings);
@@ -242,14 +460,19 @@ function roleCreator(token, input) {
     const removable = name.startsWith('custom-') && !assignedCount && !directory.invalid;
     const removeReason = removable?'':!name.startsWith('custom-')?accessRemovalErrors_.roleProtected:
       directory.invalid?accessRemovalErrors_.directoryInvalid:accessRemovalErrors_.roleAssigned;
+    const changed=[];
+    if(input.update!==true||label!==(previous?.label||standardRoles_[name]))changed.push('label');
+    if(input.update!==true||JSON.stringify(tools)!==JSON.stringify(toolPermissions_(name)))changed.push('tools');
+    if(input.update!==true||JSON.stringify(registers)!==JSON.stringify(rolePermissions_(name)))changed.push('registers');
     settings.setProperty(key, JSON.stringify({...previous,label,tools,registers}));
+    if(typeof liveAuditRecord_==='function'&&changed.length)liveAuditRecord_(actor,input.update===true?'role updated':'role created',null,1,[],changed,name);
     return {key:name,id,label,tools,registers,assignedCount,removable,removeReason};
   });
 }
 
 function accountProfile_(profile) {
   const result = {};
-  for (const [key, max] of Object.entries({fullName:160,email:254,phone:30,designation:120,station:160,supervisorName:160,supervisorPhone:30})) {
+  for (const [key, max] of Object.entries(managedProfileLimits_)) {
     const value = typeof profile?.[key] === 'string' ? profile[key].trim() : '';
     if (value.length > max || (!key.startsWith('supervisor') && !value)) throw new Error(accountCreatorErrors[5]);
     result[key] = value;
@@ -317,8 +540,17 @@ function login(userId, password) {
   userId = userId.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9._@-]{2,63}$/.test(userId) || !password || globalThis.bcrypt.truncates(password)) return null;
   if (!throttleLogin_(userId)) return null;
-  const account = account_(userId);
-  if (!globalThis.bcrypt.compareSync(password, account?.hash || dummyPasswordHash) || !account) return null;
+  const loginId=userId;
+  const resolved=resolveLoginAccount_(loginId);
+  if (!globalThis.bcrypt.compareSync(password,resolved?.account.hash||dummyPasswordHash)||!resolved) return null;
+  // BCrypt is deliberately outside the global lock. Re-read the authoritative
+  // account/alias after verification, so a changed password or login ID cannot
+  // mint a session for the replacement credential.
+  const fresh=resolveLoginAccount_(loginId);
+  if (!fresh||fresh.userId!==resolved.userId||fresh.account.hash!==resolved.account.hash||
+      fresh.account.credentialEpoch!==resolved.account.credentialEpoch||fresh.account.role!==resolved.account.role) return null;
+  userId=fresh.userId;
+  const account=fresh.account;
   const settings = PropertiesService.getScriptProperties();
   const secret = settings.getProperty('SESSION_SECRET');
   if (!secret || !/^[a-f0-9]{64}$/.test(secret) || !settings.getProperty('SPREADSHEET_ID')) {
@@ -330,12 +562,12 @@ function login(userId, password) {
   const token = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(entropy, secret)).replace(/=+$/, '');
   const expires = Date.now() + sessionSeconds * 1000;
   CacheService.getScriptCache().put('session:' + digest_(token), JSON.stringify({
-    userId, expires, role: account.role, version: digest_(secret + account.hash)
+    userId, expires, role: account.role, version: accountCredentialVersion_(secret,account)
   }), sessionSeconds);
   const tools = toolPermissions_(account.role);
   const managedRole = isManagedRole_(account.role);
-  return { token, userId, role: account.role, permissions, tools, managedRole, expires,
-    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!managedRole && canReviewEdits_(userId))) };
+  return { token, userId, loginId, role: account.role, permissions, tools, managedRole, expires,
+    canManageRecords: hasFullAccess_(account.role), canReviewEdits: account.role !== 'hr' && (tools.includes('review') || (!managedRole && account.disableLegacyReview!==true && canReviewEdits_(userId))) };
 }
 
 // Central routing is an explicit cutover switch on the main project only.
@@ -366,12 +598,12 @@ function operator_(token, tab, action) {
     const account = account_(session.userId);
     const secret = settings.getProperty('SESSION_SECRET');
     if (!account || !secret || session.role !== account.role ||
-        session.version !== digest_(secret + account.hash)) throw new Error('Sign in again.');
+        session.version !== accountCredentialVersion_(secret,account)) throw new Error('Sign in again.');
     permissions = rolePermissions_(account.role);
     admin = hasFullAccess_(account.role);
     tools = toolPermissions_(account.role);
     managedRole = isManagedRole_(account.role);
-    reviewer = tools.includes('review') || (!managedRole && canReviewEdits_(session.userId));
+    reviewer = tools.includes('review') || (!managedRole && account.disableLegacyReview!==true && canReviewEdits_(session.userId));
   }
   if (session.role === 'hr' && !['staff-directory', 'form-creator', 'profile'].includes(action)) {
     throw new Error('Access denied for this register.');
@@ -455,24 +687,20 @@ function createDataverseAccount(token, input) {
   const { role, password } = input || {};
   const profile = accountProfile_(input?.profile);
   if (!manageableRoles_().some(item => item.value === role)) throw new Error(accountCreatorErrors[2]);
-  if (typeof password !== 'string' || password.length > 72 || Array.from(password).length < 12 ||
-      !password.trim() || globalThis.bcrypt.truncates(password)) throw new Error(accountCreatorErrors[3]);
+  validateManagedPassword_(password);
   const key = 'USER.' + userId;
   const settings = PropertiesService.getScriptProperties();
-  if (settings.getProperty(key) !== null) throw new Error(accountCreatorErrors[4]);
-  const saltSeed = 'dataverse-account-salt:' + Utilities.getUuid() + ':' + Utilities.getUuid();
-  const saltBytes = Utilities.computeHmacSha256Signature(saltSeed, settings.getProperty('SESSION_SECRET'))
-    .slice(0, 16).map(byte => byte & 255);
-  const salt = '$2b$12$' + globalThis.bcrypt.encodeBase64(saltBytes, 16);
-  const hash = globalThis.bcrypt.hashSync(password, salt);
+  if (unavailableLoginId_(settings,userId)) throw new Error(accountCreatorErrors[4]);
+  const hash=dataversePasswordHash_(password,settings);
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
   try {
     operator_(token, '', 'admin-edit');
-    if (settings.getProperty(key) !== null) throw new Error(accountCreatorErrors[4]);
+    if (unavailableLoginId_(settings,userId)) throw new Error(accountCreatorErrors[4]);
     // The role may have been removed while bcrypt was running. Revalidate in the same lock.
     if (!manageableRoles_().some(item => item.value === role)) throw new Error(accountCreatorErrors[2]);
     settings.setProperty(key, JSON.stringify({ enabled:true, role, hash, profile, createdBy:actor.userId, createdAt:new Date().toISOString() }));
+    if(typeof liveAuditRecord_==='function')liveAuditRecord_(actor,'account created',null,1,[],['loginId','role','enabled','profile'],userId);
     return { userId, role };
   } finally {
     lock.releaseLock();

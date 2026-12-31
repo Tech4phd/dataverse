@@ -621,6 +621,10 @@ function saveApprovedEdit(token, id, input, revision) {
       if (register.department==='iycf') clinicalEditRevision_(books,register,false);
     }
     markEditApplied_(queue, request.number);
+    if(typeof liveAuditRecord_==='function'){
+      const actualChanges=fields.filter(field=>field.id!=='lastEditRequest'&&changedFields.has(field.id)&&String(original[field.id]??'')!==String(result.values[field.id]??'')).map(field=>field.id);
+      liveAuditRecord_({userId:request.user,iycfBridge:!books.general&&register.department==='iycf'},'record edited',register,1,[request.receipt],actualChanges);
+    }
     return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.department==='lab'?{monthlySerial:original.labMonthlySerial}:{}) };
   } finally {
     lock.releaseLock();
