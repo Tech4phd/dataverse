@@ -15,7 +15,7 @@ for(const r of schema.registers){
  const m=api.masterOrdinary_(r,source),g=groupLayouts[group],row=api.masterAlign_(g,m),grand=api.masterAlign_(all,m);
  assert.equal(row[g.positions.get('@form')],r.formNumber);assert.equal(row[g.positions.get('@service')],r.tab);
  assert.equal(row[g.positions.get('@facility')],'Camp 21');assert.equal(row[g.positions.get('@date')],'2026-12-31');
- assert.equal(new Set(m.keys()).size,fields.length+10);
+ assert.equal(new Set(m.keys()).size,fields.length+11);
  for(const [key,value] of m){assert.equal(row[g.positions.get(key)],value);assert.equal(grand[all.positions.get(key)],value);}
  for(const key of g.keys)if(!m.has(key))assert.equal(row[g.positions.get(key)],'Not applicable');
  assert(grand.includes('Not applicable'));assert(grand.includes(''));
@@ -26,7 +26,7 @@ const agg=api.masterAggregateRow_('CR-040','MHPSS','2026-12','Delivered individu
 assert.equal(agg.get('@count'),'');assert(!agg.has('@patient'));assert.equal(api.masterAlign_(all,agg)[all.positions.get('@patient')],'Not applicable');
 assert.equal(api.masterAggregateRow_('CR-016','SRH GBV Confidential','2026-12','Saved rows',5).get('@count'),5);
 // Master mirror failure keeps the source acknowledgement and marks pending.
-for(const k of ['T1','T2','T3','T4','T5','ALL'])props.set('MASTER_TRACKER_ID_'+k,'mock-'+k);
+props.set('MASTER_TRACKER_FOLDER_ID','mock_folder_012345678901');props.set('MASTER_ACTIVE_FOLDER_ID','mock_folder_012345678901');props.set('MASTER_YEAR_PARTITION_VERSION','2');
 const reg=schema.registers.find(r=>r.tab==='OPD'),fields=api.sheetFields_(reg);
 const row=['test','2026-12-31','user','',1,...fields.map(f=>f.id==='c1'?1:'')];
 const logs=[];api.masterUpsert_=(target,maps)=>logs.push([target,maps]);

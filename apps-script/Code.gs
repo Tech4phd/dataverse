@@ -22630,7 +22630,7 @@ const masterNA_ = 'Not applicable';
 const masterBase_ = [
  ['@key','Record key'],['@form','Form ID'],['@service','Service'],['@tracker','Master group'],
  ['@kind','Record type'],['@receipt','Source submission ID'],['@serial','Source SL'],
- ['@date','Event date'],['@facility','Service facility'],['@patient','Patient ID'],
+ ['@date','Event date'],['@year','Reporting year'],['@facility','Service facility'],['@patient','Patient ID'],
  ['@submitted','Submitted at'],['@by','Submitted by'],['@flags','DQA flags'],
  ['@serialkey','Serial key'],['@dobsource','Date of birth source'],['@edit','Last edit request ID'],
  ['@fingerprint','Entry fingerprint'],['@period','Reporting month'],['@metric','Count type'],
@@ -22665,16 +22665,22 @@ function masterOrdinary_(register,row){
   map.set(key,value);
  }
  if(map.get('@submitted') instanceof Date)map.set('@submitted',map.get('@submitted').toISOString());
- return map;
+ map.set('@year',masterYear_(map));return map;
 }
 function masterAggregateRow_(code,service,month,metric,count){
- return new Map([['@key',code+'|'+month+'|'+metric],['@form',code],['@service',service],['@tracker','T5'],['@kind','Confidential monthly aggregate'],['@period',month],['@metric',metric],['@count',count>=5?count:''],['@suppression',count>=5?'Released aggregate':'Suppressed (fewer than 5)']]);
+ return new Map([['@key',code+'|'+month+'|'+metric],['@form',code],['@service',service],['@tracker','T5'],['@kind','Confidential monthly aggregate'],['@period',month],['@year',month.slice(0,4)],['@metric',metric],['@count',count>=5?count:''],['@suppression',count>=5?'Released aggregate':'Suppressed (fewer than 5)']]);
 }
 function masterAlign_(layout,map){
  return layout.keys.map(key=>map.has(key)?(map.get(key)??''):masterNA_);
 }
+// Folder/bootstrap is private in the delivered Code.gs; public build is blank.
+const masterFolderBootstrapId_='';
+const masterSeedPartitions_={};
+const masterApprovedPrincipals_=[];
+const masterPartitionTitles_={T1:'General Clinical Emergency Inpatient',T2:'Sexual Reproductive Maternal Newborn',T3:'Nutrition Immunization Community',T4:'Laboratory Blood Services',T5:'Confidential Service Reporting',ALL:'Grand Master Tracker'};
 function masterProperties_(){return PropertiesService.getScriptProperties();}
-function masterConfigured_(){return ['T1','T2','T3','T4','T5','ALL'].every(k=>Boolean(masterProperties_().getProperty('MASTER_TRACKER_ID_'+k)));}
+function masterFolderId_(){return masterFolderBootstrapId_||masterProperties_().getProperty('MASTER_TRACKER_FOLDER_ID')||'';}
+function masterConfigured_(){const p=masterProperties_(),id=masterFolderId_();return Boolean(id)&&p.getProperty('MASTER_YEAR_PARTITION_VERSION')==='2'&&p.getProperty('MASTER_ACTIVE_FOLDER_ID')===id;}
 function masterDirty_(target){masterProperties_().setProperty('MASTER_TRACKER_DIRTY_'+target,Utilities.getUuid());}
 function masterBeforeWrite_(register){
  if(!masterConfigured_())return null;
@@ -22683,62 +22689,189 @@ function masterBeforeWrite_(register){
  keys.forEach(masterDirty_);return prior;
 }
 function masterAfterWrite_(prior,result){if(prior&&result==='synced')for(const [k,v] of prior)masterProperties_().setProperty('MASTER_TRACKER_DIRTY_'+k,v||'');}
-function masterSheet_(target){
- const id=masterProperties_().getProperty('MASTER_TRACKER_ID_'+target);
- if(!id)throw Error('Master tracker is not initialized.');
- const book=SpreadsheetApp.openById(id),sheet=book.getSheetByName(target==='ALL'?'Grand Master':'Master Tracker'),layout=masterLayout_(target);
- if(!sheet||JSON.stringify(sheet.getRange(1,1,1,layout.headers.length).getDisplayValues()[0])!==JSON.stringify(layout.headers)||sheet.getLastColumn()!==layout.headers.length)throw Error('Master tracker headers changed. Stop and reconcile.');
- return {book,sheet,layout};
+function masterYear_(map){
+ const date=String(map.get('@date')||''),month=String(map.get('@period')||'');
+ if(map.get('@kind')==='Confidential monthly aggregate')return /^\d{4}-(0[1-9]|1[0-2])$/.test(month)?month.slice(0,4):'Unallocated';
+ return validDate(date)?date.slice(0,4):'Unallocated';
 }
-// Script-editor only. Creates private, separate files (one sheet per tracker).
-// The executing owner must confirm restricted sharing in Drive and never share
-// these identifiable workbooks with general register-only accounts.
-function initializeMasterTrackers(){
+function masterPartKey_(target,year,part){
+ if(!masterTrackerNames[target]||!/^\d{4}$|^Unallocated$/.test(year)||!Number.isSafeInteger(part)||part<1)throw Error('Invalid master partition.');
+ return 'MASTER_PART_V2_'+target+'_'+year+'_'+part;
+}
+function masterPartTitle_(target,year,part){
+ masterPartKey_(target,year,part);
+ return 'PHD Dataverse - '+year+' - '+target+' - '+masterPartitionTitles_[target]+' - P'+String(part).padStart(3,'0');
+}
+function masterAllowedPrincipals_(){
+ const raw=masterProperties_().getProperty('MASTER_APPROVED_PRINCIPALS');
+ const values=raw?JSON.parse(raw):masterApprovedPrincipals_;
+ if(!Array.isArray(values)||!values.length||values.some(x=>typeof x!=='string'||!/^\S+@\S+\.\S+$/.test(x)))throw Error('Set the approved admin email allowlist before enabling master sync.');
+ return new Set(values.map(x=>x.toLowerCase()));
+}
+// Verify only the designated folder and tracker file; no other Drive files are
+// searched or shared. Direct/public/domain sharing and unfamiliar principals
+// fail closed. Verify again per write/reconciliation invocation.
+function masterAssertRestricted_(item,approved){
+ if(item.isTrashed()||item.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('Master folder or file sharing must be restricted.');
+ const people=[item.getOwner(),...item.getEditors(),...item.getViewers()];
+ if(people.some(u=>!u||!approved.has(String(u.getEmail()||'').toLowerCase())))throw Error('Master folder or file has an unapproved sharing principal.');
+}
+function masterFolder_(cache){
+ if(cache?.has('@folder'))return cache.get('@folder');
+ const id=masterFolderId_();if(!/^[\w-]{20,}$/.test(id))throw Error('Master folder is not configured.');
+ const approved=masterAllowedPrincipals_(),folder=DriveApp.getFolderById(id);masterAssertRestricted_(folder,approved);
+ const value={folder,approved,id};if(cache)cache.set('@folder',value);return value;
+}
+function masterValidateFile_(file,ctx){
+ masterAssertRestricted_(file,ctx.approved);
+ if(file.getMimeType()!==MimeType.GOOGLE_SHEETS)throw Error('Not a Google Sheets partition.');
+ const parents=file.getParents();let found=false;while(parents.hasNext())if(parents.next().getId()===ctx.id)found=true;
+ if(!found)throw Error('Master partition is outside the approved folder.');
+}
+function masterPartList_(target,cache){
+ const key='@list:'+target;if(cache?.has(key))return cache.get(key);
+ const prefix='MASTER_PART_V2_'+target+'_',all=masterProperties_().getProperties(),list=[];
+ for(const [k,id] of Object.entries(all)){
+  if(!k.startsWith(prefix))continue;
+  const m=k.slice(prefix.length).match(/^(\d{4}|Unallocated)_(\d+)$/);
+  if(!m||!id||!Number.isSafeInteger(Number(m[2]))||Number(m[2])<1)throw Error('Invalid master partition registry.');
+  list.push({target,year:m[1],part:Number(m[2]),id});
+ }
+ if(new Set(list.map(x=>x.id)).size!==list.length)throw Error('Master partition registry contains duplicate file IDs.');
+ list.sort((a,b)=>a.year.localeCompare(b.year)||a.part-b.part);if(cache)cache.set(key,list);return list;
+}
+function masterHeaderSheet_(book,target,initialize){
+ const layout=masterLayout_(target),name=target==='ALL'?'Grand Master':'Master Tracker',sheets=book.getSheets();
+ if(sheets.length!==1)throw Error('Master partition must contain exactly one sheet.');
+ const sheet=sheets[0];
+ if(initialize&&!sheet.getLastRow()){
+  if(sheet.getMaxRows()>2)sheet.deleteRows(3,sheet.getMaxRows()-2);
+  const cols=sheet.getMaxColumns();if(cols<layout.headers.length)sheet.insertColumnsAfter(cols,layout.headers.length-cols);
+  else if(cols>layout.headers.length)sheet.deleteColumns(layout.headers.length+1,cols-layout.headers.length);
+  sheet.setName(name);sheet.getRange(1,1,1,layout.headers.length).setValues([layout.headers]).setFontWeight('bold').setBackground('#0b625a').setFontColor('#ffffff').setWrap(true).setVerticalAlignment('middle');
+  sheet.setFrozenRows(1);sheet.setFrozenColumns(3);sheet.setRowHeight(1,68);sheet.setColumnWidths(1,layout.headers.length,170);
+  sheet.setColumnWidth(1,220);sheet.setColumnWidth(3,250);SpreadsheetApp.flush();
+ }
+ if(sheet.getName()!==name||sheet.getMaxColumns()!==layout.headers.length||sheet.getLastColumn()!==layout.headers.length||
+    JSON.stringify(sheet.getRange(1,1,1,layout.headers.length).getDisplayValues()[0])!==JSON.stringify(layout.headers))throw Error('Master partition headers or grid changed; stop and reconcile.');
+ return {sheet,layout,book};
+}
+function masterPart_(target,year,part,cache,allowCreate=false){
+ const key=masterPartKey_(target,year,part);if(cache.has(key))return cache.get(key);
+ const ctx=masterFolder_(cache),p=masterProperties_(),list=masterPartList_(target,cache);
+ const saved=p.getProperty(key),seed=masterSeedPartitions_[target+'|'+year+'|'+part];let id=saved||seed,file,created=false;
+ const name=masterPartTitle_(target,year,part);
+ if(id){
+  file=DriveApp.getFileById(id);
+ }else{
+  if(!allowCreate)throw Error('Missing registered master partition.');
+  const same=ctx.folder.getFilesByName(name);
+  if(same.hasNext()){file=same.next();if(same.hasNext())throw Error('More than one master file has the expected title.');id=file.getId();}
+  else{
+   // Create empty, move to the approved folder BEFORE any clinical data write.
+   const layout=masterLayout_(target),book=SpreadsheetApp.create(name,2,layout.headers.length);
+   id=book.getId();file=DriveApp.getFileById(id);file.moveTo(ctx.folder);created=true;
+  }
+ }
+ masterValidateFile_(file,ctx);
+ if(file.getName()!==name)throw Error('Unexpected master partition title.');
+ const book=SpreadsheetApp.openById(id);
+ if(!saved&&!seed&&!created&&book.getSheets().some(sh=>sh.getLastRow()>1))throw Error('Unexpected populated file with a partition name. Review before adopting.');
+ const data=masterHeaderSheet_(book,target,!saved||created);
+ if(!saved){p.setProperty(key,id);list.push({target,year,part,id});list.sort((a,b)=>a.year.localeCompare(b.year)||a.part-b.part);}
+ const value={...data,target,year,part,id};cache.set(key,value);return value;
+}
+function masterPartMaxRow_(part){return Math.floor(20000000/part.layout.headers.length);}
+function masterPartWrite_(part,start,rows){
+ if(!rows.length)return;
+ const {book,sheet,layout}=part,end=start+rows.length-1;
+ if(end>masterPartMaxRow_(part))throw Error('Partition capacity exceeded.');
+ assertWorkbookCapacity_(book,sheet,end,layout.headers.length);
+ if(end>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),end-sheet.getMaxRows());
+ sheet.getRange(start,1,rows.length,layout.headers.length).setValues(rows.map(r=>r.map(sheetText_)));
+}
+function masterPartAppend_(target,year,maps,cache,index){
+ let cursor=0;
+ const list=masterPartList_(target,cache);
+ while(cursor<maps.length){
+  const parts=list.filter(x=>x.year===year);
+  let p=masterPart_(target,year,(parts.length?parts[parts.length-1].part:1),cache,true);
+  let start=Math.max(p.sheet.getLastRow(),1)+1,room=masterPartMaxRow_(p)-start+1;
+  if(room<=0){p=masterPart_(target,year,p.part+1,cache,true);start=Math.max(p.sheet.getLastRow(),1)+1;room=masterPartMaxRow_(p)-start+1;}
+  if(room<=0)throw Error('Next partition has no capacity.');
+  const batch=maps.slice(cursor,cursor+room);masterPartWrite_(p,start,batch.map(m=>masterAlign_(p.layout,m)));SpreadsheetApp.flush();
+  if(index)batch.forEach((m,i)=>{const key=String(m.get('@key')),arr=index.get(key)||[];arr.push({part:p,row:start+i});index.set(key,arr);});
+  cursor+=batch.length;
+ }
+}
+function masterPartIndex_(target,cache){
+ const key='@index:'+target;if(cache.has(key))return cache.get(key);
+ const index=new Map();
+ for(const desc of masterPartList_(target,cache)){
+  const part=masterPart_(target,desc.year,desc.part,cache),last=part.sheet.getLastRow();
+  for(let start=2;start<=last;start+=5000){
+   part.sheet.getRange(start,1,Math.min(5000,last-start+1),1).getDisplayValues().forEach(([k],i)=>{
+    if(!k)return;const arr=index.get(k)||[];arr.push({part,row:start+i});index.set(k,arr);
+   });
+  }
+ }
+ cache.set(key,index);return index;
+}
+// The source receipt is immutable. On a date correction, create/verify the new
+// year copy before clearing only the stale reporting replica, never the source.
+// A retry heals both a partial year move and a partially mirrored batch.
+function masterUpsert_(target,maps,knownNew=false,cache=null){
+ if(!maps.length)return;
+ cache=cache||new Map();masterFolder_(cache);
+ const index=knownNew?null:masterPartIndex_(target,cache),seen=new Set(),patches=new Map(),byYear=new Map(),stale=[];
+ for(const m of maps){
+  const key=String(m.get('@key')||''),year=masterYear_(m);
+  if(!key||seen.has(key))throw Error('Duplicate or missing source key.');seen.add(key);m.set('@year',year);
+  const previous=index?.get(key)||[],correct=previous.find(x=>x.part.year===year);
+  if(correct){const group=patches.get(correct.part)||[];group.push({row:correct.row,map:m});patches.set(correct.part,group);}
+  else {const group=byYear.get(year)||[];group.push(m);byYear.set(year,group);}
+  previous.filter(x=>x!==correct).forEach(x=>stale.push({key,...x}));
+ }
+ for(const [part,records] of patches){
+  records.sort((a,b)=>a.row-b.row);let start=0,block=[];
+  for(const item of records){if(block.length&&item.row!==start+block.length){masterPartWrite_(part,start,block);block=[];}if(!block.length)start=item.row;block.push(masterAlign_(part.layout,item.map));}
+  if(block.length)masterPartWrite_(part,start,block);
+ }
+ for(const [year,rows] of byYear)masterPartAppend_(target,year,rows,cache,index);
+ SpreadsheetApp.flush();
+ for(const item of stale){
+  const {part,row,key}=item;
+  if(String(part.sheet.getRange(row,1).getDisplayValue())!==key)throw Error('Stale replica changed while reconciling.');
+  part.sheet.getRange(row,1,1,part.layout.headers.length).clearContent();
+  index.set(key,index.get(key).filter(x=>x.part.id!==part.id||x.row!==row));
+ }
+ SpreadsheetApp.flush();
+}
+// This editor-only setup never renames or migrates old unpartitioned replica
+// files. Current-year seeds are verified by ID, then future years are lazy.
+function initializeMasterTrackers_(){
  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Master tracker busy.');
  try{
   if(!centralClinicalEnabled_())throw Error('Enable central clinical routing before initializing master trackers.');
-  const props=masterProperties_(),result=[];
+  const props=masterProperties_(),cache=new Map(),ctx=masterFolder_(cache),year=Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy'),result=[];
+  if(props.getProperty('MASTER_ACTIVE_FOLDER_ID')&&props.getProperty('MASTER_ACTIVE_FOLDER_ID')!==ctx.id)throw Error('A different master folder is already configured. Review before changing.');
+  const first=props.getProperty('MASTER_YEAR_PARTITION_VERSION')!=='2';
   for(const k of Object.keys(masterTrackerNames)){
-   const key='MASTER_TRACKER_ID_'+k,configured=props.getProperty(key);
-   if(!configured){
-    const layout=masterLayout_(k);
-    const book=SpreadsheetApp.create('PHD Dataverse — '+k+' — '+masterTrackerNames[k],2,layout.headers.length);
-    const sh=book.getSheets()[0];
-    sh.setName(k==='ALL'?'Grand Master':'Master Tracker');
-    sh.getRange(1,1,1,layout.headers.length).setValues([layout.headers]).setFontWeight('bold').setBackground('#0b625a').setFontColor('#ffffff');
-    sh.setFrozenRows(1);sh.setFrozenColumns(3);
-    props.setProperty(key,book.getId());masterDirty_(k);
-   }
-   const {book,layout}=masterSheet_(k);
-   result.push({tracker:k,columns:layout.headers.length,url:book.getUrl(),maximumRows:Math.floor(20000000/layout.headers.length)-1});
+   const p=masterPart_(k,year,1,cache,true);
+   if(first)masterDirty_(k);
+   result.push({tracker:k,year,part:1,columns:p.layout.headers.length,url:p.book.getUrl(),maximumRows:masterPartMaxRow_(p)-1});
   }
+  if(first){props.setProperty('MASTER_TRACKER_SWEEP','{"index":0,"row":2}');props.setProperty('MASTER_CONFIDENTIAL_SWEEP','null');}
+  props.setProperty('MASTER_ACTIVE_FOLDER_ID',ctx.id);props.setProperty('MASTER_YEAR_PARTITION_VERSION','2');
   console.info(JSON.stringify(result));return result;
  }finally{lock.releaseLock();}
 }
-// Called inside the existing clinical write lock. Use receipt-key indexed
-// upserts for repair/edit, and a contiguous append for genuinely new rows.
-// Formula-safe writes preserve leading zeros and never execute source strings.
-function masterUpsert_(target,maps,knownNew=false,cache=null){
- if(!maps.length)return;
- const current=cache?.get(target)||masterSheet_(target);if(cache&&!cache.has(target))cache.set(target,current);
- const {book,sheet,layout}=current,append=[],patch=[],keys=new Set();
- if(!knownNew&&sheet.getLastRow()>1){
-  const last=sheet.getLastRow(),found=current.index||new Map();
-  if(!current.index){for(let start=2;start<=last;start+=5000){
-   const values=sheet.getRange(start,1,Math.min(5000,last-start+1),1).getDisplayValues();
-   values.forEach(([key],i)=>{if(key){if(found.has(key))throw Error('Duplicate master record key; reconcile before continuing.');found.set(key,start+i);}});
-  }current.index=found;}
-  for(const m of maps){const key=m.get('@key');if(keys.has(key))throw Error('Duplicate source key.');keys.add(key);const row=masterAlign_(layout,m);if(found.has(key))patch.push([found.get(key),row]);else append.push(row);}
- }else for(const m of maps){const key=m.get('@key');if(keys.has(key))throw Error('Duplicate source key.');keys.add(key);append.push(masterAlign_(layout,m));}
- const end=Math.max(sheet.getLastRow(),1)+append.length;
- assertWorkbookCapacity_(book,sheet,end,layout.headers.length);
- if(end>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),end-sheet.getMaxRows());
- const write=(start,rows)=>sheet.getRange(start,1,rows.length,layout.headers.length).setValues(rows.map(r=>r.map(sheetText_)));
- patch.sort((a,b)=>a[0]-b[0]);let block=[],start=0;
- for(const [n,row] of patch){if(block.length&&n!==start+block.length){write(start,block);block=[];}if(!block.length)start=n;block.push(row);}
- if(block.length)write(start,block);
- if(append.length){const first=end-append.length+1;write(first,append);if(current.index)append.forEach((r,i)=>current.index.set(String(r[0]),first+i));}
- SpreadsheetApp.flush();
+function listMasterTrackerPartitions_(){
+ const cache=new Map();masterFolder_(cache);const out=[];
+ for(const k of Object.keys(masterTrackerNames))for(const desc of masterPartList_(k,cache)){
+  const p=masterPart_(k,desc.year,desc.part,cache);out.push({tracker:k,year:p.year,part:p.part,url:p.book.getUrl(),usedRows:Math.max(0,p.sheet.getLastRow()-1),maximumRows:masterPartMaxRow_(p)-1});
+ }
+ console.info(JSON.stringify(out));return out;
 }
 // The source receipt is committed first. A failure does not falsely reject a
 // saved clinical record; the owner can resume reconciliation from the source.
@@ -22747,7 +22880,7 @@ function masterMirror_(register,rows,knownNew,cache=null){
  const group=masterTrackerFor(register.formNumber);
  if(group==='T5'){masterDirty_('T5');masterDirty_('ALL');return 'aggregate-pending';}
  try{
-  const maps=rows.map(r=>masterOrdinary_(register,r));
+  const maps=rows.map(r=>masterOrdinary_(register,r));cache=cache||new Map();
   masterUpsert_(group,maps,knownNew,cache);masterUpsert_('ALL',maps,knownNew,cache);
   return 'synced';
  }catch(e){masterDirty_(group);masterDirty_('ALL');console.warn('Master tracker synchronization pending for '+register.formNumber);return 'pending';}
@@ -22762,7 +22895,7 @@ function masterMirrorCommitted_(register,sheet,start,count,width,knownNew,prior)
 function masterSourceActor_(){return {spreadsheetId:masterProperties_().getProperty('SPREADSHEET_ID'),stagedIycf:false};}
 // One bounded chunk per editor run, with a durable cursor. No source cells or
 // source permissions are changed. Retrying a chunk upserts the same keys.
-function reconcileMasterTrackers(){
+function reconcileMasterTrackers_(){
  const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error('Master tracker busy.');
  try{
   if(!masterConfigured_()||!centralClinicalEnabled_())throw Error('Initialize master trackers and central routing first.');
@@ -22790,7 +22923,7 @@ function reconcileMasterTrackers(){
 // Monthly totals only, no identity, facility, free text, exact individual date,
 // receipt, participant ID or demographic cells. Suppress small counts. These
 // are operational event counts, not approved donor indicators or unique reach.
-function refreshConfidentialMasterMonth(month){
+function refreshConfidentialMasterMonth_(month){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month)))throw Error('Enter a YYYY-MM month.');
  const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error('Master tracker busy.');
  try{
@@ -22811,7 +22944,7 @@ function refreshConfidentialMasterMonth(month){
     masterAggregateRow_('CR-040','MHPSS',month,'Delivered individual contacts',report.totals.individualContacts),
     masterAggregateRow_('CR-040','MHPSS',month,'Delivered group sessions',report.totals.sessions),
     masterAggregateRow_('CR-040','MHPSS',month,'Delivered staff activities',report.totals.staffActivities)];
-  masterUpsert_('T5',rows);masterUpsert_('ALL',rows);
+  const cache=new Map();masterUpsert_('T5',rows,false,cache);masterUpsert_('ALL',rows,false,cache);
   propsMasterMonth_(month);
   console.info('Confidential monthly summary refreshed: '+month);
   return {month,rows:rows.length};
@@ -22820,11 +22953,11 @@ function refreshConfidentialMasterMonth(month){
 // Run current month conveniently from the editor dropdown. For past periods,
 // set MASTER_REPORT_MONTH in Script Properties before running this function.
 function propsMasterMonth_(month){masterProperties_().setProperty('MASTER_CONFIDENTIAL_LAST_MONTH',month);}
-function refreshConfidentialMaster(){
- return refreshConfidentialMasterMonth(masterProperties_().getProperty('MASTER_REPORT_MONTH')||Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy-MM'));
+function refreshConfidentialMaster_(){
+ return refreshConfidentialMasterMonth_(masterProperties_().getProperty('MASTER_REPORT_MONTH')||Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy-MM'));
 }
-function masterTrackerStatus(){
- const p=masterProperties_();return Object.keys(masterTrackerNames).map(k=>({tracker:k,configured:Boolean(p.getProperty('MASTER_TRACKER_ID_'+k)),requiresReconciliation:Boolean(p.getProperty('MASTER_TRACKER_DIRTY_'+k)),lastOrdinarySweep:p.getProperty('MASTER_TRACKER_LAST_SWEEP')||''}));
+function masterTrackerStatus_(){
+ const p=masterProperties_();return Object.keys(masterTrackerNames).map(k=>({tracker:k,configured:masterConfigured_(),partitions:masterPartList_(k,new Map()).length,requiresReconciliation:Boolean(p.getProperty('MASTER_TRACKER_DIRTY_'+k)),lastOrdinarySweep:p.getProperty('MASTER_TRACKER_LAST_SWEEP')||''}));
 }
 
 function masterConfidentialMonths_(){
@@ -22845,12 +22978,12 @@ function masterConfidentialMonths_(){
  for(const tab of Object.values(mhpssTables))collect(mhpssSheet_(book,tab),7);
  return [...months].sort();
 }
-function reconcileConfidentialMasters(){
+function reconcileConfidentialMasters_(){
  if(!masterConfigured_())throw Error('Initialize master trackers first.');
  const p=masterProperties_();let state=JSON.parse(p.getProperty('MASTER_CONFIDENTIAL_SWEEP')||'null');
  if(!state){state={months:masterConfidentialMonths_(),index:0,epoch:p.getProperty('MASTER_TRACKER_DIRTY_T5')||'',allEpoch:p.getProperty('MASTER_TRACKER_DIRTY_ALL')||''};}
  const month=state.months[state.index];if(!month)throw Error('Confidential reconciliation state invalid.');
- refreshConfidentialMasterMonth(month);
+ refreshConfidentialMasterMonth_(month);
  state.index++;
  const done=state.index===state.months.length;
  if(done){
@@ -22862,44 +22995,88 @@ function reconcileConfidentialMasters(){
 }
 // Optional time-driven Apps Script trigger (set by the owner). At most one
 // bounded ordinary sweep or one confidential month per invocation.
-function runMasterTrackerMaintenance(){
+function runMasterTrackerMaintenance_(){
  if(!masterConfigured_())return {configured:false};
  const p=masterProperties_(),ordinary=['T1','T2','T3','T4'].some(k=>p.getProperty('MASTER_TRACKER_DIRTY_'+k));
- if(ordinary)return reconcileMasterTrackers();
- if(p.getProperty('MASTER_TRACKER_DIRTY_T5'))return reconcileConfidentialMasters();
- if(p.getProperty('MASTER_TRACKER_DIRTY_ALL'))return reconcileMasterTrackers();
+ if(ordinary)return reconcileMasterTrackers_();
+ if(p.getProperty('MASTER_TRACKER_DIRTY_T5'))return reconcileConfidentialMasters_();
+ if(p.getProperty('MASTER_TRACKER_DIRTY_ALL'))return reconcileMasterTrackers_();
  return {configured:true,pending:false};
 }
 
 // Owner-only reconciliation check: source receipt keys are compared against
 // both tracker copies. No source values, keys or workbook IDs are logged.
 // Any duplicate, extra or missing key means reporting must remain provisional.
-function verifyMasterTrackerCoverage(){
+function verifyMasterTrackerCoverage_(){
  const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error('Master tracker busy.');
  try{
   if(!masterConfigured_())throw Error('Initialize master trackers first.');
-  const expected={T1:new Set(),T2:new Set(),T3:new Set(),T4:new Set(),ALL:new Set()};
-  const duplicate={T1:0,T2:0,T3:0,T4:0,ALL:0};
+  const expected={T1:new Map(),T2:new Map(),T3:new Map(),T4:new Map(),ALL:new Map()},duplicate={T1:0,T2:0,T3:0,T4:0,ALL:0},cache=new Map();
   for(const r of schema.registers.filter(r=>!r.sensitive)){
    const k=masterTrackerFor(r.formNumber),sh=requiredRegisterBook_(clinicalBooks_(masterSourceActor_(),r),r).getSheetByName(r.tab);
    if(!sh||sh.getLastRow()<2)continue;
-   verifyHeaders_(sh,headers_(r),r);
-   for(let i=2;i<=sh.getLastRow();i+=5000)for(const [receipt] of sh.getRange(i,1,Math.min(5000,sh.getLastRow()-i+1),1).getDisplayValues()){
-    if(!receipt)continue;const key=r.formNumber+'|'+receipt;
-    for(const group of [k,'ALL']){if(expected[group].has(key))duplicate[group]++;expected[group].add(key);}
+   verifyHeaders_(sh,headers_(r),r);const col=sheetFields_(r).findIndex(f=>String(f.id)===r.serviceDateField)+6;if(col<6)throw Error('Missing authoritative date column.');
+   for(let i=2;i<=sh.getLastRow();i+=2000){
+    const n=Math.min(2000,sh.getLastRow()-i+1),keys=sh.getRange(i,1,n,1).getDisplayValues(),dates=sh.getRange(i,col,n,1).getValues();
+    keys.forEach(([receipt],j)=>{if(!receipt)return;const v=dates[j][0],date=v instanceof Date?Utilities.formatDate(v,'Asia/Dhaka','yyyy-MM-dd'):String(v||''),year=validDate(date)?date.slice(0,4):'Unallocated',key=r.formNumber+'|'+receipt;
+     for(const group of [k,'ALL']){if(expected[group].has(key))duplicate[group]++;expected[group].set(key,year);}
+    });
    }
   }
   const result=[];
   for(const k of Object.keys(expected)){
-   const sh=masterSheet_(k).sheet,actual=new Set();let duplicates=0;
-   for(let i=2;i<=sh.getLastRow();i+=5000)for(const [key] of sh.getRange(i,1,Math.min(5000,sh.getLastRow()-i+1),1).getDisplayValues()){
-    if(!key||k==='ALL'&&(/^CR-(016|040)\|/.test(key)))continue;
-    if(actual.has(key))duplicates++;actual.add(key);
+   const actual=new Map();let duplicates=0,wrongYear=0;
+   for(const desc of masterPartList_(k,cache)){
+    const p=masterPart_(k,desc.year,desc.part,cache),sh=p.sheet,yearCol=p.layout.positions.get('@year')+1;
+    for(let i=2;i<=sh.getLastRow();i+=5000){
+     const n=Math.min(5000,sh.getLastRow()-i+1),keys=sh.getRange(i,1,n,1).getDisplayValues(),years=sh.getRange(i,yearCol,n,1).getDisplayValues();
+     keys.forEach(([key],j)=>{if(!key||k==='ALL'&&(/^CR-(016|040)\|/.test(key)))return;if(actual.has(key))duplicates++;actual.set(key,desc.year);
+      if(years[j][0]!==desc.year||expected[k].has(key)&&expected[k].get(key)!==desc.year)wrongYear++;
+     });
+    }
    }
-   const missing=[...expected[k]].filter(x=>!actual.has(x)).length,extra=[...actual].filter(x=>!expected[k].has(x)).length;
-   const correct=!missing&&!extra&&!duplicates&&!duplicate[k];if(!correct)masterDirty_(k);
-   result.push({tracker:k,sourceCount:expected[k].size,masterCount:actual.size,missing,extra,duplicateSourceKeys:duplicate[k],duplicateMasterKeys:duplicates,correct});
+   const missing=[...expected[k].keys()].filter(x=>!actual.has(x)).length,extra=[...actual.keys()].filter(x=>!expected[k].has(x)).length;
+   const correct=!missing&&!extra&&!duplicates&&!duplicate[k]&&!wrongYear;if(!correct)masterDirty_(k);
+   result.push({tracker:k,sourceCount:expected[k].size,masterCount:actual.size,missing,extra,wrongYear,duplicateSourceKeys:duplicate[k],duplicateMasterKeys:duplicates,correct});
   }
   console.info(JSON.stringify(result));return result;
  }finally{lock.releaseLock();}
+}
+
+// Apps Script HTMLService exposes public global functions to google.script.run.
+// Never interpret a web-app effective identity alone as owner authorization.
+// The active, effective identities must both be known and equal for any
+// public maintenance entry point. Anonymous and different-account calls fail.
+function masterRequireOwner_(){
+ const active=String(Session.getActiveUser().getEmail()||'').toLowerCase();
+ const effective=String(Session.getEffectiveUser().getEmail()||'').toLowerCase();
+ if(!active||active!==effective||!masterAllowedPrincipals_().has(active))throw Error('Restricted master maintenance. Run as an approved owner in the Apps Script editor.');
+ return active;
+}
+function initializeMasterTrackers(){masterRequireOwner_();return initializeMasterTrackers_();}
+function listMasterTrackerPartitions(){masterRequireOwner_();return listMasterTrackerPartitions_();}
+function reconcileMasterTrackers(){masterRequireOwner_();return reconcileMasterTrackers_();}
+function refreshConfidentialMasterMonth(month){masterRequireOwner_();return refreshConfidentialMasterMonth_(month);}
+function refreshConfidentialMaster(){masterRequireOwner_();return refreshConfidentialMaster_();}
+function masterTrackerStatus(){masterRequireOwner_();return masterTrackerStatus_();}
+function reconcileConfidentialMasters(){masterRequireOwner_();return reconcileConfidentialMasters_();}
+function runMasterTrackerMaintenance(){masterRequireOwner_();return runMasterTrackerMaintenance_();}
+function verifyMasterTrackerCoverage(){masterRequireOwner_();return verifyMasterTrackerCoverage_();}
+// Installs a private handler (not callable by google.script.run). Retains the
+// established owner and trigger identity; replaces only superseded triggers
+// for this exact maintenance job, never unrelated triggers.
+function installMasterTrackerMaintenance(){
+ const owner=masterRequireOwner_();if(!masterConfigured_())throw Error('Initialize master trackers first.');
+ const p=masterProperties_(),old=ScriptApp.getProjectTriggers().filter(t=>['masterMaintenanceTrigger_','runMasterTrackerMaintenance'].includes(t.getHandlerFunction()));
+ const existing=old.find(t=>t.getHandlerFunction()==='masterMaintenanceTrigger_');
+ const trigger=existing||ScriptApp.newTrigger('masterMaintenanceTrigger_').timeBased().everyHours(1).create();
+ p.setProperty('MASTER_TRIGGER_OWNER',owner);p.setProperty('MASTER_TRIGGER_ID',trigger.getUniqueId());
+ for(const t of old)if(t.getUniqueId()!==trigger.getUniqueId())ScriptApp.deleteTrigger(t);
+ console.info('Hourly restricted master maintenance configured.');return {configured:true};
+}
+function masterMaintenanceTrigger_(event){
+ const p=masterProperties_(),owner=String(Session.getEffectiveUser().getEmail()||'').toLowerCase();
+ if(!owner||owner!==p.getProperty('MASTER_TRIGGER_OWNER')||!masterAllowedPrincipals_().has(owner)||String(event?.triggerUid||'')!==p.getProperty('MASTER_TRIGGER_ID'))throw Error('Restricted master maintenance trigger.');
+ // Do not return record values or URLs to an external caller.
+ runMasterTrackerMaintenance_();
 }
