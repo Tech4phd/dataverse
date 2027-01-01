@@ -26,7 +26,7 @@ const agg=api.masterAggregateRow_('CR-040','MHPSS','2026-12','Delivered individu
 assert.equal(agg.get('@count'),'');assert(!agg.has('@patient'));assert.equal(api.masterAlign_(all,agg)[all.positions.get('@patient')],'Not applicable');
 assert.equal(api.masterAggregateRow_('CR-016','SRH GBV Confidential','2026-12','Saved rows',5).get('@count'),5);
 // Master mirror failure keeps the source acknowledgement and marks pending.
-props.set('MASTER_TRACKER_FOLDER_ID','mock_folder_012345678901');props.set('MASTER_ACTIVE_FOLDER_ID','mock_folder_012345678901');props.set('MASTER_YEAR_PARTITION_VERSION','2');
+props.set('MASTER_TRACKER_FOLDER_ID','mock_folder_012345678901');props.set('MASTER_ACTIVE_FOLDER_ID','mock_folder_012345678901');props.set('MASTER_YEAR_PARTITION_VERSION','2');props.set('MASTER_YEAR_FOLDER_LAYOUT','3');
 const reg=schema.registers.find(r=>r.tab==='OPD'),fields=api.sheetFields_(reg);
 const row=['test','2026-12-31','user','',1,...fields.map(f=>f.id==='c1'?1:'')];
 const logs=[];api.masterUpsert_=(target,maps)=>logs.push([target,maps]);

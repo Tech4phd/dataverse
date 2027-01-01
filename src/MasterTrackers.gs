@@ -51,11 +51,12 @@ function masterAlign_(layout,map){
 // Folder/bootstrap is private in the delivered Code.gs; public build is blank.
 const masterFolderBootstrapId_='';
 const masterSeedPartitions_={};
+const masterSeedYearFolders_={};
 const masterApprovedPrincipals_=[];
 const masterPartitionTitles_={T1:'General Clinical Emergency Inpatient',T2:'Sexual Reproductive Maternal Newborn',T3:'Nutrition Immunization Community',T4:'Laboratory Blood Services',T5:'Confidential Service Reporting',ALL:'Grand Master Tracker'};
 function masterProperties_(){return PropertiesService.getScriptProperties();}
 function masterFolderId_(){return masterFolderBootstrapId_||masterProperties_().getProperty('MASTER_TRACKER_FOLDER_ID')||'';}
-function masterConfigured_(){const p=masterProperties_(),id=masterFolderId_();return Boolean(id)&&p.getProperty('MASTER_YEAR_PARTITION_VERSION')==='2'&&p.getProperty('MASTER_ACTIVE_FOLDER_ID')===id;}
+function masterConfigured_(){const p=masterProperties_(),id=masterFolderId_();return Boolean(id)&&p.getProperty('MASTER_YEAR_PARTITION_VERSION')==='2'&&p.getProperty('MASTER_YEAR_FOLDER_LAYOUT')==='3'&&p.getProperty('MASTER_ACTIVE_FOLDER_ID')===id;}
 function masterDirty_(target){masterProperties_().setProperty('MASTER_TRACKER_DIRTY_'+target,Utilities.getUuid());}
 function masterBeforeWrite_(register){
  if(!masterConfigured_())return null;
@@ -97,11 +98,41 @@ function masterFolder_(cache){
  const approved=masterAllowedPrincipals_(),folder=DriveApp.getFolderById(id);masterAssertRestricted_(folder,approved);
  const value={folder,approved,id};if(cache)cache.set('@folder',value);return value;
 }
+// Exactly one direct, restricted child folder per reporting year. Folder
+// identity is pinned in private properties, and the verified 2026/2027 folders
+// are prebound in the private delivery. Unallocated remains distinct.
+function masterHasParent_(item,id){
+ const parents=item.getParents();let count=0,found=false;
+ while(parents.hasNext()){count++;if(parents.next().getId()===id)found=true;}
+ return count===1&&found;
+}
+function masterYearFolder_(year,cache,allowCreate=true){
+ if(!/^(\d{4}|Unallocated)$/.test(String(year)))throw Error('Invalid master reporting year.');
+ const ck='@yearFolder:'+year;if(cache?.has(ck))return cache.get(ck);
+ const root=masterFolder_(cache),p=masterProperties_(),prop='MASTER_YEAR_FOLDER_ID_'+year;
+ const saved=p.getProperty(prop),seed=masterSeedYearFolders_[year];
+ if(saved&&seed&&saved!==seed)throw Error('Conflicting master year folder IDs. Review before continuing.');
+ let folder,id=saved||seed;
+ if(id){folder=DriveApp.getFolderById(id);}
+ else{
+  const matches=root.folder.getFoldersByName(year);
+  if(matches.hasNext()){folder=matches.next();if(matches.hasNext())throw Error('Duplicate reporting year folders.');}
+  else{if(!allowCreate)throw Error('Master reporting year folder is missing.');folder=root.folder.createFolder(year);}
+  id=folder.getId();
+ }
+ masterAssertRestricted_(folder,root.approved);
+ if(folder.getName()!==year||!masterHasParent_(folder,root.id))throw Error('Master year folder is outside the approved root or has an unexpected name.');
+ if(!saved)p.setProperty(prop,id);
+ const ctx={folder,id,year,approved:root.approved,root};if(cache)cache.set(ck,ctx);return ctx;
+}
+function masterFindFile_(folder,name){
+ const matches=folder.getFilesByName(name);if(!matches.hasNext())return null;
+ const f=matches.next();if(matches.hasNext())throw Error('Duplicate master partition title.');return f;
+}
 function masterValidateFile_(file,ctx){
  masterAssertRestricted_(file,ctx.approved);
  if(file.getMimeType()!==MimeType.GOOGLE_SHEETS)throw Error('Not a Google Sheets partition.');
- const parents=file.getParents();let found=false;while(parents.hasNext())if(parents.next().getId()===ctx.id)found=true;
- if(!found)throw Error('Master partition is outside the approved folder.');
+ if(!masterHasParent_(file,ctx.id))throw Error('Master partition is outside the approved reporting year folder.');
 }
 function masterPartList_(target,cache){
  const key='@list:'+target;if(cache?.has(key))return cache.get(key);
@@ -133,15 +164,25 @@ function masterHeaderSheet_(book,target,initialize){
 }
 function masterPart_(target,year,part,cache,allowCreate=false){
  const key=masterPartKey_(target,year,part);if(cache.has(key))return cache.get(key);
- const ctx=masterFolder_(cache),p=masterProperties_(),list=masterPartList_(target,cache);
- const saved=p.getProperty(key),seed=masterSeedPartitions_[target+'|'+year+'|'+part];let id=saved||seed,file,created=false;
+ const root=masterFolder_(cache),p=masterProperties_(),list=masterPartList_(target,cache);
+ const saved=p.getProperty(key),seed=masterSeedPartitions_[target+'|'+year+'|'+part];
+ const ctx=masterYearFolder_(year,cache,allowCreate||Boolean(saved||seed));
+ if(saved&&seed&&saved!==seed)throw Error('Conflicting registered and prebound master partition IDs. Review before continuing.');
+ let id=saved||seed,file,created=false;
  const name=masterPartTitle_(target,year,part);
  if(id){
   file=DriveApp.getFileById(id);
+  if(!masterHasParent_(file,ctx.id)){
+   // Backward compatibility only for a registered/prebound file still directly
+   // in the old approved root. Its ID and clinical data remain unchanged.
+   masterValidateFile_(file,root);if(file.getName()!==name||masterFindFile_(ctx.folder,name))throw Error('Cannot safely relocate duplicate or renamed master partition.');
+   file.moveTo(ctx.folder);
+  }
  }else{
   if(!allowCreate)throw Error('Missing registered master partition.');
-  const same=ctx.folder.getFilesByName(name);
-  if(same.hasNext()){file=same.next();if(same.hasNext())throw Error('More than one master file has the expected title.');id=file.getId();}
+  const same=masterFindFile_(ctx.folder,name),legacy=masterFindFile_(root.folder,name);
+  if(legacy)throw Error('Unregistered master file remains in old root. Review before creating another partition.');
+  if(same){file=same;id=file.getId();}
   else{
    // Create empty, move to the approved folder BEFORE any clinical data write.
    const layout=masterLayout_(target),book=SpreadsheetApp.create(name,2,layout.headers.length);
@@ -230,14 +271,18 @@ function initializeMasterTrackers_(){
   if(!centralClinicalEnabled_())throw Error('Enable central clinical routing before initializing master trackers.');
   const props=masterProperties_(),cache=new Map(),ctx=masterFolder_(cache),year=Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy'),result=[];
   if(props.getProperty('MASTER_ACTIVE_FOLDER_ID')&&props.getProperty('MASTER_ACTIVE_FOLDER_ID')!==ctx.id)throw Error('A different master folder is already configured. Review before changing.');
-  const first=props.getProperty('MASTER_YEAR_PARTITION_VERSION')!=='2';
-  for(const k of Object.keys(masterTrackerNames)){
-   const p=masterPart_(k,year,1,cache,true);
+  const first=props.getProperty('MASTER_YEAR_PARTITION_VERSION')!=='2'||props.getProperty('MASTER_YEAR_FOLDER_LAYOUT')!=='3';
+  const years=[...new Set([year,...Object.keys(masterSeedYearFolders_)])].sort();
+  for(const y of years){masterYearFolder_(y,cache,true);for(const k of Object.keys(masterTrackerNames)){
+   // Historical prebound years are already provisioned; current year may be new.
+   if(y!==year&&!masterSeedPartitions_[k+'|'+y+'|1']&&!props.getProperty(masterPartKey_(k,y,1)))continue;
+   const part=masterPart_(k,y,1,cache,true);
+   if(masterFindFile_(ctx.folder,masterPartTitle_(k,y,1)))throw Error('Duplicate first partition remains at the root. Review before activating.');
    if(first)masterDirty_(k);
-   result.push({tracker:k,year,part:1,columns:p.layout.headers.length,url:p.book.getUrl(),maximumRows:masterPartMaxRow_(p)-1});
-  }
+   result.push({tracker:k,year:y,part:1,columns:part.layout.headers.length,url:part.book.getUrl(),maximumRows:masterPartMaxRow_(part)-1});
+  }}
   if(first){props.setProperty('MASTER_TRACKER_SWEEP','{"index":0,"row":2}');props.setProperty('MASTER_CONFIDENTIAL_SWEEP','null');}
-  props.setProperty('MASTER_ACTIVE_FOLDER_ID',ctx.id);props.setProperty('MASTER_YEAR_PARTITION_VERSION','2');
+  props.setProperty('MASTER_ACTIVE_FOLDER_ID',ctx.id);props.setProperty('MASTER_YEAR_PARTITION_VERSION','2');props.setProperty('MASTER_YEAR_FOLDER_LAYOUT','3');
   console.info(JSON.stringify(result));return result;
  }finally{lock.releaseLock();}
 }
@@ -372,6 +417,11 @@ function reconcileConfidentialMasters_(){
 // bounded ordinary sweep or one confidential month per invocation.
 function runMasterTrackerMaintenance_(){
  if(!masterConfigured_())return {configured:false};
+ // At the first maintenance wake of a new calendar year, make that folder
+ // even if there has not yet been a clinical submission. The same lock
+ // serializes creation against a simultaneous save.
+ const yearLock=LockService.getScriptLock();if(!yearLock.tryLock(1500))return {configured:true,busy:true};
+ try{masterYearFolder_(Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy'),new Map(),true);}finally{yearLock.releaseLock();}
  const p=masterProperties_(),ordinary=['T1','T2','T3','T4'].some(k=>p.getProperty('MASTER_TRACKER_DIRTY_'+k));
  if(ordinary)return reconcileMasterTrackers_();
  if(p.getProperty('MASTER_TRACKER_DIRTY_T5'))return reconcileConfidentialMasters_();
