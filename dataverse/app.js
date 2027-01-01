@@ -3480,6 +3480,7 @@ if (!appsScriptFrame && new URLSearchParams(window.location.search).get('workspa
 }
 let signInReady = appsScriptFrame;
 let masterTrackerReady = null;
+let dqReady=appsScriptFrame;
 let campHierarchyReady = appsScriptFrame;
 let separatedLocationsReady = appsScriptFrame;
 let refugeeUpazilaReady = appsScriptFrame;
@@ -3540,7 +3541,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','masterTrackerDashboard','masterTrackerRecords','registerDashboardRecords','dashboardExportRecords','workflowStages'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? (['masterTrackerDashboard','registerDashboard'].includes(action)?210000:90000) : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','masterTrackerDashboard','masterTrackerRecords','registerDashboardRecords','dashboardExportRecords','workflowStages','reconciliationDashboard'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? (['masterTrackerDashboard','registerDashboard'].includes(action)?210000:90000) : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -3904,7 +3905,7 @@ function renderRegisterSections(session) {
     if (section.sections) {
       const children = node('div', '', 'register-subsections');
       children.append(...section.sections.map(renderSection).filter(Boolean));
-      if ((session.managedRole || session.role.startsWith('custom-')) && !children.childElementCount) return null;
+      if (session.canManageRecords!==true && !children.childElementCount) return null;
       details.append(children);
       return details;
     }
@@ -3957,7 +3958,7 @@ function renderRegisterSections(session) {
       card.style.setProperty('--branch-order', cards.childElementCount);
       cards.append(card);
     }
-    if ((session.managedRole || session.role.startsWith('custom-')) && !cards.childElementCount) return null;
+    if (session.canManageRecords!==true && !cards.childElementCount) return null;
     if (section.myEditRequests && patientWorkflowReady && !(adminWorkflowReady && session.canManageRecords === true) &&
         tabs.some(tab => session.permissions[tab]?.write)) {
       const actions = node('div', '', 'actions register-section-empty');
@@ -4168,7 +4169,7 @@ function renderField(field, number) {
   control.required = Boolean(field.required && !(field.facilityExtension&&activeEdit&&!activeEdit.values?.serviceFacility));
   control.setAttribute('aria-describedby', 'error-' + field.id);
   if (select) {
-    const options = schema.options[field.options];
+    const options = field.id==='serviceFacility'&&Array.isArray(operator?.facilityScope)?schema.options[field.options].filter(o=>operator.facilityScope.includes(o.value)):schema.options[field.options];
     optionList(control, options);
     if (field.searchable) wrapper.append(searchOptions(field, control, options));
   }
@@ -5277,7 +5278,7 @@ window.addEventListener('popstate', event => {
   if(typeof closeRegisterDashboard==='function')closeRegisterDashboard();
   if(typeof closeDataWorkflow==='function')closeDataWorkflow();
   if (!operator) return;
-  for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'account-dashboard', 'live-audit-dialog', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
+  for (const id of ['record-dialog', 'submission-dialog', 'emergency-guide', 'edits-dialog', 'account-creator', 'account-dashboard', 'live-audit-dialog', 'dq-reconciliation', 'role-creator', 'my-profile', 'sheet-connector']) byId(id).close();
   restorePage(event.state?.dataverse);
 });
 window.addEventListener('message', async event => {
@@ -5321,6 +5322,8 @@ window.addEventListener('message', async event => {
 });
 
 function endSession(message) {
+  if(typeof window.closeDqDashboard==='function')window.closeDqDashboard();
+  byId('open-reconciliation').hidden=true;
   if(typeof clearMasterDashboard==='function')clearMasterDashboard();
   if(typeof masterDashboardPreferences!=='undefined')masterDashboardPreferences.clear();
   if(typeof clearMasterArchitecture==='function')clearMasterArchitecture();
@@ -5436,6 +5439,7 @@ else {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
     masterTrackerReady = typeof status.masterTrackers === 'boolean' ? status.masterTrackers : null;
+    dqReady=status.reconciliationDashboard===true;
     clinicalEntryReady = status.clinicalEntry === true;
     cvdChartReady = status.cvdChart2019 === true;
     donorCoverageReady = status.donorCoverage === true;
@@ -5561,7 +5565,7 @@ function activateStaffSession(session) {
   byId('staff-enrol-link').hidden = !staffToolAvailable(session,'staffEdit');
   trainingLink.hidden = !staffToolAvailable(session,'training');
   byId('form-creator-launcher').hidden = !canOpenStaffWorkspace(true);
-  const custom=(session.managedRole || session.role.startsWith('custom-'));
+  const custom=session.canManageRecords!==true;
   byId('register-collection').hidden = hr || (custom && !mhpssAvailable(session) && !Object.values(session.permissions).some(rule=>rule.write||rule.read!=='none'));
   byId('guide-link').hidden = hr;
   byId('open-sheet-connector').hidden = session.canManageRecords !== true;
@@ -5569,6 +5573,7 @@ function activateStaffSession(session) {
   byId('open-account-dashboard').hidden = session.canManageRecords !== true;
   byId('open-live-audit').hidden = session.canManageRecords !== true;
   byId('open-role-creator').hidden = session.canManageRecords !== true;
+  byId('open-reconciliation').hidden=!(dqReady&&(session.canManageRecords||staffToolAvailable(session,'reconciliation')));
   loadMyProfile(session);
   byId('register-heading').textContent = hr ? 'HR workspace' : admin ? 'Administration' : 'Clinical registers';
   byId('register-description').textContent = hr ? 'Staff Database and Form Creator' : admin ? 'Enter, view, or edit records in these registers.' :
@@ -9056,6 +9061,7 @@ function renderRoleForm() {
   setRoleId(selected);
   roleSave.textContent=selected?'Update permissions':'Create role';
   roleForm.elements.label.value=selected?.label||'';
+  byId('role-facilities').replaceChildren(...(roleCatalog.facilities||['Camp 21','Camp 4','Camp 5','Camp 12']).map(site=>roleCheck(site,site,selected?.facilities?.includes(site))));
   byId('role-tools').replaceChildren(...Object.entries(roleCatalog.tools).map(([key,label])=>
     roleCheck(key.startsWith('mhpss')?dataverseNumberedLabel('MHPSS',label):label,key,selected?.tools?.includes(key))));
   roleRegisterList.replaceChildren(...[...roleCatalog.registers].sort((a,b)=>dataverseRegisterOrder(a.tab,b.tab)).map(({tab,title})=>{
@@ -9117,7 +9123,7 @@ roleForm.onsubmit=async event=>{
       write:row.querySelector('[value=write]').checked
     }));
     const role=await callBackend('roleCreator',session.token,{
-      id:roleId.readOnly?roleId.value:roleId.value.toLowerCase(),label:roleForm.elements.label.value,update:Boolean(roleSelect.value),key:roleCatalog.roles.find(item=>roleOptionValue(item)===roleSelect.value)?.key,tools,registers
+      id:roleId.readOnly?roleId.value:roleId.value.toLowerCase(),label:roleForm.elements.label.value,update:Boolean(roleSelect.value),key:roleCatalog.roles.find(item=>roleOptionValue(item)===roleSelect.value)?.key,tools,registers,facilities:(()=>{const sites=[...byId('role-facilities').querySelectorAll('input:checked')].map(x=>x.value);return sites.length?sites:null;})()
     });
     if(request!==roleRequest||session!==operator)return;
     roleCatalog.roles=roleCatalog.roles.filter(item=>roleOptionValue(item)!==roleOptionValue(role)).concat(role);
@@ -9131,7 +9137,7 @@ roleForm.onsubmit=async event=>{
   }
 };
 
-const profileKeys=['fullName','email','phone','designation','station','supervisorName','supervisorPhone'];
+const profileKeys=['fullName','email','phone','designation','station','supervisorName','supervisorPhone','supervisorEmail'];
 const profileDialog=byId('my-profile');
 const profileForm=byId('my-profile-form');
 const profileStatus=byId('my-profile-status');
@@ -9266,7 +9272,7 @@ const accountDashboardSize=byId('account-dashboard-size');
 const accountDashboardColumns=[
   ['loginId','Login User ID'],['fullName','Full name'],['email','Email'],['phone','Contact'],
   ['role','Role'],['status','Status'],['designation','Designation'],['station','Work station'],
-  ['supervisorName','Supervisor'],['supervisorPhone','Supervisor contact']
+  ['supervisorName','Supervisor'],['supervisorPhone','Supervisor contact'],['supervisorEmail','Supervisor email']
 ];
 let dashboardAccounts=[],dashboardRoles=[],dashboardPage=1,dashboardGeneration=0,dashboardBusy=false,dashboardTarget=null,dashboardMode='',dashboardDirty=false,dashboardFacet=null;
 const dashboardFilters=new Map();
@@ -13379,3 +13385,57 @@ function openMasterDashboard(target='ALL'){
  load();
 }
 
+
+let dqPayload=null,dqGeneration=0,dqLoop=false;
+const dqDialog=byId('dq-reconciliation'),dqButton=byId('open-reconciliation');
+const dqFormat=n=>Number(n||0).toLocaleString('en-US');
+const dqStatusLabel={ok:'Matched',review:'Review required',error:'Data not OK',empty:'No records',pending:'Pending',restricted:'Restricted'};
+const dqNum=(r,keys)=>keys.reduce((n,k)=>n+Number(r[k]||0),0);
+function dqPill(status){const span=node('span',dqStatusLabel[status]||status,'dq-pill');span.dataset.state=status;return span;}
+function dqClose(){dqGeneration++;dqLoop=false;dqPayload=null;if(dqDialog.open)dqDialog.close();byId('dq-kpis').replaceChildren();byId('dq-groups').replaceChildren();byId('dq-rows').replaceChildren();byId('dq-detail').textContent='';}
+function dqRenderRows(){
+ const target=byId('dq-rows');target.replaceChildren();const data=dqPayload;if(!data||!data.rows)return;
+ const q=byId('dq-search').value.trim().toLowerCase(),g=byId('dq-group').value,f=byId('dq-filter').value;
+ const list=data.rows.filter(r=>(!q||(r.code+' '+r.label).toLowerCase().includes(q))&&(!g||r.group===g)&&(!f||r.status===f));
+ for(const r of list){
+  const tr=node('tr'),td=node('td'),b=node('button',r.code+' · '+r.label,'button');b.type='button';
+  b.onclick=()=>{byId('dq-detail').textContent=r.code+' · '+r.label+' | Missing receipt: '+dqFormat(r.receiptless)+' | Invalid receipt: '+dqFormat(r.invalidReceipt)+' | Incorrect date: '+dqFormat(r.missingDate)+' | Unverified facility: '+dqFormat(r.missingFacility)+' | Missing serial: '+dqFormat(r.missingSerial)+' | Flags: '+dqFormat(r.flagged)+' | Excluded from dashboard reporting: '+dqFormat(r.excluded)+' | Sub missing/extra: '+dqFormat(r.subMissing)+' / '+dqFormat(r.subExtra)+' | Grand missing/extra: '+dqFormat(r.grandMissing)+' / '+dqFormat(r.grandExtra)+' | Wrong partition: '+dqFormat(r.wrongPartition)+' | Invalid mirror metadata: '+dqFormat(r.invalidMaster)+' | Unavailable: '+dqFormat(r.unavailable);};
+  td.append(b);tr.append(td,node('td',r.group));
+  for(const n of [r.source,r.sub,r.grand,dqNum(r,['subMissing','grandMissing','subExtra','grandExtra']),dqNum(r,['sourceDuplicate','subDuplicate','grandDuplicate']),dqNum(r,['subChanged','grandChanged','wrongPartition','invalidMaster']),dqNum(r,['receiptless','invalidReceipt','missingDate','missingFacility','missingSerial','flagged','excluded']),r.unlinked])tr.append(node('td',dqFormat(n)));
+  const state=node('td');state.append(dqPill(data.complete?r.status:'pending'));tr.append(state);target.append(tr);
+ }
+}
+function dqRender(data){
+ dqPayload=data;const banner=byId('dq-status'),kpis=byId('dq-kpis'),groups=byId('dq-groups');kpis.replaceChildren();groups.replaceChildren();
+ const admin=data.canRun===true;byId('dq-run').hidden=!admin;byId('dq-notification-section').hidden=!admin;byId('dq-export').disabled=!data.complete;
+ byId('dq-run').textContent=['scan','sort','compare','finish'].includes(data.phase)?'Resume verification':'Run verification';
+ const checked=data.finished?new Date(data.finished).toLocaleString():'';
+ const status=data.phase==='stale'?'Source changed; rerun verification. Previous counts are not current.':data.phase==='failed'?'Audit failed. Restart after checking access.':data.phase==='not-run'?'No completed reconciliation yet. Run a verification first.':!data.complete?'Verification in progress · '+dqFormat(data.progress?.indexed)+' source/mirror rows inspected · '+dqFormat(data.progress?.compared)+' ledger rows compared.':data.health==='error'?'DATA IS NOT OK · discrepancies or incomplete source coverage detected.':data.health==='review'?'DATA SYNC OK · review flagged or unlinked source data.':data.health==='empty'?'No records in this scope.': 'DATA IS OK · all audited receipt sets and control fields match.';
+ banner.textContent=(data.scopeRestricted?'Your authorized camp/form scope only · '+(data.scopeSites||[]).join(', ')+' · ':'')+status+(checked?' Last checked: '+checked:'');banner.dataset.state=data.complete?data.health:data.phase==='failed'?'error':'pending';
+ if(data.year&&[...byId('dq-year').options].some(o=>o.value===data.year))byId('dq-year').value=data.year;
+ const t=data.totals||{};
+ for(const [label,value,detail] of [['Original registers',t.source,'Ordinary service encounters'],['Sub-Master total',t.sub,'T1–T4 ordinary rows'],['Grand Master total',t.grand,'Ordinary rows only'],['Missing / extra',dqNum(t,['subMissing','grandMissing','subExtra','grandExtra']),'Receipt set differences'],['Duplicate receipts',dqNum(t,['sourceDuplicate','subDuplicate','grandDuplicate']),'Repeated receipt keys'],['Control differences',dqNum(t,['subChanged','grandChanged','wrongPartition','invalidMaster']),'Date, facility, identity & metadata'],['Flagged source rows',t.flagged,'Review documented DQA flags'],['Unlinked Patient IDs',t.unlinked,'Not verified unique patients'],['Missing receipt / date / facility',dqNum(t,['receiptless','invalidReceipt','missingDate','missingFacility']),'Structural quality issues']]){const box=node('div','','dq-kpi');box.append(node('small',label),node('strong',dqFormat(value)),node('small',detail,'muted'));kpis.append(box);}
+ for(const g of data.groups||[]){const card=node('div','','dq-group-card');card.append(node('h4',g.group),node('strong',dqFormat(g.source)+' / '+dqFormat(g.sub)+' / '+dqFormat(g.grand)),node('small','Source / Sub / Grand'),dqPill(data.complete?g.status:'pending'));groups.append(card);}
+ const protectedData=data.protected||{};byId('dq-protected').textContent='T5 ↔ Grand Master protected aggregate replica: '+(dqStatusLabel[protectedData.status]||'Pending')+(admin&&protectedData.sub!==undefined?' · '+dqFormat(protectedData.sub)+' / '+dqFormat(protectedData.grand)+' aggregate rows':'')+'. Confidential source records are not counted as ordinary encounters.';
+ dqRenderRows();
+ const n=data.notification||{};if(admin){byId('dq-schedule').checked=!!n.scheduled;byId('dq-notify').checked=!!(n.enabled??n.notify);byId('dq-mail-preview').replaceChildren(...(n.details||[]).slice(0,100).map(a=>{const row=node('div','','dq-mail-topic');row.append(node('strong',a.account+(a.supervisorConfigured?'':' · supervisor email missing')),node('p',a.topics.map(t=>t.register+' · '+t.topic+' ('+dqFormat(t.count)+')').join(' | '),'muted'));return row;}));byId('dq-mail-status').textContent='Eligible account topics: '+dqFormat(n.accounts)+' · Missing supervisor email: '+dqFormat(n.accountsMissingSupervisor)+' · Sent: '+dqFormat(n.sent)+' · Deferred: '+dqFormat(n.deferred)+' · Failed: '+dqFormat(n.failed)+'. No notification is sent during incomplete verification.';}
+}
+async function dqQuery(action,input){
+ const session=operator,epoch=dqGeneration;if(!session||!dqDialog.open)return null;
+ try{const data=await callBackend('reconciliationDashboard',session.token,action,input);if(session!==operator||epoch!==dqGeneration||!dqDialog.open)return null;dqRender(data);return data;}
+ catch(e){if(session===operator&&epoch===dqGeneration&&dqDialog.open){byId('dq-status').textContent=e.message||'Reconciliation unavailable. Try again.';byId('dq-status').dataset.state='error';}return null;}
+}
+async function dqContinue(action,input){
+ if(dqLoop)return;dqLoop=true;const generation=dqGeneration;byId('dq-run').disabled=true;
+ try{let data=await dqQuery(action,input);while(data&&generation===dqGeneration&&dqDialog.open&&['scan','sort','compare','finish'].includes(data.phase)&&data.canRun){await new Promise(r=>setTimeout(r,500));data=await dqQuery('step',{job:data.job});}}
+ finally{if(generation===dqGeneration){dqLoop=false;byId('dq-run').disabled=false;}}
+}
+dqButton.onclick=()=>{if(!operator||!dqReady||!(operator.canManageRecords||staffToolAvailable(operator,'reconciliation')))return;dqGeneration++;dqDialog.showModal();dqQuery('view');};
+dqDialog.addEventListener('close',()=>{dqGeneration++;dqLoop=false;dqPayload=null;byId('dq-run').disabled=false;});
+byId('dq-refresh').onclick=()=>dqQuery('view');
+byId('dq-run').onclick=()=>{const data=dqPayload;if(data&&['scan','sort','compare','finish'].includes(data.phase)){dqContinue('step',{job:data.job});return;}dqContinue('start',{year:byId('dq-year').value});};
+for(const id of ['dq-search','dq-group','dq-filter'])byId(id).addEventListener(id==='dq-search'?'input':'change',dqRenderRows);
+byId('dq-save-settings').onclick=async()=>{const session=operator;if(!session?.canManageRecords)return;try{await callBackend('reconciliationDashboard',session.token,'settings',{scheduled:byId('dq-schedule').checked,notify:byId('dq-notify').checked});if(session===operator&&dqDialog.open){await dqQuery('view');byId('dq-mail-status').textContent+=' Settings saved.';}}catch(e){byId('dq-mail-status').textContent=e.message;}};
+byId('dq-export').onclick=()=>{const d=dqPayload;if(!d?.complete)return;const fields=['code','label','group','source','sub','grand','receiptless','invalidReceipt','missingDate','missingFacility','missingSerial','flagged','unlinked','excluded','sourceDuplicate','subDuplicate','grandDuplicate','subMissing','grandMissing','subExtra','grandExtra','subChanged','grandChanged','wrongPartition','invalidMaster','unavailable','status'];const csv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const text=[fields.join(','),...d.rows.map(r=>fields.map(k=>csv(r[k])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Dataverse-reconciliation-'+d.year.replace(/[^\w-]/g,'-')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+
+window.closeDqDashboard=dqClose;
