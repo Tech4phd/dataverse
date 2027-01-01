@@ -3541,7 +3541,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','masterTrackerDashboard','masterTrackerRecords','registerDashboardRecords','dashboardExportRecords','workflowStages','reconciliationDashboard'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? (['masterTrackerDashboard','registerDashboard'].includes(action)?210000:90000) : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','masterTrackerDashboard','masterTrackerRecords','registerDashboardRecords','dashboardExportRecords','workflowStages','reconciliationDashboard'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? (action==='reconciliationDashboard'?300000:['masterTrackerDashboard','registerDashboard'].includes(action)?210000:90000) : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -13423,11 +13423,11 @@ function dqRender(data){
 async function dqQuery(action,input){
  const session=operator,epoch=dqGeneration;if(!session||!dqDialog.open)return null;
  try{const data=await callBackend('reconciliationDashboard',session.token,action,input);if(session!==operator||epoch!==dqGeneration||!dqDialog.open)return null;dqRender(data);return data;}
- catch(e){if(session===operator&&epoch===dqGeneration&&dqDialog.open){dqPayload=null;byId('dq-status').textContent=(e.message||'Reconciliation unavailable. Try again.')+' No verified counts available.';byId('dq-status').dataset.state='error';byId('dq-kpis').replaceChildren();byId('dq-groups').replaceChildren();byId('dq-rows').replaceChildren();byId('dq-export').disabled=true;}return null;}
+ catch(e){if(session===operator&&epoch===dqGeneration&&dqDialog.open){dqPayload=null;byId('dq-status').textContent=(/timed? ?out|timeout|abort/i.test(String(e.message||e.name))?'The server may still be processing. Wait briefly, then Refresh status and Resume verification; do not start another audit.':e.message||'Reconciliation unavailable. Try again.')+' No verified counts available.';byId('dq-status').dataset.state='error';byId('dq-kpis').replaceChildren();byId('dq-groups').replaceChildren();byId('dq-rows').replaceChildren();byId('dq-export').disabled=true;}return null;}
 }
 async function dqContinue(action,input){
  if(dqLoop)return;dqLoop=true;const generation=dqGeneration;byId('dq-run').disabled=true;
- try{let data=await dqQuery(action,input);while(data&&generation===dqGeneration&&dqDialog.open&&['scan','sort','compare','finish'].includes(data.phase)&&data.canRun){await new Promise(r=>setTimeout(r,500));data=await dqQuery('step',{job:data.job});}}
+ try{byId('dq-status').textContent='Verification is running on the server. Please keep this window open; this may take several minutes.';byId('dq-status').dataset.state='pending';let data=await dqQuery(action,input);while(data&&generation===dqGeneration&&dqDialog.open&&['scan','sort','compare','finish'].includes(data.phase)&&data.canRun){await new Promise(r=>setTimeout(r,500));data=await dqQuery('step',{job:data.job});}}
  finally{if(generation===dqGeneration){dqLoop=false;byId('dq-run').disabled=false;}}
 }
 dqButton.onclick=()=>{if(!operator||!dqReady||!(operator.canManageRecords||staffToolAvailable(operator,'reconciliation')))return;dqGeneration++;dqDialog.showModal();dqQuery('view');};
