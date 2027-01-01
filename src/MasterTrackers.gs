@@ -446,11 +446,21 @@ function runMasterTrackerMaintenance_(){
  // even if there has not yet been a clinical submission. The same lock
  // serializes creation against a simultaneous save.
  const yearLock=LockService.getScriptLock();if(!yearLock.tryLock(1500))return {configured:true,busy:true};
- try{masterYearFolder_(Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy'),new Map(),true);}finally{yearLock.releaseLock();}
- const p=masterProperties_(),ordinary=['T1','T2','T3','T4'].some(k=>p.getProperty('MASTER_TRACKER_DIRTY_'+k));
- if(ordinary)return reconcileMasterTrackers_();
- if(p.getProperty('MASTER_TRACKER_DIRTY_T5'))return reconcileConfidentialMasters_();
- if(p.getProperty('MASTER_TRACKER_DIRTY_ALL'))return reconcileMasterTrackers_();
+ let lane=null;
+ try{
+  masterYearFolder_(Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy'),new Map(),true);
+  const p=masterProperties_(),sweep=JSON.parse(p.getProperty('MASTER_TRACKER_SWEEP')||'{"index":0,"row":2}');
+  const ordinary=['T1','T2','T3','T4','ALL'].some(k=>p.getProperty('MASTER_TRACKER_DIRTY_'+k))||sweep.row>2||sweep.index>0;
+  const confidential=!!p.getProperty('MASTER_TRACKER_DIRTY_T5')||!!JSON.parse(p.getProperty('MASTER_CONFIDENTIAL_SWEEP')||'null');
+  // Reserve the next turn under the lock before executing work. Even repeated
+  // failures cannot monopolize maintenance. Both sweep cursors stay independent.
+  if(confidential&&(!ordinary||p.getProperty('MASTER_MAINTENANCE_NEXT')!=='ordinary')){
+   p.setProperty('MASTER_MAINTENANCE_NEXT','ordinary');lane='confidential';
+  }else if(ordinary){p.setProperty('MASTER_MAINTENANCE_NEXT','confidential');lane='ordinary';}
+ }finally{yearLock.releaseLock();}
+ if(lane==='confidential')return reconcileConfidentialMasters_();
+ if(lane==='ordinary')return reconcileMasterTrackers_();
+
  return {configured:true,pending:false};
 }
 

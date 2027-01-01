@@ -85,7 +85,7 @@ function dvConfigFor_(key,actor,query,complete){
  const c=dvConfigRead_(key),t=c.target;
  const filtered=query.selected?query.selected.size>0:Object.values(query.filters).some(v=>v.size);
  const exact=complete&&!filtered&&t&&t.from===query.from&&t.to===query.to;
- return {release:8,chart:c.chart,version:c.version,goal:exact?t.rows:null,editable:!!(actor.admin&&!actor.iycfBridge&&complete),canSetGoal:!!(complete&&!filtered)};
+ return {release:9,chart:c.chart,version:c.version,goal:exact?t.rows:null,editable:!!(actor.admin&&!actor.iycfBridge&&complete),canSetGoal:!!(complete&&!filtered)};
 }
 function dashboardSettings(token,key,request){
  const r=schema.registers.find(item=>item.formNumber===key);
@@ -123,7 +123,7 @@ function dashboardPreflight_(){
  const end='2026-12-31',q={from:'2026-12-01',to:end};
  const counts=schema.registers.map(r=>registerDashboardDemo_(r,q,end).totals.rows);
  const summary=masterDashboardDemo('ALL',q,end).summary;
- const result={release:8,registers:counts.length,ordinaryDemoRows:summary.records,columns:masterLayout_('ALL').keys.length,
+ const result={release:9,registers:counts.length,ordinaryDemoRows:summary.records,columns:masterLayout_('ALL').keys.length,
   registerChecks:counts.every(n=>n===15),masterReady:masterConfigured_(),centralRouting:centralClinicalEnabled_(),
   embeddedUI:dataverseHtml.includes('dvSettingsPanel_')};
  console.log(JSON.stringify(result));return result;
@@ -134,83 +134,177 @@ function dashboardPreflight(){
  masterRequireOwner_();
  return dashboardPreflight_();
 }
+// Owner-only resumable audit. The ledger has salted digests and controlled
+// metadata only. It is private, temporary, and never part of a clinical sheet.
+function dvAuditLedger_(state,create=false){
+ const root=masterFolder_(new Map()),name='Dataverse temporary audit '+state.job;
+ let file=masterFindFile_(root.folder,name);
+ if(!file){
+  if(!create)throw Error('Audit ledger missing. Reset and restart.');
+  const book=SpreadsheetApp.create(name,2,5);
+  file=DriveApp.getFileById(book.getId());file.moveTo(root.folder);
+ }
+ masterValidateFile_(file,root);
+ const book=SpreadsheetApp.openById(file.getId()),sheets=book.getSheets();
+ if(sheets.length!==1||sheets[0].getMaxColumns()!==5)throw Error('Unexpected audit ledger layout.');
+ return sheets[0];
+}
+function dvAuditCleanup_(state){
+ const root=masterFolder_(new Map()),file=masterFindFile_(root.folder,'Dataverse temporary audit '+state.job);
+ if(file){masterValidateFile_(file,root);file.setTrashed(true);}
+}
+function dashboardHistoryAuditReset(){
+ masterRequireOwner_();const lock=LockService.getScriptLock();if(!lock.tryLock(1500))throw Error('Audit busy.');
+ try{
+  const p=masterProperties_(),state=JSON.parse(p.getProperty('DV_HISTORY_JOB')||'null');
+  if(state)dvAuditCleanup_(state);
+  p.setProperty('DV_HISTORY_JOB','null');return {reset:true};
+ }finally{lock.releaseLock();}
+}
+function dvAuditVersion_(sheet){
+ // Drive modification time and row count are change detection, not a snapshot.
+ const file=DriveApp.getFileById(sheet.getParent().getId());
+ return [sheet.getParent().getId(),sheet.getName(),sheet.getLastRow(),sheet.getLastColumn(),file.getLastUpdated().getTime()];
+}
+function dvAuditPlan_(target,year){
+ const cache=new Map(),actor=masterSourceActor_(),layout=masterLayout_(target),inputs=[],unavailable=[];
+ for(const r of schema.registers){
+  if(r.sensitive||masterTrackerFor(r.formNumber)==='T5'||target!=='ALL'&&masterTrackerFor(r.formNumber)!==target)continue;
+  const sheet=requiredRegisterBook_(clinicalBooks_(actor,r),r).getSheetByName(r.tab);
+  if(!sheet||sheet.getLastRow()<1){unavailable.push(r.formNumber);continue;}
+  const heads=headers_(r);verifyHeaders_(sheet,heads,r);
+  inputs.push({sheet,r,width:Math.min(heads.length,sheet.getLastColumn()),source:true});
+ }
+ const partitions=masterPartList_(target,cache);
+ if(!partitions.length)unavailable.push(target);
+ for(const desc of partitions){
+  if(year&&year!==desc.year)continue;
+  const p=dvReadPartition_(target,desc,cache);
+  inputs.push({sheet:p.sheet,desc,width:layout.keys.length,source:false});
+ }
+ const signature=digest_(JSON.stringify([target,year,unavailable,partitions.map(p=>[p.year,p.part,p.id]),inputs.map(x=>dvAuditVersion_(x.sheet)),masterProperties_().getProperty('MASTER_TRACKER_DIRTY_'+target)||'']));
+ return {inputs,unavailable,signature,layout};
+}
+function dvAuditCounters_(target,unavailable){
+ return {target,gaps:dvGapCounters_(),sourceRows:0,mirrorRows:0,excludedRows:0,unavailable,missing:0,extra:0,duplicateSource:0,duplicateMirror:0,invalidKeys:0,wrongYear:0,changed:0};
+}
+function dvAuditKey_(salt,key){
+ // Encode all characters to lowercase hex, avoiding case-insensitive sheet sort.
+ return 'k'+Array.from(digest_(salt+'|key|'+key),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+}
+function dvAuditScan_(state,plan,ledger){
+ const x=plan.inputs[state.input],result=state.result;
+ if(!x){state.phase='sort';return;}
+ const last=x.sheet.getLastRow();
+ if(state.row>last){state.input++;state.row=2;return;}
+ const n=Math.min(300,Math.max(1,Math.floor(50000/x.width)),last-state.row+1),rows=x.sheet.getRange(state.row,1,n,x.width).getValues(),out=[];
+ const fingerprint=row=>'h'+digest_(state.job+'|row|'+JSON.stringify(row)),key=k=>dvAuditKey_(state.job,k);
+ const fields=x.source?(x.fields||(x.fields=sheetFields_(x.r))):null,probe=x.source?(x.probe||(x.probe=dvSourceProbe_(x.r))):null;
+ const excluded=x.source?(x.excluded||(x.excluded=dvJournal_(x.sheet,x.r))):null;
+ for(const row of rows){
+  if(x.source){
+   if(!probe(row,result.gaps,state.year))continue;
+   const map=masterOrdinary_(x.r,row,fields),y=map.get('@year');
+   if(state.year&&state.year!==y)continue;
+   result.sourceRows++;if(excluded.has(String(row[0])))result.excludedRows++;
+   if(!rdReceiptValid_(String(row[0])))result.invalidKeys++;
+   out.push([key(map.get('@key')),0,'y'+y,fingerprint(masterAlign_(plan.layout,map)),0]);
+  }else{
+   if(!row[0]){if(row.some(v=>v!==''&&v!=null))result.invalidKeys++;continue;}
+   const k=String(row[0]);if(result.target==='ALL'&&/^CR-(016|040)\|/.test(k))continue;
+   result.mirrorRows++;
+   out.push([key(k),1,'y'+x.desc.year,fingerprint(row),Number(String(row[plan.layout.positions.get('@year')])!==x.desc.year)]);
+  }
+ }
+ if(out.length){
+  const end=state.count+out.length;
+  if(end>ledger.getMaxRows())ledger.insertRowsAfter(ledger.getMaxRows(),Math.max(1000,end-ledger.getMaxRows()));
+  // Writes use the checkpoint offset. If execution stops before checkpoint,
+  // the exact same range is overwritten on retry rather than appended twice.
+  ledger.getRange(state.count+1,1,out.length,5).setValues(out);SpreadsheetApp.flush();
+  state.count=end;
+ }
+ state.row+=n;
+}
+function dvAuditFinishGroup_(state){
+ const g=state.group;if(!g)return;
+ const r=state.result;
+ if(g.source&&!g.mirror)r.missing++;
+ if(!g.source&&g.mirror)r.extra++;
+ state.group=null;
+}
+function dvAuditCompare_(state,ledger){
+ const n=Math.min(2000,state.count-state.compare+1);
+ if(n<=0){
+  if((state.comparedSource||0)!==state.result.sourceRows||(state.comparedMirror||0)!==state.result.mirrorRows)throw Error('Audit ledger counts changed. Reset and restart.');
+  dvAuditFinishGroup_(state);state.phase='finish';return;
+ }
+ for(const [k,side,year,hash,bad] of ledger.getRange(state.compare,1,n,5).getValues()){
+  if(!k||!(side===0||side===1))throw Error('Audit ledger incomplete. Reset and restart.');
+  if(state.group&&state.group.key>k)throw Error('Audit ledger sort order invalid.');
+  if(state.group?.key!==k){dvAuditFinishGroup_(state);state.group={key:k,source:false,mirror:false};}
+  const g=state.group,r=state.result;
+  if(side===0){
+   state.comparedSource=(state.comparedSource||0)+1;
+   if(g.mirror)throw Error('Audit ledger sort order invalid.');
+   if(g.source)r.duplicateSource++;
+   else {g.source=true;g.year=year;g.hash=hash;}
+  }else{
+   state.comparedMirror=(state.comparedMirror||0)+1;
+   if(g.mirror)r.duplicateMirror++;
+   else {g.mirror=true;if(g.source){if(g.year!==year||bad)r.wrongYear++;if(g.hash!==hash)r.changed++;}}
+  }
+ }
+ state.compare+=n;
+}
+function dvAuditOutput_(state,complete){
+ return {complete,ordinaryMatch:complete&&state.checks.every(c=>c.match),year:state.year||'All years',checks:state.checks,progress:complete?null:{target:state.target,phase:state.phase,rowsIndexed:state.count||0},confidential:'Separate verification required'};
+}
 function dashboardHistoryAudit(){
  masterRequireOwner_();
  if(!masterConfigured_()||!centralClinicalEnabled_())throw Error('Check central routing and master setup first.');
- const props=masterProperties_(),year=props.getProperty('DV_AUDIT_YEAR')||'';
- if(year&&!/^(?:[0-9]{4}|Unallocated)$/.test(year))throw Error('Invalid audit year.');
- const started=Date.now(),cache=new Map(),checks=[];
- function budget(){
-  if(Date.now()-started>210000)throw Error('Audit incomplete. Narrow DV_AUDIT_YEAR and retry.');
- }
- for(const target of ['T1','T2','T3','T4','ALL']){
-  budget();
-  const result=dvCompareHistory_(target,year,cache,budget);
-  checks.push(result);
-  console.log(JSON.stringify(result));
- }
- const result={complete:true,year:year||'All years',ordinaryMatch:checks.every(c=>c.match),checks,confidential:'Separate verification required'};
- console.log(JSON.stringify({complete:true,ordinaryMatch:result.ordinaryMatch,elapsedMs:Date.now()-started}));
- return result;
-}
-function dvCompareHistory_(target,year,cache,budget){
- const expected=new Map(),seen=new Set(),layout=masterLayout_(target),actor=masterSourceActor_();
- const result={target,gaps:dvGapCounters_(),sourceRows:0,mirrorRows:0,excludedRows:0,unavailable:[],missing:0,extra:0,duplicateSource:0,duplicateMirror:0,invalidKeys:0,wrongYear:0,changed:0};
- const fingerprint=row=>digest_(JSON.stringify(row));
- const nonempty=row=>row.some(v=>v!==''&&v!=null);
- function scan(sheet,width,visit,source=false){
-  const step=Math.min(300,Math.max(1,Math.floor(50000/width)));
-  for(let i=2,last=sheet.getLastRow();i<=last;i+=step){
-   budget();
-   const rows=sheet.getRange(i,1,Math.min(step,last-i+1),width).getValues();
-   for(const row of rows){
-    if(!source&&!row[0]){if(nonempty(row))result.invalidKeys++;continue;}
-    visit(row);
-    if(expected.size+seen.size>100000)throw Error('Audit incomplete. Narrow DV_AUDIT_YEAR and retry.');
+ const lock=LockService.getScriptLock();if(!lock.tryLock(1500))throw Error('Audit busy.');
+ try{
+  const p=masterProperties_(),year=p.getProperty('DV_AUDIT_YEAR')||'';
+  if(year&&!/^(?:[0-9]{4}|Unallocated)$/.test(year))throw Error('Invalid audit year.');
+  const targets=['T1','T2','T3','T4','ALL'],started=Date.now();
+  let state=JSON.parse(p.getProperty('DV_HISTORY_JOB')||'null');
+  if(state&&state.year!==year)throw Error('Audit year changed. Reset the previous audit first.');
+  const save=()=>p.setProperty('DV_HISTORY_JOB',JSON.stringify(state));
+  if(!state){state={job:Utilities.getUuid(),year,index:0,target:targets[0],phase:'start',checks:[],signatures:[]};save();}
+  let steps=0;
+  while(Date.now()-started<30000&&steps++<250){
+   if(state.phase==='complete'){
+    // Revalidate every completed target, including changes between executions.
+    for(let i=0;i<targets.length;i++)if(dvAuditPlan_(targets[i],year).signature!==state.signatures[i])throw Error('Audit inputs changed. Reset and restart.');
+    dvAuditCleanup_(state);
+    const result=dvAuditOutput_(state,true);p.setProperty('DV_HISTORY_JOB','null');console.log(JSON.stringify(result));return result;
    }
+   const plan=dvAuditPlan_(state.target,year);
+   if(state.phase==='start'){
+    dvAuditCleanup_(state);dvAuditLedger_(state,true);
+    Object.assign(state,{signature:plan.signature,input:0,row:2,count:0,compare:1,comparedSource:0,comparedMirror:0,group:null,result:dvAuditCounters_(state.target,plan.unavailable),phase:'scan'});save();
+   }
+   if(plan.signature!==state.signature)throw Error('Audit inputs changed. Reset and restart.');
+   const ledger=dvAuditLedger_(state);
+   // Reuse the validated plan and ledger within this invocation.
+   while(Date.now()-started<30000&&steps++<250){
+    if(state.phase==='scan')dvAuditScan_(state,plan,ledger);
+    else if(state.phase==='sort'){
+     if(state.count)ledger.getRange(1,1,state.count,5).sort([{column:1,ascending:true},{column:2,ascending:true}]);
+     SpreadsheetApp.flush();state.phase='compare';
+    }else if(state.phase==='compare')dvAuditCompare_(state,ledger);
+    else break;
+    save();
+   }
+   if(dvAuditPlan_(state.target,year).signature!==state.signature)throw Error('Audit inputs changed. Reset and restart.');
+   if(state.phase!=='finish')break;
+   const r=state.result;r.dirty=!!p.getProperty('MASTER_TRACKER_DIRTY_'+state.target);
+   r.gaps.unavailableSources=r.unavailable.length;r.provisional=Object.values(r.gaps).some(Boolean);
+   r.match=!r.provisional&&!r.dirty&&!r.unavailable.length&&!['missing','extra','duplicateSource','duplicateMirror','invalidKeys','wrongYear','changed'].some(k=>r[k]);
+   state.checks.push(r);state.signatures.push(state.signature);state.index++;
+   state.target=targets[state.index]||null;state.phase=state.target?'start':'complete';save();
   }
- }
- for(const r of schema.registers){
-  if(r.sensitive||masterTrackerFor(r.formNumber)==='T5'||target!=='ALL'&&masterTrackerFor(r.formNumber)!==target)continue;
-  budget();
-  const sheet=requiredRegisterBook_(clinicalBooks_(actor,r),r).getSheetByName(r.tab);
-  if(!sheet||sheet.getLastRow()<1){result.unavailable.push(r.formNumber);continue;}
-  const heads=headers_(r),fields=sheetFields_(r);
-  verifyHeaders_(sheet,heads,r);
-  const excluded=dvJournal_(sheet,r),probe=dvSourceProbe_(r);
-  scan(sheet,Math.min(heads.length,sheet.getLastColumn()),row=>{
-   if(!probe(row,result.gaps,year))return;
-   const map=masterOrdinary_(r,row,fields),key=map.get('@key'),y=map.get('@year');
-   if(year&&year!==y)return;
-   result.sourceRows++;
-   if(excluded.has(String(row[0])))result.excludedRows++;
-   if(!rdReceiptValid_(String(row[0])))result.invalidKeys++;
-   if(expected.has(key)){result.duplicateSource++;return;}
-   expected.set(key,{year:y,hash:fingerprint(masterAlign_(layout,map))});
-  },true);
- }
- const partitions=masterPartList_(target,cache);
- if(!partitions.length)result.unavailable.push(target);
- for(const desc of partitions){
-  if(year&&year!==desc.year)continue;
-  budget();
-  const p=dvReadPartition_(target,desc,cache);
-  scan(p.sheet,layout.keys.length,row=>{
-   const key=String(row[0]);
-   if(target==='ALL'&&/^CR-(016|040)\|/.test(key))return;
-   result.mirrorRows++;
-   if(seen.has(key)){result.duplicateMirror++;return;}
-   seen.add(key);
-   const source=expected.get(key);
-   if(!source){result.extra++;return;}
-   if(source.year!==desc.year||String(row[layout.positions.get('@year')])!==desc.year)result.wrongYear++;
-   if(source.hash!==fingerprint(row))result.changed++;
-  });
- }
- for(const key of expected.keys())if(!seen.has(key))result.missing++;
- result.dirty=!!masterProperties_().getProperty('MASTER_TRACKER_DIRTY_'+target);
- result.gaps.unavailableSources=result.unavailable.length;
- result.provisional=Object.values(result.gaps).some(Boolean);
- result.match=!result.provisional&&!result.dirty&&!result.unavailable.length&&!['missing','extra','duplicateSource','duplicateMirror','invalidKeys','wrongYear','changed'].some(k=>result[k]);
- return result;
+  return dvAuditOutput_(state,false);
+ }finally{lock.releaseLock();}
 }
