@@ -247,7 +247,7 @@ footer{border-top:1px solid var(--line);margin-top:45px;padding:22px 0 34px;colo
 }
 .whz-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
 .whz-score{display:grid;place-items:center;min-width:5.5em;padding:0 9px;border:1px solid var(--line);border-radius:9px;color:var(--mint);font-variant-numeric:tabular-nums}
-#workspace-navigation{position:sticky;top:8px;z-index:5;width:max-content;margin-top:8px}
+#workspace-navigation{position:static;width:max-content;max-width:100%;margin-top:8px;flex-wrap:wrap}
 .hero-copy{container-type:inline-size}
 .hero h1{letter-spacing:.005em;line-height:1.08}
 .hero h1 .hero-motto{

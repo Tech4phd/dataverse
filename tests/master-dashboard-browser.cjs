@@ -27,6 +27,14 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   return route.fulfill({json:{ok:true,data:d},headers:{'Access-Control-Allow-Origin':'*'}});
  });
  const get=id=>p.locator('#'+id),dash=get('master-dashboard');
+ // Catch full-width native controls even when the panel stays within the viewport.
+ async function checkFilterGeometry(panel){
+  const faults=await panel.evaluate(el=>[...el.querySelectorAll('.md-check')].flatMap(label=>{
+   const input=label.querySelector('input'),span=label.querySelector('span'),a=input.getBoundingClientRect(),b=span.getBoundingClientRect(),l=label.getBoundingClientRect(),style=getComputedStyle(span);
+   return a.width>22||a.height>22||a.width<12||a.height<12||a.right>b.left+1||b.width<15||b.right>l.right+1||span.scrollWidth>span.clientWidth+2||style.wordBreak==='break-all'?[{label:span.textContent,checkbox:[a.width,a.height],textWidth:b.width,labelWidth:l.width}]:[];
+  }));
+  assert.deepEqual(faults,[],'compact checkboxes and readable labels');
+ }
  const login=async()=>{await get('user-id').fill('demo');await get('password').fill('synthetic');await get('password').press('Enter');await get('registers').waitFor();};
  try{
   await p.goto(base);await p.waitForFunction(()=>typeof signInReady!=='undefined'&&signInReady);await login();
@@ -39,7 +47,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   // Select 2026 and filter by multiple services.
   await dash.locator('.md-toolbar').getByLabel('Reporting year').selectOption('2026');
   await p.waitForFunction(()=>document.querySelector('#master-dashboard .md-status')?.textContent.includes('2026-01-01'));
-  await dash.locator('[data-filter-key="services"]').click();
+  await dash.locator('[data-filter-key="services"]').click();await checkFilterGeometry(dash.locator('.md-picker'));
   await dash.locator('.md-picker input[type=checkbox]').first().click(); // clear matching all
   const checks=dash.locator('.md-picker .md-options input[type=checkbox]');await checks.nth(0).check();await checks.nth(1).check();await dash.locator('.md-picker').getByText('Apply',{exact:true}).click();
   await dash.locator('.md-kpis').first().waitFor();assert.ok(calls.some(c=>c.action==='masterTrackerDashboard'&&c.args[2].services?.length===2));
@@ -64,6 +72,10 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   await dash.getByText('Load record table',{exact:true}).click();
   const recordTable=dash.locator('.md-record-table');await recordTable.waitFor();assert.equal(await recordTable.locator('thead th').count(),781);
   await recordTable.locator('thead th').filter({hasText:'Form ID'}).first().locator('button').click();await p.locator('.md-column-filter[open]').waitFor();
+  for(const width of [320,768,1440,1920]){
+   await p.setViewportSize({width,height:900});await checkFilterGeometry(p.locator('.md-column-filter[open]'));
+  }
+  await p.setViewportSize({width:1440,height:1000});
   await p.locator('.md-column-filter[open] .md-options input[type=checkbox]').first().check();
   await p.locator('.md-column-filter[open]').getByText('Apply to all records').click();await recordTable.waitFor();
   assert.ok(calls.some(c=>c.action==='masterTrackerRecords'&&c.args[2].columnFilters?.['@form']?.includes('CR-001')));
@@ -78,7 +90,38 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   await p.screenshot({path:'/tmp/master-dashboard-desktop.png',fullPage:true});
   await p.locator('[data-dv-theme-toggle]').click();await p.screenshot({path:'/tmp/master-dashboard-light.png',fullPage:true});
   await p.setViewportSize({width:390,height:844});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no page-level mobile overflow');await p.screenshot({path:'/tmp/master-dashboard-mobile.png',fullPage:true});
-  await p.locator('[data-dv-theme-toggle]').click();await get('logout').click();await get('login-form').waitFor();assert.equal(await get('master-dashboard-content').locator('*').count(),0);
+  // Reproduce the reported T1 / 2026 / Demo / Camp 5 panel in both themes.
+  await p.setViewportSize({width:1440,height:900});
+  await dash.locator('.md-toolbar').locator('select').first().selectOption('T1');
+  await dash.locator('.md-toolbar').getByLabel('Data source').selectOption('demo');
+  await dash.locator('.md-toolbar').getByLabel('Reporting year').selectOption('2026');
+  await dash.locator('.md-demo').waitFor();await dash.locator('.md-kpis').first().waitFor();
+  await dash.locator('[data-filter-key="facilities"]').click();
+  await dash.locator('.md-picker').getByRole('checkbox',{name:'Select all matching'}).uncheck();
+  await dash.locator('.md-picker').getByRole('checkbox',{name:'Camp 5',exact:true}).check();
+  await dash.locator('.md-picker').getByText('Apply',{exact:true}).click();
+  await dash.locator('.md-kpis').first().waitFor();
+  assert.match(await dash.locator('.md-chips').innerText(),/Camp 5/);
+  for(const mode of ['light','dark']){
+   if(await p.evaluate(()=>document.documentElement.dataset.dvTheme)!==mode)await p.locator('[data-dv-theme-toggle]').click();
+   for(const width of [320,390,768,1024,1440,1920]){
+    await p.setViewportSize({width,height:900});
+    for(const key of ['services','facilities','sexes','ageBands','communities']){
+     const button=dash.locator('[data-filter-key="'+key+'"]');if(!await button.count()) continue;
+     await button.click();const panel=dash.locator('.md-picker:not([hidden])');await panel.waitFor();await checkFilterGeometry(panel);
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no viewport overflow with filter open');
+     if(key==='facilities'){
+      assert.ok(await panel.getByRole('checkbox',{name:'Camp 5',exact:true}).isChecked());
+      assert.ok(await panel.getByRole('checkbox',{name:'Select all matching'}).evaluate(x=>x.indeterminate));
+     }
+     await panel.evaluate(e=>e.scrollIntoView({block:'start'}));
+     assert.equal(await get('workspace-navigation').evaluate(e=>getComputedStyle(e).position),'static');
+     if(key==='facilities'&&width===1920&&mode==='light')await p.screenshot({path:'/tmp/master-filter-fixed.png'});
+     await panel.getByText('Cancel',{exact:true}).click();
+    }
+   }
+  }
+  await p.setViewportSize({width:1440,height:1000});await get('logout').click();await get('login-form').waitFor();assert.equal(await get('master-dashboard-content').locator('*').count(),0);
   session={role:'custom-limited',managedRole:true,userId:'limited',loginId:'limited',token:'limited',expires:Date.now()+1000000,canManageRecords:false,permissions:{OPD:{read:'own',write:false}}};
   await login();await get('master-tracker-architecture').click();await get('master-architecture-graph').locator('[data-target="ALL"]').click();await dash.locator('.md-kpis').first().waitFor();
   await dash.getByText('Load record table',{exact:true}).click();await recordTable.waitFor();assert.equal(await recordTable.getByRole('button',{name:'Edit',exact:true}).count(),0);
