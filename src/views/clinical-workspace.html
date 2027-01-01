@@ -1,7 +1,14 @@
 <section id="workspace" hidden aria-labelledby="form-title">
-<div class="workspace-head"><button type="button" class="button" id="back">← All registers</button><p id="mode" class="eyebrow"></p><h2 id="form-title" tabindex="-1"></h2><p id="form-description"></p><button type="button" class="button" id="open-register-dashboard" hidden>Register Dashboard</button></div>
-<div id="next-receipt" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-<div id="save-error-banner" role="alert" aria-atomic="true" hidden></div>
+<div class="workspace-head">
+  <button type="button" class="button" id="back">← All registers</button>
+  <div class="workspace-identity">
+    <h2 id="form-title" tabindex="-1"></h2>
+    <div class="workspace-context"><p id="form-description"></p><p id="mode" class="eyebrow"></p></div>
+  </div>
+  <button type="button" class="button" id="open-register-dashboard" hidden>Register Dashboard</button>
+  <div id="workspace-history-slot"></div>
+</div>
+<div class="workspace-control-row">
 <div id="entry-tools" class="entry-bar" hidden>
   <div class="entry-tabs" role="group" aria-label="Entry method">
     <button type="button" id="single-tab" aria-pressed="true">Single Entry</button>
@@ -10,6 +17,18 @@
   <a class="button primary" id="offline-template" download>Download Offline App</a>
   <a class="button" id="entry-template" download><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download Excel Template</a>
 </div>
+<section class="panel" id="patient-lookup" hidden aria-labelledby="lookup-title">
+<h2 id="lookup-title">Patient Lookup</h2>
+<form id="patient-lookup-form" class="actions">
+<label class="field">Search by<select id="lookup-method"><option value="patientId">Unique Patient ID</option><option value="progress">Progress ID / NID / Birth Registration Number</option><option value="fcn">FCN</option></select></label>
+<label class="field">Identifier<input id="lookup-value" required maxlength="80" autocomplete="off"></label>
+<button class="button" id="lookup-submit" type="submit">Find patient</button>
+</form>
+<p id="lookup-status" role="status"></p><ul id="lookup-results"></ul>
+</section>
+</div>
+<div id="next-receipt" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+<div id="save-error-banner" role="alert" aria-atomic="true" hidden></div>
 <details id="entry-timing" hidden><summary>Session performance</summary>
 <p id="entry-timing-summary"></p></details>
 <section id="bulk-panel" class="panel" hidden aria-label="Bulk Entry">
@@ -42,15 +61,6 @@
   <div class="actions"><button class="button primary" type="submit">Apply &amp; recheck</button><button class="button" type="button" id="bulk-remove">Exclude row</button></div>
  </form>
 </dialog>
-<section class="panel" id="patient-lookup" hidden aria-labelledby="lookup-title">
-<h2 id="lookup-title">Patient Lookup</h2>
-<form id="patient-lookup-form" class="actions">
-<label class="field">Search by<select id="lookup-method"><option value="patientId">Unique Patient ID</option><option value="progress">Progress ID / NID / Birth Registration Number</option><option value="fcn">FCN</option></select></label>
-<label class="field">Identifier<input id="lookup-value" required maxlength="80" autocomplete="off"></label>
-<button class="button" id="lookup-submit" type="submit">Find patient</button>
-</form>
-<p id="lookup-status" role="status"></p><ul id="lookup-results"></ul>
-</section>
 <div class="layout" id="entry-layout"><form id="record-form" novalidate><p id="draft-status" class="muted" role="status"></p><div id="form-fields"></div><div class="actions"><button class="button primary" id="save" type="submit" hidden disabled>Save changes</button><button class="button" id="save-next" type="submit">Save &amp; Next</button><button class="button" id="clear" type="button">Clear Form</button></div><div class="notice" id="save-status" role="status"></div></form>
 <aside class="panel quality"><h2>Data quality</h2><p id="progress"></p><p id="quality-status" role="status" aria-live="polite"></p><ul id="warnings"></ul></aside></div>
 <button type="button" class="button" id="open-records" hidden>View saved records</button>

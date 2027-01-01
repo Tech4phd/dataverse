@@ -54,7 +54,7 @@ function entryMode(bulk) {
   bulkControl('tab').setAttribute('aria-pressed',String(bulk));
   bulkControl('panel').hidden=!bulk;
   byId('entry-layout').hidden=bulk;
-  byId('patient-lookup').hidden=bulk || !patientWorkflowReady;
+  byId('patient-lookup').hidden=bulk || !patientWorkflowReady || Boolean(active?.sensitive);
   if (!bulk) return;
   clearClinicalSaveFeedback();
   if (!batch) {

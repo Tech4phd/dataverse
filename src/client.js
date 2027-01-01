@@ -291,6 +291,11 @@ function show(section) {
   if(currentSection==='mhpss-workspace'&&section!=='mhpss-workspace')clearMhpssWorkspace();
   currentSection=section;
   for (const id of ['landing', 'workspace', 'guide','mhpss-workspace']) byId(id).hidden = id !== section;
+  // The same history buttons move into the register toolbar, without changing
+  // navigation state, listeners, focus behavior or access rules.
+  const historyNav=byId('workspace-navigation');
+  if(section==='workspace')byId('workspace-history-slot').append(historyNav);
+  else if(historyNav.parentElement!==document.querySelector('.shell > main'))document.querySelector('.shell > main').prepend(historyNav);
   syncBackground();
   if (section === 'workspace') byId('form-title').focus();
   if (section === 'guide') {renderFormNumberIndex();byId('guide-title').focus();}
