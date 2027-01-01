@@ -20,7 +20,7 @@ const r=schema.registers.find(r=>r.department==='rehab');
 const fields=r.groups.flatMap(g=>g.fields);
 assert.equal(new Set(fields.map(f=>f.id)).size,fields.length);
 assert.ok(fields.filter(f=>f.type==='select').every(f=>Array.isArray(schema.options[f.options])));
-const base={c2:'2025-05-01',c3:'Synthetic Patient',dob:'1990-04-29',c4:'35',c4unit:'years',c5:'Female',c9:'RC',c7:'DEMO-1234',
+const base={serviceFacility:'Camp 21',c2:'2025-05-01',c3:'Synthetic Patient',dob:'1990-04-29',c4:'35',c4unit:'years',c5:'Female',c9:'RC',c7:'DEMO-1234',
  rehabProject:'CBM',rehabConsent:'Yes',rehabNationality:'Myanmarese',rehabRegistration:'REG-0001',rehabSessionStatus:'New',
  rehabFamilyMembers:'7',rehabChildren:'3',rehabPreFim:'60',rehabPostFim:'72'};
 const check=patch=>ctx.entryCheck(r,{...base,...patch},'2026-12-31',true);
@@ -30,7 +30,7 @@ assert.equal(out.values.reportingMonth,'2025-05');assert.equal(out.values.rehabR
 assert.equal(out.values.rehabAdultMembers,4);assert.equal(out.values.rehabAgeBand,'20-50Y');assert.equal(out.values.rehabFimChange,12);
 assert.equal(out.values.rehabRegistration,'REG-0001');
 for(const [patch,key] of [
- [{rehabProject:'Others'},'rehabOtherProject'],[{rehabConsent:'No'},'rehabConsent'],[{rehabConsent:'Not documented'},'rehabConsent'],
+ [{serviceFacility:''},'serviceFacility'],[{rehabProject:'Others'},'rehabOtherProject'],[{rehabConsent:'No'},'rehabConsent'],[{rehabConsent:'Not documented'},'rehabConsent'],
  [{rehabChildren:'8'},'rehabChildren'],[{rehabMobile:'123'},'rehabMobile'],[{rehabRegistration:'1.23E+15'},'rehabRegistration'],
  [{rehabSessionStatus:'Discharge'},'rehabDischargeReason'],[{rehabSessionStatus:'Cargiver Training'},'rehabTrainingType'],
  [{rehabSessionStatus:'Refrral'},'rehabReferralReason'],[{rehabSessionStatus:'AD'},'rehabDeviceName'],

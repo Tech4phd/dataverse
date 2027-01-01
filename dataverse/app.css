@@ -1584,3 +1584,42 @@ html[data-dv-theme=dark] .md-popup{--md-text:#f2f8fc;--md-muted:#b0c6d8;--md-blu
 .md-matrix th:not(:first-child){white-space:normal;min-width:90px;max-width:200px}
 .md-toolbar .md-field:first-child{flex:1 1 180px;max-width:370px}
 .md-stack-track .md-stack-part{min-width:0}
+
+/* Keep short action labels on one line; wrap action groups instead of words.
+   Scroll data tables horizontally; never truncate their column headings. */
+#workspace :is(.actions,.entry-tabs,.entry-bar) :is(button,a.button),
+#workspace :is(#open-register-dashboard,#lookup-submit),
+#registers>.section-head :is(button,a.button),
+.records-dialog-header button,#account-dashboard-from-creator {
+  white-space:nowrap;overflow-wrap:normal;word-break:normal;
+}
+#workspace #entry-tools .entry-tabs {flex:0 0 auto;max-width:100%;width:max-content}
+#workspace #entry-tools .entry-tabs button {flex:0 0 auto;min-width:max-content}
+#registers>.section-head {flex-wrap:wrap}
+#registers>.section-head>div:first-child {flex:1 1 250px;min-width:min(100%,250px)}
+#registers>.section-head>.actions {flex:1 1 400px;min-width:0;flex-wrap:wrap}
+#master-tracker-architecture {width:max-content;max-width:100%;font-size:.8rem;padding:6px 9px}
+.records-dialog-header {flex-wrap:wrap}
+.records-dialog-header>h2 {flex:1 1 auto;min-width:0}
+.records-dialog-header>form,.records-dialog-header>button {flex-shrink:0}
+#account-dashboard-from-creator {font-size:clamp(.72rem,2.6vw,.87rem);padding:6px 9px}
+#master-dashboard :is(.md-table,.md-record-table) th,
+#master-dashboard :is(.md-table,.md-record-table) th .md-quiet {
+  white-space:nowrap;overflow-wrap:normal;word-break:normal;max-width:none;
+}
+#master-dashboard :is(.md-table,.md-record-table) th .md-quiet {min-width:max-content}
+#master-dashboard .md-table :is(th,td) .md-quiet {white-space:nowrap;overflow-wrap:normal}
+#master-dashboard .md-record-card .button,
+#master-dashboard .md-actions .button {
+  white-space:nowrap;overflow-wrap:normal;word-break:normal;
+}
+#master-setup-notice {margin:3px 0 8px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;font-size:.78rem;color:var(--ink)}
+@media(max-width:600px) {
+  #registers>.section-head>div:first-child,#registers>.section-head>.actions {flex:0 1 auto}
+}
+@media(max-width:400px) {
+  #registers>.section-head>div:first-child {flex:0 1 auto}
+  #registers>.section-head>.actions {flex:0 1 auto}
+  #master-dashboard .md-record-card .button,#master-dashboard .md-actions .button {padding:6px 8px;font-size:.72rem}
+  #master-dashboard .md-quiet {overflow-wrap:normal}
+}

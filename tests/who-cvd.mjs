@@ -33,7 +33,8 @@ for(const r of schema.registers.filter(r=>api.whoRiskFields(r))){
   assert.match(bad.errors[ids.nonlab||ids.single],/differs/);
   const ineligible=api.entryCheck(r,{...d,cvdEstablished:'Yes'},today,true);
   assert.equal(ineligible.values[ids.nonlab||ids.single],'');assert.ok(ineligible.errors.cvdEstablished);
-  const legacy={...r,groups:r.groups.map(g=>({...g,fields:g.fields.filter(f=>!f.cvdExtension)}))};
+  // A pre-CVD workbook predates later donor and facility append-only extensions too.
+  const legacy={...r,groups:r.groups.map(g=>({...g,fields:g.fields.filter(f=>!f.cvdExtension&&!f.donorExtension&&!f.facilityExtension)}))};
   const oldHeaders=api.headers_(legacy),newHeaders=api.headers_(r);
   assert.equal(JSON.stringify(newHeaders.slice(0,oldHeaders.length)),JSON.stringify(oldHeaders));
   const oldColumns=api.entryColumns(legacy).map(f=>f.header);

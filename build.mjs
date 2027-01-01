@@ -124,7 +124,7 @@ const client = [masterShared,mhpssShared,photoApi, medications, camps, whz, read
 const views = ['landing', 'administration', 'live-audit', 'workflow-stages', 'clinical-workspace', 'edit-requests', 'coding-guide', 'master-architecture', 'master-dashboard'];
 const template = read('src/Index.html');
 const themeCss=read('media/theme.css'),themeJs=read('media/theme.js');
-const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+read('src/mhpss.css')+'\n'+read('src/register-dashboard.css')+'\n'+read('src/workflow-stages.css')+'\n'+formControls+'\n'+themeCss+'\n'+read('src/clinical-compact.css')+'\n'+read('src/master-architecture.css')+'\n'+read('src/master-dashboard.css');
+const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+read('src/mhpss.css')+'\n'+read('src/register-dashboard.css')+'\n'+read('src/workflow-stages.css')+'\n'+formControls+'\n'+themeCss+'\n'+read('src/clinical-compact.css')+'\n'+read('src/master-architecture.css')+'\n'+read('src/master-dashboard.css')+'\n'+read('src/control-layout.css');
 const application = (url, mediaPath) => [schema, validation,
   'const deploymentUrl = ' + JSON.stringify(url) + ';',
   'const iycfDeploymentUrl = ' + JSON.stringify(iycfDeploymentUrl) + ';',

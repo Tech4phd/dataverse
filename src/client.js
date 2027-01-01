@@ -8,6 +8,7 @@ if (!appsScriptFrame && new URLSearchParams(window.location.search).get('workspa
   history.replaceState(null, '', url);
 }
 let signInReady = appsScriptFrame;
+let masterTrackerReady = null;
 let campHierarchyReady = appsScriptFrame;
 let separatedLocationsReady = appsScriptFrame;
 let refugeeUpazilaReady = appsScriptFrame;
@@ -1963,6 +1964,7 @@ else {
   }).then(status => {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
+    masterTrackerReady = typeof status.masterTrackers === 'boolean' ? status.masterTrackers : null;
     clinicalEntryReady = status.clinicalEntry === true;
     cvdChartReady = status.cvdChart2019 === true;
     donorCoverageReady = status.donorCoverage === true;
@@ -2071,6 +2073,7 @@ async function openPhotoWorkspace(userId, password) {
 function activateStaffSession(session) {
   operator = session;
   byId('master-tracker-architecture').hidden=!canOpenMasterArchitecture(session);
+  byId('master-setup-notice').hidden=!(session.canManageRecords === true && masterTrackerReady === false);
   clearTimeout(expiresTimer);
   byId('landing').removeAttribute('data-restoring');
   expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));

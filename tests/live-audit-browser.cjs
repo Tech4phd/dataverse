@@ -28,6 +28,7 @@ const root=path.resolve(__dirname,'..');
      };
      window.callRegisterBackend=async ()=>({fields:[{label:'Notes',count:1,changes:[{editor:'test-user',at:new Date().toISOString(),before:'old synthetic',after:'new synthetic'}]}]});
    });
+   await p.addScriptTag({content:fs.readFileSync(path.join(root,'src/abbreviations.js'),'utf8')});
    await p.addScriptTag({content:fs.readFileSync(path.join(root,'src/live-audit.js'),'utf8')});
    await p.locator('#note').fill('UNSAVED SECRET');
    await p.waitForFunction(()=>window.calls.some(c=>c[0]==='livePresence'),null,{timeout:5000});

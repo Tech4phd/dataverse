@@ -67,7 +67,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <link rel="stylesheet" href="../media/form-controls.css?v=1">
 <script src="../media/theme.js?v=1"></script>
 <link rel="stylesheet" href="../media/theme.css?v=crystal-v2">
-</head>
+<style>#generateInvitationSubmit{white-space:nowrap;overflow-wrap:normal;word-break:normal}@media(max-width:420px){#generateInvitationSubmit{font-size:.72rem;padding-inline:6px}}</style></head>
 <body>
 <dialog id="participantEntrance" class="entry-gate" aria-label="Form entrance">
  <div class="gate-panel gate-panel-left" aria-hidden="true"></div><div class="gate-panel gate-panel-right" aria-hidden="true"></div>
@@ -181,7 +181,7 @@ body:has(.opd-entry:not([hidden])){background:#071928;color:#f3fafc;color-scheme
 <label>Duration<input name="amount" type="number" min="1" step="1" value="2" required></label>
 <label>Unit<select name="unit"><option value="hours">Hours</option><option value="days">Days</option><option value="months">Months</option></select></label>
 </div></fieldset>
-<button id="generateInvitationSubmit" type="submit" class="primary">Generate invitation link and QR</button></form>
+<button id="generateInvitationSubmit" type="submit" class="primary">Generate link &amp; QR</button></form>
 <p>The countdown begins when you generate the link and QR code. Generating a new invitation replaces the current one for that batch.</p>
 <div id="inviteResult" hidden><p id="inviteExpiry" class="status" role="status"></p>
 <label>Invitation URL<input id="inviteLink" readonly></label>

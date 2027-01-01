@@ -23,7 +23,7 @@ for(const reg of schema.registers){
  api.listRecords('admin',reg.tab,null);
  assert.equal(ops.bookOpens-before,1,reg.tab+' should open only its routed workbook for a register page');
 }
-const workbooks=['general','iycf','emergency','ipd','srh','epi','lab','scanu','rehab'];
+const workbooks=['general','iycf','emergency','ipd','srh','epi','lab','scanu','rehab','chw'];
 assert.equal(new Set(workbooks.map(k=>books[k].getId())).size,workbooks.length);
 assert.equal(full,workbooks.length,'Full checks open each configured workbook once');
 console.log('Single-register page: '+full+' workbook opens → 1; full cross-register DQA remains '+full+'.');
