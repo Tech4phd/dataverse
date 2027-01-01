@@ -942,7 +942,10 @@ async function renderRegister(register, restore = true, edit = null) {
   byId('draft-status').textContent = draftKey ? 'Drafts are saved in this browser.' : 'Browser draft storage is unavailable.';
   touched.clear();
   byId('form-title').textContent = dataverseRegisterTitle(register);
-  byId('form-description').textContent = register.displayDescription||register.description;
+  const master=masterServiceContext(register);
+  byId('form-description').textContent = (register.displayDescription||register.description)+' · '+master.tracker+' · '+master.category;
+  byId('workspace').dataset.masterTracker=master.tracker;
+  byId('workspace').dataset.masterService=master.service;
   byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + (operator.loginId||operator.userId);
   byId('save').textContent = edit?.direct ? 'Save changes' : 'Submit approved edit';
   byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
@@ -1622,7 +1625,8 @@ form.addEventListener('submit', event => {
         node('strong','✓ Record saved successfully','saved-heading'),
         node('span','Previous patient record confirmed by the server. You can enter the next patient.','saved-next-note'),
         node('span','Patient ID: '+response.patientId+' · Serial: '+response.serial+(response.monthlySerial?' · Monthly serial: '+response.monthlySerial:'')+' · Saved in '+elapsed+' s','saved-detail'),
-        node('span','Receipt ID: '+response.id,'saved-detail')
+        node('span','Receipt ID: '+response.id,'saved-detail'),
+        ...(response.masterSync==='pending'||response.masterSync==='not-configured'?[node('span','Source saved. Master tracker sync pending; administrator can reconcile.','saved-detail')]:[])
       );
       byId(register.serviceDateField)?.focus({preventScroll:true});
       receipt.scrollIntoView({block:'nearest'});
@@ -1631,7 +1635,7 @@ form.addEventListener('submit', event => {
     byId('save-status').textContent = 'Changes saved.';
     byId('clear').textContent = 'Close edit';
     byId('submission-title').textContent = 'Changes saved';
-    byId('submission-next').textContent = 'Close the edit to return to the registers.';
+    byId('submission-next').textContent = response.masterSync==='pending'||response.masterSync==='not-configured'?'Source changes saved. Master tracker synchronization pending.':'Close the edit to return to the registers.';
     byId('submission-id').textContent = response.patientId || 'Unassigned';
     byId('submission-serial').textContent = response.serial;
     byId('submission-receipt').textContent = response.id;

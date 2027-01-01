@@ -2386,6 +2386,31 @@ function makeSpellingOverlay(control) {
   };
 }
 
+// A selected service is always derived from the permanent register code, never
+// from a user-supplied cell. Existing register schemas/permissions are unchanged.
+const masterTrackerNames = Object.freeze({
+ T1:'General Clinical, Emergency & Inpatient Care',
+ T2:'Sexual, Reproductive, Maternal & Newborn Health',
+ T3:'Nutrition, Immunization & Community Health',
+ T4:'Laboratory & Blood Services',
+ T5:'Confidential Service Reporting',
+ ALL:'Grand Master Tracker'
+});
+function masterTrackerFor(code){
+ const n=Number(String(code).replace(/^CR-/, ''));
+ if(!/^CR-\d{3}$/.test(String(code)))throw Error('Unknown master tracker service.');
+ if(n===16||n===40)return 'T5';
+ if(n>=1&&n<=7||n>=23&&n<=30)return 'T1';
+ if(n>=8&&n<=15||n>=31&&n<=39)return 'T2';
+ if(n>=17&&n<=22||n===41)return 'T3';
+ if(n>=42&&n<=48)return 'T4';
+ throw Error('Unknown master tracker service.');
+}
+function masterServiceContext(register){
+ const id=register.formNumber,tracker=masterTrackerFor(id);
+ return {id,tracker,category:masterTrackerNames[tracker],service:register.tab};
+}
+
 const mhpssCatalog = {
   "1": {
     "title": "01.New Participant Referred to MHPSS: Participants Flow",
@@ -4388,7 +4413,10 @@ async function renderRegister(register, restore = true, edit = null) {
   byId('draft-status').textContent = draftKey ? 'Drafts are saved in this browser.' : 'Browser draft storage is unavailable.';
   touched.clear();
   byId('form-title').textContent = dataverseRegisterTitle(register);
-  byId('form-description').textContent = register.displayDescription||register.description;
+  const master=masterServiceContext(register);
+  byId('form-description').textContent = (register.displayDescription||register.description)+' · '+master.tracker+' · '+master.category;
+  byId('workspace').dataset.masterTracker=master.tracker;
+  byId('workspace').dataset.masterService=master.service;
   byId('mode').textContent = (edit?.direct ? 'Administrator edit · ' : edit ? 'Approved edit · ' : 'Staff workspace · ') + (operator.loginId||operator.userId);
   byId('save').textContent = edit?.direct ? 'Save changes' : 'Submit approved edit';
   byId('clear').textContent = edit ? 'Cancel edit' : 'Clear Form';
@@ -5068,7 +5096,8 @@ form.addEventListener('submit', event => {
         node('strong','✓ Record saved successfully','saved-heading'),
         node('span','Previous patient record confirmed by the server. You can enter the next patient.','saved-next-note'),
         node('span','Patient ID: '+response.patientId+' · Serial: '+response.serial+(response.monthlySerial?' · Monthly serial: '+response.monthlySerial:'')+' · Saved in '+elapsed+' s','saved-detail'),
-        node('span','Receipt ID: '+response.id,'saved-detail')
+        node('span','Receipt ID: '+response.id,'saved-detail'),
+        ...(response.masterSync==='pending'||response.masterSync==='not-configured'?[node('span','Source saved. Master tracker sync pending; administrator can reconcile.','saved-detail')]:[])
       );
       byId(register.serviceDateField)?.focus({preventScroll:true});
       receipt.scrollIntoView({block:'nearest'});
@@ -5077,7 +5106,7 @@ form.addEventListener('submit', event => {
     byId('save-status').textContent = 'Changes saved.';
     byId('clear').textContent = 'Close edit';
     byId('submission-title').textContent = 'Changes saved';
-    byId('submission-next').textContent = 'Close the edit to return to the registers.';
+    byId('submission-next').textContent = response.masterSync==='pending'||response.masterSync==='not-configured'?'Source changes saved. Master tracker synchronization pending.':'Close the edit to return to the registers.';
     byId('submission-id').textContent = response.patientId || 'Unassigned';
     byId('submission-serial').textContent = response.serial;
     byId('submission-receipt').textContent = response.id;
@@ -10218,7 +10247,7 @@ async function runBatch(mode) {
       for(const result of response.rows){
         const check=lookup.get(result.id),r=check.row;
         Object.assign(r,{state:result.state,errors:result.errors||{},warnings:result.warnings||[],link:result.link||''});
-        if(r.state==='saved')Object.assign(r,{serial:result.serial,patientId:result.patientId,...(result.monthlySerial?{monthlySerial:result.monthlySerial}:{})});
+        if(r.state==='saved')Object.assign(r,{serial:result.serial,patientId:result.patientId,masterSync:result.masterSync,...(result.monthlySerial?{monthlySerial:result.monthlySerial}:{})});
         else if(conflicts.has(check)){r.state='conflict';r.errors=bagConflicts.has(check)?{labBagNo:'The same blood unit appears more than once in this batch.'}:{patientId:'Another row with this identifier has different personal details.'};}
         else if(duplicates.has(check)&&!r.distinct&&r.state==='ready'){r.state='duplicate';r.errors={record:'Check for a repeated visit in this paste.'};}
       }
@@ -10227,8 +10256,9 @@ async function runBatch(mode) {
     }
     const count=b.rows.filter(r=>r.state==='saved').length, left=b.rows.filter(r=>r.state==='ready').length;
     b.resume=b.rows.some(r=>['unchecked','uncertain'].includes(r.state));
+    const masterPending=b.rows.filter(r=>r.state==='saved'&&['pending','not-configured'].includes(r.masterSync)).length;
     if(commit)recordSaveTime(performance.now()-started,rows.filter(r=>r.state==='saved').length);
-    message.textContent=count+' of '+b.rows.length+' saved. '+(b.pauseRequested?'Paused. '+left+' ready; continue when connected.':b.rows.every(isFinished)?'Keep your receipts and clear this batch when finished.':'Choose a status to filter. Review or correct the remaining rows here.');
+    message.textContent=count+' of '+b.rows.length+' saved. '+(b.pauseRequested?'Paused. '+left+' ready; continue when connected.':b.rows.every(isFinished)?'Keep your receipts and clear this batch when finished.':'Choose a status to filter. Review or correct the remaining rows here.')+(masterPending?' '+masterPending+' source records saved; master tracker sync pending.':'');
   }catch(error){
     if(b===batch&&!handleExpired(error)){b.resume=b.rows.some(r=>['unchecked','uncertain'].includes(r.state));message.textContent=(error.message||'Connection interrupted.')+(sent?' Revalidate original receipts before retrying.':'');}
   }finally{

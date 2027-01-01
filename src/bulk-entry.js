@@ -444,7 +444,7 @@ async function runBatch(mode) {
       for(const result of response.rows){
         const check=lookup.get(result.id),r=check.row;
         Object.assign(r,{state:result.state,errors:result.errors||{},warnings:result.warnings||[],link:result.link||''});
-        if(r.state==='saved')Object.assign(r,{serial:result.serial,patientId:result.patientId,...(result.monthlySerial?{monthlySerial:result.monthlySerial}:{})});
+        if(r.state==='saved')Object.assign(r,{serial:result.serial,patientId:result.patientId,masterSync:result.masterSync,...(result.monthlySerial?{monthlySerial:result.monthlySerial}:{})});
         else if(conflicts.has(check)){r.state='conflict';r.errors=bagConflicts.has(check)?{labBagNo:'The same blood unit appears more than once in this batch.'}:{patientId:'Another row with this identifier has different personal details.'};}
         else if(duplicates.has(check)&&!r.distinct&&r.state==='ready'){r.state='duplicate';r.errors={record:'Check for a repeated visit in this paste.'};}
       }
@@ -453,8 +453,9 @@ async function runBatch(mode) {
     }
     const count=b.rows.filter(r=>r.state==='saved').length, left=b.rows.filter(r=>r.state==='ready').length;
     b.resume=b.rows.some(r=>['unchecked','uncertain'].includes(r.state));
+    const masterPending=b.rows.filter(r=>r.state==='saved'&&['pending','not-configured'].includes(r.masterSync)).length;
     if(commit)recordSaveTime(performance.now()-started,rows.filter(r=>r.state==='saved').length);
-    message.textContent=count+' of '+b.rows.length+' saved. '+(b.pauseRequested?'Paused. '+left+' ready; continue when connected.':b.rows.every(isFinished)?'Keep your receipts and clear this batch when finished.':'Choose a status to filter. Review or correct the remaining rows here.');
+    message.textContent=count+' of '+b.rows.length+' saved. '+(b.pauseRequested?'Paused. '+left+' ready; continue when connected.':b.rows.every(isFinished)?'Keep your receipts and clear this batch when finished.':'Choose a status to filter. Review or correct the remaining rows here.')+(masterPending?' '+masterPending+' source records saved; master tracker sync pending.':'');
   }catch(error){
     if(b===batch&&!handleExpired(error)){b.resume=b.rows.some(r=>['unchecked','uncertain'].includes(r.state));message.textContent=(error.message||'Connection interrupted.')+(sent?' Revalidate original receipts before retrying.':'');}
   }finally{

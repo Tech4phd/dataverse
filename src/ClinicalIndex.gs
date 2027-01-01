@@ -560,9 +560,15 @@ function commitEntries_(books,index,register,ready) {
   if (sheet.getMaxRows() < table.last) sheet.insertRowsAfter(sheet.getMaxRows(),table.last-sheet.getMaxRows());
   // Mark old snapshots unusable BEFORE writing. A lost response can always
   // recover the receipt from the actual tab, even after a cold restart.
+  const masterPrior=typeof masterBeforeWrite_==='function'?masterBeforeWrite_(register):null;
   clearEntryIndex_();
   sheet.getRange(start,1,rows.length,rows[0].length).setValues(rows);
   SpreadsheetApp.flush();
+  if(typeof masterMirror_==='function'){
+    // Read committed data for exact escaping/type normalization.
+    const status=masterMirrorCommitted_(register,sheet,start,rows.length,rows[0].length,true,masterPrior);
+    for(const item of ready)item.result.masterSync=status;
+  }
   const next = entryEpoch_(books);
   if (next.split('/').pop() === index.epoch.split('/').pop()) indexCachePut_(next+'|'+index.scope,index.snapshot);
   if (next!==index.epoch) discardIndexCache_(index.cacheEpoch);

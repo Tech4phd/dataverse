@@ -122,6 +122,7 @@ function mhpssSave_(book,access,input,receipt,bulk=false,batch=null){
   const sheet=mhpssSheet_(book,mhpssTables[v.action]),next=sheet.getLastRow()+1;
   assertWorkbookCapacity_(book,sheet,next,mhpssHeaders.length);
   if(next>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),next-sheet.getMaxRows());
+  if(typeof masterMarkConfidential_==='function')masterMarkConfidential_();
   sheet.getRange(next,1,1,row.length).setNumberFormat('@').setValues([row.map(sheetText_)]);
   SpreadsheetApp.flush();
   if(typeof liveAuditRecord_==='function')liveAuditRecord_(access.a,'record saved',{tab:'MHPSS Support Services',sensitive:true,groups:[]},1,[],[]);
@@ -171,7 +172,7 @@ function mhpssWorkspace(token,action,input,receipt){
  if(action==='correctionDetail')return mhpssCorrectionDetail_(book,access,input);
  if(action==='corrections')return mhpssCorrections_(book,access,input);
  if(action==='requestCorrection')return mhpssRequestCorrection_(book,access,input);
- if(action==='reviewCorrection')return mhpssReviewCorrection_(book,access,input);
+ if(action==='reviewCorrection'){const result=mhpssReviewCorrection_(book,access,input);if(typeof masterMarkConfidential_==='function')masterMarkConfidential_();return result;}
  if(action==='lookup')return mhpssLookup_(book,input,access);
  if(action==='save')return mhpssSave_(book,access,input,receipt);
  throw Error('Invalid request.');
@@ -264,6 +265,7 @@ function mhpssBatch_(book,access,entries){
    const rows=pending.get(name)||[];if(!rows.length||stopped)continue;
    try{const sh=sheet(name),next=sh.getLastRow()+1,last=next+rows.length-1;assertWorkbookCapacity_(book,sh,last,mhpssHeaders.length);
     if(last>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),last-sh.getMaxRows());
+    if(typeof masterMarkConfidential_==='function')masterMarkConfidential_();
     sh.getRange(next,1,rows.length,mhpssHeaders.length).setNumberFormat('@').setValues(rows.map(r=>r.map(sheetText_)));
     SpreadsheetApp.flush();confirmed.add(name);
     if(typeof liveAuditRecord_==='function')liveAuditRecord_(access.a,'batch saved',{tab:'MHPSS Support Services',sensitive:true,groups:[]},rows.length,[],[]);

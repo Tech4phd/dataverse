@@ -656,6 +656,7 @@ function saveApprovedEdit(token, id, input, revision) {
     }
     const changedFields = direct ? new Set(fields.map(field => field.id)) : updated;
     writeEditHistory_(queue, request, fields, original, result.values, changedFields);
+    const masterPrior=typeof masterBeforeWrite_==='function'?masterBeforeWrite_(register):null;
     clinicalEditRevision_(books,register,true);
     try {
       sheet.getRange(number, 4, 1, update.length).setValues([update]);
@@ -663,12 +664,13 @@ function saveApprovedEdit(token, id, input, revision) {
     } finally {
       if (register.department==='iycf') clinicalEditRevision_(books,register,false);
     }
+    const masterSync=typeof masterMirrorCommitted_==='function'?masterMirrorCommitted_(register,sheet,number,1,fields.length+5,false,masterPrior):undefined;
     markEditApplied_(queue, request.number);
     if(typeof liveAuditRecord_==='function'){
       const actualChanges=fields.filter(field=>field.id!=='lastEditRequest'&&changedFields.has(field.id)&&String(original[field.id]??'')!==String(result.values[field.id]??'')).map(field=>field.id);
       liveAuditRecord_({userId:request.user,iycfBridge:!books.general&&register.department==='iycf'},'record edited',register,1,[request.receipt],actualChanges);
     }
-    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,...(register.tab==='Lab Blood Transfusion Issue'?{monthlySerial:original.labMonthlySerial}:{}) };
+    return { ok: true, id: request.receipt, serial: row[5], patientId: original.patientId,masterSync,...(register.tab==='Lab Blood Transfusion Issue'?{monthlySerial:original.labMonthlySerial}:{}) };
   } finally {
     lock.releaseLock();
   }
