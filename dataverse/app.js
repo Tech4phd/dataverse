@@ -13388,7 +13388,7 @@ function openMasterDashboard(target='ALL'){
 
 let dqPayload=null,dqGeneration=0,dqLoop=false;
 const dqDialog=byId('dq-reconciliation'),dqButton=byId('open-reconciliation');
-const dqFormat=n=>Number(n||0).toLocaleString('en-US');
+const dqFormat=n=>n===undefined||n===null?'—':Number(n).toLocaleString('en-US');
 const dqStatusLabel={ok:'Matched',review:'Review required',error:'Data not OK',empty:'No records',pending:'Pending',restricted:'Restricted'};
 const dqNum=(r,keys)=>keys.reduce((n,k)=>n+Number(r[k]||0),0);
 function dqPill(status){const span=node('span',dqStatusLabel[status]||status,'dq-pill');span.dataset.state=status;return span;}
@@ -13414,7 +13414,7 @@ function dqRender(data){
  banner.textContent=(data.scopeRestricted?'Your authorized camp/form scope only · '+(data.scopeSites||[]).join(', ')+' · ':'')+status+(checked?' Last checked: '+checked:'');banner.dataset.state=data.complete?data.health:data.phase==='failed'?'error':'pending';
  if(data.year&&[...byId('dq-year').options].some(o=>o.value===data.year))byId('dq-year').value=data.year;
  const t=data.totals||{};
- for(const [label,value,detail] of [['Original registers',t.source,'Ordinary service encounters'],['Sub-Master total',t.sub,'T1–T4 ordinary rows'],['Grand Master total',t.grand,'Ordinary rows only'],['Missing / extra',dqNum(t,['subMissing','grandMissing','subExtra','grandExtra']),'Receipt set differences'],['Duplicate receipts',dqNum(t,['sourceDuplicate','subDuplicate','grandDuplicate']),'Repeated receipt keys'],['Control differences',dqNum(t,['subChanged','grandChanged','wrongPartition','invalidMaster']),'Date, facility, identity & metadata'],['Flagged source rows',t.flagged,'Review documented DQA flags'],['Unlinked Patient IDs',t.unlinked,'Not verified unique patients'],['Missing receipt / date / facility',dqNum(t,['receiptless','invalidReceipt','missingDate','missingFacility']),'Structural quality issues']]){const box=node('div','','dq-kpi');box.append(node('small',label),node('strong',dqFormat(value)),node('small',detail,'muted'));kpis.append(box);}
+ for(const [label,value,detail] of [['Original registers',t.source,'Ordinary service encounters'],['Sub-Master total',t.sub,'T1–T4 ordinary rows'],['Grand Master total',t.grand,'Ordinary rows only'],['Missing / extra',dqNum(t,['subMissing','grandMissing','subExtra','grandExtra']),'Receipt set differences'],['Duplicate receipts',dqNum(t,['sourceDuplicate','subDuplicate','grandDuplicate']),'Repeated receipt keys'],['Control differences',dqNum(t,['subChanged','grandChanged','wrongPartition','invalidMaster']),'Date, facility, identity & metadata'],['Flagged source rows',t.flagged,'Review documented DQA flags'],['Unlinked Patient IDs',t.unlinked,'Not verified unique patients'],['Missing receipt / date / facility',dqNum(t,['receiptless','invalidReceipt','missingDate','missingFacility']),'Structural quality issues']]){const box=node('div','','dq-kpi');box.append(node('small',label),node('strong',data.totals?dqFormat(value):'—'),node('small',detail,'muted'));kpis.append(box);}
  for(const g of data.groups||[]){const card=node('div','','dq-group-card');card.append(node('h4',g.group),node('strong',dqFormat(g.source)+' / '+dqFormat(g.sub)+' / '+dqFormat(g.grand)),node('small','Source / Sub / Grand'),dqPill(data.complete?g.status:'pending'));groups.append(card);}
  const protectedData=data.protected||{};byId('dq-protected').textContent='T5 ↔ Grand Master protected aggregate replica: '+(dqStatusLabel[protectedData.status]||'Pending')+(admin&&protectedData.sub!==undefined?' · '+dqFormat(protectedData.sub)+' / '+dqFormat(protectedData.grand)+' aggregate rows':'')+'. Confidential source records are not counted as ordinary encounters.';
  dqRenderRows();
@@ -13423,7 +13423,7 @@ function dqRender(data){
 async function dqQuery(action,input){
  const session=operator,epoch=dqGeneration;if(!session||!dqDialog.open)return null;
  try{const data=await callBackend('reconciliationDashboard',session.token,action,input);if(session!==operator||epoch!==dqGeneration||!dqDialog.open)return null;dqRender(data);return data;}
- catch(e){if(session===operator&&epoch===dqGeneration&&dqDialog.open){byId('dq-status').textContent=e.message||'Reconciliation unavailable. Try again.';byId('dq-status').dataset.state='error';}return null;}
+ catch(e){if(session===operator&&epoch===dqGeneration&&dqDialog.open){dqPayload=null;byId('dq-status').textContent=(e.message||'Reconciliation unavailable. Try again.')+' No verified counts available.';byId('dq-status').dataset.state='error';byId('dq-kpis').replaceChildren();byId('dq-groups').replaceChildren();byId('dq-rows').replaceChildren();byId('dq-export').disabled=true;}return null;}
 }
 async function dqContinue(action,input){
  if(dqLoop)return;dqLoop=true;const generation=dqGeneration;byId('dq-run').disabled=true;
