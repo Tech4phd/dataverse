@@ -25,7 +25,7 @@ async function openMhpssWorkspace(){
   for(const [mode,label] of choices){const b=node('button',label,'button');b.type='button';b.dataset.action=mode;b.setAttribute('aria-pressed','false');b.onclick=()=>{if(saving)return;for(const child of byId('mhpss-action').children)child.setAttribute('aria-pressed',String(child===b));if(mode==='report')mhpssRenderReport();else if(mode==='corrections')mhpssRenderCorrections();else if(mode==='bulk')mhpssRenderBulk();else if(mode==='adminRecords')mhpssRenderAdminRecords();else mhpssRenderEntry(mode);};byId('mhpss-action').append(b);}
   if(access.bulk&&typeof mhpssOfflineMode==='undefined'){
    for(const [name,asset] of [['Download Offline App','mhpss-offline.html'],['Download Excel Template','mhpss-entry.xlsx']]){
-    const a=node('a',name,'button');a.href='https://tech4phd.github.io/dataverse/dataverse/mhpss/'+asset;a.download=asset;byId('mhpss-action').append(a);
+    const a=node('a',name,'button');a.href='https://tech4phd.github.io/dataverse/dataverse/mhpss/'+asset;a.download=dataverseFormNumber('MHPSS')+'-'+asset;byId('mhpss-action').append(a);
    }
   }
   byId('mhpss-action').firstElementChild?.click();
@@ -182,7 +182,7 @@ function mhpssRenderReport(){
    result.append(cards,node('h3','Donor indicator readiness'),table(['Donor','Indicator','Unit','Status','Verified eligible count','Anonymous not deduplicated'],r.donors.map(d=>[d.donor,d.id,d.unit,d.state,d.state.startsWith('Awaiting')?'Not configured':d.total,d.anonymousNotDeduplicated])),node('h3','Known unique participants (deduplicated)'),table(['Community','Age','Gender','Disability','Count'],breakdown(r.uniqueBreakdown)),node('h3','Daily tally categories — selected period'),table(['Component','Source category','Count'],r.tally.map(t=>[t.component,t.label,t.total])));
    const dl=node('button','Download aggregate CSV','button');dl.type='button';dl.onclick=()=>{
     const rows=[['Metric','Category','Community','Age','Gender','Disability','Count','Note'],...Object.entries(report.totals).map(([k,v])=>['Operational',k,'','','','',v,'Internal; not donor actual']),...breakdown(report.uniqueBreakdown).map(x=>['Known unique','All',...x,'Distinct coded people']),...report.tally.flatMap(t=>[[t.component,t.label,'','','','',t.total,'Operational tally'],...breakdown(t.breakdown).map(x=>[t.component,t.label,...x,'Demographic breakdown'])]),...report.donors.map(d=>[d.donor,d.id+' / '+d.unit,'','','','',d.state.startsWith('Awaiting')?'':d.total,d.state+'; review coverage'])];
-    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='MHPSS-aggregate-'+from.control.value+'-'+to.control.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='CR-040-MHPSS-aggregate-'+from.control.value+'-'+to.control.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
    if(!demo)result.prepend(dl);
   }catch(e){if(ticket===reportSequence&&operator===session&&!handleExpired(e))status.textContent=demo?'Demo unavailable. Check date range.':'Report unavailable. Check date range, MHPSS storage and permissions.';}finally{if(ticket===reportSequence)b.disabled=false;}};
 }

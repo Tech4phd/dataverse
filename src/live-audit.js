@@ -54,7 +54,7 @@
   function renderPresence(){
     const body=byId('live-presence-rows');
     const query=byId('live-presence-search').value.trim();
-    const rows=presenceRows.filter(r=>matched(query,[r.userId,r.loginId,r.name,r.role,r.area,r.register,r.field,r.activity]));
+    const rows=presenceRows.filter(r=>matched(query,[r.userId,r.loginId,r.name,r.role,r.area,dataverseNumberFromTitle(r.register),r.field,r.activity]));
     byId('live-online-count').textContent=String(presenceRows.length);
     const working=presenceRows.filter(r=>r.activity==='working').length;
     byId('live-working-count').textContent=String(working);
@@ -63,7 +63,7 @@
     else body.replaceChildren(...rows.map(r=>{
       const tr=node('tr'),account=node('td'),button=node('button',r.name||r.loginId||r.userId,'button');
       button.type='button';button.onclick=()=>showPresence(r);account.append(button,node('small',[r.loginId,r.role].filter(Boolean).join(' · ')));
-      tr.append(account,node('td',[r.area,r.register].filter(Boolean).join(' · ')),node('td',r.field||'—'),node('td',r.activity),node('td',stamp(r.lastSeen)));
+      tr.append(account,node('td',[r.area,dataverseNumberFromTitle(r.register)].filter(Boolean).join(' · ')),node('td',r.field||'—'),node('td',r.activity),node('td',stamp(r.lastSeen)));
       return tr;
     }));
     if(selectionPresence){
@@ -75,7 +75,7 @@
   function showPresence(row){
     selectionPresence=row.userId;byId('live-presence-detail').hidden=false;
     detail(byId('live-presence-detail-list'),[['Account',row.name||row.loginId],['Login ID',row.loginId],['Audit ID',row.userId],
-      ['Role',row.role],['Workspace',row.area],['Register',row.register],['Focused field',row.field],
+      ['Role',row.role],['Workspace',row.area],['Register',dataverseNumberFromTitle(row.register)],['Focused field',row.field],
       ['Activity',row.activity],['Last heartbeat (Dhaka)',stamp(row.lastSeen)]]);
   }
   async function refreshPresence(){
@@ -92,12 +92,12 @@
   }
   function renderEvents(){
     const body=byId('live-event-rows'),query=byId('live-event-search').value.trim();
-    const rows=eventRows.filter(r=>matched(query,[r.userId,r.action,r.register,r.target,(r.fields||[]).join(' ')]));
+    const rows=eventRows.filter(r=>matched(query,[r.userId,r.action,dataverseNumberFromTitle(r.register),r.target,(r.fields||[]).join(' ')]));
     if(!rows.length)empty(body,6,'No matching events.');
     else body.replaceChildren(...rows.map(r=>{
       const tr=node('tr'),button=node('button','Details','button'),last=node('td');
       button.type='button';button.onclick=()=>showEvent(r);last.append(button);
-      tr.append(node('td',stamp(r.at)),node('td',r.userId),node('td',r.action),node('td',r.register||r.target||'—'),node('td',String(r.count)),last);
+      tr.append(node('td',stamp(r.at)),node('td',r.userId),node('td',r.action),node('td',dataverseNumberFromTitle(r.register)||r.target||'—'),node('td',String(r.count)),last);
       return tr;
     }));
     byId('live-event-older').disabled=!next;
@@ -120,7 +120,7 @@
     byId('live-event-detail').hidden=false;
     byId('live-event-history').replaceChildren();
     detail(byId('live-event-detail-list'),[['Time (Dhaka)',stamp(row.at)],['Actor (audit ID)',row.userId],['Action',row.action],
-      ['Register',row.register],['Target account/role',row.target],['Records',row.count],
+      ['Register',dataverseNumberFromTitle(row.register)],['Target account/role',row.target],['Records',row.count],
       ['Changed field names',(row.fields||[]).join(', ')||'—'],['Receipt scope',row.restricted?'Confidential: receipt details omitted':'Authorized record references only']]);
     const controls=byId('live-event-receipts');controls.replaceChildren();
     if(!row.restricted&&row.receipts?.length){

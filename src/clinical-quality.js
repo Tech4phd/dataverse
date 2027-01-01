@@ -34,7 +34,7 @@ function qualityBreakdown(label,rows,open=false) {
   for (const title of headers) head.append(node('th',title));
   const body=table.createTBody();
   for (const row of rows) {
-    const tr=body.insertRow(), values=[row.name,...qualityCells(row)];
+    const tr=body.insertRow(), values=[label==='Register'?dataverseRegisterDisplay(row.name):row.name,...qualityCells(row)];
     reportCsv.push(values);
     for (const value of values) tr.insertCell().textContent=value;
   }
@@ -69,7 +69,7 @@ async function loadQuality(rebuild=false) {
       if (['visits','unique','newVisits','follow','pending','flags'].includes(key)) stats.append(stat);
       else details.append(stat);
     }
-    reportCsv.push(['From','To','Register'],[filters.from,filters.to,filters.tab||'All permitted registers'],[],
+    reportCsv.push(['From','To','Register'],[filters.from,filters.to,filters.tab?dataverseRegisterDisplay(filters.tab):'All permitted registers'],[],
       ['Summary',...Object.values(qualityColumns)],['Total',...qualityCells(data.totals)],[]);
     report.append(stats,details,qualityBreakdown('Register',data.registers,true),
       qualityBreakdown({day:'Day',week:'Week starting',month:'Month'}[filters.interval],data.periods),
@@ -89,7 +89,7 @@ byId('open-quality').onclick=()=>{
   byId('report-to').value=today;
   const select=byId('report-tab');
   select.replaceChildren(new Option('All registers',''));
-  for (const r of schema.registers) if (['own','all'].includes(operator.permissions[r.tab]?.read)) select.add(new Option(r.tab,r.tab));
+  for (const r of [...schema.registers].sort((a,b)=>dataverseRegisterOrder(a.tab,b.tab))) if (['own','all'].includes(operator.permissions[r.tab]?.read)) select.add(new Option(dataverseRegisterTitle(r),r.tab));
   byId('quality-rebuild').hidden=!operator.canManageRecords;
   qualityDialog.showModal();
   loadQuality();

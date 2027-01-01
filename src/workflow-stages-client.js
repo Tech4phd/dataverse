@@ -18,7 +18,7 @@
   const options=arr=>Array.isArray(arr)?arr.filter(o=>o&&typeof o.value==='string'):[];
   const choiceLabel=(arr,value)=>safe(options(arr).find(o=>o.value===value)?.label)||safe(value)||'Not specified';
   const stageLabel=value=>stageNames[value]||choiceLabel(catalog?.stages,value)||title(value);
-  const tabLabel=value=>choiceLabel(catalog?.registers,value);
+  const tabLabel=value=>dataverseRegisterDisplay(value,choiceLabel(catalog?.registers,value));
   const siteLabel=value=>choiceLabel(catalog?.sites,value);
   const accountLabel=value=>{const a=catalog?.accounts?.find(a=>a.userId===value);return a?(safe(a.displayName)||safe(a.userId))+(a.displayName&&a.displayName!==a.userId?' · '+safe(a.userId):''):safe(value)||'—';};
   const nowMonth=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit'}).format(new Date()).replace(/[^0-9]/g,'-').slice(0,7);
@@ -28,7 +28,7 @@
   function tell(text,kind=''){const msg=byId('wf-message');msg.textContent=text;msg.dataset.kind=kind;}
   function selectOptions(select,rows,placeholder,preserve=true){
     const previous=preserve?select.value:'';
-    select.replaceChildren(new Option(placeholder,''),...options(rows).map(o=>new Option(safe(o.label)||safe(o.value),o.value)));
+    select.replaceChildren(new Option(placeholder,''),...options(rows).map(o=>new Option(select===filters.tab||select===createForm.elements.tab||select===assignForm.elements.tab||select===attestForm.elements.tab?dataverseRegisterDisplay(o.value,safe(o.label)||safe(o.value)):safe(o.label)||safe(o.value),o.value)));
     if(options(rows).some(o=>o.value===previous))select.value=previous;
   }
   function localMonth(){const input=createForm.elements.month;input.value=nowMonth();input.max=nowMonth();}

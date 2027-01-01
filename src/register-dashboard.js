@@ -199,7 +199,7 @@ function openRegisterDashboard(register=active){
  }
  function exportCsv(){
   if(!data||mode.value==='demo')return;
-  const rows=[['Aggregate operational report (not approved donor actuals)'],['Register',data.register],['From',data.from,'To',data.to,'Scope',data.scope],['Record unit',data.unitLabel],
+  const rows=[['Aggregate operational report (not approved donor actuals)'],['Register',dataverseRegisterDisplay(data.register)],['From',data.from,'To',data.to,'Scope',data.scope],['Record unit',data.unitLabel],
    ['Metric','Value'],...Object.entries(data.totals).map(([key,v])=>[key,v??'Suppressed']),...Object.entries(data.specific||{}).map(([k,v])=>[rdSpecificLabels_[k]||k,v])];
   if(!data.sensitive)rows.push([],['Applied filters'],...[...filters].map(([k,v])=>[facet(k)?.label||k,[...v].map(x=>facetLabel(k,x)).join('; ')]),
    [],['Service period','Register rows'],...data.trend.map(r=>[r.value,r.count]),
@@ -207,7 +207,7 @@ function openRegisterDashboard(register=active){
    [facet(data.groupBy)?.label||data.groupBy,...(data.splitBy?[facet(data.splitBy)?.label||data.splitBy]:[]),'Register rows','Distinct valid IDs','Linked rows','Unlinked rows'],
    ...data.table.map(r=>[...r.labels,r.rows,r.unique,r.linkedRows,r.unlinkedRows]));
   const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/^\s*[=+\-@]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');
-  const link=node('a');link.download='Register-aggregate-'+data.register.replace(/[^\w-]+/g,'-')+'-'+data.from+'-'+data.to+'.csv';
+  const link=node('a');link.download=(dataverseFormNumber(data.register)||'Register')+'-aggregate-'+data.register.replace(/[^\w-]+/g,'-')+'-'+data.from+'-'+data.to+'.csv';
   link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
  }
  function render(){

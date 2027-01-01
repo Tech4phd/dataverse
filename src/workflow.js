@@ -42,7 +42,7 @@ function renderLinkedPatientJourney(container, journey, session, register, patie
   const list=node('ul');
   for(const event of journey.events||[]){
     const r=schema.registers.find(x=>x.tab===event.tab);
-    list.append(node('li',[r?dataverseRegisterTitle(r):event.tab,event.date,event.serial?'#'+event.serial:''].filter(Boolean).join(' · ')));
+    list.append(node('li',[r?dataverseRegisterTitle(r):dataverseRegisterDisplay(event.tab),event.date,event.serial?'#'+event.serial:''].filter(Boolean).join(' · ')));
   }
   history.append(list);container.append(history);
 }
@@ -254,7 +254,7 @@ function showEditRequests(review, iycf = false, tabs = null) {
   requestForm.reset();
   const select = byId('edit-register');
   select.replaceChildren();
-  optionList(select, schema.registers.filter(register => inEditRequestScope(register.tab) && operator.permissions[register.tab]?.write)
+  optionList(select, [...schema.registers].sort((a,b)=>dataverseRegisterOrder(a.tab,b.tab)).filter(register => inEditRequestScope(register.tab) && operator.permissions[register.tab]?.write)
     .map(register => ({ value: register.tab, label: dataverseRegisterTitle(register) })), false);
   if (active && inEditRequestScope(active.tab) && operator.permissions[active.tab]?.write) select.value = active.tab;
   if (!review && lastSubmission && inEditRequestScope(lastSubmission.tab) && operator.permissions[lastSubmission.tab]?.write) {
@@ -289,7 +289,7 @@ async function loadEditRequests() {
     const requests = page.requests.filter(request => inEditRequestScope(request.tab));
     for (const request of requests) {
       const card = node('article', '', 'panel edit-request');
-      card.append(node('strong', request.tab + ' · ' + request.status),
+      card.append(node('strong', dataverseRegisterDisplay(request.tab) + ' · ' + request.status),
         node('p', 'Receipt ' + request.receipt),
         node('p', (reviewMode ? request.user + ' · ' : '') + request.reason));
       editInfo(card, 'Editor', [['Name', request.editorName], ['Email', request.editorEmail],

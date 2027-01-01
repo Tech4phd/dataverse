@@ -7,7 +7,7 @@ function mhXlsx(records){
  const xmlRow=(r,i)=>'<row r="'+(i+1)+'"'+(i===0?' ht="38" customHeight="1"':'')+'>'+r.map((v,j)=>'<c r="'+col(j)+(i+1)+'" s="'+(i===0?1:2)+'" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>').join('')+'</row>';
  const entry=mhBulkRows(records),catalog=Object.values(mhpssCatalog).flatMap(g=>g.options.map(o=>[o.id,g.title,o.label]));
  const book=[['Entry',entry],['Codebook',[['Code','Tally component','Source label'],...catalog]],['Instructions',[
-  ['MHPSS confidential bulk template','Guidance'],['Privacy','Identifiable Excel exports are readable. Use only an approved encrypted device/storage location; do not email or upload to other services. Delete temporary copies after verified server submission according to PHD policy.'],
+  ['MHPSS confidential bulk template','Guidance'],['Form number','CR-040 · MHPSS'],['Privacy','Identifiable Excel exports are readable. Use only an approved encrypted device/storage location; do not email or upload to other services. Delete temporary copies after verified server submission according to PHD policy.'],
   ['Entry','Copy all Entry columns including the header. Paste into Dataverse → MHPSS → Excel Bulk Entry. No formulas or other sheets. Save the original workbook until all receipts are confirmed.'],
   ['Receipt','Offline app assigns receipts. Leave blank only for manually entered rows; a stable receipt is generated at paste. Re-pasting the same source row does not create a new record.'],
   ['Dates','Use YYYY-MM-DD; type actual service date. DOB is the reported date, not an estimated date. Enter age + unit when DOB unknown.'],

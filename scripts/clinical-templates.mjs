@@ -71,7 +71,7 @@ function workbook(register,fields) {
   }
   const medList=fields.some(f=>f.medicationPicker)?list('Searchable medication catalogue',medications):'';
   const instructions=[
-    ['Register',(register.displayTab||register.tab)+' · One record per row. Copy Entry from A1 to the last column of the last completed row, including the entire header. Older unchanged templates are also accepted.'],
+    ['Register',(register.formNumber+' · '+(register.displayTab||register.tab))+' · One record per row. Copy Entry from A1 to the last column of the last completed row, including the entire header. Older unchanged templates are also accepted.'],
     ['Bulk entry','Paste into this register’s Bulk Entry. Validate and correct every flagged row before submit; only confirmed receipts are saved. A workbook permits 1,048,575 data rows, not a 500-row limit.'],
     ['Optional Form Entry','Fill one record vertically using Form Entry. In Copy Row select the entire result row from A2 to the final column; copy and Paste Special → Values into the next blank row of Entry. Clear input cells in column B of Form Entry before starting the next patient. Do not paste formulas. No macro or automatic append is used.'],
     ['Legend','Green * required, amber † conditional. Red cells are missing or conflict with other answers. Blank template rows are not errors. Do not move or rename columns.'],
@@ -168,7 +168,7 @@ function workbook(register,fields) {
   const formIndex=new Map(), formRows=[], formNotes=new Map(instructions.slice(-fields.length));
   const groupOf=new Map(register.groups.flatMap(g=>g.fields.map(f=>[f.id,g.displayTitle||g.title])));
   let formN=1, group='';
-  formRows.push(row(formN,cell((register.displayTab||register.tab)+' · one record',2)+cell('Enter answers below',2)+cell('Copy complete record from Copy Row',2),36));
+  formRows.push(row(formN,cell((register.formNumber+' · '+(register.displayTab||register.tab))+' · one record',2)+cell('Enter answers below',2)+cell('Copy complete record from Copy Row',2),36));
   fields.forEach((f,i)=>{
     const nextGroup=groupOf.get(f.id)||group||'Identity';
     if(nextGroup!==group){group=nextGroup;formRows.push(row(++formN,cell(group,1),30));}

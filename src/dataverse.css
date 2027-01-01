@@ -549,7 +549,7 @@ button.entry-stat:is(:hover,[aria-pressed=true]):not(:disabled){border-color:var
 
 /* Permission selection and irreversible administrative actions remain separate
    from the individual register rows, with responsive, explicit confirmation. */
-.role-registers-master{display:flex;align-items:center;gap:8px;padding:6px 0 10px;margin-bottom:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.role-registers-master{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:6px 0 10px;margin-bottom:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .access-manager{margin-block-start:20px;padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0}
 .access-manager summary{cursor:pointer;font-weight:700;color:var(--mint);overflow-wrap:anywhere}
 .access-manager :is(.identity-fields,.actions,.field),.access-confirm{min-width:0;max-width:100%;overflow-wrap:anywhere}

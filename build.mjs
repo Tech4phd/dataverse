@@ -54,7 +54,13 @@ for (const register of registerSchema.registers) {
 // spreadsheet entry headers during the terminology-only upgrade.
 const abbreviations = read('src/abbreviations.js');
 const expand = runInNewContext(abbreviations + '\nexpandDataverseAbbreviations');
+const formNumbers=runInNewContext(abbreviations+'\ndataverseFormNumbers');
+const codes=Object.values(formNumbers);
+if(new Set(codes).size!==codes.length||codes.some(c=>!/^CR-\d{3}$/.test(c))||!formNumbers.MHPSS)throw Error('Invalid clinical register numbering');
+if(registerSchema.registers.some(r=>!formNumbers[r.tab]))throw Error('Assign permanent unique CR number for every new clinical register before building.');
+
 for(const register of registerSchema.registers){
+  register.formNumber=formNumbers[register.tab];
   register.displayTab=expand(register.tab);
   register.displayTitle=expand(register.title);
   register.displayDescription=expand(register.description);
@@ -81,7 +87,7 @@ for(const options of Object.values(registerSchema.options))for(const option of o
 }
 const validation = abbreviations + '\n' + read('src/who-cvd-south-asia.js') + '\n' + read('src/ipd-validation.js') + '\n' + read('src/srh-validation.js') + '\n' + read('src/epi-validation.js') + '\n' + read('src/lab-validation.js') + '\n' + read('src/scanu-validation.js') + '\n' + read('src/rehab-validation.js') + '\n' + read('src/lab-extra-validation.js') + '\n' + read('src/chw-validation.js') + '\n' + read('src/donor-coverage-validation.js') + '\n' + read('src/validation.js') + '\n' + read('src/clinical-entry.js');
 clinicalTemplates(registerSchema, validation);
-buildMhpssOffline();
+buildMhpssOffline(formNumbers.MHPSS);
 const schema = 'const schema = ' + JSON.stringify(registerSchema).replaceAll('<', '\\u003c') + ';\n';
 const deployment = JSON.parse(read('deployment.json'));
 const mchSheetGatewayUrl = JSON.parse(read('mch-staff/deployment.json')).appsScriptUrl;
@@ -116,7 +122,7 @@ const client = [mhpssShared,photoApi, medications, camps, whz, read('src/child-w
 const views = ['landing', 'administration', 'live-audit', 'workflow-stages', 'clinical-workspace', 'edit-requests', 'coding-guide'];
 const template = read('src/Index.html');
 const themeCss=read('media/theme.css'),themeJs=read('media/theme.js');
-const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+read('src/mhpss.css')+'\n'+read('src/register-dashboard.css')+'\n'+read('src/workflow-stages.css')+'\n'+formControls+'\n'+themeCss;
+const stylesheet = read('src/dataverse.css').replace('/* WRITING STYLES */', writingStyles)+'\n'+read('src/live-audit.css')+'\n'+read('src/mhpss.css')+'\n'+read('src/register-dashboard.css')+'\n'+read('src/workflow-stages.css')+'\n'+formControls+'\n'+themeCss+'\n'+read('src/clinical-compact.css');
 const application = (url, mediaPath) => [schema, validation,
   'const deploymentUrl = ' + JSON.stringify(url) + ';',
   'const iycfDeploymentUrl = ' + JSON.stringify(iycfDeploymentUrl) + ';',

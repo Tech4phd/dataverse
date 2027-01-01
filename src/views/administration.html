@@ -125,7 +125,10 @@
 </div>
 <fieldset><legend>Dataverse tools</legend><div id="role-tools" class="identity-fields"></div></fieldset>
 <fieldset><legend>Clinical registers</legend>
-<label class="role-check role-registers-master"><input type="checkbox" id="role-registers-all" aria-controls="role-registers" disabled> <strong>Select all (View &amp; Enter)</strong></label>
+<div class="role-registers-master" role="group" aria-label="Bulk clinical register permissions">
+<label class="role-check"><input type="checkbox" id="role-registers-view-all" aria-controls="role-registers" disabled> <strong>Select all View</strong></label>
+<label class="role-check"><input type="checkbox" id="role-registers-enter-all" aria-controls="role-registers" disabled> <strong>Select all Enter</strong></label>
+</div>
 <div id="role-registers" class="role-registers"></div></fieldset>
 <p class="muted">Account Creator, Role Creator and Google Sheet connections are reserved for full-access administrators. Built-in full-access and HR roles are fixed. Delegated edit review applies to general clinical registers.</p>
 <div class="actions"><button type="submit" class="button primary">Save role</button><button type="button" class="button access-danger" id="remove-role" disabled>Remove role</button></div>

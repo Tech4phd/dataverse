@@ -28,7 +28,7 @@ function openDonorReportingCoverage(tab=''){
     if(session!==operator||seq!==donorCoverageSequence||!dialog.open)return;
     if(!data.configured){status.textContent='Deploy the private combined Code.gs to enable the indicator catalogue.';return;}
     const columns=[['donor','Donor'],['id','Indicator'],['name','Definition'],['unit','Counting unit'],['status','Coverage'],['forms','Linked registers'],['count','Numerator / counting rule'],['denominator','Denominator'],['disaggregation','Disaggregation'],['gap','Evidence / approval needed']];
-    const items=data.entries.map(row=>({...row,forms:row.forms.join(' · ')}));
+    const items=data.entries.map(row=>({...row,forms:row.forms.map(tab=>dataverseRegisterDisplay(tab)).join(' | ')}));
     const filters=new Map();
     let query='';
     const tools=node('div','','actions'),search=node('input');

@@ -293,7 +293,7 @@ function show(section) {
   for (const id of ['landing', 'workspace', 'guide','mhpss-workspace']) byId(id).hidden = id !== section;
   syncBackground();
   if (section === 'workspace') byId('form-title').focus();
-  if (section === 'guide') byId('guide-title').focus();
+  if (section === 'guide') {renderFormNumberIndex();byId('guide-title').focus();}
   if(section==='mhpss-workspace')byId('mhpss-title').focus();
 }
 
@@ -432,7 +432,7 @@ function renderRegisterSections(session) {
     }
 
     const cards = node('div', '', 'cards');
-    if(section.mhpss&&mhpssAvailable(session)){const card=node('button','','card');card.type='button';card.append(node('strong','MHPSS Support Services and Participants Register'),node('span','Confidential participant records, follow-up, group sessions and aggregate reports','muted'));card.onclick=()=>{if(session===operator)openMhpssWorkspace();};cards.append(card);}
+    if(section.mhpss&&mhpssAvailable(session)){const card=node('button','','card');card.type='button';card.append(node('strong',dataverseNumberedLabel('MHPSS','MHPSS Support Services and Participants Register')),node('span','Confidential participant records, follow-up, group sessions and aggregate reports','muted'));card.onclick=()=>{if(session===operator)openMhpssWorkspace();};cards.append(card);}
     const accessStatus = node('p', '', 'register-section-empty');
     accessStatus.setAttribute('role', 'status');
     accessStatus.hidden = true;
@@ -445,7 +445,7 @@ function renderRegisterSections(session) {
       const card = node('button', '', 'card');
       card.type = 'button';
       const access = [permission.write && 'Entry', permission.read !== 'none' && 'Read'].filter(Boolean).join(' · ');
-      card.append(node('span', dataverseRegisterTab(register) + ' · ' + access, 'code'), node('strong', dataverseRegisterTitle(register)),
+      card.append(node('span', (register.displayTab||register.tab) + ' · ' + access, 'code'), node('strong', dataverseRegisterTitle(register)),
         node('span', register.displayDescription||register.description, 'muted'));
       card.addEventListener('click', async () => {
         if (session !== operator) return;
@@ -2280,6 +2280,12 @@ byId('load-records').addEventListener('click', () => {
   });
 });
 
+function renderFormNumberIndex(){
+ const list=byId('form-number-list');if(!list)return;
+ const rows=schema.registers.filter(r=>{const p=operator?.permissions?.[r.tab];return p&&(p.write||p.read!=='none');}).map(r=>[r.tab,dataverseRegisterTitle(r)]);
+ if(mhpssAvailable(operator))rows.push(['MHPSS',dataverseNumberedLabel('MHPSS','Mental Health and Psychosocial Support (MHPSS)')]);
+ rows.sort((a,b)=>dataverseRegisterOrder(a[0],b[0]));list.replaceChildren(...rows.map(([,label])=>node('li',label)));
+}
 const guideSections = {
   status:'Patient status', consultation:'Consultation', community:'Community', sex:'Sex',
   disability:'Disability types', disease:'General disease codes', ncd:'NCD disease codes',

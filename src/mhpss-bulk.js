@@ -58,6 +58,6 @@ function mhpssRenderBulk(){
   }finally{busy=false;saving=false;render();if(paused&&alive())state.textContent+=' · Paused; retry the same receipts or review errors.';}
  };
  receiptDownload.onclick=()=>{const data=[['Excel row','Receipt','Action','MHPSS ID','Status','Details'],...rows.map(r=>[r.number,r.receipt,r.input.action,r.result?.participantId||r.input.participantId||r.input.offlineParticipantId||'',r.state,Object.values(r.errors||{}).join(' · ')])];
-  const safe=x=>/^[=+\-@]/.test(String(x))?"'"+x:x;const csv=data.map(r=>r.map(x=>'"'+String(safe(x??'')).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='MHPSS-receipts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const safe=x=>/^[=+\-@]/.test(String(x))?"'"+x:x;const csv=data.map(r=>r.map(x=>'"'+String(safe(x??'')).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='CR-040-MHPSS-receipts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };render();
 }

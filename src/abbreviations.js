@@ -57,8 +57,80 @@ function expandDataverseAbbreviations(value){
    return prefix+shown+' ('+expansion+')';
  }).replace(/\(([^()]+) \(([^()]+)\)\)/g,'$1 ($2)').replace(/\(([^()]*)\(([^()]*)\)([^()]+)\)/g,'— $1($2)$3');
 }
-function dataverseRegisterTitle(register){return register.displayTitle||register.title;}
-function dataverseRegisterTab(register){return register.displayTab||register.tab;}
+// Permanent clinical register numbers. Never reassign, renumber or reuse an
+// existing code when adding/removing registers or filters. Tab and API keys
+// remain unchanged; these are display identifiers only.
+const dataverseFormNumbers=Object.freeze({
+  "OPD": "CR-001",
+  "NCD": "CR-002",
+  "Referred In": "CR-003",
+  "Referred Out": "CR-004",
+  "PWD": "CR-005",
+  "Circumcision": "CR-006",
+  "Hep-C": "CR-007",
+  "SRH ANC": "CR-008",
+  "SRH PNC": "CR-009",
+  "SRH FP": "CR-010",
+  "SRH Referral In": "CR-011",
+  "SRH Referral Out": "CR-012",
+  "SRH Ultrasound": "CR-013",
+  "SRH PAC": "CR-014",
+  "SRH ASRH Session": "CR-015",
+  "SRH GBV Confidential": "CR-016",
+  "EPI Immunization": "CR-017",
+  "IYCF - Pregnant Women": "CR-018",
+  "IYCF - CIMAMI 0-6 Months": "CR-019",
+  "IYCF - Growth Monitoring 24-59": "CR-020",
+  "IYCF - Child 6-23 Months": "CR-021",
+  "IYCF - Referral Out": "CR-022",
+  "Rehabilitation Consultation": "CR-023",
+  "IPD Register": "CR-024",
+  "IPD Referral In": "CR-025",
+  "IPD Referral Out": "CR-026",
+  "IPD Observation": "CR-027",
+  "ECG": "CR-028",
+  "Emergency Day Shift": "CR-029",
+  "Emergency Night Shift": "CR-030",
+  "SCANU Admission": "CR-031",
+  "SCANU Referral Out": "CR-032",
+  "SRH OT": "CR-033",
+  "SRH Pre-Operative": "CR-034",
+  "SRH Post-Operative": "CR-035",
+  "SRH Maternity Admission": "CR-036",
+  "SRH Normal Delivery": "CR-037",
+  "SRH High Risk": "CR-038",
+  "SRH Maternity Observation": "CR-039",
+  "MHPSS": "CR-040",
+  "CHW Outreach and Referral": "CR-041",
+  "Lab Blood Transfusion Issue": "CR-042",
+  "Lab General Tests": "CR-043",
+  "Lab HepC Pre Assessment": "CR-044",
+  "Lab HepC Post Assessment": "CR-045",
+  "Lab Cholera RDT Positive": "CR-046",
+  "Lab AMR Sample": "CR-047",
+  "Lab Measles Sample": "CR-048"
+});
+function dataverseFormNumber(tab){return Object.prototype.hasOwnProperty.call(dataverseFormNumbers,tab)?dataverseFormNumbers[tab]:'';}
+function dataverseNumberedLabel(tab,label=tab){
+ const code=dataverseFormNumber(tab),text=String(label??'');
+ return code&&!text.startsWith(code+' · ')?code+' · '+text:text;
+}
+function dataverseRegisterTitle(register){return register?dataverseNumberedLabel(register.tab,register.displayTitle||register.title||register.tab):'';}
+function dataverseRegisterTab(register){return register?dataverseNumberedLabel(register.tab,register.displayTab||register.tab):'';}
+function dataverseRegisterDisplay(tab,fallback=tab){
+ const r=typeof schema!=='undefined'?schema.registers.find(r=>r.tab===tab):null;
+ return r?dataverseRegisterTitle(r):dataverseNumberedLabel(tab,fallback);
+}
+function dataverseRegisterOrder(a,b){return (dataverseFormNumber(a)||'ZZZ').localeCompare(dataverseFormNumber(b)||'ZZZ');}
+function dataverseNumberFromTitle(title){
+ if(!title)return '';
+ if(/^CR-\d{3} · /.test(title))return title;
+ if(typeof schema!=='undefined'){
+  const r=schema.registers.find(r=>[r.tab,r.title,r.displayTitle,r.displayTab].includes(title));
+  if(r)return dataverseNumberedLabel(r.tab,title);
+ }
+ return dataverseNumberedLabel(title,title);
+}
 function dataverseOptionLabel(option){return option?.label||option?.value||'';}
 
 // Apply only to static form chrome, before any user records or user-defined

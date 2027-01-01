@@ -323,20 +323,21 @@ roleId.addEventListener('input',()=>checkRoleId());
 roleId.addEventListener('invalid',()=>checkRoleId(true));
 const roleSave=roleForm.querySelector('[type=submit]');
 let roleCatalog,roleRequest=0,roleRemovalKey='',roleRemoving=false;
-const roleRegisterList=byId('role-registers'),roleRegisterAll=byId('role-registers-all');
+const roleRegisterList=byId('role-registers'),roleRegisterMasters={read:byId('role-registers-view-all'),write:byId('role-registers-enter-all')};
 const roleRemove=byId('remove-role'),roleRemoveNote=byId('role-remove-note'),roleRemoveConfirm=byId('role-remove-confirm');
 const roleRemoveKey=byId('role-remove-confirm-key'),roleRemoveFinal=byId('confirm-role-remove');
-const roleRegisterInputs=()=>[...roleRegisterList.querySelectorAll('input[type=checkbox]:not(:disabled)')];
+const roleRegisterInputs=kind=>[...roleRegisterList.querySelectorAll('input[type=checkbox][value="'+kind+'"]:not(:disabled)')];
 function syncRoleRegisterAll(){
-  const inputs=roleRegisterInputs(),selected=inputs.filter(input=>input.checked).length;
-  roleRegisterAll.disabled=!inputs.length||roleRemoving;
-  roleRegisterAll.checked=inputs.length>0&&selected===inputs.length;
-  roleRegisterAll.indeterminate=selected>0&&selected<inputs.length;
+  for(const [kind,master] of Object.entries(roleRegisterMasters)){
+    const inputs=roleRegisterInputs(kind),selected=inputs.filter(input=>input.checked).length;
+    master.disabled=!inputs.length||roleRemoving;
+    master.checked=inputs.length>0&&selected===inputs.length;
+    master.indeterminate=selected>0&&selected<inputs.length;
+  }
 }
-roleRegisterAll.onchange=()=>{
-  if(roleRegisterAll.disabled)return;
-  const checked=roleRegisterAll.checked;
-  for(const input of roleRegisterInputs())input.checked=checked;
+for(const [kind,master] of Object.entries(roleRegisterMasters))master.onchange=()=>{
+  if(master.disabled)return;
+  for(const input of roleRegisterInputs(kind))input.checked=master.checked;
   syncRoleRegisterAll();
 };
 roleRegisterList.addEventListener('change',event=>{
@@ -416,8 +417,8 @@ function renderRoleForm() {
   roleSave.textContent=selected?'Update permissions':'Create role';
   roleForm.elements.label.value=selected?.label||'';
   byId('role-tools').replaceChildren(...Object.entries(roleCatalog.tools).map(([key,label])=>
-    roleCheck(label,key,selected?.tools?.includes(key))));
-  roleRegisterList.replaceChildren(...roleCatalog.registers.map(({tab,title})=>{
+    roleCheck(key.startsWith('mhpss')?dataverseNumberedLabel('MHPSS',label):label,key,selected?.tools?.includes(key))));
+  roleRegisterList.replaceChildren(...[...roleCatalog.registers].sort((a,b)=>dataverseRegisterOrder(a.tab,b.tab)).map(({tab,title})=>{
     const row=node('div');
     row.dataset.tab=tab;
     const read=selected?.registers?.[tab]?.read;
@@ -426,7 +427,7 @@ function renderRoleForm() {
     const enter=roleCheck('Enter','write',selected?.registers?.[tab]?.write===true);
     view.firstElementChild.setAttribute('aria-label','View '+tab);
     enter.firstElementChild.setAttribute('aria-label','Enter '+tab);
-    row.append(node('span',title),view,enter);
+    row.append(node('span',dataverseRegisterDisplay(tab,title)),view,enter);
     return row;
   }));
   cancelRoleRemoval();syncRoleRegisterAll();refreshRoleRemoval();

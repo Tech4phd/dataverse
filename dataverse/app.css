@@ -660,7 +660,7 @@ button.entry-stat:is(:hover,[aria-pressed=true]):not(:disabled){border-color:var
 
 /* Permission selection and irreversible administrative actions remain separate
    from the individual register rows, with responsive, explicit confirmation. */
-.role-registers-master{display:flex;align-items:center;gap:8px;padding:6px 0 10px;margin-bottom:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.role-registers-master{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:6px 0 10px;margin-bottom:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .access-manager{margin-block-start:20px;padding:12px;border:1px solid var(--line);border-radius:10px;min-width:0}
 .access-manager summary{cursor:pointer;font-weight:700;color:var(--mint);overflow-wrap:anywhere}
 .access-manager :is(.identity-fields,.actions,.field),.access-confirm{min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -1300,5 +1300,269 @@ html[data-dv-theme="dark"] :is(button,input,select,textarea,a,summary):focus-vis
 @media(prefers-reduced-motion:reduce) {
   html[data-dv-theme] *,html[data-dv-theme] *::before,html[data-dv-theme] *::after {
     animation:none!important;transition:none!important;scroll-behavior:auto!important;
+  }
+}
+
+/* Only the ordinary online clinical workspace: keep navigation, entry mode,
+   download actions and patient lookup in compact, explicitly aligned rows.
+   No controls, eligibility rules, or keyboard focus targets are removed. */
+.shell:has(#workspace:not([hidden])) > header {
+  min-height:0;
+  padding:5px 0;
+  gap:8px 12px;
+  flex-wrap:wrap;
+}
+.shell:has(#workspace:not([hidden])) > header .brand {
+  min-width:0;
+  gap:6px;
+}
+.shell:has(#workspace:not([hidden])) > header .brand-logo {
+  width:clamp(112px,13vw,142px);
+  max-width:100%;
+  height:auto;
+}
+.shell:has(#workspace:not([hidden])) > header .brand small {
+  display:none;
+}
+.shell:has(#workspace:not([hidden])) > header nav {
+  gap:6px 10px;
+  min-width:0;
+  flex-wrap:wrap;
+}
+.shell:has(#workspace:not([hidden])) > header nav :is(.button,.dv-theme-toggle) {
+  min-height:34px;
+  padding:5px 9px;
+  font-size:.82rem;
+}
+.shell:has(#workspace:not([hidden])) > main {
+  --clinical-history-space:11.15rem;
+  position:relative;
+}
+.shell:has(#workspace:not([hidden])) #workspace-navigation {
+  position:absolute;
+  inset-block-start:5px;
+  inset-inline-end:0;
+  float:none;
+  width:auto;
+  max-width:var(--clinical-history-space);
+  margin:0;
+  gap:4px;
+  flex-wrap:nowrap;
+  z-index:1;
+}
+.shell:has(#workspace:not([hidden])) #workspace-navigation .button {
+  min-height:34px;
+  padding:5px 9px;
+  font-size:.78rem;
+  white-space:nowrap;
+}
+#workspace {
+  padding-top:5px;
+}
+#workspace .workspace-head {
+  grid-template-columns:max-content minmax(0,1fr) minmax(var(--clinical-history-space,11.15rem),max-content);
+  grid-template-areas:
+    "back mode history-space"
+    "title title dashboard"
+    "description description description";
+  gap:3px 9px;
+  align-items:center;
+  margin:0 0 7px;
+}
+#workspace #back {
+  grid-area:back;
+  width:max-content;
+  max-width:100%;
+  min-height:34px;
+  padding:5px 9px;
+  font-size:.79rem;
+}
+#workspace #mode {
+  grid-area:mode;
+  margin:0;
+  min-width:0;
+  overflow-wrap:anywhere;
+  font-size:.71rem;
+  line-height:1.35;
+}
+#workspace #form-title {
+  grid-area:title;
+  min-width:0;
+  margin:0;
+  font-size:clamp(1.13rem,2.35vw,1.48rem);
+  line-height:1.22;
+}
+#workspace #form-description {
+  grid-area:description;
+  display:block;
+  margin:0;
+  font-size:.82rem;
+  line-height:1.36;
+}
+#workspace #open-register-dashboard {
+  grid-area:dashboard;
+  justify-self:end;
+  max-width:100%;
+  min-height:34px;
+  padding:5px 10px;
+  font-size:.79rem;
+  line-height:1.25;
+  white-space:normal;
+}
+#workspace #form-title:focus:not(:focus-visible) {
+  outline:none;
+}
+#workspace #form-title:focus-visible {
+  outline:2px solid var(--dv-focus,var(--mint));
+  outline-offset:2px;
+  border-radius:3px;
+}
+#workspace #entry-tools {
+  justify-content:flex-start;
+  gap:5px 7px;
+  margin:0 0 7px;
+  align-items:center;
+}
+#workspace #entry-tools > * {
+  width:auto;
+  min-width:0;
+  max-width:100%;
+  flex:0 0 auto;
+}
+#workspace .entry-tabs {
+  margin:0;
+  padding:3px;
+  gap:2px;
+}
+#workspace .entry-tabs button,
+#workspace #entry-tools .button {
+  min-height:35px;
+  padding:5px 10px;
+  font-size:.82rem;
+  white-space:normal;
+  line-height:1.25;
+}
+#workspace #entry-timing {
+  margin:0 0 7px;
+}
+#workspace #patient-lookup {
+  display:grid;
+  grid-template-columns:max-content minmax(0,1fr);
+  align-items:center;
+  gap:5px 10px;
+  padding:7px 10px;
+  margin:0 0 8px;
+}
+#workspace #lookup-title {
+  margin:0;
+  font-size:1rem;
+  line-height:1.3;
+  font-weight:700;
+}
+#workspace #patient-lookup-form {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) max-content;
+  align-items:end;
+  gap:5px 8px;
+  margin:0;
+}
+#workspace #patient-lookup-form .field {
+  min-width:0;
+  gap:3px;
+  font-size:.79rem;
+}
+#workspace #patient-lookup-form :is(select,input) {
+  min-width:0;
+  min-height:35px;
+  padding:5px 8px;
+  font-size:.85rem;
+}
+#workspace #lookup-submit {
+  min-height:35px;
+  padding:5px 9px;
+  font-size:.82rem;
+  white-space:normal;
+}
+#workspace :is(#lookup-status,#lookup-results) {
+  grid-column:1/-1;
+  margin:0;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#workspace :is(#lookup-status,#lookup-results):empty {
+  display:none;
+}
+#workspace #lookup-results:not(:empty) {
+  padding-left:20px;
+  margin-top:3px;
+}
+#workspace #draft-status {
+  margin:0 0 5px;
+  font-size:.8rem;
+  line-height:1.35;
+}
+#workspace #draft-status:empty {
+  display:none;
+}
+@media(max-width:900px) {
+  #workspace #patient-lookup {
+    grid-template-columns:minmax(0,1fr);
+    align-items:start;
+  }
+}
+@media(max-width:760px) {
+  .shell:has(#workspace:not([hidden])) > header nav {
+    flex:0 1 auto;
+  }
+  .shell:has(#workspace:not([hidden])) #workspace-navigation {
+    position:static;
+    max-width:100%;
+    width:max-content;
+    margin:4px 0 0 auto;
+  }
+  #workspace {
+    padding-top:4px;
+  }
+  #workspace .workspace-head {
+    grid-template-columns:minmax(0,1fr) max-content;
+    grid-template-areas:
+      "back dashboard"
+      "mode mode"
+      "title title"
+      "description description";
+    gap:3px 6px;
+  }
+  #workspace #back,#workspace #open-register-dashboard {
+    min-height:36px;
+    padding:5px 7px;
+  }
+  #workspace #form-description {
+    font-size:.78rem;
+  }
+}
+@media(max-width:560px) {
+  .shell:has(#workspace:not([hidden])) > header {
+    padding:4px 0;
+    gap:5px 8px;
+  }
+  .shell:has(#workspace:not([hidden])) > header nav {
+    flex:1 1 auto;
+    justify-content:flex-end;
+  }
+  #workspace #entry-tools > * {
+    flex:0 1 auto;
+  }
+  #workspace #entry-tools .entry-tabs {
+    flex:1 1 auto;
+    max-width:max-content;
+  }
+  #workspace #patient-lookup-form {
+    grid-template-columns:minmax(0,1fr) max-content;
+  }
+  #workspace #patient-lookup-form .field:first-child {
+    grid-column:1/-1;
+  }
+  #workspace #patient-lookup-form :is(input,select),#workspace #lookup-submit {
+    min-height:38px;
   }
 }

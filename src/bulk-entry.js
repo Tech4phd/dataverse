@@ -86,6 +86,7 @@ function renderEntryTools(register,permission,edit) {
   bulkControl('tab').setAttribute('aria-pressed','false');
   byId('offline-template').href=new URL(appsScriptFrame?register.offlineZip:register.offlineTemplate,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
   byId('entry-template').href=new URL(register.template,appsScriptFrame?'https://tech4phd.github.io/dataverse/':location.href).href;
+  for(const id of ['offline-template','entry-template']){const a=byId(id);a.download=register.formNumber+'-'+new URL(a.href).pathname.split('/').pop();}
   clearClinicalSaveFeedback();
   byId('save-next').hidden=Boolean(edit);
   byId('save-next').disabled=Boolean(edit)||backendVersion<3;
@@ -396,7 +397,7 @@ async function runBatch(mode) {
     const pending=b.rows.filter(r=>!isFinished(r));
     const resume=!commit&&b.resume&&!b.dirty;
     const rows=pending.filter(r=>commit?r.state==='ready':resume?['uncertain','unchecked'].includes(r.state):true);
-    if(commit&&!confirm('Submit '+rows.length+' verified visits to '+active.tab+'? Other rows will remain here.'))return;
+    if(commit&&!confirm('Submit '+rows.length+' verified visits to '+dataverseRegisterTitle(active)+'? Other rows will remain here.'))return;
     saving=true;b.filter='all';b.page=0;b.pauseRequested=false;
     message.textContent=commit?'Saving verified rows…':'Checking dates, identities and possible duplicates…';
     progress.hidden=false;progress.max=rows.length||1;progress.value=0;renderBatch(b);
@@ -478,7 +479,7 @@ bulkControl('receipts').onclick=()=>{
   const lines=[['Excel row','Status','Receipt ID','Patient ID','Register serial',...(lab?['Monthly issue serial']:[]),'Check / reason'].map(csv).join(',')];
   for(const r of b.rows)lines.push([r.number,bulkLabels[r.state],r.id,r.patientId||'',r.serial||'',...(lab?[r.monthlySerial||'']:[]),r.state==='uncertain'?'Revalidate original receipt':bulkIssue(b,r)].map(csv).join(','));
   const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  const link=node('a');link.href=url;link.download=b.register.tab.replace(/[^a-z0-9_-]+/gi,'-')+'-receipts.csv';link.click();
+  const link=node('a');link.href=url;link.download=b.register.formNumber+'-'+b.register.tab.replace(/[^a-z0-9_-]+/gi,'-')+'-receipts.csv';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
 bulkControl('validate').onclick=()=>runBatch('preview');

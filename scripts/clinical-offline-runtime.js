@@ -24,7 +24,7 @@ const displayFields=[...fullFields.filter(f=>f.facilityExtension),...fullFields.
 });
 const displayUnit=()=>age.ageUnit||val(age.id+'unit');
 $('title').textContent='PHD Dataverse · '+dataverseRegisterTab(R);
-$('subtitle').textContent=dataverseRegisterTitle(R)+' • Offline clinical data entry • no network';
+$('subtitle').textContent=(R.displayTitle||R.title)+' • Offline clinical data entry • no network';
 let section, grid, group;
 function datalist(label,id,parent){const dl=make('datalist');dl.id='options-'+id;dl.setAttribute('aria-label',label);parent.append(dl);return dl;}
 function setList(dl,items){const signature=JSON.stringify(items);if(dl.dataset.signature===signature)return;dl.dataset.signature=signature;dl.replaceChildren(...items.map(o=>{const item=make('option');item.value=typeof o==='string'?o:o.value; if(typeof o!=='string')item.label=o.label||o.value;return item;}));}
@@ -323,12 +323,12 @@ function busy(isBusy){for(const id of ['download','copy','tsv','save','clear','i
 $('download').addEventListener('click',async()=>{
   if(!vaultReady||vaultWorking||!records.length)return;busy(true);setStatus('Preparing '+records.length.toLocaleString()+' records for Excel…');
   await new Promise(resolve=>setTimeout(resolve,40));
-  try{const bytes=toWorkbook();download(bytes,templateName.replace(/\.xlsx$/,'-local-data.xlsx'),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');changed=false;render();setStatus('Excel download started. Verify the file is saved in your approved secure folder. '+records.length.toLocaleString()+' records included.');}
+  try{const bytes=toWorkbook();download(bytes,R.formNumber+'-'+templateName.replace(/\.xlsx$/,'-local-data.xlsx'),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');changed=false;render();setStatus('Excel download started. Verify the file is saved in your approved secure folder. '+records.length.toLocaleString()+' records included.');}
   catch(e){setStatus('Excel export failed: '+e.message+'. Use Download TSV as a fallback; the local data is still here.','error');}finally{if(vaultReady)busy(false);}
 });
 const tsvCell=value=>{const s=String(value??'');return /[\t\n\r"]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;};
 const tsv=()=>[F.map(f=>tsvCell(f.header)).join('\t'),...records.map(rec=>F.map(f=>tsvCell(rec.raw[f.id])).join('\t'))].join('\r\n');
-$('tsv').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;try{download(tsv(),templateName.replace(/\.xlsx$/,'-bulk.tsv'),'text/tab-separated-values;charset=utf-8');setStatus('TSV download started. Excel export is recommended for preserving identifier types. Open the TSV as text when pasting online.');}catch(e){setStatus('TSV export failed: '+e.message,'error');}});
+$('tsv').addEventListener('click',()=>{if(!vaultReady||vaultWorking)return;try{download(tsv(),R.formNumber+'-'+templateName.replace(/\.xlsx$/,'-bulk.tsv'),'text/tab-separated-values;charset=utf-8');setStatus('TSV download started. Excel export is recommended for preserving identifier types. Open the TSV as text when pasting online.');}catch(e){setStatus('TSV export failed: '+e.message,'error');}});
 $('copy').addEventListener('click',async()=>{if(!vaultReady||vaultWorking)return;const text=tsv();try{await navigator.clipboard.writeText(text);setStatus('Copied '+records.length.toLocaleString()+' records with exact headers for Dataverse Bulk Entry.');}catch(e){$('clipboardFallback').hidden=false;$('clipboardText').value=text;$('clipboardText').focus();$('clipboardText').select();setStatus('Clipboard unavailable. Copy the selected text manually or use Download TSV.','warning');}});
 const tags=(node,name)=>[...node.getElementsByTagNameNS('*',name)];
 const inline=cell=>tags(cell,'t').map(t=>t.textContent).join('');
