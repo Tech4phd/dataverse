@@ -40,6 +40,10 @@ function dvReview_(r,session,data,selection,current,reload){
   for(const c of changes)out.append(node('p',c.receipt+' · '+id+' · '+c.before+' → '+v));
   if(!changes.length)throw Error('No changes.');
   out.append(action('Apply previewed changes',async()=>{
+   const latest=rows();
+   if(latest.length!==selected.length||latest.some((x,i)=>x!==selected[i])||reason.value.trim()!==why||field.value!==id||value.value!==v){
+    out.replaceChildren();throw Error('Selection or reason changed. Preview again before saving.');
+   }
    if(!confirm('Save '+changes.length+' individual corrections? Earlier saves remain if a later row fails.'))return;
    let n=0;out.replaceChildren();
    for(const c of changes){

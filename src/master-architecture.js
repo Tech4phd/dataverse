@@ -196,6 +196,19 @@ function maFind(reset=true){
     for(const e of graph.querySelectorAll('.ma-match'))e.classList.remove('ma-match','ma-match-current');
     maMatches=value?[...graph.querySelectorAll('.ma-service,.ma-target')].filter(e=>!e.disabled&&e.textContent.toLowerCase().includes(value)):[];
     maMatches.forEach(e=>e.classList.add('ma-match'));maMatchIndex=-1;
+    for(const card of byId('master-architecture-catalog').querySelectorAll('.ma-catalog-card')){
+      const groupMatch=card.querySelector('.ma-catalog-card-head').textContent.toLowerCase().includes(value);
+      let found=0;
+      for(const line of card.querySelectorAll('li')){
+        line.hidden=Boolean(value&&!groupMatch&&!line.querySelector('.ma-catalog-register').getAttribute('aria-label').toLowerCase().includes(value));
+        if(!line.hidden)found++;
+      }
+      const details=card.querySelector('details');
+      if(value&&found)details.open=true;
+      const total=card.querySelectorAll('li').length;
+      details.querySelector('summary').textContent=(value?found+' / ':'')+total+' authorized register'+(total===1?'':'s');
+      card.hidden=!found;
+    }
   }
   byId('master-architecture-find').disabled=!maMatches.length;
   if(!value){maStatus('Scroll in both directions to explore the complete data flow.');return;}

@@ -85,7 +85,7 @@ function dvConfigFor_(key,actor,query,complete){
  const c=dvConfigRead_(key),t=c.target;
  const filtered=query.selected?query.selected.size>0:Object.values(query.filters).some(v=>v.size);
  const exact=complete&&!filtered&&t&&t.from===query.from&&t.to===query.to;
- return {release:6,chart:c.chart,version:c.version,goal:exact?t.rows:null,editable:!!(actor.admin&&!actor.iycfBridge&&complete),canSetGoal:!!(complete&&!filtered)};
+ return {release:7,chart:c.chart,version:c.version,goal:exact?t.rows:null,editable:!!(actor.admin&&!actor.iycfBridge&&complete),canSetGoal:!!(complete&&!filtered)};
 }
 function dashboardSettings(token,key,request){
  const r=schema.registers.find(item=>item.formNumber===key);
@@ -123,7 +123,7 @@ function dashboardPreflight_(){
  const end='2026-12-31',q={from:'2026-12-01',to:end};
  const counts=schema.registers.map(r=>registerDashboardDemo_(r,q,end).totals.rows);
  const summary=masterDashboardDemo('ALL',q,end).summary;
- const result={release:6,registers:counts.length,ordinaryDemoRows:summary.records,columns:masterLayout_('ALL').keys.length,
+ const result={release:7,registers:counts.length,ordinaryDemoRows:summary.records,columns:masterLayout_('ALL').keys.length,
   registerChecks:counts.every(n=>n===15),masterReady:masterConfigured_(),centralRouting:centralClinicalEnabled_(),
   embeddedUI:dataverseHtml.includes('dvSettingsPanel_')};
  console.log(JSON.stringify(result));return result;

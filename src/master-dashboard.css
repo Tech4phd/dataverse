@@ -117,3 +117,9 @@ dialog.dv-projection{box-sizing:border-box;position:fixed;inset:0;width:100vw;he
 .dv-projection .dv-band{display:grid;grid-template-columns:7em 1fr auto;align-items:center;gap:2vw;padding:.8em 0;border-bottom:1px solid #354f64;font-variant-numeric:tabular-nums}
 .dv-band progress{width:100%;accent-color:#59d6c3;min-width:0}
 .dv-projection button{background:white;color:#0d2238;border:0;padding:.7em 1.3em;border-radius:.5em}
+.md-record-tools output{font-variant-numeric:tabular-nums;align-self:center;font-size:.84rem}
+.md-record-card [inert]{opacity:.55}
+.md-record-card .md-record-action input{vertical-align:middle;margin-right:6px}
+.md-record-card .md-record-tools>*{min-width:0;max-width:100%}
+.md-record-card .md-record-tools select{max-width:100%}
+.md-record-card .md-record-table th .md-quiet{white-space:nowrap;overflow:auto;max-width:320px}

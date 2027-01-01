@@ -16,7 +16,7 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, dashboardRelease:6, clinicalEntry: true, cvdChart2019: true, donorCoverage: true, multiFacility: true, masterDashboard:true, masterRecords:true, dashboardExport:true, registerRecords:true, masterTrackers:typeof masterConfigured_==='function'&&masterConfigured_(), ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
+      case 'status': data = { version: 3, dashboardRelease:7, clinicalEntry: true, cvdChart2019: true, donorCoverage: true, multiFacility: true, masterDashboard:true, masterRecords:true, dashboardExport:true, registerRecords:true, masterTrackers:typeof masterConfigured_==='function'&&masterConfigured_(), ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
       case 'donorCoverageList': data=donorCoverageList(args[0],args[1]); break;
       case 'chwReport': data=chwReport(args[0],args[1]); break;
       case 'registerDashboard': data=registerDashboard(args[0],args[1],args[2]); break;

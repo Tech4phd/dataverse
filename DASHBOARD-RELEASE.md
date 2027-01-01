@@ -80,3 +80,19 @@ Use the private main Code.gs supplied separately. The app page is embedded in th
 In live mode a full-scope administrator can open Dashboard settings to set a shared default trend and one dated service-row target per ordinary dashboard. Each DV_VIEW_ property retains one previous configuration, revision and editing account. This is separate from the reviewed indicator catalogue. A partial or filtered report does not display the shared target. No settings apply to restricted reporting.
 
 Presentation view is for reviewed briefings. It constructs a separate modal from period bands, omits small periods and excludes raw tables. Use care with screen sharing because closing it returns to the internal dashboard. Do not infer authorization to publish from suppression alone.
+
+## Release 7 review checklist for PR #1
+
+The deployment owner will publish separately. Review the same feature branch. Record findings on this pull request with the tested commit, role, viewport, steps, expected and observed results. Use synthetic data only. No independent approval is recorded by this checklist.
+
+| Requirement | Reproducible local check | Result |
+| --- | --- | --- |
+| Authorized register catalogue and diagram | tests/master-dashboard-browser.cjs searches CR-001, restores 48 catalogue rows, checks the mobile scroll area and opens Grand Master | Pass |
+| Field visibility and selection | Same suite switches 780 fields to 12 and back, checks selection across columns and blocks the previous result during a pending search | Pass |
+| Authorized source edit | Same suite follows Edit to the original form and verifies limited-role access | Pass |
+| Mobile register review | tests/register-dashboard-browser.cjs previews two synthetic rows, changes selection and reason separately, checks zero correction calls and opens all 26 fixture fields | Pass |
+| Export behavior | Same suite downloads eight aggregate formats. Visible-only record export uses the current field window. All fields retains the full schema | Verify live export permission on staging |
+| Access boundaries | tests/dashboard-platform.mjs, tests/master-records.mjs and tests/live-audit.mjs check revocation, stale revisions, scope and logging | Pass on fixtures |
+| Production readiness | Reconcile field counts with authorized samples, confirm private routing, verify rollback and get independent security, accessibility and programme acceptance | Pending owner review |
+
+The editor preflight now reports release 7. On narrow screens the table initially renders 12 fields. Desktop keeps all fields. The field window bounds rendered cells only. Authorized row fetches still contain all fields. The 50-row, 780-column case renders 600 data cells in the 12-field view versus 39,000 in full view, excluding action cells and headers. Selection is scoped to a record page. Duplicate receipt keys disable ambiguous page selection. The settings, private configuration and protected service rules from release 6 are retained.

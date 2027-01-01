@@ -28,6 +28,12 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
   const {action,args}=route.request().postDataJSON()||{};calls.push([action,args?.[1]]);
   let data={status,login:session,myProfile:{userId:'demo',fullName:'Synthetic'},listRecords:{records:[],next:null}}[action];
   try{
+   if(action==='registerDashboardRecords'){
+    const columns=['@receipt','serviceFacility','lastEditRequest',...Array.from({length:23},(_,i)=>'demo'+i)].map(id=>({id,label:id}));
+    const records=[1,2].map(i=>{const receipt='00000000-0000-4000-8000-00000000000'+i;
+     return {tab:'OPD',code:'CR-001',editable:true,receipt,values:[receipt,'Camp 4','',...Array(23).fill('sample')]};});
+    data={target:'OPD',columns,records,next:null,scope:{partial:false}};
+   }
    if(action==='registerDashboard'){
     const register=schema.registers.find(r=>r.tab===args[1]),geo=api.rdLocationOptions_(),dims=register.sensitive?new Map():api.registerDashboardDimensions_(register,geo),q=api.rdQuery_(register,args[2],dims);
     data={...api.registerDashboardAggregation_(register,[],q,dims),register:register.tab,unitLabel:'Saved live records',from:q.from,to:q.to,scope:'all'};
@@ -94,6 +100,27 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
   await rd.getByLabel('Data source').selectOption('live');
   await rd.getByRole('button',{name:'Download aggregate CSV'}).waitFor();
   assert.equal(await rd.locator('.rd-stat strong').first().textContent(),'0');assert.ok(dashCalls()>before);
+  await rd.getByRole('button',{name:'Load record table'}).click();
+  const table=rd.locator('.md-record-table');
+  await table.waitFor();
+  assert.equal(await table.locator('thead th').count(),13);
+  await table.getByLabel('Select all records on this page').check();
+  await rd.locator('summary').filter({hasText:'Administrator review'}).click();
+  const reason=rd.getByPlaceholder('Reason without patient details');
+  await reason.fill('Synthetic correction');
+  const preview=rd.getByRole('button',{name:'Preview correction'}),apply=rd.getByRole('button',{name:'Apply previewed changes'});
+  await preview.click();
+  await table.locator('tbody input[type=checkbox]').first().uncheck();
+  await apply.click();
+  await rd.getByText('Selection or reason changed.',{exact:false}).waitFor();
+  await preview.click();await reason.fill('Different reason');await apply.click();
+  assert.equal(await apply.count(),0);
+  assert.equal(calls.filter(c=>c[0]==='dashboardCorrect').length,0);
+  await rd.getByRole('button',{name:'Next fields',exact:true}).click();
+  assert.equal(await table.locator('tbody input:checked').count(),1);
+  await rd.getByRole('button',{name:'View',exact:true}).first().click();
+  assert.equal(await page.locator('.dashboard-record-details dd').count(),26);
+  await page.locator('.md-column-filter[open]').getByRole('button',{name:'Close'}).click();
   await rd.getByRole('button',{name:'Close',exact:true}).click();
   for(const tab of ['EPI Immunization','SRH Normal Delivery','CHW Outreach and Referral','SRH GBV Confidential']){
    await open(tab);before=dashCalls();await rd.getByLabel('Data source').selectOption('demo');

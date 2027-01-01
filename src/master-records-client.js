@@ -14,11 +14,20 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
   return card;
  }
  if(mode==='demo'){card.append(node('p','Demo dashboard counts are synthetic. The full record table is available only in Live mode; no patient records are fetched in Demo mode.','md-caption'));return card;}
- const tool=node('div','','md-record-tools'),search=node('input'),pageSize=mdSelect_([['20','20'],['35','35'],['50','50']],'20'),colSearch=node('input');
+ const search=node('input'),pageSize=mdSelect_([['20','20'],['35','35'],['50','50']],'20'),colSearch=node('input');
  search.type='search';search.placeholder='Search across authorized record fields';search.autocomplete='off';search.spellcheck=false;search.maxLength=150;
  colSearch.type='search';colSearch.placeholder='Find a column by field title';colSearch.autocomplete='off';colSearch.spellcheck=false;
  const refresh=mdButton_('Load record table',()=>{cursor=null;previous=[];load();},'button primary'),form=node('form','','md-record-tools');form.append(mdField_('Record search',search),mdField_('Rows per page',pageSize),refresh);
- card.append(form);const viewTools=node('div','','md-record-tools');viewTools.hidden=true;viewTools.append(mdField_('Visible field titles (display only)',colSearch),mdButton_('Show all fields',()=>{colSearch.value='';layout.hidden.clear();layout.first.clear();paint();}));card.append(viewTools);
+ card.append(form);const viewTools=node('div','','md-record-tools');viewTools.hidden=true;viewTools.append(mdField_('Visible field titles (display only)',colSearch),mdButton_('Show all fields',()=>{colSearch.value='';fieldStart=0;windowSize.value='0';layout.hidden.clear();layout.first.clear();paint();}));card.append(viewTools);
+ let fieldStart=0;
+ const windowSize=mdSelect_([['0','All'],['12','12'],['24','24'],['48','48']],matchMedia('(max-width:700px)').matches?'12':'0');
+ const fieldRange=node('output'),selectedCount=node('output');
+ function shiftFields(delta){
+  fieldStart+=delta*Number(windowSize.value);body.scrollLeft=0;paint();
+ }
+ const left=mdButton_('Previous fields',()=>shiftFields(-1)),right=mdButton_('Next fields',()=>shiftFields(1));
+ windowSize.onchange=()=>{fieldStart=0;shiftFields(0);};
+ viewTools.append(mdField_('Fields per view',windowSize),left,fieldRange,right,selectedCount);
  const sort=mdSelect_([['','Source order']],'');const direction=mdSelect_([['asc','Ascending'],['desc','Descending']],'asc');
  const then=mdSelect_([['','None']],'');
  const preferences=dashboardPreferences_.get(session)||new Map(),ns='layout|'+target;
@@ -29,8 +38,8 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
  const allSorted=mdButton_('Sort all matches',async()=>{
   if(!result||allSorted.disabled)return;
   if(!keys().length){status.textContent='Choose a sort field first.';return;}
-  const data=result,current=()=>isCurrent()&&result===data&&operator===session;
-  const visible=visibleColumns(),indices=[...new Set([...visible.map(c=>c.index),...keys()])],order=keys().map(i=>indices.indexOf(i)),desc=direction.value==='desc';
+  const data=result,current=()=>isCurrent()&&result===data&&operator===session&&pending.hidden;
+  const visible=fieldWindow(),indices=[...new Set([...visible.map(c=>c.index),...keys()])],order=keys().map(i=>indices.indexOf(i)),desc=direction.value==='desc';
   if(!visible.length)return;
   allSorted.disabled=true;status.textContent='Sorting authorized results…';
   try{
@@ -55,16 +64,27 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
  const previousButton=mdButton_('Previous',()=>{if(previous.length){cursor=previous.pop();load();}}),next=mdButton_('Next',()=>{if(result?.next){previous.push(cursor);cursor=result.next;load();}}),pageLabel=node('span','','md-caption');
  footer.append(pageLabel,previousButton,next);footer.hidden=true;
  form.onsubmit=e=>{e.preventDefault();cursor=null;previous=[];load();};pageSize.onchange=()=>{if(result){cursor=null;previous=[];load();}};
- colSearch.oninput=()=>{if(result)paint();};
+ const pending=node('p','Search not applied. Press Enter or Search / Refresh to update the records.','md-caption');
+ pending.setAttribute('role','status');pending.hidden=true;form.after(pending);
+ function pendingSearch(){
+  const dirty=Boolean(result&&search.value.trim()!==loadedQuery.search);
+  pending.hidden=!dirty;
+  for(const el of [viewTools,body,footer,reviewHost,exportHost,chips])el.inert=dirty;
+  return dirty;
+ }
+ search.oninput=()=>{if(pendingSearch())closeMasterRecordFilter_();};
+ let repaint=0;
+ colSearch.oninput=()=>{fieldStart=0;cancelAnimationFrame(repaint);repaint=requestAnimationFrame(()=>{if(result)paint();});};
+
  async function load(){
   if(!isCurrent()||operator!==session)return;
   closeMasterRecordFilter_();const rev=++revision;result=null;viewTools.hidden=true;reviewHost.replaceChildren();exportHost.replaceChildren();body.replaceChildren();body.hidden=true;footer.hidden=true;refresh.disabled=true;previousButton.disabled=next.disabled=true;status.textContent='Reading permitted source records…';
   try{
-   const requested=query();
+   const requested=query();pending.hidden=true;
    const data=await fetchPage(requested);
    if(!isCurrent()||operator!==session||rev!==revision)return;
    if(data?.target!==target||!Array.isArray(data.columns)||!Array.isArray(data.records))throw Error('Deploy the latest Main Dataverse Apps Script to enable the full record table.');
-   result=data;loadedQuery=requested;
+   result=data;loadedQuery=requested;pendingSearch();
    if(sort.options.length===1)for(const control of [sort,then])data.columns.forEach((c,i)=>control.add(new Option(c.label,String(i))));selection.clear();resetExport();
    if(register&&session.canManageRecords)reviewHost.replaceChildren(dvReview_(register,session,data,selection,()=>isCurrent()&&result===data,()=>{closeRegisterDashboard();openRegisterDashboard(register);}));viewTools.hidden=false;refresh.textContent='Search / Refresh';body.hidden=false;footer.hidden=false;paint();
    status.textContent=(data.scope?.partial?'Authorized partial scope. ':'Authorized source records. ')+data.records.length+' rows on this page; '+data.columns.length+' master fields. '+(data.scanLimited?'Scan paused at the safe limit. Next continues from the source cursor. ':'')+(data.warnings||[]).join(' ');
@@ -128,13 +148,13 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
   const button=mdButton_('Download records',async()=>{
    if(!result||!isCurrent()||operator!==session||!confirmation.checked||exporting)return;
    const source=result,rev=revision;exporting=true;button.disabled=true;format.disabled=scope.disabled=columns.disabled=true;info.textContent='Preparing authorized export…';
-   const current=()=>isCurrent()&&operator===session&&revision===rev&&result===source;
+   const current=()=>isCurrent()&&operator===session&&revision===rev&&result===source&&pending.hidden;
    try{
     if(!plan){
      const single=['current','selected'].includes(scope.value),selected=scope.value==='selected'?[...selection]:scope.value==='current'?source.records.map(r=>r.code+'|'+r.receipt):null;
      if(selected&&new Set(selected).size!==selected.length)throw Error('Repeated receipt on this page. Resolve duplicates before exporting a selection.');
      if(selected&&!selected.length)throw Error('Select at least one record using the table checkboxes.');
-     const indices=columns.value==='visible'?visibleColumns().map(c=>c.index):source.columns.map((c,i)=>i);
+     const indices=columns.value==='visible'?fieldWindow().map(c=>c.index):source.columns.map((c,i)=>i);
      if(!indices.length)throw Error('Select at least one field.');
      plan={format:format.value,scope:scope.value,columns:indices.map(i=>source.columns[i]),indices,single,selected,query:{...loadedQuery,cursor:null,pageSize:single?loadedQuery.pageSize:50}};
      continuation=single?loadedQuery.cursor:null;
@@ -159,13 +179,31 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
   const term=colSearch.value.trim().toLowerCase();const byId=new Map(result.columns.map((c,i)=>[c.id,{...c,index:i}]));
   return [...new Set([...layout.first,...byId.keys()])].map(id=>byId.get(id)).filter(c=>c&&!layout.hidden.has(c.id)).filter(c=>!term||c.label.toLowerCase().includes(term)||c.id.toLowerCase().includes(term)||['@form','@service','@key','@receipt'].includes(c.id));
  }
+ function fieldWindow(){
+  const cols=visibleColumns(),size=Number(windowSize.value);
+  if(!size||fieldStart<0||fieldStart>=cols.length)fieldStart=0;
+  const end=size?Math.min(fieldStart+size,cols.length):cols.length;
+  fieldRange.textContent=cols.length?(fieldStart+1)+'–'+end+' / '+cols.length:'0';
+  left.disabled=!fieldStart;right.disabled=end>=cols.length;
+  return size?cols.slice(fieldStart,end):cols;
+ }
  function paint(){
-  if(!result)return;paintChips();body.replaceChildren();const shown=visibleColumns();
+  if(!result)return;paintChips();body.replaceChildren();const shown=fieldWindow();
   columnCount=shown.length;const table=node('table','','md-record-table'),th=table.createTHead().insertRow(),action=node('th','Record');action.className='md-record-action';th.append(action);
+  const selectPage=node('input'),checks=[],pageKeys=new Set(result.records.map(r=>r.code+'|'+r.receipt));
+  selectPage.type='checkbox';selectPage.setAttribute('aria-label','Select all records on this page');
+  selectPage.disabled=!pageKeys.size||pageKeys.size!==result.records.length;
+  function countSelection(){
+   selectedCount.textContent=selection.size+' / '+result.records.length+' selected';
+   selectPage.checked=pageKeys.size>0&&selection.size===pageKeys.size;
+   selectPage.indeterminate=selection.size>0&&!selectPage.checked;
+  }
+  selectPage.onchange=()=>{selection.clear();if(selectPage.checked)for(const key of pageKeys)selection.add(key);for(const c of checks)c.checked=selectPage.checked;countSelection();};
+  action.prepend(selectPage);countSelection();
   for(const c of shown){const head=node('th'),btn=mdButton_(c.label+(filterState.has(c.id)?' · '+filterState.get(c.id).size:' ▾'),()=>openColumnFilter(c,c.index));btn.title='Filter '+c.label;head.style.resize='horizontal';head.style.overflow='auto';head.append(btn);th.append(head);}
   const tbody=table.createTBody(),fragment=document.createDocumentFragment();
   const ordered=keys().length?dvOrder_([...result.records],keys(),direction.value==='desc',r=>r.values):result.records;
-  for(const record of ordered){const tr=node('tr'),first=node('td','','md-record-action'),key=record.code+'|'+record.receipt;const choose=node('input');choose.type='checkbox';choose.checked=selection.has(key);choose.setAttribute('aria-label','Select record '+record.receipt);choose.onchange=()=>choose.checked?selection.add(key):selection.delete(key);first.append(choose,node('strong',record.code),mdButton_('View',()=>details(record),'button'));if(record.editable&&session.canManageRecords){const edit=mdButton_('Edit',()=>recordEdit(record,edit),'button');edit.title='Edit original source record';first.append(edit);}else first.append(node('small','Read only','md-caption'));tr.append(first);
+  for(const record of ordered){const tr=node('tr'),first=node('td','','md-record-action'),key=record.code+'|'+record.receipt;const choose=node('input');choose.type='checkbox';choose.checked=selection.has(key);choose.setAttribute('aria-label','Select record '+record.receipt);checks.push(choose);choose.disabled=selectPage.disabled;choose.onchange=()=>{if(choose.checked)selection.add(key);else selection.delete(key);countSelection();};first.append(choose,node('strong',record.code),mdButton_('View',()=>details(record),'button'));if(record.editable&&session.canManageRecords){const edit=mdButton_('Edit',()=>recordEdit(record,edit),'button');edit.title='Edit original source record';first.append(edit);}else first.append(node('small','Read only','md-caption'));tr.append(first);
    for(const c of shown){const td=node('td'),value=record.values[c.index];td.append(node('div',String(value??''),'md-cell-text'));tr.append(td);}fragment.append(tr);}
   tbody.append(fragment);if(!result.records.length){const tr=tbody.insertRow(),td=tr.insertCell();td.colSpan=Math.max(1,shown.length+1);td.textContent='No matching records on this page.';}
   body.append(table);pageLabel.textContent='Page '+(previous.length+1)+' · '+result.records.length+' records · '+columnCount+' / '+result.columns.length+' fields visible';
