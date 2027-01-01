@@ -5,8 +5,7 @@
 <script src="../media/theme.js?v=1"></script>
 <link rel="stylesheet" href="../media/theme.css?v=crystal-v2">
 <link rel="stylesheet" href="dashboard.css?v=1">
-<link rel="stylesheet" href="insights.css?v=2">
-<link rel="stylesheet" href="programme.css?v=1">
+<link rel="stylesheet" href="insights.css?v=1">
 </head>
 <body><header><a href="../"><img src="../media/dataverse-icon.png" alt=""> PHD Dataverse</a><a class="staff-close" href="../" aria-label="Close Staff Database">Close</a></header>
 <main><div class="staff-heading"><div class="staff-title"><p class="staff-kicker">People &amp; operations · PHD Information Management</p><h1>Staff Database</h1><p class="staff-subtitle">Workforce intelligence &amp; staff directory</p></div><div class="staff-actions">
@@ -35,7 +34,7 @@
  <section class="overview panel" aria-labelledby="overview-title">
   <div class="staff-overview-heading"><div><p class="staff-kicker">Workforce intelligence</p><h2 id="overview-title">Workforce overview</h2><p class="staff-overview-note">Staffing footprint, programme coverage and professional composition.</p></div><p id="staff-scope-summary" class="staff-scope-summary" aria-live="polite"></p></div>
   <div id="staff-metrics" class="staff-metrics"></div>
-  <div class="staff-brief" aria-label="Workforce insights"><div class="staff-brief-head"><span>At a glance</span><a href="#staff-explorer">Explore programme &amp; workforce analysis ↓</a></div><div id="staff-brief-items" class="staff-brief-items"></div></div>
+  <div class="staff-brief" aria-label="Workforce insights"><div class="staff-brief-head"><span>At a glance</span><a href="#staff-explorer">Explore workforce analysis ↓</a></div><div id="staff-brief-items" class="staff-brief-items"></div></div>
   <div class="overview-grid">
    <section class="programme-card"><div class="staff-chart-head"><div><h3>Programme distribution</h3><p id="programme-base" class="staff-chart-caption"></p></div><div class="facet-buttons chart-facets" data-chart-filter="award"></div></div><div id="programme-share-ring" class="staff-programme-ring" aria-hidden="true"></div><div id="programmes" class="visual-list"></div></section>
    <section class="location-programme-card"><div class="staff-chart-head"><div><h3>Programmes by location</h3><p class="staff-chart-caption">Staff mix by posting location</p></div><div class="facet-buttons chart-facets" data-chart-filter="location award"></div></div><div id="location-programmes" class="visual-list"></div><div id="location-programme-legend"></div></section>
@@ -89,34 +88,11 @@
  <section class="panel staff-explorer" id="staff-explorer" aria-labelledby="staff-explorer-title">
   <div class="si-head"><div><p class="staff-kicker">Analysis workspace</p><h2 id="staff-explorer-title">Workforce explorer</h2><p>Compare workforce distribution, investigate the underlying records, and export aggregate insights.</p></div><span class="si-scope" id="si-scope" role="status"></span></div>
   <div class="si-tabs" role="tablist" aria-label="Workforce analysis">
-   <button type="button" role="tab" id="si-tab-programme" aria-controls="si-panel-programme" aria-selected="true">Programme intelligence</button>
-   <button type="button" role="tab" id="si-tab-matrix" aria-controls="si-panel-matrix" aria-selected="false" tabindex="-1">Coverage matrix</button>
+   <button type="button" role="tab" id="si-tab-matrix" aria-controls="si-panel-matrix" aria-selected="true">Coverage matrix</button>
    <button type="button" role="tab" id="si-tab-compare" aria-controls="si-panel-compare" aria-selected="false" tabindex="-1">Facility comparison</button>
    <button type="button" role="tab" id="si-tab-quality" aria-controls="si-panel-quality" aria-selected="false" tabindex="-1">Profile &amp; data quality</button>
   </div>
-  <div id="si-panel-programme" role="tabpanel" aria-labelledby="si-tab-programme">
-   <div class="pi-toolbar si-toolbar"><label>Programme lens<select id="pi-programme"></select></label><label>Review combinations with at most<select id="pi-threshold"><option value="1">1 staff record</option><option value="2">2 staff records</option><option value="3">3 staff records</option></select></label><button type="button" id="pi-export">Export briefing (Excel)</button><button type="button" id="pi-print">Print / PDF</button></div>
-   <div id="pi-brief" class="pi-brief"></div>
-   <div id="pi-metrics" class="pi-metrics"></div>
-   <p id="pi-context" class="si-note" role="status"></p>
-   <div class="pi-section"><div class="pi-section-head"><div><p class="staff-kicker">01 · Portfolio</p><h3>Programme footprint</h3><p>Compare the size and breadth of each recorded award. Select a programme to inspect its deployment below.</p></div></div>
-    <div class="scroll pi-table-wrap" tabindex="0" aria-label="Programme footprint"><table class="pi-table" id="pi-portfolio"><thead><tr><th scope="col">Award / programme</th><th scope="col">Records</th><th scope="col">Share of scope</th><th scope="col">Postings</th><th scope="col">Designations</th></tr></thead><tbody></tbody></table></div>
-   </div>
-   <div class="pi-grid">
-    <section class="pi-section"><div class="pi-section-head"><div><p class="staff-kicker">02 · Deployment</p><h3>Where is the workforce?</h3><p>Selected lens share and share of each posting's filtered workforce.</p></div></div>
-     <div class="scroll pi-table-wrap" tabindex="0" aria-label="Posting distribution"><table class="pi-table" id="pi-locations"><thead><tr><th scope="col">Posting</th><th scope="col">Records</th><th scope="col">Within lens</th><th scope="col">Of posting</th><th scope="col">Roles</th></tr></thead><tbody></tbody></table></div>
-    </section>
-    <section class="pi-section"><div class="pi-section-head"><div><p class="staff-kicker">03 · Composition</p><h3>Which professional roles?</h3><p>Recorded designations, headcount share and posting breadth.</p></div></div>
-     <div class="scroll pi-table-wrap" tabindex="0" aria-label="Designation distribution"><table class="pi-table" id="pi-roles"><thead><tr><th scope="col">Designation</th><th scope="col">Records</th><th scope="col">Within lens</th><th scope="col">Postings</th></tr></thead><tbody></tbody></table></div>
-    </section>
-   </div>
-   <section class="pi-section pi-review"><div class="pi-section-head"><div><p class="staff-kicker">04 · Planning questions</p><h3>Continuity review</h3><p id="pi-review-note"></p></div><label class="pi-search-label">Find posting or designation<input type="search" id="pi-search" placeholder="Search combinations" autocomplete="off"></label></div>
-    <div class="scroll pi-table-wrap" tabindex="0" aria-label="Low recorded headcount combinations"><table class="pi-table" id="pi-review-table"><thead><tr><th scope="col">Posting</th><th scope="col">Designation</th><th scope="col">Records</th></tr></thead><tbody></tbody></table></div>
-    <p class="si-note" id="pi-review-count" role="status"></p>
-   </section>
-   <p class="pi-method">Reading guide: counts refer to staff records in the current authorized filter scope, not verified full-time equivalents, shift availability, vacancies or staffing requirements. Missing classifications are shown separately. Low counts are planning prompts only; confirm duty rosters and programme requirements before taking action.</p>
-  </div>
-  <div id="si-panel-matrix" role="tabpanel" aria-labelledby="si-tab-matrix" hidden>
+  <div id="si-panel-matrix" role="tabpanel" aria-labelledby="si-tab-matrix">
    <div class="si-toolbar">
     <label>Rows<select id="si-rows"></select></label><label>Columns<select id="si-cols"></select></label>
     <label>Measure<select id="si-measure"><option value="count">Staff records</option><option value="row">Share of row</option><option value="column">Share of column</option><option value="total">Share of selection</option></select></label>
@@ -228,4 +204,4 @@
 <input id="facet-search" type="search" aria-label="Search filter options" placeholder="Search options">
 <label class="facet-all"><input type="checkbox" id="facet-all"><span id="facet-all-label">Select all</span></label>
 <div id="facet-options"></div><div class="toolbar"><button type="submit">Apply</button><button id="facet-cancel" type="button">Cancel</button></div></form></div>
-<script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script><script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=6"></script><script src="overview.js?v=15"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=4"></script><script src="../media/choice-search.js?v=2"></script><script src="../media/form-entry.js?v=2"></script><script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script><script src="../src/writing-grammar.js"></script><script src="../src/writing-assist.js?v=context-v2"></script><script src="../src/writing-spelling.js?v=context-v2"></script><script src="programme.js?v=1"></script><script src="insights.js?v=2"></script><script src="staff.js?v=23"></script><script src="../src/live-presence-bridge.js?v=1"></script></body></html>
+<script src="../src/abbreviations.js?v=1"></script><script>expandStaticDataverseLabels(document)</script><script src="../media/vendor/fflate.js"></script><script src="../media/simple-workbook.js"></script><script src="filters.js?v=6"></script><script src="overview.js?v=15"></script><script src="pivot-model.js?v=4"></script><script src="chart.js?v=1"></script><script src="pivot.js?v=5"></script><script src="navigation.js?v=4"></script><script src="../media/choice-search.js?v=2"></script><script src="../media/form-entry.js?v=2"></script><script>const dataverseEnglishDictionaryUrl="../media/english-words-v1.txt";</script><script src="../src/writing-grammar.js"></script><script src="../src/writing-assist.js?v=context-v2"></script><script src="../src/writing-spelling.js?v=context-v2"></script><script src="insights.js?v=1"></script><script src="staff.js?v=23"></script><script src="../src/live-presence-bridge.js?v=1"></script></body></html>
