@@ -72,3 +72,11 @@ Run node tests/dashboard-load.mjs for a repeatable synthetic benchmark. One loca
 
 
 The reporting journal adds a linear scan per source per request with memory proportional to outstanding exclusions. Multi-key sorting costs O(n log n) comparisons within one bounded batch. Register analysis scans source rows once, with work proportional to row width, controlled dimensions and emitted category combinations. Exact distinct IDs and receipt tracking need memory proportional to distinct keys and group memberships. Record pages have at most 50 rows. Source reads use at most 150 rows per batch in the grid. Rendered cells scale with page size times visible columns. Export parts use at most 100 requests, 450,000 projected cells or an estimated 12 MB of row text, whichever comes first. Workbook XML, ZIP compression and DOM overhead need additional memory. A failed page is never silently reported as complete. Source row inserts or deletions during pagination can change results.
+
+## Release 6
+
+Use the private main Code.gs supplied separately. The app page is embedded in that file. Do not append it to the old code. Keep the existing deployment URL, manifest and Script Properties. No changes to the photo, training, staff contact or legacy IYCF projects are included. On the existing private project the editor-only dashboardPreflight_ function logs synthetic counts and readiness flags. Expect release 6, 47 register demos, 690 ordinary master rows, 780 columns, registerChecks and embeddedUI true. Review masterReady and centralRouting against the existing site configuration. This check does not test actual workbook access or complete a routing cutover.
+
+In live mode a full-scope administrator can open Dashboard settings to set a shared default trend and one dated service-row target per ordinary dashboard. Each DV_VIEW_ property retains one previous configuration, revision and editing account. This is separate from the reviewed indicator catalogue. A partial or filtered report does not display the shared target. No settings apply to restricted reporting.
+
+Presentation view is for reviewed briefings. It constructs a separate modal from period bands, omits small periods and excludes raw tables. Use care with screen sharing because closing it returns to the internal dashboard. Do not infer authorization to publish from suppression alone.

@@ -8,6 +8,9 @@ function dashboardTools_({session,key,input,report,restore,compare,current,live,
  if(!cache.has(ns))cache.set(ns,{});
  const state=cache.get(ns),box=mdCard_('Reporting tools',key+' · '+report.from+' – '+report.to+' · Calculated '+new Date().toLocaleString('en-GB',{timeZone:'Asia/Dhaka'})+' Dhaka');
  const bar=node('div','','md-actions'),status=node('p','','md-caption');status.setAttribute('role','status');
+ if(!report.scope?.unavailable?.length)bar.append(mdButton_('Presentation view',()=>{if(current())dvPresentation_(report,current,live);}));
+ if(live&&report.settings?.editable)box.append(dvSettingsPanel_(session,key,input,current,()=>restore(input)));
+ if(live&&report.settings?.goal)box.append(node('h4','Shared row target · '+mdFormat_(count)+' / '+mdFormat_(report.settings.goal)+' · '+mdPercent_(count/report.settings.goal)));
  const recall=mdButton_('Restore filters',()=>restore(state.saved));recall.disabled=!state.saved;
  bar.append(mdButton_('Save filters',()=>{state.saved=structuredClone(input);recall.disabled=false;status.textContent='Saved for this session.';}),recall);
  const target=node('input');target.type='number';target.min='1';target.step='1';target.placeholder='Optional';target.value=state.goal?.query===JSON.stringify(input)?state.goal.value:'';
@@ -57,7 +60,7 @@ function dashboardTools_({session,key,input,report,restore,compare,current,live,
   const peak=Math.max(...series.map(d=>d.records??d.count)),max=Math.max(1,peak),points=series.map((d,i)=>[32+610*i/(series.length-1),111-86*(d.records??d.count)/max]);
   const plot=svg('g',{'aria-hidden':'true'});
   graph.append(plot);
-  const type=mdSelect_([['line','Line'],['bars','Bars'],['area','Area']],'line');
+  const type=mdSelect_(dvCharts_,report.settings?.chart||'line');
   function redraw(){
    plot.replaceChildren();
    if(type.value==='bars'){

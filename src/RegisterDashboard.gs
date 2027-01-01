@@ -35,5 +35,6 @@ function registerDashboard(token,tab,input){
  // was lost mid-scan.
  const current=operator_(token,tab,'read');
  if(current.userId!==actor.userId||current.readScope!==actor.readScope)throw Error('Access denied for this register.');
+ if(!register.sensitive&&typeof dvConfigFor_==='function')data.settings=dvConfigFor_(register.formNumber,actor,query,actor.readScope==='all');
  return {...data,indicators:typeof dvIndicators_==='function'?dvIndicators_(register,query,actor,data):[],register:tab,unitLabel:rdUnits_[tab]||'Saved register rows',from:query.from,to:query.to,scope:actor.readScope};
 }

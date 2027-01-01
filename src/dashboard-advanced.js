@@ -107,3 +107,60 @@ function dvRuleEditor_(host,filters,rule,label,commit){
   }),mdButton_('Reset expression',()=>commit(null)),msg);
  host.append(details);
 }
+
+const dvCharts_=[['line','Line'],['bars','Bars'],['area','Area']];
+function dvSettingsPanel_(session,key,input,current,refresh){
+ const host=node('details'),tools=node('div','','md-actions'),status=node('p','','md-caption');
+ host.append(node('summary','Dashboard settings'),tools,status);status.setAttribute('role','status');
+ const call=request=>callBackend('dashboardSettings',session.token,key,request);
+ async function edit(){
+  if(!current())return;
+  tools.replaceChildren();status.textContent='Loading…';
+  try{
+   const c=await call(null);if(!current())return;
+   const type=mdSelect_(dvCharts_,c.chart),start=rdDate_(c.target?.from||input.from),end=rdDate_(c.target?.to||input.to),rows=node('input');
+   rows.type='number';rows.min='1';rows.step='1';rows.placeholder='Optional';rows.value=c.target?.rows??'';
+   status.textContent='Version '+c.version+(c.at?' · '+c.by+' · '+c.at:'')+' · One shared target. Leave blank to clear it.';
+   async function save(restore){
+    if(!current())return;
+    const target=rows.value?{from:start.value,to:end.value,rows:Number(rows.value)}:null;
+    if(!restore&&(rows.validity.badInput||target&&(!start.value||!end.value||start.value>end.value||!rows.checkValidity()))){status.textContent='Check dates and target.';return;}
+    if(!confirm(restore?'Restore previous settings?':'Save shared settings for '+key+'?'))return;
+    tools.replaceChildren();status.textContent='Saving…';
+    try{
+     const result=await call(restore?{version:c.version,restore:true}:{version:c.version,chart:type.value,target});
+     if(!current())return;
+     if(result.ok){refresh();return;}
+     status.textContent='Settings changed. Reload before editing.';
+    }catch(e){if(current()&&!handleExpired(e))status.textContent=e.message;}
+    if(current())tools.append(mdButton_('Reload settings',edit));
+   }
+   tools.append(mdField_('Default chart',type),mdField_('From',start),mdField_('To',end),mdField_('Row target',rows),mdButton_('Save settings',()=>save(false)));
+   if(c.previous)tools.append(mdButton_('Restore previous settings',()=>save(true)));
+  }catch(e){if(current()&&!handleExpired(e)){status.textContent=e.message;tools.append(mdButton_('Reload settings',edit));}}
+ }
+ host.ontoggle=()=>{if(host.open&&!tools.childElementCount)edit();};
+ return host;
+}
+
+// Construct a new, disclosure-limited view. Do not clone any dashboard content.
+function dvPresentation_(report,current,live){
+ const panel=node('dialog','','dv-projection'),header=node('div','','md-actions');
+ panel.setAttribute('aria-label','Service volume by period');
+ const exit=mdButton_('Close',()=>panel.close());
+ header.append(node('strong',live?'PHD  /  DATAVERSE':'DEMO  /  SYNTHETIC'),exit);
+ panel.append(header,node('h2','Service volume by period'),node('p',report.from+' – '+report.to+' · Filtered service rows · Counts below 10 omitted'));
+ try{
+  const {rows}=dvCoarseTrend_(report);
+  const peak=rows.reduce((m,x)=>Math.max(m,x[2]),0);
+  for(const [date,lo,hi] of rows){
+   const row=node('div','','dv-band'),meter=node('progress');
+   meter.max=peak;meter.value=hi;meter.setAttribute('aria-hidden','true');
+   row.append(node('span',date),meter,node('strong',lo+' – '+hi));panel.append(row);
+  }
+ }catch{panel.append(node('p','No period has at least ten matching records.'));}
+ panel.append(node('p','These ranges count service records. A person may have several records. Review before sharing.'));
+ document.body.append(panel);panel.showModal();exit.focus();
+ const timer=setInterval(()=>{if(!current())panel.close();},300);
+ panel.onclose=()=>{clearInterval(timer);panel.remove();};
+}

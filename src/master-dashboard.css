@@ -109,3 +109,11 @@ html[data-dv-theme=dark] .register-dashboard{--md-text:#f2f8fc;--md-muted:#b0c6d
 :is(#master-dashboard-content,.register-dashboard) :is(button,select,input,summary):focus-visible{outline:3px solid #118f93;outline-offset:3px}
 :is(#master-dashboard-content,.register-dashboard):lang(bn) button{white-space:nowrap;line-height:1.55;max-width:100%;overflow-x:auto}
 :is(#master-dashboard-content,.register-dashboard) .md-chips details{max-width:100%;overflow-wrap:anywhere}
+dialog.dv-projection{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;border:0;margin:0;color:#e2f1ff;background:#0d2238;padding:clamp(18px,6vw,100px);overflow:auto;font:1rem/1.6 system-ui}
+.dv-projection::backdrop{background:#0d2238}
+.dv-projection .md-actions{display:flex;justify-content:space-between;color:#68ddcc;letter-spacing:.12em}
+.dv-projection h2{font-size:clamp(1.5rem,4vw,3.6rem);color:#fff;margin:4vh 0 0}
+.dv-projection p{color:#bdd1e3}
+.dv-projection .dv-band{display:grid;grid-template-columns:7em 1fr auto;align-items:center;gap:2vw;padding:.8em 0;border-bottom:1px solid #354f64;font-variant-numeric:tabular-nums}
+.dv-band progress{width:100%;accent-color:#59d6c3;min-width:0}
+.dv-projection button{background:white;color:#0d2238;border:0;padding:.7em 1.3em;border-radius:.5em}

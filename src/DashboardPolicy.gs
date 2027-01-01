@@ -72,3 +72,59 @@ function dashboardCorrect(token,tab,request){
  if(age){input[r.ageField]=age[1];input[r.ageField+'unit']=age[2];}
  return dvSaveEdit_(token,edit.id,input,revision,{field,reason:reason.trim(),value});
 }
+
+// One small revisioned setting per ordinary dashboard. No raw rows or filters.
+function dvConfigRead_(key){
+ const raw=PropertiesService.getScriptProperties().getProperty('DV_VIEW_'+key);
+ if(!raw)return {version:0,chart:'line',target:null};
+ const c=JSON.parse(raw);
+ if(!Number.isSafeInteger(c.version)||c.version<1||!['line','area','bars'].includes(c.chart))throw Error('Invalid request.');
+ return c;
+}
+function dvConfigFor_(key,actor,query,complete){
+ const c=dvConfigRead_(key),t=c.target;
+ const filtered=query.selected?query.selected.size>0:Object.values(query.filters).some(v=>v.size);
+ const exact=complete&&!filtered&&t&&t.from===query.from&&t.to===query.to;
+ return {release:6,chart:c.chart,version:c.version,goal:exact?t.rows:null,editable:!!(actor.admin&&!actor.iycfBridge&&complete),canSetGoal:!!(complete&&!filtered)};
+}
+function dashboardSettings(token,key,request){
+ const r=schema.registers.find(item=>item.formNumber===key);
+ if(!['T1','T2','T3','T4','ALL'].includes(key)&&(!r||r.sensitive||masterTrackerFor(key)==='T5'))throw Error('Invalid request.');
+ function verify(){
+  const a=operator_(token,r?r.tab:'','admin-edit');
+  if(!a.admin||a.iycfBridge)throw Error('Access denied for this register.');
+  const required=r?[r]:schema.registers.filter(item=>!item.sensitive&&(key==='ALL'||masterTrackerFor(item.formNumber)===key));
+  if(!required.length||required.some(item=>a.permissions[item.tab]?.read!=='all'||a.editScope==='general'&&item.department==='iycf'))throw Error('Access denied for this register.');
+  return a.userId;
+ }
+ const user=verify(),lock=LockService.getScriptLock();lock.waitLock(10000);
+ try{
+  if(user!==verify())throw Error('Sign in again.');
+  const old=dvConfigRead_(key);
+  const snapshot=({version,chart,target,at,by})=>({version,chart,target,at:at||'',by:by||''});
+  if(!request)return {...snapshot(old),previous:old.previous||null};
+  if(request.version!==old.version)return {conflict:true};
+  let next;
+  if(request.restore===true&&old.previous)next=old.previous;
+  else{
+   const {chart,target}=request;
+   if(!['line','area','bars'].includes(chart))throw Error('Invalid request.');
+   if(target!==null&&(!target||!validDate(target.from)||!validDate(target.to)||target.from>target.to||!Number.isSafeInteger(target.rows)||target.rows<1))throw Error('Invalid request.');
+   next={chart,target:target?{from:target.from,to:target.to,rows:target.rows}:null};
+  }
+  const saved={chart:next.chart,target:next.target,version:old.version+1,by:user,at:new Date().toISOString(),previous:snapshot(old)};
+  PropertiesService.getScriptProperties().setProperty('DV_VIEW_'+key,JSON.stringify(saved));
+  return {ok:true,version:saved.version};
+ }finally{lock.releaseLock();}
+}
+
+// Run from the Apps Script editor. Only synthetic data and readiness flags.
+function dashboardPreflight_(){
+ const end='2026-12-31',q={from:'2026-12-01',to:end};
+ const counts=schema.registers.map(r=>registerDashboardDemo_(r,q,end).totals.rows);
+ const summary=masterDashboardDemo('ALL',q,end).summary;
+ const result={release:6,registers:counts.length,ordinaryDemoRows:summary.records,columns:masterLayout_('ALL').keys.length,
+  registerChecks:counts.every(n=>n===15),masterReady:masterConfigured_(),centralRouting:centralClinicalEnabled_(),
+  embeddedUI:dataverseHtml.includes('dvSettingsPanel_')};
+ console.log(JSON.stringify(result));return result;
+}

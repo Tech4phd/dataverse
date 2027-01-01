@@ -142,5 +142,9 @@ function masterTrackerDashboard(token,target,input){
  // reads. Revocation while scanning must never yield an aggregate response.
  const after=operator_(token,'','profile'),now=masterDashboardScope_(after,target);
  if(after.userId!==profile.userId||after.admin!==profile.admin||after.role!==profile.role||after.editScope!==profile.editScope||JSON.stringify(now)!==JSON.stringify(scope))throw Error('Access denied for this register.');
+ if(target!=='T5'&&typeof dvConfigFor_==='function'){
+  const complete=!unavailable.length&&masterDashboardServices_(target).every(s=>s.confidential||scope.permissions[s.code]==='all');
+  report.settings=dvConfigFor_(target,after,query,complete);
+ }
  return report;
 }
