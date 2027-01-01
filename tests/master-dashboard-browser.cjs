@@ -55,6 +55,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   await dash.locator('.md-kpis').first().waitFor();assert.match(await get('master-dashboard-title').innerText(),/Grand Master/);
   assert.equal(await dash.locator('.md-kpis').first().locator('.md-stat').count(),5);
   assert.ok(calls.some(c=>c.action==='masterTrackerDashboard'&&c.args[1]==='ALL'));
+  await require('./dashboard-accessibility.cjs')(p,'#master-dashboard-content');
   // Select 2026 and filter by multiple services.
   await dash.locator('.md-toolbar').getByLabel('Reporting year').selectOption('2026');
   await p.waitForFunction(()=>document.querySelector('#master-dashboard .md-status')?.textContent.includes('2026-01-01'));
@@ -82,6 +83,7 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   // All 780 fields, server-side column filter, pagination and admin edit.
   await dash.getByText('Load record table',{exact:true}).click();
   const recordTable=dash.locator('.md-record-table');await recordTable.waitFor();assert.equal(await recordTable.locator('thead th').count(),781);
+  await require('./dashboard-accessibility.cjs').recordGeometry(p,dash);
   const fields=dash.getByLabel('Fields per view'),choose=recordTable.getByRole('checkbox',{name:'Select all records on this page'});
   await fields.selectOption('12');
   assert.equal(await recordTable.locator('thead th').count(),13);

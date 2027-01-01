@@ -19,7 +19,7 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
  colSearch.type='search';colSearch.placeholder='Find a column by field title';colSearch.autocomplete='off';colSearch.spellcheck=false;
  const refresh=mdButton_('Load record table',()=>{cursor=null;previous=[];load();},'button primary'),form=node('form','','md-record-tools');form.append(mdField_('Record search',search),mdField_('Rows per page',pageSize),refresh);
  card.append(form);const viewTools=node('div','','md-record-tools');viewTools.hidden=true;viewTools.append(mdField_('Visible field titles (display only)',colSearch),mdButton_('Show all fields',()=>{colSearch.value='';fieldStart=0;windowSize.value='0';layout.hidden.clear();layout.first.clear();paint();}));card.append(viewTools);
- let fieldStart=0;
+ let fieldStart=0,exportEpoch=0;
  const windowSize=mdSelect_([['0','All'],['12','12'],['24','24'],['48','48']],matchMedia('(max-width:700px)').matches?'12':'0');
  const fieldRange=node('output'),selectedCount=node('output');
  function shiftFields(delta){
@@ -72,9 +72,9 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
   for(const el of [viewTools,body,footer,reviewHost,exportHost,chips])el.inert=dirty;
   return dirty;
  }
- search.oninput=()=>{if(pendingSearch())closeMasterRecordFilter_();};
+ search.oninput=()=>{exportEpoch++;if(pendingSearch())closeMasterRecordFilter_();};
  let repaint=0;
- colSearch.oninput=()=>{fieldStart=0;cancelAnimationFrame(repaint);repaint=requestAnimationFrame(()=>{if(result)paint();});};
+ colSearch.oninput=()=>{exportEpoch++;fieldStart=0;cancelAnimationFrame(repaint);repaint=requestAnimationFrame(()=>{if(result)paint();});};
 
  async function load(){
   if(!isCurrent()||operator!==session)return;
@@ -140,15 +140,19 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
  function resetExport(){
   exportHost.replaceChildren();if(!result||!session.canManageRecords||register&&session.permissions?.[register.tab]?.read!=='all')return;
   const panel=mdCard_('Record Export Centre','Restricted clinical data. Raw downloads require an owner-approved administrator. Use the minimum necessary fields; confidential GBV/MHPSS are never included.');
-  const format=dashboardExportSelect_(),scope=mdSelect_([['filtered','All filtered source records'],['full','Full authorized dataset (all dates)'],['current','Current page'],['selected','Selected records on current page']],'filtered'),columns=mdSelect_([['all','All fields'],['visible','Visible fields only']],'all');
+  const format=dashboardExportSelect_(),scope=mdSelect_([['filtered','All filtered source records'],['full','All dates · report exclusions omitted'],['current','Current page'],['selected','Selected records on current page']],'filtered'),columns=mdSelect_([['all','All fields'],['visible','Visible fields only']],'all');
   const confirmation=node('input');confirmation.type='checkbox';const acknowledge=node('label','','md-check');acknowledge.append(confirmation,node('span','I am authorized to download and securely handle these restricted records.'));
   const info=node('p','','md-caption');info.setAttribute('role','status');
   let continuation=null,part=1,plan=null,exporting=false;
   const reset=()=>{continuation=null;part=1;plan=null;button.textContent='Download records';info.textContent='';};
   const button=mdButton_('Download records',async()=>{
    if(!result||!isCurrent()||operator!==session||!confirmation.checked||exporting)return;
+   if(plan&&plan.epoch!==exportEpoch){reset();info.textContent='View changed. Restart the export from part one.';return;}
+   const epoch=exportEpoch;
+   const cancel=mdButton_('Cancel export',()=>{exportEpoch++;cancel.disabled=true;info.textContent='Stopping after this request…';});
+   button.after(cancel);
    const source=result,rev=revision;exporting=true;button.disabled=true;format.disabled=scope.disabled=columns.disabled=true;info.textContent='Preparing authorized export…';
-   const current=()=>isCurrent()&&operator===session&&revision===rev&&result===source&&pending.hidden;
+   const current=()=>isCurrent()&&operator===session&&revision===rev&&result===source&&pending.hidden&&epoch===exportEpoch&&confirmation.checked;
    try{
     if(!plan){
      const single=['current','selected'].includes(scope.value),selected=scope.value==='selected'?[...selection]:scope.value==='current'?source.records.map(r=>r.code+'|'+r.receipt):null;
@@ -156,23 +160,28 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
      if(selected&&!selected.length)throw Error('Select at least one record using the table checkboxes.');
      const indices=columns.value==='visible'?fieldWindow().map(c=>c.index):source.columns.map((c,i)=>i);
      if(!indices.length)throw Error('Select at least one field.');
-     plan={format:format.value,scope:scope.value,columns:indices.map(i=>source.columns[i]),indices,single,selected,query:{...loadedQuery,cursor:null,pageSize:single?loadedQuery.pageSize:50}};
+     plan={epoch,format:format.value,scope:scope.value,columns:indices.map(i=>source.columns[i]),indices,single,selected,query:{...loadedQuery,cursor:null,pageSize:single?loadedQuery.pageSize:50}};
      continuation=single?loadedQuery.cursor:null;
     }
-    const loadPage=async cursor=>{const page=await callBackend('dashboardExportRecords',session.token,register?'register':'master',target,plan.scope,plan.format,{...plan.query,cursor});
+    let pages=0;
+    const loadPage=async cursor=>{info.textContent='Part '+part+' · Reading page '+(++pages)+'…';const page=await callBackend('dashboardExportRecords',session.token,register?'register':'master',target,plan.scope,plan.format,{...plan.query,cursor});
      if(!page.exportScope||plan.stamp&&plan.stamp!==page.exportScope)throw Error('Export permissions changed. Reload and check the backend version.');
      plan.stamp=page.exportScope;return page;
     };
     const batch=await dashboardCollectExport_(loadPage,continuation,source.columns,plan.indices,{single:plan.single,selected:plan.selected,current});
     if(!current()||!confirmation.checked)return;
-    await dvJob_(()=>current()&&confirmation.checked,button,()=>callBackend('dashboardExportConfirm',session.token,plan.stamp),plan.format,plan.columns,batch.rows,dashboardFileName_(register?.formNumber||target)+'-records-'+plan.scope+'-part-'+String(part).padStart(3,'0'),{kind:'authorized clinical records',scope:plan.scope,target,part,hasMore:Boolean(batch.next),filters:plan.scope==='full'?{}:{...plan.query,cursor:undefined},ordinaryOnly:true});
+    cancel.remove();info.textContent='Encoding '+batch.rows.length+' records…';
+    await dvJob_(()=>current()&&confirmation.checked,button,()=>callBackend('dashboardExportConfirm',session.token,plan.stamp),plan.format,plan.columns,batch.rows,dashboardFileName_(register?.formNumber||target)+'-records-'+plan.scope+'-part-'+String(part).padStart(3,'0'),{kind:'authorized clinical records',scope:plan.scope,target,part,hasMore:Boolean(batch.next),filters:plan.scope==='full'?{}:dvExportMetadata_(plan.query),ordinaryOnly:true});
     if(!current()||!confirmation.checked)return;info.textContent='Part '+part+' prepared · '+batch.rows.length+' records.'+(batch.next?' More source pages remain; download the next part.':' Export completed.');
     continuation=batch.next;if(continuation){part++;button.textContent='Download next part';}else{plan=null;part=1;button.textContent='Download records';}
    }catch(e){if(current()&&!handleExpired(e)){info.textContent=e.message||'Export unavailable.';plan=null;part=1;continuation=null;button.textContent='Download records';}}
-   finally{exporting=false;button.disabled=!confirmation.checked;format.disabled=scope.disabled=columns.disabled=false;}
+   finally{
+    cancel.remove();
+    if(epoch!==exportEpoch&&result===source){reset();info.textContent='Export stopped. Check the selection before restarting.';}
+    exporting=false;button.disabled=!confirmation.checked;format.disabled=scope.disabled=columns.disabled=false;}
   },'button primary');
   for(const control of [format,scope,columns])control.onchange=()=>{if(!exporting)reset();};
-  confirmation.onchange=()=>button.disabled=!confirmation.checked||exporting;button.disabled=true;
+  confirmation.onchange=()=>{if(!confirmation.checked)exportEpoch++;button.disabled=!confirmation.checked||exporting;};button.disabled=true;
   const tools=node('div','','md-actions');tools.append(mdField_('Format',format),mdField_('Scope',scope),mdField_('Fields',columns),button);panel.append(tools,acknowledge,info);exportHost.append(panel);
  }
  function visibleColumns(){
@@ -188,7 +197,7 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
   return size?cols.slice(fieldStart,end):cols;
  }
  function paint(){
-  if(!result)return;paintChips();body.replaceChildren();const shown=fieldWindow();
+  if(!result)return;exportEpoch++;paintChips();body.replaceChildren();const shown=fieldWindow();
   columnCount=shown.length;const table=node('table','','md-record-table'),th=table.createTHead().insertRow(),action=node('th','Record');action.className='md-record-action';th.append(action);
   const selectPage=node('input'),checks=[],pageKeys=new Set(result.records.map(r=>r.code+'|'+r.receipt));
   selectPage.type='checkbox';selectPage.setAttribute('aria-label','Select all records on this page');
@@ -198,12 +207,12 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
    selectPage.checked=pageKeys.size>0&&selection.size===pageKeys.size;
    selectPage.indeterminate=selection.size>0&&!selectPage.checked;
   }
-  selectPage.onchange=()=>{selection.clear();if(selectPage.checked)for(const key of pageKeys)selection.add(key);for(const c of checks)c.checked=selectPage.checked;countSelection();};
+  selectPage.onchange=()=>{exportEpoch++;selection.clear();if(selectPage.checked)for(const key of pageKeys)selection.add(key);for(const c of checks)c.checked=selectPage.checked;countSelection();};
   action.prepend(selectPage);countSelection();
   for(const c of shown){const head=node('th'),btn=mdButton_(c.label+(filterState.has(c.id)?' · '+filterState.get(c.id).size:' ▾'),()=>openColumnFilter(c,c.index));btn.title='Filter '+c.label;head.style.resize='horizontal';head.style.overflow='auto';head.append(btn);th.append(head);}
   const tbody=table.createTBody(),fragment=document.createDocumentFragment();
   const ordered=keys().length?dvOrder_([...result.records],keys(),direction.value==='desc',r=>r.values):result.records;
-  for(const record of ordered){const tr=node('tr'),first=node('td','','md-record-action'),key=record.code+'|'+record.receipt;const choose=node('input');choose.type='checkbox';choose.checked=selection.has(key);choose.setAttribute('aria-label','Select record '+record.receipt);checks.push(choose);choose.disabled=selectPage.disabled;choose.onchange=()=>{if(choose.checked)selection.add(key);else selection.delete(key);countSelection();};first.append(choose,node('strong',record.code),mdButton_('View',()=>details(record),'button'));if(record.editable&&session.canManageRecords){const edit=mdButton_('Edit',()=>recordEdit(record,edit),'button');edit.title='Edit original source record';first.append(edit);}else first.append(node('small','Read only','md-caption'));tr.append(first);
+  for(const record of ordered){const tr=node('tr'),first=node('td','','md-record-action'),key=record.code+'|'+record.receipt;const choose=node('input');choose.type='checkbox';choose.checked=selection.has(key);choose.setAttribute('aria-label','Select record '+record.receipt);checks.push(choose);choose.disabled=selectPage.disabled;choose.onchange=()=>{exportEpoch++;if(choose.checked)selection.add(key);else selection.delete(key);countSelection();};first.append(choose,node('strong',record.code),mdButton_('View',()=>details(record),'button'));if(record.editable&&session.canManageRecords){const edit=mdButton_('Edit',()=>recordEdit(record,edit),'button');edit.title='Edit original source record';first.append(edit);}else first.append(node('small','Read only','md-caption'));tr.append(first);
    for(const c of shown){const td=node('td'),value=record.values[c.index];td.append(node('div',String(value??''),'md-cell-text'));tr.append(td);}fragment.append(tr);}
   tbody.append(fragment);if(!result.records.length){const tr=tbody.insertRow(),td=tr.insertCell();td.colSpan=Math.max(1,shown.length+1);td.textContent='No matching records on this page.';}
   body.append(table);pageLabel.textContent='Page '+(previous.length+1)+' · '+result.records.length+' records · '+columnCount+' / '+result.columns.length+' fields visible';
@@ -211,3 +220,4 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
  }
  return card;
 }
+

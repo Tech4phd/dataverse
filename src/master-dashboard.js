@@ -257,7 +257,7 @@ function openMasterDashboard(target='ALL'){
      for(const r of groups.values()){used.add(r.key);const b=mdButton_(facility.records&&r.records/facility.records>=.09?mdFormat_(r.records):'',()=>{filters.set('facilities',new Set([facility.facility]));if(byGroup)groupSelect(r.key);else apply('services',[r.key]);},'md-stack-part');b.style.flexGrow=String(r.records);b.style.background=colors.get(r.key)||mdColors_[0];b.title=r.label+' · '+r.records;b.setAttribute('aria-label',b.title);track.append(b);}p.append(track);stackBody.append(p);}
     for(const r of catalogue.filter(r=>used.has(r.key))){const l=node('span',r.label);l.style.setProperty('--swatch',colors.get(r.key));legend.append(l);}
    }stackDimension.onchange=paintStack;paintStack();
-   const cat=mdCard_('Records by category','Change the analytical dimension, then select a bar to filter.');const category=mdSelect_([['sexes','Sex'],['ageBands','Age group'],['communities','Community'],['services','Service']], 'sexes'),plot=node('div');cat.append(category,plot);
+   const cat=mdCard_('Records by category','Change the analytical dimension, then select a bar to filter.');const category=mdSelect_([['sexes','Sex'],['ageBands','Age group'],['communities','Community'],['services','Service']], 'sexes'),plot=node('div');cat.append(mdField_('Category',category),plot);
    function categoryPaint(){const k=category.value,a=({sexes:payload.bySex,ageBands:payload.byAge,communities:payload.byCommunity,services})[k]||[];plot.replaceChildren(mdBars_(a.map(r=>({...r,label:r.label||r.value})),r=>apply(k,[r.value||r.code]),s.records));}category.onchange=categoryPaint;categoryPaint();
    const trend=mdCard_('Monthly service trend','Click a month to constrain the service-date range.');trend.append(mdBars_((payload.byMonth||[]).map(r=>({...r,label:r.month})),r=>{period.value='custom';from.value=r.month+'-01';const [y,m]=r.month.split('-').map(Number);to.value=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);load();},s.records,false));
    layout.append(distribution,stack,cat,trend,mdMap_(payload,facilityPopup,v=>apply('facilities',[v])));results.append(layout,matrix(),compareFacilities(),aggregateTable());
@@ -267,3 +267,4 @@ function openMasterDashboard(target='ALL'){
  }
  load();
 }
+

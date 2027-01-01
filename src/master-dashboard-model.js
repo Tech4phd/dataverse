@@ -53,7 +53,7 @@ function mdCategoricalRow_(projection,row){
 function masterDashboardAggregate_(query,source,meta={}){
  // Intern valid recorded IDs as numbers. A distinct ID is counted independently
  // in each bucket and in the whole report; never add distinct subtotals.
- const patients=new Map(),receiptKeys=new Set(),summary={records:0,uniquePatients:0,unverifiedRecords:0,flaggedRecords:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRecords:0,facilities:0,activeServices:0};
+ const patients=new Map(),receiptKeys=new Set(),summary={records:0,excludedRows:0,uniquePatients:0,unverifiedRecords:0,flaggedRecords:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRecords:0,facilities:0,activeServices:0};
  const dimensionKeys=['services','facilities','sexes','ageBands','communities'];
  const buckets={service:new Map(),group:new Map(),facility:new Map(),month:new Map(),sex:new Map(),age:new Map(),community:new Map(),pivot:new Map()};
  const facetCounts=Object.fromEntries(dimensionKeys.map(k=>[k,new Map()]));
@@ -73,9 +73,10 @@ function masterDashboardAggregate_(query,source,meta={}){
  for(const item of source){
   const s=available.get(item.projection.code);if(!s)continue;
   const r=mdCategoricalRow_(item.projection,item.row),date=r.date;
-  if(!validDate(date)){if(match('services',s.code))summary.undatedRecords++;continue;}
+  if(!validDate(date)){if(!item.row.excluded&&match('services',s.code))summary.undatedRecords++;continue;}
   if(date<query.from||date>query.to)continue;
   const misses=dvFailures_(query,dimensionKeys.filter(k=>!match(k,r[k])));
+  if(item.row.excluded){if(!misses.length)summary.excludedRows++;continue;}
   // Facets are self excluding, as in the staff and form reports.
   if(misses.length<=1)for(const key of dimensionKeys)if(!misses.length||misses[0]===key){
    const counts=facetCounts[key];counts.set(r[key],(counts.get(r[key])||0)+1);
@@ -149,3 +150,4 @@ function masterDashboardDemo(target,input,today,allowedCodes){
  const confidential={state:plan.state==='available'?'demo':plan.state,rows};
  return masterDashboardAggregate_(query,examples(),{demo:true,confidential,storage:{state:'demo'},permissions:Object.fromEntries(query.services.map(s=>[s.code,'demo'])),partial:query.services.length<all.length,warnings:['Synthetic examples only — not saved, not donor reporting, never mixed with live data.']});
 }
+

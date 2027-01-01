@@ -18,9 +18,9 @@ function* rdRows_(sheet,register,actor){
   if(first>200001||Date.now()-started>180000)throw Error(registerDashboardErrors_[3]);
   const batch=sheet.getRange(first,1,Math.min(1000,end-first+1),width).getValues();
   for(const r of batch){
-   if(!r[0]||excluded.has(String(r[0]))||(actor.readScope!=='all'&&String(r[2])!==actor.userId))continue;
+   if(!r[0]||(actor.readScope!=='all'&&String(r[2])!==actor.userId))continue;
    // Use the same field ordering as recordFromRow_ without rebuilding it for each row.
-   yield {submitted:r[1] instanceof Date?Utilities.formatDate(r[1],'Asia/Dhaka','yyyy-MM-dd'):String(r[1]||'').slice(0,10),receipt:String(r[0]),flags:r[3],values:rdStoredValues_(fields,r)};
+   yield {excluded:excluded.has(String(r[0])),submitted:r[1] instanceof Date?Utilities.formatDate(r[1],'Asia/Dhaka','yyyy-MM-dd'):String(r[1]||'').slice(0,10),receipt:String(r[0]),flags:r[3],values:rdStoredValues_(fields,r)};
   }
  }
 }
@@ -38,3 +38,4 @@ function registerDashboard(token,tab,input){
  if(!register.sensitive&&typeof dvConfigFor_==='function')data.settings=dvConfigFor_(register.formNumber,actor,query,actor.readScope==='all');
  return {...data,indicators:typeof dvIndicators_==='function'?dvIndicators_(register,query,actor,data):[],register:tab,unitLabel:rdUnits_[tab]||'Saved register rows',from:query.from,to:query.to,scope:actor.readScope};
 }
+

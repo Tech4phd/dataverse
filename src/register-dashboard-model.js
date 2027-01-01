@@ -219,7 +219,7 @@ function rdSelectedFailures_(values,date,query,dimensions,rowValues){
  return dvFailures_(query,failed);
 }
 function registerDashboardAggregation_(register,rows,query,dimensions){
- const totals={rows:0,linkedRows:0,unlinkedRows:0,flaggedRows:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRows:0,unique:0};
+ const totals={rows:0,excludedRows:0,linkedRows:0,unlinkedRows:0,flaggedRows:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRows:0,unique:0};
  const unique=new Set(),receipts=new Set(),specific=rdSpecificTotals_(register),specificSets={needs:new Set(),allowed:new Set(register.department==='chw'?fieldsFor(register).find(f=>f.id==='chwServices')?.multiChoices||[]:[])};
  const quality={required:0,present:0,checked:0,valid:0,timed:0,onTime:0};
  const checks=register.sensitive?[]:fieldsFor(register).filter(f=>!f.fixed&&f.type!=='calculated'&&(f.required||f.type==='number'||f.type==='date'||dimensions.has(f.id)));
@@ -237,12 +237,13 @@ function registerDashboardAggregation_(register,rows,query,dimensions){
  const dateField=register.serviceDateField;
  for(const row of rows){
   const values=row.values,date=values[dateField];
-  if(!validDate(date)){totals.undatedRows++;continue;}
+  if(!validDate(date)){if(!row.excluded)totals.undatedRows++;continue;}
   if(date<query.from||date>query.to)continue;
   if(register.sensitive){totals.rows++;continue;}
   const period=rdPeriod_(date,query.interval),rowValues=new Map();
   for(const [key,dimension] of dimensions)rowValues.set(key,dimension.get(values,date,period));
   const failed=rdSelectedFailures_(values,date,query,dimensions,rowValues);
+  if(row.excluded){if(!failed.length)totals.excludedRows++;continue;}
   // Excel-style self-excluding facets: show options still possible when their
   // own current filter is removed, without returning any individual values.
   if(failed.length<=1)for(const [key,vals] of rowValues)

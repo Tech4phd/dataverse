@@ -28,15 +28,17 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
   const {action,args}=route.request().postDataJSON()||{};calls.push([action,args?.[1]]);
   let data={status,login:session,myProfile:{userId:'demo',fullName:'Synthetic'},listRecords:{records:[],next:null}}[action];
   try{
-   if(action==='registerDashboardRecords'){
+   if(action==='dashboardSettings')data={version:1,chart:'bar'};
+   if(action==='dashboardExportConfirm')data=true;
+   if(action==='registerDashboardRecords'||action==='dashboardExportRecords'){
     const columns=['@receipt','serviceFacility','lastEditRequest',...Array.from({length:23},(_,i)=>'demo'+i)].map(id=>({id,label:id}));
     const records=[1,2].map(i=>{const receipt='00000000-0000-4000-8000-00000000000'+i;
      return {tab:'OPD',code:'CR-001',editable:true,receipt,values:[receipt,'Camp 4','',...Array(23).fill('sample')]};});
-    data={target:'OPD',columns,records,next:null,scope:{partial:false}};
+    data={exportScope:'mock',target:'OPD',columns,records,next:null,scope:{partial:false}};
    }
    if(action==='registerDashboard'){
     const register=schema.registers.find(r=>r.tab===args[1]),geo=api.rdLocationOptions_(),dims=register.sensitive?new Map():api.registerDashboardDimensions_(register,geo),q=api.rdQuery_(register,args[2],dims);
-    data={...api.registerDashboardAggregation_(register,[],q,dims),register:register.tab,unitLabel:'Saved live records',from:q.from,to:q.to,scope:'all'};
+    data={...api.registerDashboardAggregation_(register,[],q,dims),register:register.tab,settings:{editable:true},unitLabel:'Saved live records',from:q.from,to:q.to,scope:'all'};
    }
    if(action==='mhpssWorkspace'&&args[1]==='access')data={clinical:true,review:true,report:true,bulk:true,allFacilities:true,facilities:['Camp 21']};
    if(action==='mhpssWorkspace'&&args[1]==='report')data={totals:{registered:0,knownUniqueParticipants:0},donors:[],uniqueBreakdown:{},tally:[],facilities:['Camp 21']};
@@ -59,6 +61,7 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
   await rd.getByRole('button',{name:'বাংলা',exact:true}).click();
   assert.equal(await rd.getByLabel('ডাটার উৎস').inputValue(),'live');
   await rd.getByRole('button',{name:'English',exact:true}).click();
+  await require('./dashboard-accessibility.cjs')(page,'.register-dashboard');
   const centre=rd.locator('section.md-card').filter({hasText:'Export aggregate data'}).first();
   for(const format of ['xlsx','rds','parquet','json','csv','python','r','zip']){
    await centre.locator('select').first().selectOption(format);
@@ -105,6 +108,16 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
   await table.waitFor();
   assert.equal(await table.locator('thead th').count(),13);
   await table.getByLabel('Select all records on this page').check();
+  await rd.getByText('Dashboard settings',{exact:true}).first().click();
+  await rd.getByRole('button',{name:'Save settings',exact:true}).waitFor();
+  const consent=rd.getByLabel(/I am authorized/),download=rd.getByRole('button',{name:'Download records',exact:true});
+  assert(await download.isDisabled());
+  await require('./dashboard-accessibility.cjs').recordGeometry(page,rd);
+  await consent.focus();await page.keyboard.press('Space');assert(await download.isEnabled());
+  await rd.locator('.md-record-card').locator('select:has(option[value=selected])').selectOption('selected');
+  const saved=page.waitForEvent('download');await download.click();assert.ok(statSync(await (await saved).path()).size>0);
+  assert(calls.some(c=>c[0]==='dashboardExportConfirm'));
+  await consent.uncheck();assert(await download.isDisabled());
   await rd.locator('summary').filter({hasText:'Administrator review'}).click();
   const reason=rd.getByPlaceholder('Reason without patient details');
   await reason.fill('Synthetic correction');

@@ -51,8 +51,8 @@ function* masterDashboardRows_(sheet,register,actor,budget){
     if(key==='@receipt')receipt=String(raw??'');else if(key==='@author')author=String(raw??'');else if(key==='@flags')flags=String(raw??'');
     else values[key]=(key===p.date||key==='dob')?mdSourceDate_(raw):String(raw??'');
    }
-   if(!receipt||excluded.has(receipt)||actor.readScope!=='all'&&author!==actor.userId)continue;
-   yield {projection:p,row:{receipt,flags,values}};
+   if(!receipt||actor.readScope!=='all'&&author!==actor.userId)continue;
+   yield {projection:p,row:{receipt,flags,values,excluded:excluded.has(receipt)}};
   }
  }
 }
@@ -60,7 +60,8 @@ function masterDashboardStorage_(target){
  try{
   if(!masterConfigured_())return {state:'not-configured'};
   const p=masterProperties_(),codes=target==='ALL'?Object.keys(masterTrackerNames):[target];
-  return {state:codes.some(k=>Boolean(p.getProperty('MASTER_TRACKER_DIRTY_'+k)))?'pending':'configured',lastOrdinarySweep:p.getProperty('MASTER_TRACKER_LAST_SWEEP')||''};
+  const provisional=target!=='T5'&&Object.values(JSON.parse(p.getProperty('MASTER_TRACKER_LAST_GAPS')||'{}')).some(Boolean);
+  return {state:provisional||codes.some(k=>Boolean(p.getProperty('MASTER_TRACKER_DIRTY_'+k)))?'pending':'configured',lastOrdinarySweep:p.getProperty('MASTER_TRACKER_LAST_SWEEP')||''};
  }catch{return {state:'unavailable'};}
 }
 // Read protected, threshold-suppressed T5 master aggregates only. Never
@@ -79,15 +80,7 @@ function masterDashboardConfidential_(query,profile,budget){
    if(!years.has(desc.year))continue;
    // Use a read-only open, not masterPart_(), which may relocate an old
    // root file or initialize a header. Dashboard reads must never mutate Drive.
-   const root=masterFolder_(cache),folderId=masterProperties_().getProperty('MASTER_YEAR_FOLDER_ID_'+desc.year);
-   if(!folderId)throw Error('Missing year-folder registration.');
-   const folder=DriveApp.getFolderById(folderId);
-   masterAssertRestricted_(folder,root.approved);
-   if(folder.getName()!==desc.year||!masterHasParent_(folder,root.id))throw Error('Unexpected year-folder routing.');
-   const file=DriveApp.getFileById(desc.id);
-   masterValidateFile_(file,{id:folderId,approved:root.approved});
-   if(file.getName()!==masterPartTitle_('T5',desc.year,desc.part))throw Error('Unexpected master partition.');
-   const p=masterHeaderSheet_(SpreadsheetApp.openById(desc.id),'T5',false),last=p.sheet.getLastRow(),pos=p.layout.positions;
+   const p=dvReadPartition_('T5',desc,cache),last=p.sheet.getLastRow(),pos=p.layout.positions;
    for(let start=2;start<=last;start+=1000){
     const n=Math.min(1000,last-start+1);masterDashboardBudget_(budget,n);
     const rows=p.sheet.getRange(start,1,n,p.layout.headers.length).getDisplayValues();
@@ -136,6 +129,7 @@ function masterTrackerDashboard(token,target,input){
  if(unavailable.length){report.scope.partial=true;warnings.push('Some authorized source registers were unavailable; all totals are partial. Unavailable services: '+unavailable.join(', ')+'.');}
  warnings.push('Ordinary totals reflect authorized saved source rows, not replicated master rows or official donor contacts. Distinct patients means distinct recorded valid Patient IDs across the selected scope; subtotals may overlap.');
  if(report.scope.partial&&!unavailable.length)warnings.push('Only the registers and read scope assigned to your account are included.');
+ if(storage.state==='pending')warnings.push('Reporting copies are provisional. Review source gaps and Master Tracker reconciliation before sign-off.');
  if(report.summary.undatedRecords)warnings.push('Undated or invalid service-date source rows are excluded from the selected period.');
  if(confidential.state==='available')warnings.push('Confidential measures cover wholly selected months only, are suppressed below five, and must not be added to ordinary totals.');
  // Revalidate session, permissions, IYCF cutover and user identity after all
@@ -147,4 +141,17 @@ function masterTrackerDashboard(token,target,input){
   report.settings=dvConfigFor_(target,after,query,complete);
  }
  return report;
+}
+
+
+function dvReadPartition_(target,desc,cache){
+   const root=masterFolder_(cache),folderId=masterProperties_().getProperty('MASTER_YEAR_FOLDER_ID_'+desc.year);
+   if(!folderId)throw Error('Missing year-folder registration.');
+   const folder=DriveApp.getFolderById(folderId);
+   masterAssertRestricted_(folder,root.approved);
+   if(folder.getName()!==desc.year||!masterHasParent_(folder,root.id))throw Error('Unexpected year-folder routing.');
+   const file=DriveApp.getFileById(desc.id);
+   masterValidateFile_(file,{id:folderId,approved:root.approved});
+   if(file.getName()!==masterPartTitle_(target,desc.year,desc.part))throw Error('Unexpected master partition.');
+   return masterHeaderSheet_(SpreadsheetApp.openById(desc.id),target,false);
 }

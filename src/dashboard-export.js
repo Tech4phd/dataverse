@@ -100,6 +100,7 @@ function dashboardMasterAggregateData_(report,chartOnly=false){
  const columns=[['section','Section'],['service','Service / category'],['facility','Service facility'],['period','Period'],['records','Register records / metric value'],['unique','Distinct recorded IDs'],['flags','Quality-flagged rows'],['unverified','Missing / invalid recorded IDs']].map(([id,label])=>({id,label}));
  const rows=[],add=(section,category,facility,period,r)=>rows.push([section,category,facility,period,r.records??null,r.uniquePatients??null,r.flaggedRecords??null,r.unverifiedRecords??null]);
  if(!chartOnly)add('Overall',report.label,'','',report.summary);
+ if(!chartOnly&&report.summary.excludedRows!=null)add('Report exclusions',report.label,'','',{records:report.summary.excludedRows});
  for(const [section,items] of [['Service',report.byService],['Master group',report.byGroup],['Facility',report.byFacility],['Monthly trend',report.byMonth],['Sex',report.bySex],['Age group',report.byAge],['Community',report.byCommunity],['Service × facility',report.pivot]]){
   for(const r of items||[])add(section,r.label||r.code||r.value||r.tracker||'',r.facility||'',r.month||'',r);
  }
@@ -168,4 +169,11 @@ async function dvJob_(current,button,authorize,...args){
   };
   try{worker.postMessage(args);}catch(e){finish(e.message);}
  });
+}
+
+// Exact column values and free-text searches can identify people even if
+// the corresponding source fields are omitted from a projected export.
+function dvExportMetadata_(q){
+ const {search,columnFilters,cursor,pageSize,...filters}=q;
+ return {...filters,searchApplied:Boolean(search),exactFilterFields:Object.keys(columnFilters||{})};
 }

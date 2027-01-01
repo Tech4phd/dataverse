@@ -8,6 +8,7 @@ function dashboardTools_({session,key,input,report,restore,compare,current,live,
  if(!cache.has(ns))cache.set(ns,{});
  const state=cache.get(ns),box=mdCard_('Reporting tools',key+' · '+report.from+' – '+report.to+' · Calculated '+new Date().toLocaleString('en-GB',{timeZone:'Asia/Dhaka'})+' Dhaka');
  const bar=node('div','','md-actions'),status=node('p','','md-caption');status.setAttribute('role','status');
+ if(Number.isInteger(totals.excludedRows))box.append(node('p','Matching rows before exclusions: '+mdFormat_(count+totals.excludedRows)+' · Excluded: '+mdFormat_(totals.excludedRows)+' · Reported: '+mdFormat_(count)+'. Originals and Master copies are retained. Check donor rules separately.','md-caption'));
  if(!report.scope?.unavailable?.length)bar.append(mdButton_('Presentation view',()=>{if(current())dvPresentation_(report,current,live);}));
  if(live&&report.settings?.editable)box.append(dvSettingsPanel_(session,key,input,current,()=>restore(input)));
  if(live&&report.settings?.goal)box.append(node('h4','Shared row target · '+mdFormat_(count)+' / '+mdFormat_(report.settings.goal)+' · '+mdPercent_(count/report.settings.goal)));
