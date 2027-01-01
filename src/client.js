@@ -68,7 +68,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','workflowStages'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? 90000 : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','masterTrackerDashboard','masterTrackerRecords','workflowStages'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? (action==='masterTrackerDashboard'?210000:90000) : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -287,10 +287,11 @@ byId('staff-database').addEventListener('click', event => {
 
 function show(section) {
   if (saving) return;
-  rememberPage(section, section === 'workspace' ? active?.tab : undefined);
+  rememberPage(section, section === 'workspace' ? active?.tab : section==='master-dashboard'?masterDashboardTarget:undefined);
+  if(currentSection==='master-dashboard'&&section!=='master-dashboard'&&typeof clearMasterDashboard==='function')clearMasterDashboard();
   if(currentSection==='mhpss-workspace'&&section!=='mhpss-workspace')clearMhpssWorkspace();
   currentSection=section;
-  for (const id of ['landing', 'workspace', 'guide','mhpss-workspace']) byId(id).hidden = id !== section;
+  for (const id of ['landing', 'workspace', 'guide','mhpss-workspace','master-architecture','master-dashboard']) byId(id).hidden = id !== section;
   // The same history buttons move into the register toolbar, without changing
   // navigation state, listeners, focus behavior or access rules.
   const historyNav=byId('workspace-navigation');
@@ -1788,7 +1789,9 @@ async function restorePage(entry) {
         if(session!==operator||revision!==historyReplayVersion)return;
         if(active!==register||activeEdit)await renderRegister(register);
         else show('workspace');
-      }else if(entry.page==='guide'&&operator.role!=='hr')show('guide');
+      }else if(entry.page==='master-architecture'&&canOpenMasterArchitecture(operator))openMasterArchitecture();
+      else if(entry.page==='master-dashboard'&&canOpenMasterDashboard(entry.tab,operator))openMasterDashboard(entry.tab);
+      else if(entry.page==='guide'&&operator.role!=='hr')show('guide');
       else{show('landing');restoreLandingSnapshot(entry.landingView);}
     }catch(error){if(session===operator&&revision===historyReplayVersion&&!handleExpired(error))goToRegisters();}
     finally{applyingHistory=false;updateNavigation();}
@@ -1846,6 +1849,10 @@ window.addEventListener('message', async event => {
 });
 
 function endSession(message) {
+  if(typeof clearMasterDashboard==='function')clearMasterDashboard();
+  if(typeof masterDashboardPreferences!=='undefined')masterDashboardPreferences.clear();
+  if(typeof clearMasterArchitecture==='function')clearMasterArchitecture();
+  byId('master-tracker-architecture').hidden=true;
   if(typeof closeChwReport==='function')closeChwReport();
   if(typeof closeRegisterDashboard==='function')closeRegisterDashboard();
   if(typeof closeDataWorkflow==='function')closeDataWorkflow();
@@ -2063,6 +2070,7 @@ async function openPhotoWorkspace(userId, password) {
 
 function activateStaffSession(session) {
   operator = session;
+  byId('master-tracker-architecture').hidden=!canOpenMasterArchitecture(session);
   clearTimeout(expiresTimer);
   byId('landing').removeAttribute('data-restoring');
   expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));

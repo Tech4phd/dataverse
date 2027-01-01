@@ -1,0 +1,89 @@
+/* Master architecture is an interactive workspace, not an embedded image.
+   All layout and color rules are local to this view. */
+#master-architecture{padding-top:18px;min-width:0;color:var(--dv-text,var(--ink))}
+#master-architecture .ma-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+#master-architecture .ma-heading>div{flex:1 1 410px;min-width:0}
+#master-architecture .ma-heading h2{margin:2px 0 6px;font-size:clamp(23px,4.2vw,34px);letter-spacing:-.035em}
+#master-architecture .ma-heading p{font-size:.88rem;margin:0;color:var(--dv-muted,var(--muted));line-height:1.45}
+#master-architecture .ma-heading p.ma-kicker{font-size:.71rem;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:var(--dv-accent,var(--mint))}
+#master-architecture .button{min-height:38px;padding:7px 11px;font-size:.83rem;transform:none}
+#master-architecture .ma-controls{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:end;padding:12px;border:1px solid var(--dv-border,var(--line));background:var(--dv-panel,var(--surface));border-radius:12px}
+#master-architecture .ma-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.75rem;min-width:0}
+#master-architecture .ma-stat{background:var(--dv-raised,#153746);border:1px solid color-mix(in srgb,var(--dv-border,var(--line)) 65%,transparent);padding:6px 8px;border-radius:8px;color:var(--dv-muted,var(--muted));white-space:nowrap}
+#master-architecture .ma-stat strong{color:var(--dv-text,var(--ink));font-weight:800;font-variant-numeric:tabular-nums}
+#master-architecture .ma-toolbox,#master-architecture .ma-zoom{display:flex;align-items:end;gap:7px;flex-wrap:wrap;min-width:0}
+#master-architecture .ma-zoom{align-items:center}
+#master-architecture .ma-search-label{display:grid;gap:4px;min-width:0;flex:1 1 150px;max-width:230px}
+#master-architecture .ma-search-label span{font-size:.72rem;font-weight:700;color:var(--dv-muted,var(--muted))}
+#master-architecture input[type=search]{min-height:38px;padding:6px 9px;font-size:.83rem;background:var(--dv-control,#081e2d);color:var(--dv-text,var(--ink));border-color:var(--dv-border,var(--line))}
+#master-architecture .ma-zoom output{display:inline-block;min-width:48px;text-align:center;font-size:.86rem;font-weight:750;font-variant-numeric:tabular-nums}
+#master-architecture .ma-zoom button[id$="zoom-in"],#master-architecture .ma-zoom button[id$="zoom-out"]{font-size:1.1rem;min-width:36px}
+#master-architecture button:disabled{cursor:not-allowed;transform:none}
+#master-architecture .ma-status{margin:8px 2px;font-size:.79rem;color:var(--dv-muted,var(--muted));min-height:20px}
+#master-architecture .ma-viewport{height:min(76dvh,860px);min-height:380px;width:100%;max-width:100%;overflow:scroll;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:var(--dv-border,#7895a3) var(--dv-control,#0d2431);border:1px solid var(--dv-border,var(--line));border-radius:14px;background-color:var(--dv-control,#0d2431);background-image:radial-gradient(circle,color-mix(in srgb,var(--dv-border,var(--line)) 17%,transparent) 1px,transparent 1px);background-size:24px 24px}
+#master-architecture .ma-viewport::-webkit-scrollbar{width:13px;height:13px}
+#master-architecture .ma-viewport::-webkit-scrollbar-track,#master-architecture .ma-viewport::-webkit-scrollbar-corner{background:var(--dv-control,#0d2431)}
+#master-architecture .ma-viewport::-webkit-scrollbar-thumb{background:var(--dv-border,#7895a3);border-radius:8px;border:3px solid var(--dv-control,#0d2431)}
+#master-architecture .ma-scrollarea{position:relative;min-width:0;overflow:clip}
+#master-architecture .ma-graph{width:1710px;padding:24px;display:grid;grid-template-columns:752px 116px 330px 119px 345px;grid-auto-rows:auto;column-gap:0;row-gap:20px;align-items:center;position:absolute;top:0;left:0;transform-origin:top left;isolation:isolate;color:var(--dv-text,var(--ink))}
+#master-architecture .ma-stage{align-self:start;position:relative;z-index:2;letter-spacing:.1em;text-transform:uppercase;font-size:12px;font-weight:800;color:var(--dv-muted,var(--muted));display:flex;align-items:center;gap:8px;padding:3px 0}
+#master-architecture .ma-stage span{font-size:11px;border:1px solid var(--dv-border,var(--line));border-radius:5px;padding:2px 5px;color:var(--dv-accent,var(--mint));letter-spacing:.05em}
+#master-architecture [data-ma-group="T1"]{--ma-group-color:#65cbd2}
+#master-architecture [data-ma-group="T2"]{--ma-group-color:#c0adff}
+#master-architecture [data-ma-group="T3"]{--ma-group-color:#77dca9}
+#master-architecture [data-ma-group="T4"]{--ma-group-color:#f4c182}
+#master-architecture [data-ma-group="T5"]{--ma-group-color:#f4adcd}
+html[data-dv-theme=light] #master-architecture [data-ma-group="T1"]{--ma-group-color:#14717b}
+html[data-dv-theme=light] #master-architecture [data-ma-group="T2"]{--ma-group-color:#57479e}
+html[data-dv-theme=light] #master-architecture [data-ma-group="T3"]{--ma-group-color:#176b46}
+html[data-dv-theme=light] #master-architecture [data-ma-group="T4"]{--ma-group-color:#915115}
+html[data-dv-theme=light] #master-architecture [data-ma-group="T5"]{--ma-group-color:#883a65}
+#master-architecture .ma-domain{grid-column:1;position:relative;display:grid;gap:10px;padding:14px 22px 16px 14px;border:1px solid color-mix(in srgb,var(--ma-group-color) 38%,var(--dv-border,var(--line)));border-radius:13px;background:color-mix(in srgb,var(--ma-group-color) 5%,var(--dv-panel,var(--surface)));align-self:stretch}
+#master-architecture .ma-domain-head{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--ma-group-color);font-size:12px;font-weight:800;white-space:nowrap}
+#master-architecture .ma-domain-head small{font-size:11px;font-weight:600;color:var(--dv-muted,var(--muted))}
+#master-architecture .ma-services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 44px;padding-top:15px;align-items:stretch}
+#master-architecture .ma-service,#master-architecture .ma-target{position:relative;z-index:2;background:var(--dv-panel,var(--surface));color:var(--dv-text,var(--ink));border:1px solid color-mix(in srgb,var(--ma-group-color,var(--dv-accent,var(--mint))) 65%,var(--dv-border,var(--line)));border-radius:11px;text-align:left;transition:border-color .15s,background .15s,box-shadow .15s;min-width:0}
+#master-architecture .ma-service{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:5px 10px;padding:11px;min-height:64px}
+#master-architecture .ma-service-code{grid-column:1;color:var(--ma-group-color);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;padding:2px 5px;border-radius:5px;background:color-mix(in srgb,var(--ma-group-color) 11%,var(--dv-panel,var(--surface)))}
+#master-architecture .ma-service-title{grid-column:2;line-height:1.24;font-size:13px;font-weight:730;overflow-wrap:anywhere}
+#master-architecture .ma-service-mode{grid-column:2;font-size:10px;color:var(--dv-muted,var(--muted));letter-spacing:.04em}
+#master-architecture .ma-target{grid-column:3;display:grid;gap:10px;padding:20px 17px;align-self:center;width:100%;border-width:1px 1px 1px 5px}
+#master-architecture .ma-target-type{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ma-group-color,var(--dv-accent,var(--mint)));text-transform:uppercase}
+#master-architecture .ma-target-title{font-size:18px;font-weight:790;line-height:1.15;letter-spacing:-.01em}
+#master-architecture .ma-target-info{font-size:12px;line-height:1.4;color:var(--dv-muted,var(--muted))}
+#master-architecture .ma-target-action{display:block;font-size:12px;font-weight:800;color:var(--ma-group-color,var(--dv-accent,var(--mint)));margin-top:2px}
+#master-architecture .ma-grand{grid-column:5;border-width:2px;gap:14px;padding:24px;background:var(--dv-raised,#153746);box-shadow:0 14px 28px var(--dv-shadow,rgba(0,0,0,.2));border-color:var(--dv-accent,var(--mint))}
+#master-architecture .ma-grand .ma-target-title{font-size:30px;letter-spacing:-.035em;line-height:1.03}
+#master-architecture .ma-grand .ma-target-info{font-size:14px;line-height:1.5}
+#master-architecture .ma-grand-foot{border-top:1px solid var(--dv-border,var(--line));padding-top:13px;font-size:12px;color:var(--dv-muted,var(--muted));line-height:1.5}
+#master-architecture .ma-service:not(:disabled):hover,#master-architecture .ma-target:not(:disabled):hover,#master-architecture .ma-service:focus-visible,#master-architecture .ma-target:focus-visible{border-color:var(--ma-group-color,var(--dv-accent,var(--mint)));background:var(--dv-hover,#244858);box-shadow:0 0 0 2px color-mix(in srgb,var(--ma-group-color,var(--dv-accent,var(--mint))) 45%,transparent)}
+#master-architecture :is(.ma-service,.ma-target).ma-match{outline:3px solid var(--dv-accent,var(--mint));outline-offset:3px}
+#master-architecture :is(.ma-service,.ma-target).ma-match-current{outline-width:4px;box-shadow:0 0 0 7px color-mix(in srgb,var(--dv-accent,var(--mint)) 20%,transparent)}
+#master-architecture .ma-flow{position:absolute;z-index:1;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#master-architecture .ma-flow path{fill:none;stroke:var(--ma-group-color);stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;opacity:.9;vector-effect:non-scaling-stroke}
+#master-architecture .ma-flow polygon,#master-architecture .ma-flow circle{fill:var(--ma-group-color);opacity:.95}
+#master-architecture .ma-note{margin-top:14px;padding:13px 15px;border:1px solid var(--dv-border,var(--line));border-radius:12px;background:var(--dv-panel,var(--surface))}
+#master-architecture .ma-note strong{font-size:.81rem;color:var(--dv-text,var(--ink))}
+#master-architecture .ma-note p{margin:5px 0 0;font-size:.78rem;color:var(--dv-muted,var(--muted));line-height:1.5}
+@media(max-width:600px){#master-architecture .ma-controls{padding:9px;align-items:stretch}#master-architecture .ma-toolbox{width:100%}#master-architecture .ma-search-label{max-width:none}#master-architecture .ma-viewport{height:65dvh;min-height:320px}#master-architecture .ma-heading>div{flex:1 1 100%}}
+
+#master-architecture .ma-catalog{margin-top:25px}
+#master-architecture .ma-catalog-head{margin-bottom:12px}
+#master-architecture .ma-catalog-head .ma-kicker{font-size:.71rem;font-weight:800;text-transform:uppercase;letter-spacing:.13em;color:var(--dv-accent,var(--mint));margin:0 0 4px}
+#master-architecture .ma-catalog-head h3{font-size:clamp(19px,3vw,24px);letter-spacing:-.025em;margin:0 0 5px}
+#master-architecture .ma-catalog-head p{font-size:.85rem;line-height:1.5;color:var(--dv-muted,var(--muted));margin:0}
+#master-architecture .ma-catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#master-architecture .ma-catalog-card{background:var(--dv-panel,var(--surface));border:1px solid var(--dv-border,var(--line));border-inline-start:4px solid var(--ma-group-color);border-radius:12px;padding:14px;min-width:0}
+#master-architecture .ma-catalog-card-head{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:8px}
+#master-architecture .ma-catalog-card-head>div{flex:1 1 210px;min-width:0}
+#master-architecture .ma-catalog-card h4{font-size:1.02rem;line-height:1.35;margin:3px 0 0}
+#master-architecture .ma-catalog-card .ma-catalog-code{font-size:.71rem;font-weight:800;letter-spacing:.04em;color:var(--ma-group-color);white-space:nowrap}
+#master-architecture .ma-catalog-purpose{color:var(--dv-muted,var(--muted));font-size:.83rem;line-height:1.5;margin:9px 0 12px}
+#master-architecture .ma-catalog-details{border-top:1px solid var(--dv-border,var(--line));padding-top:9px}
+#master-architecture .ma-catalog-details summary{cursor:pointer;color:var(--dv-text,var(--ink));font-size:.82rem;font-weight:750}
+#master-architecture .ma-catalog-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+#master-architecture .ma-catalog-register{width:100%;text-align:left;min-height:38px;display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;background:var(--dv-control,#0d2431);color:var(--dv-text,var(--ink));border:1px solid transparent;border-radius:7px}
+#master-architecture .ma-catalog-register-title{font-size:.78rem;line-height:1.3;overflow-wrap:anywhere}
+#master-architecture .ma-catalog-arrow{color:var(--ma-group-color);font-weight:800}
+#master-architecture .ma-catalog-register:hover,#master-architecture .ma-catalog-register:focus-visible{border-color:var(--ma-group-color);background:var(--dv-hover,#244858)}
+@media(max-width:850px){#master-architecture .ma-catalog-grid{grid-template-columns:minmax(0,1fr)}}

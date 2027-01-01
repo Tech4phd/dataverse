@@ -1,0 +1,37 @@
+<section id="master-architecture" aria-labelledby="master-architecture-title" hidden>
+  <div class="ma-heading">
+    <div><p class="ma-kicker">PHD Dataverse · Clinical data flow</p><h2 id="master-architecture-title" tabindex="-1">Master Tracker Architecture</h2>
+      <p>Open a service register to enter or view authorized records. Select a group or the Grand Master to explore its dashboard.</p>
+    </div>
+    <button type="button" class="button" id="master-architecture-back">← Registers</button>
+  </div>
+  <div class="ma-controls">
+    <div id="master-architecture-summary" class="ma-summary" aria-label="Architecture scope"></div>
+    <div class="ma-toolbox">
+      <label for="master-architecture-search" class="ma-search-label"><span>Find register</span>
+        <input id="master-architecture-search" type="search" autocomplete="off" placeholder="CR-001 or service name">
+      </label>
+      <button type="button" class="button ma-compact" id="master-architecture-find" disabled>Find next</button>
+      <div class="ma-zoom" role="group" aria-label="Diagram zoom">
+        <button type="button" class="button ma-compact" id="master-architecture-zoom-out" aria-label="Zoom out">−</button>
+        <output id="master-architecture-zoom-value" aria-live="polite">100%</output>
+        <button type="button" class="button ma-compact" id="master-architecture-zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" class="button ma-compact" id="master-architecture-reset">Reset</button>
+      </div>
+    </div>
+  </div>
+  <p id="master-architecture-status" role="status" aria-live="polite" class="ma-status">Scroll in both directions to explore the complete data flow.</p>
+  <div class="ma-viewport" id="master-architecture-viewport" role="region" aria-label="Scrollable master tracker diagram" tabindex="0">
+    <div id="master-architecture-scrollarea" class="ma-scrollarea">
+      <div id="master-architecture-graph" class="ma-graph"></div>
+    </div>
+  </div>
+  <section class="ma-catalog" aria-labelledby="master-architecture-catalog-title">
+    <div class="ma-catalog-head"><div><p class="ma-kicker">Tracker guide</p><h3 id="master-architecture-catalog-title">What each group tracker includes</h3><p>Purpose and exact register links, limited to the services authorized for your account.</p></div></div>
+    <div id="master-architecture-catalog" class="ma-catalog-grid"></div>
+  </section>
+  <aside class="ma-note" aria-label="Data integrity and privacy">
+    <strong>Record and reporting integrity</strong>
+    <p>Source registers stay authoritative. Group and Grand Master projections use stable receipt keys, annual Drive folders, and overflow partitions without changing the original data. MHPSS and confidential GBV reporting use protected aggregates only.</p>
+  </aside>
+</section>
