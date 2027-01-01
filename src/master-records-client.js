@@ -1,14 +1,14 @@
-// Authorized, paginated full-field record table. No client-side storage,
-// identifier export, confidential master joins, or direct Sheet editing.
+// Shared paginated full-field record table for master and register dashboards.
+// No persistent client storage or confidential master joins.
 let masterRecordsDialog=null;
 function closeMasterRecordFilter_(){
  if(masterRecordsDialog?.open)masterRecordsDialog.close();
  masterRecordsDialog?.remove();masterRecordsDialog=null;
 }
-function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized){
- const card=mdCard_('Saved Clinical Records','All applicable register fields in the same master column union. Data come from authorized original records; edits use the existing validated source workflow.');
+function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,register=null){
+ const card=mdCard_('Saved Clinical Records',register?'Every saved field of this register. Edits use the existing validated source workflow.':'All applicable register fields in the same master column union. Data come from authorized original records; edits use the existing validated source workflow.');
  card.classList.add('md-record-card');
- if(target==='T5'){
+ if(target==='T5'||register?.sensitive){
   card.append(node('p','Identifiable confidential records must remain in their restricted register. The master dashboard shows protected aggregates only.','md-caption'));
   if(session.canManageRecords)for(const code of ['CR-016','CR-040'])if(authorized.some(x=>x.value===code))card.append(mdButton_('Open '+code+' restricted workspace ↗',()=>mdOpenRegister_(code,session),'button'));
   return card;
@@ -19,10 +19,13 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized){
  colSearch.type='search';colSearch.placeholder='Find a column by field title';colSearch.autocomplete='off';colSearch.spellcheck=false;
  const refresh=mdButton_('Load record table',()=>{cursor=null;previous=[];load();},'button primary'),form=node('form','','md-record-tools');form.append(mdField_('Record search',search),mdField_('Rows per page',pageSize),refresh);
  card.append(form);const viewTools=node('div','','md-record-tools');viewTools.hidden=true;viewTools.append(mdField_('Visible field titles (display only)',colSearch),mdButton_('Show all fields',()=>{colSearch.value='';paint();}));card.append(viewTools);
+ const sort=mdSelect_([['','Source order']],'');const direction=mdSelect_([['asc','Ascending'],['desc','Descending']],'asc');
+ viewTools.append(mdField_('Sort current page',sort),mdField_('Direction',direction));sort.onchange=direction.onchange=()=>paint();
  const status=node('p','Load the table to view permitted saved records.','md-caption');status.setAttribute('role','status');
  const chips=node('div','','md-chips'),body=node('div','','md-record-scroll'),footer=node('div','','md-table-actions');body.tabIndex=0;body.setAttribute('aria-label','Horizontally scrollable full clinical record table');body.hidden=true;
  card.append(status,chips,body,footer);
- let result=null,cursor=null,previous=[],revision=0,filterState=new Map(),columnCount=0;
+ const exportHost=node('div');card.append(exportHost);
+ let result=null,cursor=null,previous=[],revision=0,filterState=new Map(),columnCount=0,loadedQuery=null,selection=new Set();
  const query=()=>({...input,search:search.value.trim(),columnFilters:Object.fromEntries([...filterState].map(([id,values])=>[id,[...values]])),cursor,pageSize:Number(pageSize.value)});
  const previousButton=mdButton_('Previous',()=>{if(previous.length){cursor=previous.pop();load();}}),next=mdButton_('Next',()=>{if(result?.next){previous.push(cursor);cursor=result.next;load();}}),pageLabel=node('span','','md-caption');
  footer.append(pageLabel,previousButton,next);footer.hidden=true;
@@ -30,12 +33,14 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized){
  colSearch.oninput=()=>{if(result)paint();};
  async function load(){
   if(!isCurrent()||operator!==session)return;
-  closeMasterRecordFilter_();const rev=++revision;result=null;body.replaceChildren();body.hidden=true;footer.hidden=true;refresh.disabled=true;previousButton.disabled=next.disabled=true;status.textContent='Reading permitted source records…';
+  closeMasterRecordFilter_();const rev=++revision;result=null;exportHost.replaceChildren();body.replaceChildren();body.hidden=true;footer.hidden=true;refresh.disabled=true;previousButton.disabled=next.disabled=true;status.textContent='Reading permitted source records…';
   try{
-   const data=await callBackend('masterTrackerRecords',session.token,target,query());
+   const requested=query();
+   const data=register?await callRegisterBackend(register.tab,'registerDashboardRecords',session,register.tab,requested):await callBackend('masterTrackerRecords',session.token,target,requested);
    if(!isCurrent()||operator!==session||rev!==revision)return;
    if(data?.target!==target||!Array.isArray(data.columns)||!Array.isArray(data.records))throw Error('Deploy the latest Main Dataverse Apps Script to enable the full record table.');
-   result=data;viewTools.hidden=false;refresh.textContent='Search / Refresh';body.hidden=false;footer.hidden=false;paint();
+   result=data;loadedQuery=requested;
+   if(sort.options.length===1)data.columns.forEach((c,i)=>sort.add(new Option(c.label,String(i))));selection.clear();resetExport();viewTools.hidden=false;refresh.textContent='Search / Refresh';body.hidden=false;footer.hidden=false;paint();
    status.textContent=(data.scope?.partial?'Authorized partial scope. ':'Authorized source records. ')+data.records.length+' rows on this page; '+data.columns.length+' master fields. '+(data.scanLimited?'Scan paused at the safe limit. Next continues from the source cursor. ':'')+(data.warnings||[]).join(' ');
   }catch(e){if(isCurrent()&&operator===session&&rev===revision&&!handleExpired(e))status.textContent=e.message||'Record table unavailable.';}
   finally{if(isCurrent()&&rev===revision)refresh.disabled=false;}
@@ -55,7 +60,7 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized){
    const response=await callRegisterBackend(record.tab,'openAdminEdit',session,record.tab,record.receipt);
    if(!isCurrent()||operator!==session||saving||restoringDraft)return;
    if(!response||response.tab!==record.tab||response.error)throw Error(response?.error||'The original record could not be opened for editing.');
-   closeMasterRecordFilter_();await renderRegister(register,false,response);
+   closeMasterRecordFilter_();if(typeof closeRegisterDashboard==='function')closeRegisterDashboard();await renderRegister(register,false,response);
   }catch(e){if(isCurrent()&&operator===session&&!handleExpired(e))status.textContent=e.message||'Could not open this source record for editing.';}
   finally{button.disabled=false;}
  }
@@ -79,13 +84,58 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized){
   actions.append(mdButton_('Apply to all records',()=>{if(selected.size>50){err.textContent='Select up to 50 exact values for one column.';return;}if(!filterState.has(column.id)&&selected.size&&filterState.size>=30){err.textContent='Clear one column filter before adding another.';return;}if(selected.size)filterState.set(column.id,new Set(selected));else filterState.delete(column.id);dialog.close();resetAndLoad();},'button primary'),mdButton_('Clear this filter',()=>{filterState.delete(column.id);dialog.close();resetAndLoad();}),mdButton_('Cancel',()=>dialog.close()));
   dialog.append(header,note,filterSearch,allLabel,list,addRow,err,actions);document.body.append(dialog);dialog.addEventListener('close',()=>{dialog.remove();if(masterRecordsDialog===dialog)masterRecordsDialog=null;},{once:true});dialog.showModal();paint();filterSearch.focus({preventScroll:true});
  }
+ function details(record){
+  if(!result||!isCurrent()||operator!==session)return;
+  closeMasterRecordFilter_();const dialog=node('dialog','','panel md-popup md-column-filter');masterRecordsDialog=dialog;
+  const header=node('div','','records-dialog-header');header.append(node('h2','Record details · '+record.code),mdButton_('Close',()=>dialog.close(),'button'));dialog.append(header);
+  const list=node('dl','','dashboard-record-details');result.columns.forEach((c,i)=>{list.append(node('dt',c.label),node('dd',String(record.values[i]??'')));});dialog.append(list);
+  document.body.append(dialog);dialog.addEventListener('close',()=>{dialog.remove();if(masterRecordsDialog===dialog)masterRecordsDialog=null;},{once:true});dialog.showModal();
+ }
+ function resetExport(){
+  exportHost.replaceChildren();if(!result||!session.canManageRecords||register&&session.permissions?.[register.tab]?.read!=='all')return;
+  const panel=mdCard_('Record Export Centre','Restricted clinical data. Raw downloads require an owner-approved administrator. Use the minimum necessary fields; confidential GBV/MHPSS are never included.');
+  const format=dashboardExportSelect_(),scope=mdSelect_([['filtered','All filtered source records'],['full','Full authorized dataset (all dates)'],['current','Current page'],['selected','Selected records on current page']],'filtered'),columns=mdSelect_([['all','All fields'],['visible','Visible fields only']],'all');
+  const confirmation=node('input');confirmation.type='checkbox';const acknowledge=node('label','','md-check');acknowledge.append(confirmation,node('span','I am authorized to download and securely handle these restricted records.'));
+  const info=node('p','','md-caption');info.setAttribute('role','status');
+  let continuation=null,part=1,plan=null,exporting=false;
+  const reset=()=>{continuation=null;part=1;plan=null;button.textContent='Download records';info.textContent='';};
+  const button=mdButton_('Download records',async()=>{
+   if(!result||!isCurrent()||operator!==session||!confirmation.checked||exporting)return;
+   const source=result,rev=revision;exporting=true;button.disabled=true;format.disabled=scope.disabled=columns.disabled=true;info.textContent='Preparing authorized export…';
+   const current=()=>isCurrent()&&operator===session&&revision===rev&&result===source;
+   try{
+    if(!plan){
+     const single=['current','selected'].includes(scope.value),selected=scope.value==='selected'?[...selection]:scope.value==='current'?source.records.map(r=>r.code+'|'+r.receipt):null;
+     if(selected&&new Set(selected).size!==selected.length)throw Error('Repeated receipt on this page. Resolve duplicates before exporting a selection.');
+     if(selected&&!selected.length)throw Error('Select at least one record using the table checkboxes.');
+     const fieldIds=columns.value==='visible'?visibleColumns().map(c=>c.id):source.columns.map(c=>c.id),set=new Set(fieldIds),indices=source.columns.flatMap((c,i)=>set.has(c.id)?[i]:[]);
+     if(!indices.length)throw Error('Select at least one field.');
+     plan={format:format.value,scope:scope.value,columns:indices.map(i=>source.columns[i]),indices,single,selected,query:{...loadedQuery,cursor:null,pageSize:single?loadedQuery.pageSize:50}};
+     continuation=single?loadedQuery.cursor:null;
+    }
+    const loadPage=cursor=>callBackend('dashboardExportRecords',session.token,register?'register':'master',target,plan.scope,plan.format,{...plan.query,cursor});
+    const batch=await dashboardCollectExport_(loadPage,continuation,source.columns,plan.indices,{single:plan.single,selected:plan.selected,current});
+    if(!current()||!confirmation.checked)return;
+    dashboardExportDownload_(plan.format,plan.columns,batch.rows,dashboardFileName_(register?.formNumber||target)+'-records-'+plan.scope+'-part-'+String(part).padStart(3,'0'),{kind:'authorized clinical records',scope:plan.scope,target,part,hasMore:Boolean(batch.next),filters:plan.scope==='full'?{}:{...plan.query,cursor:undefined},ordinaryOnly:true});
+    info.textContent='Part '+part+' prepared · '+batch.rows.length+' records.'+(batch.next?' More source pages remain; download the next part.':' Export completed.');
+    continuation=batch.next;if(continuation){part++;button.textContent='Download next part';}else{plan=null;part=1;button.textContent='Download records';}
+   }catch(e){if(current()&&!handleExpired(e)){info.textContent=e.message||'Export unavailable.';plan=null;part=1;continuation=null;button.textContent='Download records';}}
+   finally{exporting=false;button.disabled=!confirmation.checked;format.disabled=scope.disabled=columns.disabled=false;}
+  },'button primary');
+  for(const control of [format,scope,columns])control.onchange=()=>{if(!exporting)reset();};
+  confirmation.onchange=()=>button.disabled=!confirmation.checked||exporting;button.disabled=true;
+  const tools=node('div','','md-actions');tools.append(mdField_('Format',format),mdField_('Scope',scope),mdField_('Fields',columns),button);panel.append(tools,acknowledge,info);exportHost.append(panel);
+ }
+ function visibleColumns(){
+  const term=colSearch.value.trim().toLowerCase();return result.columns.map((c,i)=>({...c,index:i})).filter(c=>!term||c.label.toLowerCase().includes(term)||c.id.toLowerCase().includes(term)||['@form','@service','@key','@receipt'].includes(c.id));
+ }
  function paint(){
-  if(!result)return;paintChips();body.replaceChildren();const term=colSearch.value.trim().toLowerCase();
-  const shown=result.columns.map((c,i)=>({...c,index:i})).filter(c=>!term||c.label.toLowerCase().includes(term)||c.id.toLowerCase().includes(term)||['@form','@service','@key'].includes(c.id));
+  if(!result)return;paintChips();body.replaceChildren();const shown=visibleColumns();
   columnCount=shown.length;const table=node('table','','md-record-table'),th=table.createTHead().insertRow(),action=node('th','Record');action.className='md-record-action';th.append(action);
-  for(const c of shown){const head=node('th'),btn=mdButton_(c.label+(filterState.has(c.id)?' · '+filterState.get(c.id).size:' ▾'),()=>openColumnFilter(c,c.index));btn.title='Filter '+c.label;head.append(btn);th.append(head);}
+  for(const c of shown){const head=node('th'),btn=mdButton_(c.label+(filterState.has(c.id)?' · '+filterState.get(c.id).size:' ▾'),()=>openColumnFilter(c,c.index));btn.title='Filter '+c.label;head.style.resize='horizontal';head.style.overflow='auto';head.append(btn);th.append(head);}
   const tbody=table.createTBody(),fragment=document.createDocumentFragment();
-  for(const record of result.records){const tr=node('tr'),first=node('td','','md-record-action');first.append(node('strong',record.code));if(record.editable&&session.canManageRecords){const edit=mdButton_('Edit',()=>recordEdit(record,edit),'button');edit.title='Edit original source record';first.append(edit);}else first.append(node('small','Read only','md-caption'));tr.append(first);
+  const ordered=sort.value===''?result.records:[...result.records].sort((a,b)=>(direction.value==='asc'?1:-1)*String(a.values[sort.value]??'').localeCompare(String(b.values[sort.value]??''),'en',{numeric:true}));
+  for(const record of ordered){const tr=node('tr'),first=node('td','','md-record-action'),key=record.code+'|'+record.receipt;const choose=node('input');choose.type='checkbox';choose.checked=selection.has(key);choose.setAttribute('aria-label','Select record '+record.receipt);choose.onchange=()=>choose.checked?selection.add(key):selection.delete(key);first.append(choose,node('strong',record.code),mdButton_('View',()=>details(record),'button'));if(record.editable&&session.canManageRecords){const edit=mdButton_('Edit',()=>recordEdit(record,edit),'button');edit.title='Edit original source record';first.append(edit);}else first.append(node('small','Read only','md-caption'));tr.append(first);
    for(const c of shown){const td=node('td'),value=record.values[c.index];td.append(node('div',String(value??''),'md-cell-text'));tr.append(td);}fragment.append(tr);}
   tbody.append(fragment);if(!result.records.length){const tr=tbody.insertRow(),td=tr.insertCell();td.colSpan=Math.max(1,shown.length+1);td.textContent='No matching records on this page.';}
   body.append(table);pageLabel.textContent='Page '+(previous.length+1)+' · '+result.records.length+' records · '+columnCount+' / '+result.columns.length+' fields visible';

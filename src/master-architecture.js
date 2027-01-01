@@ -99,7 +99,12 @@ function maRenderCatalog(groups){
       const b=maButton('ma-catalog-register',[node('span',entry.code,'ma-catalog-code'),node('span',entry.title,'ma-catalog-register-title'),node('span','↗','ma-catalog-arrow')],()=>maOpenRegister(entry,b));
       b.dataset.maCatalogCode=entry.code;
       b.setAttribute('aria-label','Open '+entry.code+' '+entry.title);
-      const li=node('li');li.append(b);list.append(li);
+      const li=node('li');li.append(b);
+      if(entry.read&&!entry.mhpss){
+       const view=maButton('button ma-compact',[document.createTextNode('Dashboard')],()=>{if(operator===maSession&&!saving&&!restoringDraft)openRegisterDashboard(registers.get(entry.tab));});
+       view.setAttribute('aria-label',entry.code+' dashboard');li.append(view);
+      }
+      list.append(li);
     }
     details.append(list);card.append(header,purpose,details);catalog.append(card);
   }

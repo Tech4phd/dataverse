@@ -1,15 +1,25 @@
+// Shared canonical source decoding for live analytics and the record grid.
+function rdStoredValues_(fields,row){
+ const values={};
+ for(let i=0;i<fields.length;i++){
+  const f=fields[i],v=row[i+5];
+  values[f.id]=v instanceof Date?Utilities.formatDate(v,'Asia/Dhaka',f.type==='time'?'HH:mm':'yyyy-MM-dd'):String(v??'');
+ }
+ return values;
+}
 // Generator streams 1,000-row slices; only chosen register and read scope.
 // Use stored service date and existing headers/receipt decoding exactly.
 function* rdRows_(sheet,register,actor){
  if(!sheet||sheet.getLastRow()<2)return;
  const heads=headers_(register);verifyHeaders_(sheet,heads,register);
- const end=sheet.getLastRow(),width=Math.min(heads.length,sheet.getLastColumn()),fields=sheetFields_(register);
+ const end=sheet.getLastRow(),started=Date.now(),width=Math.min(heads.length,sheet.getLastColumn()),fields=sheetFields_(register);
  for(let first=2;first<=end;first+=1000){
-  const batch=sheet.getRange(first,1,Math.min(1000,end-first+1),width).getDisplayValues();
+  if(first>200001||Date.now()-started>180000)throw Error(registerDashboardErrors_[3]);
+  const batch=sheet.getRange(first,1,Math.min(1000,end-first+1),width).getValues();
   for(const r of batch){
-   if(!r[0]||(actor.readScope!=='all'&&r[2]!==actor.userId))continue;
+   if(!r[0]||(actor.readScope!=='all'&&String(r[2])!==actor.userId))continue;
    // Use the same field ordering as recordFromRow_ without rebuilding it for each row.
-   yield {receipt:r[0],flags:r[3],values:Object.fromEntries(fields.map((field,i)=>[field.id,r[i+5]??'']))};
+   yield {receipt:String(r[0]),flags:r[3],values:rdStoredValues_(fields,r)};
   }
  }
 }

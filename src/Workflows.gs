@@ -599,6 +599,7 @@ function saveApprovedEdit(token, id, input, revision) {
     for(const f of fieldsFor(register).filter(f=>f.calculation==='serviceFacilityMirror'))
       if(!result.values.serviceFacility)result.values[f.id]=original[f.id]||'';
     if (Object.keys(errors).length) return { errors };
+    if(typeof dashboardCheckPeriod_==='function')dashboardCheckPeriod_(register,original[register.serviceDateField],result.values[register.serviceDateField]);
     const identityFields = [...Object.values(register.clinicalIdentity), register.clinicalLocation?.community];
     const conflict = (direct || request.approvedFields.some(field => identityFields.includes(field))) && patientIdentifierConflict_(books, register, result.values, original.patientId, request.kind === 'Admin' && !original.patientId);
     if (conflict) return { errors: conflict };

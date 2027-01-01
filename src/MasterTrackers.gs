@@ -23,9 +23,9 @@ function masterLayout_(target){
  const cols=[...masterBase_,...masterColumnMap_.columns.filter(c=>ids.has(c.id)).map(c=>[c.id,c.label+' ['+c.id+']'])];
  return {headers:cols.map(c=>c[1]),keys:cols.map(c=>c[0]),positions:new Map(cols.map((c,i)=>[c[0],i]))};
 }
-function masterOrdinary_(register,row){
+function masterOrdinary_(register,row,fields=sheetFields_(register)){
  if(register.sensitive||masterTrackerFor(register.formNumber)==='T5')throw Error('Confidential row excluded.');
- const m=masterColumnMap_.forms[register.formNumber],fields=sheetFields_(register);
+ const m=masterColumnMap_.forms[register.formNumber];
  if(!m||!row[0])throw Error('Missing source receipt or field map.');
  const map=new Map([['@key',register.formNumber+'|'+String(row[0])],['@form',register.formNumber],['@service',register.tab],['@tracker',masterTrackerFor(register.formNumber)],['@kind','Register record'],['@receipt',row[0]],['@submitted',row[1]],['@by',row[2]],['@flags',row[3]],['@serialkey',row[4]]]);
  const system={dobSource:'@dobsource',lastEditRequest:'@edit',entrySignature:'@fingerprint'};

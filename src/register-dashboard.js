@@ -40,7 +40,7 @@ function openRegisterDashboard(register=active){
  dialog.append(filterBar,chips,facetPanel,result);
  document.body.append(dialog);
  let sequence=0,data=null,filters=new Map(),page=1,pageSize=20;
- dialog.addEventListener('close',()=>{sequence++;result.replaceChildren();facetPanel.replaceChildren();dialog.remove();if(registerDashboardDialog===dialog)registerDashboardDialog=null;},{once:true});
+ dialog.addEventListener('close',()=>{sequence++;if(typeof closeMasterRecordFilter_==='function')closeMasterRecordFilter_();result.replaceChildren();facetPanel.replaceChildren();dialog.remove();if(registerDashboardDialog===dialog)registerDashboardDialog=null;},{once:true});
  dialog.showModal();
  function query(){
   if(register.sensitive){
@@ -88,32 +88,9 @@ function openRegisterDashboard(register=active){
  function facetLabel(key,value){return facet(key)?.options.find(o=>o.value===value)?.label||value;}
  function openFacet(key){
   const field=facet(key);if(!field)return;
-  facetPanel.hidden=false;facetPanel.replaceChildren();
-  const title=node('h3',field.label+' filter'),search=node('input');
-  search.type='search';search.placeholder='Search allowed categories';search.autocomplete='off';search.spellcheck=false;
-  const optionList=node('div','','rd-facet-options'),allLabel=node('label','','role-check'),all=node('input');all.type='checkbox';
-  const allText=node('span','Select all matching options');allLabel.append(all,allText);
-  const selection=new Set(filters.get(key)||field.options.map(o=>o.value));
-  const actions=node('div','','actions');actions.append(
-   rdButton_('Apply filter',()=>{if(field.options.every(o=>selection.has(o.value)))filters.delete(key);else filters.set(key,new Set(selection));load();},'button primary'),
-   rdButton_('Clear this filter',()=>{filters.delete(key);load();}),
-   rdButton_('Cancel',()=>{facetPanel.hidden=true;facetPanel.replaceChildren();}));
-  facetPanel.append(title,rdField_('Search categories',search),allLabel,optionList,actions);
-  let matches=[];
-  const checked=()=>{const count=matches.filter(o=>selection.has(o.value)).length;all.checked=matches.length>0&&count===matches.length;all.indeterminate=count>0&&count<matches.length;all.disabled=!matches.length;};
-  function paintOptions(){
-   const term=search.value.trim().toLowerCase();matches=field.options.filter(o=>o.label.toLowerCase().includes(term));
-   optionList.replaceChildren();
-   for(const option of matches){
-    const label=node('label','','role-check'),check=node('input');check.type='checkbox';check.checked=selection.has(option.value);
-    check.onchange=()=>{if(check.checked)selection.add(option.value);else selection.delete(option.value);checked();};
-    label.append(check,node('span',option.label+' · '+rdFormat_(option.count)));optionList.append(label);
-   }
-   if(!matches.length)optionList.append(node('p','No matching categories.','muted'));
-   checked();
-  }
-  search.oninput=paintOptions;all.onchange=()=>{for(const o of matches){if(all.checked)selection.add(o.value);else selection.delete(o.value);}paintOptions();};
-  paintOptions();search.focus({preventScroll:true});
+  dashboardPicker_(facetPanel,field.label,field.options,filters.get(key),values=>{
+   if(values.length)filters.set(key,new Set(values));else filters.delete(key);load();
+  },true);
  }
  function renderFilters(){
   filterBar.replaceChildren();chips.replaceChildren();
@@ -197,19 +174,6 @@ function openRegisterDashboard(register=active){
   }
   paint();return container;
  }
- function exportCsv(){
-  if(!data||mode.value==='demo')return;
-  const rows=[['Aggregate operational report (not approved donor actuals)'],['Register',dataverseRegisterDisplay(data.register)],['From',data.from,'To',data.to,'Scope',data.scope],['Record unit',data.unitLabel],
-   ['Metric','Value'],...Object.entries(data.totals).map(([key,v])=>[key,v??'Suppressed']),...Object.entries(data.specific||{}).map(([k,v])=>[rdSpecificLabels_[k]||k,v])];
-  if(!data.sensitive)rows.push([],['Applied filters'],...[...filters].map(([k,v])=>[facet(k)?.label||k,[...v].map(x=>facetLabel(k,x)).join('; ')]),
-   [],['Service period','Register rows'],...data.trend.map(r=>[r.value,r.count]),
-   [],['Verified coarse location','Register rows'],...data.locations.map(r=>[r.label,r.count]),[],
-   [facet(data.groupBy)?.label||data.groupBy,...(data.splitBy?[facet(data.splitBy)?.label||data.splitBy]:[]),'Register rows','Distinct valid IDs','Linked rows','Unlinked rows'],
-   ...data.table.map(r=>[...r.labels,r.rows,r.unique,r.linkedRows,r.unlinkedRows]));
-  const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/^\s*[=+\-@]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');
-  const link=node('a');link.download=(dataverseFormNumber(data.register)||'Register')+'-aggregate-'+data.register.replace(/[^\w-]+/g,'-')+'-'+data.from+'-'+data.to+'.csv';
-  link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
- }
  function render(){
   result.replaceChildren();
   const summary=node('div','','rd-stats');
@@ -231,15 +195,35 @@ function openRegisterDashboard(register=active){
   for(const [k,v] of Object.entries(data.specific||{}))summary.append(stat(rdSpecificLabels_[k]||k,v,'Documented operational count, not donor actual'));
   const actions=node('div','','actions');
   if(mode.value==='live'){
-   actions.append(rdButton_('Download aggregate CSV',exportCsv));
+   actions.append(rdButton_('Download aggregate CSV',()=>{const d=dashboardRegisterAggregateData_(data);dashboardExportDownload_('csv',d.columns,d.rows,register.formNumber+'-aggregate-'+data.from+'-'+data.to,d.metadata);}));
    if(register.department==='chw'&&typeof openChwReport==='function')actions.append(rdButton_('CHW indicator reports',()=>{dialog.close();openChwReport();}));
   }
   result.append(summary,actions);
+  const report=data,input=query(),rev=sequence,isCurrent=()=>operator===session&&dialog.open&&rev===sequence;
+  result.append(dashboardTools_({session,key:register.formNumber,input,report,current:isCurrent,live:mode.value==='live',
+   drill:value=>toggleFilter('servicePeriod',value),compare:q=>callRegisterBackend(register.tab,'registerDashboard',session,register.tab,q),
+   restore:q=>{from.value=q.from;to.value=q.to;interval.value=q.interval;filters=new Map(Object.entries(q.filters).map(([k,v])=>[k,new Set(v)]));group.value=q.groupBy;split.replaceChildren(new Option(q.splitBy,q.splitBy));load();}
+  }));
+  result.append(dashboardQualityPanel_([
+   {label:'Recorded ID linkage',good:t.linkedRows,total:t.rows,note:'Valid recorded ID rows / filtered rows'},
+   {label:'No saved quality flags',good:t.rows-t.flaggedRows,total:t.rows,note:'Not evidence of verified clinical accuracy'},
+   {label:'Valid receipt format',good:t.rows-t.unverifiedReceipts,total:t.rows,note:'Valid submission receipt format'},
+   {label:'No repeated receipts',good:t.rows-t.duplicateReceipts,total:t.rows,note:'Rows apart from repeated valid receipts'}
+  ]));
+  if(mode.value==='live'){
+   result.append(dashboardAggregateExport_(register.formNumber+'-aggregate-'+report.from+'-'+report.to,()=>dashboardRegisterAggregateData_(report),isCurrent,async()=>{
+    const all=await callRegisterBackend(register.tab,'registerDashboard',session,register.tab,{...input,filters:{}});return dashboardRegisterAggregateData_(all);
+   },[{id:'charts',label:'Filtered chart data',getData:()=>dashboardRegisterAggregateData_(report,true)}]));
+   if(centralClinical||!iycfTabs.has(register.tab))result.append(masterRecordWorkspace_(register.tab,input,session,isCurrent,'live',[],register));
+   else result.append(node('p','Full-field dashboard records require the centralized clinical backend. Open the original register records for legacy IYCF.','muted'));
+  }
+
   const charts=node('div','','rd-charts');
   charts.append(plot('Trend by service date',data.trend,row=>toggleFilter('servicePeriod',row.value)),
    plot('Top filtered categories',data.table.slice(0,12).map(r=>({...r,label:r.labels.join(' / '),count:r.rows})),row=>{
     filters.set(data.groupBy,new Set([row.values[0]]));if(data.splitBy)filters.set(data.splitBy,new Set([row.values[1]]));load();
    }));
+  for(const b of data.breakdowns||[])if(b.key!==data.groupBy&&b.rows.length)charts.append(plot(b.label+(b.multi?' (overlapping categories)':''),b.rows.slice(0,12),row=>toggleFilter(b.key,row.value)));
   result.append(charts);
   if(facet('location'))result.append(renderMap());
   result.append(renderTable());

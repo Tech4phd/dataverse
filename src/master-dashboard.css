@@ -84,3 +84,23 @@ html[data-dv-theme=dark] .md-popup{--md-text:#f2f8fc;--md-muted:#b0c6d8;--md-blu
 .md-matrix th:not(:first-child){white-space:normal;min-width:90px;max-width:200px}
 .md-toolbar .md-field:first-child{flex:1 1 180px;max-width:370px}
 .md-stack-track .md-stack-part{min-width:0}
+
+
+/* Common quality, export and record components also appear in register dialogs. */
+.register-dashboard{--md-text:var(--dv-text,#203247);--md-card:var(--dv-surface,#fff);--md-subtle:var(--dv-surface-muted,#f3f6f9);--md-line:var(--dv-border,#b9c6d2);--md-hair:var(--dv-border,#d7e0e8);--md-blue:var(--dv-accent,#176b82);--md-teal:var(--dv-accent,#08786c);--md-track:var(--dv-border,#e2e8f0)}
+.dashboard-quality-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.dashboard-quality-track{height:6px;background:var(--md-track,#e3e8ee);border-radius:8px;overflow:hidden;margin-top:4px}
+.dashboard-quality-track>span{height:100%;display:block;background:var(--md-teal,#08786c)}
+.dashboard-record-details{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:8px 15px;max-height:65vh;overflow:auto}
+.dashboard-record-details dt{font-weight:600;overflow-wrap:anywhere}
+.dashboard-record-details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.md-record-action input[type=checkbox],.md-card>label.md-check input[type=checkbox]{height:17px;width:17px;min-width:17px}
+.md-record-action .button,.md-actions button,.md-record-tools button{white-space:nowrap}
+.register-dashboard .md-card{min-width:0;max-width:100%;margin-block:10px}
+@media(max-width:520px){.dashboard-record-details{grid-template-columns:1fr;gap:5px}.dashboard-record-details dd{margin-bottom:8px}.md-actions button{max-width:100%;font-size:.78rem}}
+
+html[data-dv-theme=dark] .register-dashboard{--md-text:#f2f8fc;--md-muted:#b0c6d8;--md-blue:#8bd3ff;--md-teal:#87e2d3;--md-line:#355367;--md-hair:#2b485d;--md-card:#102b40;--md-subtle:#0b2236;--md-tint:#1d3d54;--md-track:#2d4a60}
+.register-dashboard{--md-muted:#526b80;--md-tint:#e4f1f9}
+.register-dashboard .md-quiet,.register-dashboard .md-chip{border:1px solid var(--md-line);background:var(--md-subtle);color:var(--md-text);padding:.3rem .5rem;border-radius:5px;font-size:.83rem}
+:is(.register-dashboard,#master-dashboard) .md-card>label.md-check{display:flex;align-items:flex-start;gap:8px;max-width:100%;font-size:.85rem}
+:is(.register-dashboard,#master-dashboard) .md-card>label.md-check input{flex:0 0 17px;padding:0;min-height:17px}
