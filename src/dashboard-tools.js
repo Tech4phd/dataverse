@@ -21,6 +21,8 @@ function dashboardTools_({session,key,input,report,restore,compare,current,live,
  const dictionary=node('details');dictionary.append(node('summary','Indicator definitions and sources'));
  for(const line of [report.unitLabel||'Ordinary register rows from authorized sources', 'Reporting date = recorded service date. Invalid dates are excluded.','Distinct IDs = valid recorded patient IDs counted once within scope. Do not sum subgroup totals.','Quality flags = rows with a stored warning. Multiple selections within a field use OR. Different fields use AND.','Working target = session-only scenario for this exact filter set. It is not an approved donor target.',...(report.scope?.registers||[]).filter(r=>!r.confidential).map(r=>r.code+' · '+r.label+' · '+r.permission)])dictionary.append(node('p',line,'md-caption'));
  if(live){
+  const workflow=byId('open-data-workflow');
+  if(workflow&&!workflow.disabled&&!workflow.hidden)bar.append(mdButton_('Review packages',()=>{if(current())workflow.click();}));
   const back=mdButton_('Compare previous period',async()=>{
    const day=86400000,first=Date.parse(input.from),days=Date.parse(input.to)-first+day;
    const q={...input,from:new Date(first-days).toISOString().slice(0,10),to:new Date(first-day).toISOString().slice(0,10)};
@@ -53,7 +55,20 @@ function dashboardTools_({session,key,input,report,restore,compare,current,live,
   const svg=(tag,attrs)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
   const graph=svg('svg',{viewBox:'0 0 680 155',width:'100%','aria-label':'Service date trend · '+key,role:'group',xmlns:'http://www.w3.org/2000/svg'});
   const peak=Math.max(...series.map(d=>d.records??d.count)),max=Math.max(1,peak),points=series.map((d,i)=>[32+610*i/(series.length-1),111-86*(d.records??d.count)/max]);
-  graph.append(svg('polyline',{points:points.join(' '),fill:'none',stroke:'#168679','stroke-width':3}));
+  const plot=svg('g',{'aria-hidden':'true'});
+  graph.append(plot);
+  const type=mdSelect_([['line','Line'],['bars','Bars'],['area','Area']],'line');
+  function redraw(){
+   plot.replaceChildren();
+   if(type.value==='bars'){
+    const w=Math.max(.5,Math.min(45,490/points.length));
+    for(const [x,y] of points)plot.append(svg('rect',{x:x-w/2,y,width:w,height:111-y,fill:'#168679'}));
+   }else{
+    if(type.value==='area')plot.append(svg('polygon',{points:'32,111 '+points.join(' ')+' 642,111',fill:'#168679','fill-opacity':.2}));
+    plot.append(svg('polyline',{points:points.join(' '),fill:'none',stroke:'#168679','stroke-width':3}));
+   }
+  }
+  type.onchange=redraw;redraw();bar.append(mdField_('Trend chart',type));
   series.forEach((d,i)=>{
    const [cx,cy]=points[i],label=d.month||d.value,tip=label+' · '+(d.records??d.count)+' rows';
    const dot=svg('circle',{cx,cy,r:4,fill:'#168679',tabindex:0,role:'button','aria-label':tip});

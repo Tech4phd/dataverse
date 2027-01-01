@@ -8,12 +8,12 @@ function masterRecordsQuery_(target,input,profile,fullHistory=false){
  const scope=masterDashboardScope_(profile,target);
  if(!scope.allowed.length)throw Error('Access denied for this register.');
  const raw=input||{};
- if(!raw||typeof raw!=='object'||Array.isArray(raw)||JSON.stringify(raw).length>120000||Object.keys(raw).some(k=>!['from','to','services','facilities','sexes','ageBands','communities','search','columnFilters','cursor','pageSize'].includes(k)))throw Error(masterRecordsError_);
- const base={};for(const key of ['from','to','services','facilities','sexes','ageBands','communities'])if(raw[key]!==undefined)base[key]=raw[key];
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||JSON.stringify(raw).length>120000||Object.keys(raw).some(k=>!['from','to','rule','services','facilities','sexes','ageBands','communities','search','columnFilters','cursor','pageSize'].includes(k)))throw Error(masterRecordsError_);
+ const base={};for(const key of ['from','to','rule','services','facilities','sexes','ageBands','communities'])if(raw[key]!==undefined)base[key]=raw[key];
  const query=masterDashboardQuery_(target,base,scope.allowed),layout=masterLayout_(target);
  const {search,filters,ordered,pageSize}=dashboardRecordFilters_(raw,layout);
  const services=query.services.filter(s=>!s.confidential&&(!query.filters.services.size||query.filters.services.has(s.code)));
- const binding=digest_(JSON.stringify([profile.userId,profile.role,profile.admin,profile.editScope,target,query.from,query.to,
+ const binding=digest_(JSON.stringify([profile.userId,profile.role,profile.admin,profile.editScope,target,query.from,query.to,raw.rule,
   Object.entries(query.filters).map(([key,set])=>[key,[...set].sort()]),search,ordered,scope.permissions,services.map(s=>s.code),fullHistory]));
  const {index,row}=dashboardRecordCursor_(raw.cursor,binding,services.length);
  return {scope,query,layout,services,search:dashboardSearchKey_(search),filters,pageSize,binding,index,row,fullHistory};
@@ -66,7 +66,7 @@ function masterTrackerRecordsInternal_(token,target,input,fullHistory){
   return raw=>{
    if(!opts.fullHistory){
     const r=mdCategoricalRow_(p,{values:masterRecordDateValues_(register,raw,p,positions)});
-    if(!validDate(r.date)||r.date<opts.query.from||r.date>opts.query.to||['services','facilities','sexes','ageBands','communities'].some(k=>opts.query.filters[k].size&&!opts.query.filters[k].has(r[k])))return null;
+    if(!validDate(r.date)||r.date<opts.query.from||r.date>opts.query.to||dvFailures_(opts.query,['services','facilities','sexes','ageBands','communities'].filter(k=>opts.query.filters[k].size&&!opts.query.filters[k].has(r[k]))).length)return null;
    }
    return masterOrdinary_(register,raw,fields);
   };

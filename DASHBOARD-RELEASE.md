@@ -8,6 +8,14 @@ Global filters affect the report and its source table. Search and exact column f
 
 The aggregate centre supports XLSX, CSV, JSON, direct text-column Parquet and RDS and Python/R/combined packages. Use Print / PDF to print a separate aggregate-only document. The trend supports SVG and PNG. Extract a research ZIP to a restricted directory. Run python analysis.py with pandas, or python analysis.py --parquet with pyarrow. Run Rscript analysis.R from the extracted folder with jsonlite to create dataset.rds. JSON retains original values. CSV prefixes spreadsheet formula triggers with an apostrophe. Preserve text identifiers when importing. A restricted clinical export can contain patient identifiers and notes. It is unsuitable for public sharing.
 
+## New controls
+
+Use বাংলা or English in the dashboard header for common controls. Clinical values, register terminology, some instructions and server messages stay in the original language. Review packages opens the existing operational workflow. Its access checks, scope and ledger remain separate. The button does not attest or transmit a report.
+
+Select fields before opening Advanced filters. Use each displayed number at least once. For example, (1 OR 2) AND NOT 3 includes either of the first two selections and excludes the third. NOT binds before AND, then OR. Service selection, date range, service period, access scope, search and column filters remain mandatory. Changing the set of eligible fields resets the expression. Counts in expression mode reflect matching records. Restricted dashboards do not accept expressions. The parser limits nesting to ten levels, length to 256 characters and token count to 80.
+
+Choose a line, area or bar trend when two or more periods exist. In the export centre the browser encodes one part in a cancellable Web Worker. Stay on the same view until the file is ready. Quick export shortcuts remain synchronous. Without Worker support encoding falls back to the page. No server queue, automatic upload, browser database or post-logout delivery is used. Browser memory includes the worker's copy. Keep the existing part limits. Each raw page requires a matching permission stamp. After encoding the app rechecks the server allowlist and read scope before triggering download. This cannot prevent copying already displayed records.
+
 ## Owner rollout
 
 1. Back up the deployed private project and original settings. Use the existing private build process with the changed source files. Never replace private workbook or Drive routing with the blank public bootstrap constants. Run node build.mjs on the complete checkout. The existing Pages workflow rebuilds the browser bundle on main. No generated app bundle or offline packages are committed in this change.
@@ -33,8 +41,8 @@ An owner may set DASHBOARD_INDICATORS_CR-001 to a JSON array like the synthetic 
 | 2 | Shared schema-driven register and master rendering |
 | 3 | Controlled dimensions prioritized by service |
 | 4 | Existing clinical KPIs and versioned target configuration. Programme definitions require approval |
-| 5 | Multi-select OR within fields and AND across fields, drill-down and session preset. No arbitrary nested expressions |
-| 6 | Period comparison, maps, trend SVG and PNG, chart data. Additional chart types require specifications |
+| 5 | Multi-select OR within fields and AND across fields, drill-down and session preset. Bounded nested AND, OR and NOT expressions |
+| 6 | Period comparison, maps, trend SVG and PNG, chart data. Line, area and bar trend switch |
 | 7 | Full-field grid, column layout for session, multi-key sort within memory budget |
 | 8 | Full, filtered, page and selection downloads. Master XLSX splits rows by form when Form ID is included. Coarse period export omits counts under ten and buckets others by ten. This does not guarantee anonymity. No unattended server jobs |
 | 9 | Access checks, restricted reporting and raw export allowlist |
@@ -43,7 +51,7 @@ An owner may set DASHBOARD_INDICATORS_CR-001 to a JSON array like the synthetic 
 | 12 | Inclusive date cutoff with owner-controlled reopening |
 | 13 | Shared source projections, bounded reads and session cleanup |
 | 14 | Backup and rollback instructions. Private restore drill and independent security review remain pending |
-| 15 | Bengali field guide, keyboard controls and responsive tests. Full translation and accessibility audit remain pending |
+| 15 | Bengali field guide and dashboard control toggle, keyboard controls and responsive tests. Full translation and accessibility audit remain pending |
 | 16 | Synthetic load checks. Benchmark private Sheets latency before rollout |
 | 17 | Browser and Apps Script build integration |
 | 18 | Synthetic model, policy, export and browser tests |
@@ -52,6 +60,15 @@ An owner may set DASHBOARD_INDICATORS_CR-001 to a JSON array like the synthetic 
 
 ## Engineering checks
 
-Run node tests/dashboard-binary.mjs, node tests/dashboard-platform.mjs, node tests/register-dashboard.mjs, node tests/master-dashboard.mjs, node tests/master-records.mjs and node tests/live-audit.mjs after building. With Playwright and Chromium installed, set CHROMIUM to the executable and run node tests/register-dashboard-browser.cjs and node tests/master-dashboard-browser.cjs. The new export and comparison UI also needs browser acceptance testing.
+Run node tests/dashboard-binary.mjs, node tests/dashboard-platform.mjs, node tests/register-dashboard.mjs, node tests/master-dashboard.mjs, node tests/master-records.mjs and node tests/live-audit.mjs after building. With Playwright and Chromium installed, set CHROMIUM to the executable and run node tests/register-dashboard-browser.cjs and node tests/master-dashboard-browser.cjs. The register browser test covers language switching, NOT and all eight aggregate file downloads. Verify live raw export revocation and comparison against staging sources.
+
+Run node tests/dashboard-load.mjs for a repeatable synthetic benchmark. One local Node sample took 595 ms for 10,000 rows, 1,319 ms for 50,000 and 4,768 ms for 100,000. The largest run selected 50,000 rows and process peak RSS reached 168,788 KiB. These measurements exclude network and Sheets reads. Do not treat them as production capacity.
+
+### Staging acceptance
+
+- Save a version of the current Apps Script, preserve private properties, permissions and routing, and take a restricted workbook backup including review journals. Verify restore on separate synthetic copies before changing production.
+- Test a permitted and denied account per scope, sign out during encoding, revoke raw access between page reads, and check metadata-only audit logs. Reconcile filtered totals, exports, duplicate receipts, monthly closure, restore and separate protected reports.
+- Record end-to-end cold and warm response times and failures for representative authorized sites at normal and peak volume. Confirm with Programme, MIS and field staff before changing the production version. Roll back both client and server together on failed reconciliation.
+
 
 The reporting journal adds a linear scan per source per request with memory proportional to outstanding exclusions. Multi-key sorting costs O(n log n) comparisons within one bounded batch. Register analysis scans source rows once, with work proportional to row width, controlled dimensions and emitted category combinations. Exact distinct IDs and receipt tracking need memory proportional to distinct keys and group memberships. Record pages have at most 50 rows. Source reads use at most 150 rows per batch in the grid. Rendered cells scale with page size times visible columns. Export parts use at most 100 requests, 450,000 projected cells or an estimated 12 MB of row text, whichever comes first. Workbook XML, ZIP compression and DOM overhead need additional memory. A failed page is never silently reported as complete. Source row inserts or deletions during pagination can change results.

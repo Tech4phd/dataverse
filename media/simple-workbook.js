@@ -1,6 +1,6 @@
 'use strict';
 
-function downloadSimpleWorkbook(headers,data,tab,fileName,groupIndex=-1) {
+function dvWorkbook_(headers,data,tab,groupIndex=-1) {
  if(data.length >= 1048576 || headers.length > 16384) throw Error('The export exceeds Excel worksheet limits. Narrow the filters and try again.');
  let column='';
  for(let count=headers.length;count>0;count=Math.floor((count-1)/26)){
@@ -36,7 +36,10 @@ function downloadSimpleWorkbook(headers,data,tab,fileName,groupIndex=-1) {
  names.forEach((name,i)=>files['xl/worksheets/sheet'+(i+1)+'.xml']=worksheet(groups.get(name)));
  const bytes = fflate.zipSync(Object.fromEntries(Object.entries(files).map(([path, content]) =>
   [path, fflate.strToU8(content)])));
- const url = URL.createObjectURL(new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ return new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function downloadSimpleWorkbook(headers,data,tab,fileName,groupIndex=-1){
+ const url=URL.createObjectURL(dvWorkbook_(headers,data,tab,groupIndex));
  const link = document.createElement('a');
  link.href = url;
  link.download = fileName;

@@ -38,16 +38,19 @@ function openRegisterDashboard(register=active){
  const facetPanel=node('section','','panel rd-facet-panel');facetPanel.hidden=true;
  const filterBar=node('div','','rd-filter-bar actions'),chips=node('div','','rd-filter-bar actions'),result=node('div','','rd-result');
  dialog.append(filterBar,chips,facetPanel,result);
+ const disconnect=dvLocalize_(dialog,headerActions,session);dialog.addEventListener("close",disconnect,{once:true});
  document.body.append(dialog);
  let sequence=0,data=null,filters=new Map(),page=1,pageSize=20;
  dialog.addEventListener('close',()=>{sequence++;if(typeof closeMasterRecordFilter_==='function')closeMasterRecordFilter_();result.replaceChildren();facetPanel.replaceChildren();dialog.remove();if(registerDashboardDialog===dialog)registerDashboardDialog=null;},{once:true});
  dialog.showModal();
+ let rule=null;
  function query(){
+  if(rule&&JSON.stringify(rule.keys)!==JSON.stringify(dvLogicKeys_(filters.keys())))rule=null;
   if(register.sensitive){
    const [year,m]=month.value.split('-').map(Number),last=new Date(Date.UTC(year,m,0)).toISOString().slice(0,10);
    return {from:month.value+'-01',to:last,interval:'month',filters:{},groupBy:'',splitBy:''};
   }
-  return {from:from.value,to:to.value,interval:interval.value,filters:Object.fromEntries([...filters].map(([k,v])=>[k,[...v]])),groupBy:group.value,splitBy:split.value};
+  return {...(rule?{rule}:{}),from:from.value,to:to.value,interval:interval.value,filters:Object.fromEntries([...filters].map(([k,v])=>[k,[...v]])),groupBy:group.value,splitBy:split.value};
  }
  function paintBanner(){
   banner.hidden=mode.value!=='demo';
@@ -72,7 +75,7 @@ function openRegisterDashboard(register=active){
   }finally{if(ticket===sequence)refresh.disabled=false;}
  }
  form.onsubmit=e=>{e.preventDefault();load();};
- mode.onchange=()=>{sequence++;filters.clear();group.value='';split.value='';from.value=today.slice(0,7)+'-01';to.value=today;month.value=today.slice(0,7);interval.value='month';load();};
+ mode.onchange=()=>{rule=null;sequence++;filters.clear();group.value='';split.value='';from.value=today.slice(0,7)+'-01';to.value=today;month.value=today.slice(0,7);interval.value='month';load();};
  interval.onchange=()=>{filters.delete('servicePeriod');load();};
  from.onchange=to.onchange=()=>{filters.delete('servicePeriod');load();};
  month.onchange=()=>load();
@@ -104,6 +107,7 @@ function openRegisterDashboard(register=active){
    const text=[...values].map(v=>facetLabel(key,v)).join(', ');
    chips.append(rdButton_((facet(key)?.label||key)+': '+(values.size?values.size>2?values.size+' selected':text:'None')+' ×',()=>{filters.delete(key);load();}));
   }
+  dvRuleEditor_(chips,filters,rule,key=>facet(key)?.label||key,next=>{rule=next;load();});
   if(filters.size)chips.append(rdButton_('Clear all field filters',()=>{filters.clear();load();}));
  }
  function stat(label,value,description=''){
@@ -202,7 +206,7 @@ function openRegisterDashboard(register=active){
   const report=data,input=query(),rev=sequence,isCurrent=()=>operator===session&&dialog.open&&rev===sequence;
   result.append(dashboardTools_({session,key:register.formNumber,input,report,current:isCurrent,live:mode.value==='live',
    drill:value=>toggleFilter('servicePeriod',value),compare:q=>callRegisterBackend(register.tab,'registerDashboard',session,register.tab,q),
-   restore:q=>{from.value=q.from;to.value=q.to;interval.value=q.interval;filters=new Map(Object.entries(q.filters).map(([k,v])=>[k,new Set(v)]));group.value=q.groupBy;split.replaceChildren(new Option(q.splitBy,q.splitBy));load();}
+   restore:q=>{rule=q.rule||null;from.value=q.from;to.value=q.to;interval.value=q.interval;filters=new Map(Object.entries(q.filters).map(([k,v])=>[k,new Set(v)]));group.value=q.groupBy;split.replaceChildren(new Option(q.splitBy,q.splitBy));load();}
   }));
   if(report.quality)result.append(dvQuality_(report));
   result.append(dashboardQualityPanel_([
@@ -213,7 +217,7 @@ function openRegisterDashboard(register=active){
   ]));
   if(mode.value==='live'){
    result.append(dashboardAggregateExport_(register.formNumber+'-aggregate-'+report.from+'-'+report.to,()=>dashboardRegisterAggregateData_(report),isCurrent,async()=>{
-    const all=await callRegisterBackend(register.tab,'registerDashboard',session,register.tab,{...input,filters:{}});return dashboardRegisterAggregateData_(all);
+    const all=await callRegisterBackend(register.tab,'registerDashboard',session,register.tab,{...input,rule:null,filters:{}});return dashboardRegisterAggregateData_(all);
    },[{id:'coarse',label:'Period ranges · omit counts below 10',getData:()=>dvCoarseTrend_(report)},{id:'charts',label:'Filtered chart data',getData:()=>dashboardRegisterAggregateData_(report,true)}]));
    if(centralClinical||!iycfTabs.has(register.tab))result.append(masterRecordWorkspace_(register.tab,input,session,isCurrent,'live',[],register));
    else result.append(node('p','Full-field dashboard records require the centralized clinical backend. Open the original register records for legacy IYCF.','muted'));

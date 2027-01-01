@@ -163,7 +163,7 @@ function rdQuery_(register,input,dimensions){
     typeof groupBy!=='string'||typeof splitBy!=='string')throw Error(registerDashboardErrors_[0]);
  if(register.sensitive){
   const [year,month]=from.split('-').map(Number),last=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
-  if(interval!=='month'||from.slice(-2)!=='01'||to!==last||Object.keys(filters).length||groupBy||splitBy)throw Error(registerDashboardErrors_[2]);
+  if(input.rule!=null||interval!=='month'||from.slice(-2)!=='01'||to!==last||Object.keys(filters).length||groupBy||splitBy)throw Error(registerDashboardErrors_[2]);
   return {from,to,interval,selected:new Map(),groupBy:'',splitBy:''};
  }
  if(interval==='day'&&(Date.parse(to)-Date.parse(from))/86400000>366)throw Error(registerDashboardErrors_[1]);
@@ -174,7 +174,7 @@ function rdQuery_(register,input,dimensions){
   selected.set(key,new Set(values));
  }
  if(groupBy&&!dimensions.has(groupBy)||splitBy&&(!groupBy||!dimensions.has(splitBy)||groupBy===splitBy))throw Error(registerDashboardErrors_[0]);
- return {from,to,interval,selected,groupBy:groupBy||rdPreferredDimensions_(register,dimensions)[0]||'servicePeriod',splitBy};
+ return {from,to,interval,selected,logic:dvLogic_(input.rule,dvLogicKeys_(selected.keys())),groupBy:groupBy||rdPreferredDimensions_(register,dimensions)[0]||'servicePeriod',splitBy};
 }
 function rdSpecificTotals_(register){
  if(register.tab==='EPI Immunization')return {currentServiceRecords:0,historyRecords:0,recordedCurrentDoses:0};
@@ -216,7 +216,7 @@ function rdSelectedFailures_(values,date,query,dimensions,rowValues){
   const vals=rowValues?rowValues.get(key):dimensions.get(key).get(values,date,rdPeriod_(date,query.interval));
   if(!vals.some(v=>selected.has(v)))failed.push(key);
  }
- return failed;
+ return dvFailures_(query,failed);
 }
 function registerDashboardAggregation_(register,rows,query,dimensions){
  const totals={rows:0,linkedRows:0,unlinkedRows:0,flaggedRows:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRows:0,unique:0};
@@ -376,4 +376,43 @@ function registerDashboardDemo_(register,input,today){
  const query=rdQuery_(register,input,dimensions);
  const data=registerDashboardAggregation_(register,registerDashboardDemoRows_(register,today),query,dimensions);
  return {...data,demo:true,register:register.tab,unitLabel:rdUnits_[register.tab]||'Saved register rows',from:query.from,to:query.to,scope:'demo'};
+}
+
+
+// Compile a bounded expression over selected controlled dimensions once.
+// Values and service permissions never become executable source.
+function dvLogic_(rule,keys){
+ if(rule===undefined||rule===null)return null;
+ const bad=()=>{throw Error('Invalid request.');};
+ if(!keys.length||typeof rule!=='object'||typeof rule.text!=='string'||rule.text.length>256||
+    JSON.stringify(rule.keys)!==JSON.stringify(keys))bad();
+ const tokens=rule.text.toUpperCase().match(/\d+|[A-Z]+|[^\s]/g)||[],used=new Set();
+ if(tokens.length>80)bad();
+ let pos=0;
+ function atom(depth){
+  if(depth>10)bad();
+  const t=tokens[pos++];
+  if(t==='NOT'){const child=atom(depth+1);return failed=>!child(failed);}
+  if(t==='('){const inner=or(depth+1);if(tokens[pos++]!==')')bad();return inner;}
+  if(!/^[1-9]\d?$/.test(t)||Number(t)>keys.length)bad();
+  const key=keys[Number(t)-1];used.add(key);return failed=>!failed.has(key);
+ }
+ function and(depth){
+  const items=[atom(depth)];
+  while(tokens[pos]==='AND'){pos++;items.push(atom(depth));}
+  return items.length===1?items[0]:failed=>items.every(fn=>fn(failed));
+ }
+ function or(depth){
+  const items=[and(depth)];
+  while(tokens[pos]==='OR'){pos++;items.push(and(depth));}
+  return items.length===1?items[0]:failed=>items.some(fn=>fn(failed));
+ }
+ const run=or(0);
+ if(pos!==tokens.length||used.size!==keys.length)bad();
+ return failed=>run(new Set(failed))?[]:['#expression'];
+}
+function dvLogicKeys_(keys){return [...keys].filter(k=>k!=='services'&&k!=='servicePeriod').sort();}
+function dvFailures_(query,failed){
+ if(!query.logic)return failed;
+ return failed.includes('services')||failed.includes('servicePeriod')?['#scope']:query.logic(failed);
 }

@@ -139,11 +139,14 @@ function masterRecordWorkspace_(target,input,session,isCurrent,mode,authorized,r
      plan={format:format.value,scope:scope.value,columns:indices.map(i=>source.columns[i]),indices,single,selected,query:{...loadedQuery,cursor:null,pageSize:single?loadedQuery.pageSize:50}};
      continuation=single?loadedQuery.cursor:null;
     }
-    const loadPage=cursor=>callBackend('dashboardExportRecords',session.token,register?'register':'master',target,plan.scope,plan.format,{...plan.query,cursor});
+    const loadPage=async cursor=>{const page=await callBackend('dashboardExportRecords',session.token,register?'register':'master',target,plan.scope,plan.format,{...plan.query,cursor});
+     if(!page.exportScope||plan.stamp&&plan.stamp!==page.exportScope)throw Error('Export permissions changed. Reload and check the backend version.');
+     plan.stamp=page.exportScope;return page;
+    };
     const batch=await dashboardCollectExport_(loadPage,continuation,source.columns,plan.indices,{single:plan.single,selected:plan.selected,current});
     if(!current()||!confirmation.checked)return;
-    dashboardExportDownload_(plan.format,plan.columns,batch.rows,dashboardFileName_(register?.formNumber||target)+'-records-'+plan.scope+'-part-'+String(part).padStart(3,'0'),{kind:'authorized clinical records',scope:plan.scope,target,part,hasMore:Boolean(batch.next),filters:plan.scope==='full'?{}:{...plan.query,cursor:undefined},ordinaryOnly:true});
-    info.textContent='Part '+part+' prepared · '+batch.rows.length+' records.'+(batch.next?' More source pages remain; download the next part.':' Export completed.');
+    await dvJob_(()=>current()&&confirmation.checked,button,()=>callBackend('dashboardExportConfirm',session.token,plan.stamp),plan.format,plan.columns,batch.rows,dashboardFileName_(register?.formNumber||target)+'-records-'+plan.scope+'-part-'+String(part).padStart(3,'0'),{kind:'authorized clinical records',scope:plan.scope,target,part,hasMore:Boolean(batch.next),filters:plan.scope==='full'?{}:{...plan.query,cursor:undefined},ordinaryOnly:true});
+    if(!current()||!confirmation.checked)return;info.textContent='Part '+part+' prepared · '+batch.rows.length+' records.'+(batch.next?' More source pages remain; download the next part.':' Export completed.');
     continuation=batch.next;if(continuation){part++;button.textContent='Download next part';}else{plan=null;part=1;button.textContent='Download records';}
    }catch(e){if(current()&&!handleExpired(e)){info.textContent=e.message||'Export unavailable.';plan=null;part=1;continuation=null;button.textContent='Download records';}}
    finally{exporting=false;button.disabled=!confirmation.checked;format.disabled=scope.disabled=columns.disabled=false;}

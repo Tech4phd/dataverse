@@ -104,3 +104,8 @@ html[data-dv-theme=dark] .register-dashboard{--md-text:#f2f8fc;--md-muted:#b0c6d
 .register-dashboard .md-quiet,.register-dashboard .md-chip{border:1px solid var(--md-line);background:var(--md-subtle);color:var(--md-text);padding:.3rem .5rem;border-radius:5px;font-size:.83rem}
 :is(.register-dashboard,#master-dashboard) .md-card>label.md-check{display:flex;align-items:flex-start;gap:8px;max-width:100%;font-size:.85rem}
 :is(.register-dashboard,#master-dashboard) .md-card>label.md-check input{flex:0 0 17px;padding:0;min-height:17px}
+
+/* Keep translated controls readable and keyboard focus visible. */
+:is(#master-dashboard-content,.register-dashboard) :is(button,select,input,summary):focus-visible{outline:3px solid #118f93;outline-offset:3px}
+:is(#master-dashboard-content,.register-dashboard):lang(bn) button{white-space:nowrap;line-height:1.55;max-width:100%;overflow-x:auto}
+:is(#master-dashboard-content,.register-dashboard) .md-chips details{max-width:100%;overflow-wrap:anywhere}

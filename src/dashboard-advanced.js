@@ -91,3 +91,19 @@ function dvSortedView_(columns,rows){
  dialog.onclose=()=>{dialog.remove();if(masterRecordsDialog===dialog)masterRecordsDialog=null;};
  document.body.append(dialog);draw();dialog.showModal();
 }
+
+function dvRuleEditor_(host,filters,rule,label,commit){
+ const keys=dvLogicKeys_(filters.keys());
+ if(!keys.length)return;
+ const details=node('details'),input=node('input'),msg=node('p','','md-caption');
+ msg.setAttribute('role','status');
+ input.maxLength=256;input.value=rule?.text||keys.map((_,i)=>i+1).join(' AND ');
+ details.append(node('summary','Advanced filters'+(rule?' · '+rule.text:'')),node('p',keys.map((k,i)=>(i+1)+' = '+label(k)).join(' · ')),
+  node('p','Use each number. Example: (1 OR 2) AND NOT 3. Service and period always apply. Adding or removing a field resets the expression.','md-caption'),
+  mdField_('Expression',input),mdButton_('Apply expression',()=>{
+   const next={keys,text:input.value.trim()};
+   try{dvLogic_(next,keys);}catch{msg.textContent='Check numbers, operators and parentheses.';return;}
+   commit(next);
+  }),mdButton_('Reset expression',()=>commit(null)),msg);
+ host.append(details);
+}

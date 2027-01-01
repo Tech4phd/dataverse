@@ -50,6 +50,18 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
    await rd.locator('.rd-stat').first().waitFor();
   }
   await open('OPD');assert.equal(await rd.locator('.rd-stat strong').first().textContent(),'0');
+  await rd.getByRole('button',{name:'বাংলা',exact:true}).click();
+  assert.equal(await rd.getByLabel('ডাটার উৎস').inputValue(),'live');
+  await rd.getByRole('button',{name:'English',exact:true}).click();
+  const centre=rd.locator('section.md-card').filter({hasText:'Export aggregate data'}).first();
+  for(const format of ['xlsx','rds','parquet','json','csv','python','r','zip']){
+   await centre.locator('select').first().selectOption(format);
+   const download=page.waitForEvent('download',{timeout:8000});
+   await centre.getByRole('button',{name:'Download',exact:true}).click();
+   const file=await download;
+   assert.ok(file.suggestedFilename().endsWith('.'+(['python','r'].includes(format)?'zip':format)));
+   assert.ok(statSync(await file.path()).size>0);
+  }
   let before=dashCalls();
   await rd.getByLabel('Data source').selectOption('demo');
   await rd.getByText('DEMO MODE',{exact:false}).first().waitFor();
@@ -61,6 +73,10 @@ const root=resolve(__dirname,'..'),base='https://tech4phd.github.io/dataverse/';
   await rd.getByRole('checkbox',{name:/Missing \/ invalid Patient ID/}).uncheck();
   await rd.getByRole('button',{name:'Apply filter',exact:true}).click();
   assert.equal(await rd.locator('.rd-stat strong').first().textContent(),'14');
+  await rd.getByText('Advanced filters',{exact:true}).click();
+  await rd.getByLabel('Expression',{exact:true}).fill('NOT 1');
+  await rd.getByRole('button',{name:'Apply expression'}).click();
+  assert.equal(await rd.locator('.rd-stat strong').first().textContent(),'1');
   await rd.getByRole('button',{name:'Clear all field filters'}).click();
   assert.equal(await rd.locator('.rd-stat strong').first().textContent(),'15');
   await rd.locator('path[data-location="camp:Camp 21"]').focus();

@@ -25,6 +25,7 @@ function doPost(event) {
       case 'registerDashboardRecords': data=registerDashboardRecords(args[0],args[1],args[2]); break;
       case 'dashboardCorrect': data=dashboardCorrect(args[0],args[1],args[2]); break;
       case 'dashboardReview': data=dashboardReview(...args); break;
+      case 'dashboardExportConfirm': data=dashboardExportConfirm(args[0],args[1]); break;
       case 'dashboardExportRecords': data=dashboardExportRecords(args[0],args[1],args[2],args[3],args[4],args[5]); break;
       case 'workflowStages': data=workflowStages(args[0],args[1],args[2]); break;
       case 'mhpssWorkspace': data=mhpssWorkspace(args[0],args[1],args[2],args[3]); break;

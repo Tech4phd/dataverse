@@ -7,14 +7,14 @@ function registerDashboardRecordsInternal_(token,tab,input,fullHistory){
  const actor=operator_(token,tab,'read');
  if(!['own','all'].includes(actor.readScope))throw Error('Access denied for this register.');
  const raw=input||{};
- if(!raw||typeof raw!=='object'||Array.isArray(raw)||JSON.stringify(raw).length>120000||Object.keys(raw).some(k=>!['from','to','interval','filters','groupBy','splitBy','search','columnFilters','cursor','pageSize'].includes(k)))throw Error(masterRecordsError_);
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||JSON.stringify(raw).length>120000||Object.keys(raw).some(k=>!['from','to','rule','interval','filters','groupBy','splitBy','search','columnFilters','cursor','pageSize'].includes(k)))throw Error(masterRecordsError_);
  const dims=registerDashboardDimensions_(register,rdLocationOptions_());
- const query=rdQuery_(register,Object.fromEntries(Object.entries(raw).filter(([k])=>['from','to','interval','filters','groupBy','splitBy'].includes(k))),dims);
+ const query=rdQuery_(register,Object.fromEntries(Object.entries(raw).filter(([k])=>['from','to','rule','interval','filters','groupBy','splitBy'].includes(k))),dims);
  const fields=sheetFields_(register),keys=['@receipt','@submitted','@by','@flags','@serialkey',...fields.map(f=>f.id)],headers=['Submission ID','Submitted at','Submitted by','DQA flags','Serial key',...fields.map(f=>f.displayLabel||f.label)];
  const layout={keys,headers,positions:new Map(keys.map((key,i)=>[key,i]))};
  const {search,filters,ordered,pageSize}=dashboardRecordFilters_(raw,layout);
  const services=[{code:register.formNumber}],scope={allowed:[register.formNumber],permissions:{[register.formNumber]:actor.readScope}};
- const binding=digest_(JSON.stringify([actor.userId,actor.role,actor.admin,actor.readScope,tab,query.from,query.to,query.interval,[...query.selected].map(([key,values])=>[key,[...values].sort()]).sort(),search,ordered,fullHistory]));
+ const binding=digest_(JSON.stringify([actor.userId,actor.role,actor.admin,actor.readScope,tab,query.from,query.to,query.interval,raw.rule,[...query.selected].map(([key,values])=>[key,[...values].sort()]).sort(),search,ordered,fullHistory]));
  const {index,row}=dashboardRecordCursor_(raw.cursor,binding,1);
  const opts={scope,layout,services,binding,pageSize,index,row,search:dashboardSearchKey_(search),filters,totalServices:1};
  const project=()=>rawRow=>{
@@ -42,6 +42,13 @@ function dashboardExportAuthorize_(token){
  if(!actor.admin||actor.iycfBridge||!Array.isArray(approved)||!approved.includes(actor.userId))throw Error(dashboardExportError_);
  return actor;
 }
+function dvExportScope_(actor){
+ return digest_(JSON.stringify([actor.userId,actor.role,actor.editScope,Object.keys(actor.permissions).sort().map(k=>[k,actor.permissions[k]?.read])]));
+}
+function dashboardExportConfirm(token,stamp){
+ if(typeof stamp!=='string'||stamp!==dvExportScope_(dashboardExportAuthorize_(token)))throw Error(dashboardExportError_);
+ return true;
+}
 function dashboardExportRecords(token,kind,target,scope,format,input){
  const actor=dashboardExportAuthorize_(token);
  if(!['master','register'].includes(kind)||!['filtered','full','current','selected'].includes(scope)||!['xlsx','csv','json','python','r','zip','rds','parquet'].includes(format)||!input||typeof input!=='object'||Array.isArray(input))throw Error(masterRecordsError_);
@@ -66,7 +73,7 @@ function dashboardExportRecords(token,kind,target,scope,format,input){
  // Record metadata only, never clinical content or receipt IDs. Fail closed
  // if the restricted audit store cannot record this export page.
  liveAuditRecord_(current,'dashboard export',register,page.records.length,[],[],kind==='master'?target:'',true);
- return page;
+ return {...page,exportScope:dvExportScope_(current)};
 }
 
 // Optional monthly close for ordinary register submissions and corrections.

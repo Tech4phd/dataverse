@@ -19,13 +19,15 @@ function masterDashboardQuery_(target,input,allowedCodes){
  const services=masterDashboardServices_(target).filter(s=>allowedCodes.includes(s.code)),options={services:services.map(s=>({value:s.code,label:s.label,tracker:s.tracker,confidential:s.confidential})),...mdOptions_};
  const q=input||{};
  if(!q||typeof q!=='object'||Array.isArray(q)||!validDate(q.from)||!validDate(q.to)||q.from>q.to||
-   (Date.parse(q.to)-Date.parse(q.from))/86400000>1096||Object.keys(q).some(k=>!['from','to',...Object.keys(options)].includes(k)))throw Error(masterDashboardError_);
+   (Date.parse(q.to)-Date.parse(q.from))/86400000>1096||Object.keys(q).some(k=>!['from','to','rule',...Object.keys(options)].includes(k)))throw Error(masterDashboardError_);
  const filters={};for(const [key,list] of Object.entries(options)){
   const values=q[key]===undefined?[]:q[key],valid=new Set(list.map(o=>o.value));
   if(!Array.isArray(values)||values.length>list.length||values.some(v=>typeof v!=='string'||!valid.has(v)))throw Error(masterDashboardError_);
   filters[key]=new Set(values);
  }
- return {target,from:q.from,to:q.to,services,options,filters};
+ if(target==='T5'&&q.rule!=null)throw Error(masterDashboardError_);
+ const logic=dvLogic_(q.rule,dvLogicKeys_(Object.keys(filters).filter(k=>filters[k].size)));
+ return {target,from:q.from,to:q.to,services,options,filters,logic};
 }
 function mdDateMonths_(from,to,wholeOnly=false){
  const list=[];let date=new Date(from.slice(0,7)+'-01T00:00:00Z');
@@ -73,7 +75,7 @@ function masterDashboardAggregate_(query,source,meta={}){
   const r=mdCategoricalRow_(item.projection,item.row),date=r.date;
   if(!validDate(date)){if(match('services',s.code))summary.undatedRecords++;continue;}
   if(date<query.from||date>query.to)continue;
-  const misses=dimensionKeys.filter(k=>!match(k,r[k]));
+  const misses=dvFailures_(query,dimensionKeys.filter(k=>!match(k,r[k])));
   // Facets are self excluding, as in the staff and form reports.
   if(misses.length<=1)for(const key of dimensionKeys)if(!misses.length||misses[0]===key){
    const counts=facetCounts[key];counts.set(r[key],(counts.get(r[key])||0)+1);

@@ -18,7 +18,9 @@ function mdAuthorizedServices_(target,session=operator){
  return list;
 }
 function canOpenMasterDashboard(target,session=operator){return mdAuthorizedServices_(target,session).length>0;}
+let dvDisconnect_;
 function clearMasterDashboard(){
+ dvDisconnect_?.();dvDisconnect_=null;
  masterDashboardEpoch++;
  if(typeof closeMasterRecordFilter_==='function')closeMasterRecordFilter_();
  if(masterDashboardPopup?.open)masterDashboardPopup.close();
@@ -117,10 +119,13 @@ function openMasterDashboard(target='ALL'){
  const filterbar=node('div','','md-filterbar'),chips=node('div','','md-chips'),chooser=node('div','','md-picker');chooser.hidden=true;
  const status=node('p','','md-status');status.setAttribute('role','status');const banner=node('p','','md-demo');banner.hidden=true;
  const recordsHost=node('div','','md-record-host'),results=node('div','','md-results');host.append(filterbar,chips,chooser,banner,status,recordsHost,results);
+ dvDisconnect_=dvLocalize_(host,topActions,session);
  show('master-dashboard');title.focus({preventScroll:true});
  function current(){return session===operator&&ticket===masterDashboardEpoch&&currentSection==='master-dashboard';}
+ let rule=pref?.rule||null;
  function query(){
-  const input={from:from.value,to:to.value};
+  if(rule&&JSON.stringify(rule.keys)!==JSON.stringify(dvLogicKeys_(filters.keys())))rule=null;
+  const input={...(rule?{rule}:{}),from:from.value,to:to.value};
   for(const key of Object.keys(mdFilterLabels_))input[key]=filters.has(key)?[...filters.get(key)]:[];
   // Demo must never expose extra restricted register labels.
   if(mode.value==='demo'){const permitted=new Set(authorized.map(s=>s.value));input.services=(input.services.length?input.services:authorized.map(s=>s.value)).filter(x=>permitted.has(x));}
@@ -137,10 +142,11 @@ function openMasterDashboard(target='ALL'){
   filterbar.replaceChildren(node('strong','Filter by'));chips.replaceChildren();
   for(const [key,name] of Object.entries(mdFilterLabels_)){if(target==='T5'&&key!=='services'||!activeOptions(key).length)continue;const b=mdButton_(name+(filters.has(key)?' · '+filters.get(key).size:''),()=>filterDialog(key));b.dataset.filterKey=key;b.setAttribute('aria-pressed',String(filters.has(key)));filterbar.append(b);}
   for(const [key,set] of filters){const values=[...set],text=values.length>2?values.length+' selected':values.map(v=>label(key,v)).join(', ');chips.append(mdButton_(mdFilterLabels_[key]+': '+text+' ×',()=>apply(key,[]),'md-chip'));}
+  dvRuleEditor_(chips,filters,rule,key=>mdFilterLabels_[key],next=>{rule=next;load();});
   if(filters.size)chips.append(mdButton_('Clear all filters',()=>{filters.clear();load();}));
  }
  function periodChanged(){if(period.value==='custom')return;from.value=period.value+'-01-01';to.value=period.value===year?today:period.value+'-12-31';load();}
- period.onchange=periodChanged;mode.onchange=()=>{filters.clear();if(mode.value==='demo'&&Date.parse(to.value)-Date.parse(from.value)<30*86400000&&Number(year)>2026){const prior=String(Number(year)-1);period.value=prior;from.value=prior+'-01-01';to.value=prior+'-12-31';}load();};from.onchange=to.onchange=()=>{period.value='custom';if(validDate(from.value)&&validDate(to.value)&&from.value<=to.value)load();};
+ period.onchange=periodChanged;mode.onchange=()=>{rule=null;filters.clear();if(mode.value==='demo'&&Date.parse(to.value)-Date.parse(from.value)<30*86400000&&Number(year)>2026){const prior=String(Number(year)-1);period.value=prior;from.value=prior+'-01-01';to.value=prior+'-12-31';}load();};from.onchange=to.onchange=()=>{period.value='custom';if(validDate(from.value)&&validDate(to.value)&&from.value<=to.value)load();};
  toolbar.onsubmit=e=>{e.preventDefault();load();};
  async function load(){
   if(!current())return;const rev=++request;payload=null;page=1;results.replaceChildren();recordsHost.replaceChildren();if(typeof closeMasterRecordFilter_==='function')closeMasterRecordFilter_();chooser.hidden=true;chooser.replaceChildren();refresh.disabled=true;filterButtons();
@@ -148,7 +154,7 @@ function openMasterDashboard(target='ALL'){
   status.textContent=mode.value==='demo'?'Calculating synthetic examples…':'Calculating authorized service aggregates…';
   try{
    if(!validDate(from.value)||!validDate(to.value)||from.value>to.value)throw Error('Choose a valid reporting date range.');
-   const input=query();masterDashboardPreferences.set(target,{period:period.value,mode:mode.value,from:from.value,to:to.value,filters:[...filters].map(([k,v])=>[k,[...v]])});if(typeof masterRecordWorkspace_==='function')recordsHost.replaceChildren(masterRecordWorkspace_(target,input,session,()=>current()&&rev===request,mode.value,authorized));const raw=mode.value==='demo'?masterDashboardDemo(target,input,today,authorized.map(x=>x.value)):await callBackend('masterTrackerDashboard',session.token,target,input);
+   const input=query();masterDashboardPreferences.set(target,{rule,period:period.value,mode:mode.value,from:from.value,to:to.value,filters:[...filters].map(([k,v])=>[k,[...v]])});if(typeof masterRecordWorkspace_==='function')recordsHost.replaceChildren(masterRecordWorkspace_(target,input,session,()=>current()&&rev===request,mode.value,authorized));const raw=mode.value==='demo'?masterDashboardDemo(target,input,today,authorized.map(x=>x.value)):await callBackend('masterTrackerDashboard',session.token,target,input);
    if(!current()||rev!==request)return;
    if(!raw||raw.target!==target||!raw.summary)throw Error('Update the Main Dataverse Apps Script to enable live Master Tracker dashboards.');
    payload=raw;status.textContent=(mode.value==='demo'?'Synthetic demonstration':raw.scope?.registers?.some(r=>r.permission==='own')?'Authorized scope · includes own-submission-only registers':raw.scope?.partial?'Authorized records only · partial scope':'Authorized clinical source aggregates')+' · '+raw.from+' to '+raw.to;
@@ -217,7 +223,7 @@ function openMasterDashboard(target='ALL'){
   const activeRequest=request;
   results.append(dashboardTools_({session,key:target,input:query(),report:payload,current:()=>current()&&activeRequest===request,live:mode.value==='live',
    compare:q=>callBackend('masterTrackerDashboard',session.token,target,q),
-   restore:q=>{period.value='custom';from.value=q.from;to.value=q.to;filters.clear();for(const k of Object.keys(mdFilterLabels_))if(q[k]?.length)filters.set(k,new Set(q[k]));load();},
+   restore:q=>{rule=q.rule||null;period.value='custom';from.value=q.from;to.value=q.to;filters.clear();for(const k of Object.keys(mdFilterLabels_))if(q[k]?.length)filters.set(k,new Set(q[k]));load();},
    drill:month=>{period.value='custom';from.value=month+'-01';const [y,m]=month.split('-').map(Number);to.value=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);load();}
   }));
   results.append(dashboardQualityPanel_([

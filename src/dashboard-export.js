@@ -21,17 +21,20 @@ function dashboardPackage_(columns,rows,metadata,format){
  return files;
 }
 function dashboardExportDownload_(format,columns,rows,name,metadata={}){
+ dvEncode_(format,columns,rows,name,metadata,dashboardDownloadBlob_);
+}
+function dvEncode_(format,columns,rows,name,metadata,emit){
  const safe=dashboardFileName_(name),headers=columns.map(c=>c.label),meta={...metadata,exportedAt:new Date().toISOString(),rowCount:rows.length};
- if(['parquet','rds'].includes(format)){dashboardDownloadBlob_(dvBinary_(columns,rows,format),safe+'.'+format,'application/octet-stream');return;}
+ if(['parquet','rds'].includes(format)){emit(dvBinary_(columns,rows,format),safe+'.'+format,'application/octet-stream');return;}
  if(format==='xlsx'){
   if(rows.some(row=>row.some(v=>typeof v==='string'&&v.length>32767)))throw Error('A cell exceeds the Excel text limit. Choose JSON, CSV or a research package.');
-  downloadSimpleWorkbook(headers,rows,'Data',safe+'.xlsx',columns.findIndex(c=>c.id==='@form'));return;
+  const file=dvWorkbook_(headers,rows,'Data',columns.findIndex(c=>c.id==='@form'));emit(file,safe+'.xlsx',file.type);return;
  }
- if(format==='csv'){dashboardDownloadBlob_(dashboardCsv_(headers,rows),safe+'.csv','text/csv;charset=utf-8');return;}
- if(format==='json'){dashboardDownloadBlob_(JSON.stringify({metadata:meta,columns,rows}),safe+'.json','application/json;charset=utf-8');return;}
+ if(format==='csv'){emit(dashboardCsv_(headers,rows),safe+'.csv','text/csv;charset=utf-8');return;}
+ if(format==='json'){emit(JSON.stringify({metadata:meta,columns,rows}),safe+'.json','application/json;charset=utf-8');return;}
  if(!['python','r','zip'].includes(format))throw Error('Unsupported export format.');
  const files=dashboardPackage_(columns,rows,meta,format);
- dashboardDownloadBlob_(fflate.zipSync(Object.fromEntries(Object.entries(files).map(([path,data])=>[path,fflate.strToU8(data)])),{level:3}),safe+'-'+format+'.zip','application/zip');
+ emit(fflate.zipSync(Object.fromEntries(Object.entries(files).map(([path,data])=>[path,fflate.strToU8(data)])),{level:3}),safe+'-'+format+'.zip','application/zip');
 }
 function dashboardExportSelect_(){return mdSelect_(dashboardFormats_,'xlsx');}
 function dashboardAggregateExport_(name,getData,isCurrent,fullData,extraScopes=[]){
@@ -44,8 +47,8 @@ function dashboardAggregateExport_(name,getData,isCurrent,fullData,extraScopes=[
    const extra=extraScopes.find(s=>s.id===scope.value);
    const dataset=extra?await extra.getData():scope.value==='period'?await fullData():getData();
    if(!isCurrent())return;
-   dashboardExportDownload_(select.value,dataset.columns,dataset.rows,name+'-'+scope.value,{...dataset.metadata,scope:scope.value,kind:'aggregate'});
-   status.textContent='Export prepared · '+dataset.rows.length+' rows.';
+   await dvJob_(isCurrent,button,null,select.value,dataset.columns,dataset.rows,name+'-'+scope.value,{...dataset.metadata,scope:scope.value,kind:'aggregate'});
+   if(!isCurrent())return;status.textContent='Export prepared · '+dataset.rows.length+' rows.';
   }catch(e){if(isCurrent()&&!handleExpired(e))status.textContent=e.message||'Export unavailable.';}finally{button.disabled=false;}
  },'button primary');
  tools.append(mdField_('Format',select),mdField_('Dataset',scope),button);card.append(tools,status);return card;
@@ -128,4 +131,41 @@ function dvCoarseTrend_(report){
  }
  if(!rows.length)throw Error('No period has at least ten matching records.');
  return {columns:[{id:'period',label:'Period start'},{id:'min',label:'Minimum rows'},{id:'max',label:'Maximum rows'}],rows,metadata:{notes:'Filtered counts in bands of ten. Small periods omitted. Review before sharing.'}};
+}
+
+// Build worker code exclusively from the same static functions as quick exports.
+// User data crosses the structured clone boundary only. No session token or disk.
+async function dvJob_(current,button,authorize,...args){
+ if(!current())throw Error('The request changed.');
+ if(typeof Worker==='undefined'){
+  if(authorize&&!(await authorize()))throw Error('Export permission changed.');
+  if(current())dashboardExportDownload_(...args);
+  return;
+ }
+ const functions=[dvInstallZip_,dvWorkbook_,dashboardCsv_,dashboardFileName_,dashboardPackage_,dvBinary_,dvEncode_];
+ const script=functions.map(fn=>fn.toString()).join('\n')+
+  '\ndvInstallZip_();self.onmessage=e=>{try{dvEncode_(...e.data,(data,name,type)=>self.postMessage({file:new Blob([data],{type}),name,type}));}catch(err){self.postMessage({error:err.message});}};';
+ const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+ let worker;
+ try{worker=new Worker(url);}finally{URL.revokeObjectURL(url);}
+ return new Promise((resolve,reject)=>{
+  let ended=false;
+  const stop=mdButton_('Cancel export',()=>finish('Export cancelled.'));
+  button.after(stop);
+  const timer=setInterval(()=>{if(!current())finish('The request changed.');},250);
+  function finish(error){
+   if(ended)return;ended=true;clearInterval(timer);worker.terminate();stop.remove();
+   if(error)reject(Error(error));else resolve();
+  }
+  worker.onerror=()=>finish('Export worker unavailable. Retry in a supported browser.');
+  worker.onmessage=async({data})=>{
+   if(data.error||!current())return finish(data.error||'The request changed.');
+   try{
+    if(authorize&&!(await authorize()))throw Error('Export permission changed.');
+    if(ended||!current())return finish('The request changed.');
+    dashboardDownloadBlob_(data.file,data.name,data.type);finish();
+   }catch(e){finish(e.message);}
+  };
+  try{worker.postMessage(args);}catch(e){finish(e.message);}
+ });
 }
