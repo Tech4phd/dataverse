@@ -204,6 +204,7 @@ function openRegisterDashboard(register=active){
    drill:value=>toggleFilter('servicePeriod',value),compare:q=>callRegisterBackend(register.tab,'registerDashboard',session,register.tab,q),
    restore:q=>{from.value=q.from;to.value=q.to;interval.value=q.interval;filters=new Map(Object.entries(q.filters).map(([k,v])=>[k,new Set(v)]));group.value=q.groupBy;split.replaceChildren(new Option(q.splitBy,q.splitBy));load();}
   }));
+  if(report.quality)result.append(dvQuality_(report));
   result.append(dashboardQualityPanel_([
    {label:'Recorded ID linkage',good:t.linkedRows,total:t.rows,note:'Valid recorded ID rows / filtered rows'},
    {label:'No saved quality flags',good:t.rows-t.flaggedRows,total:t.rows,note:'Not evidence of verified clinical accuracy'},
@@ -213,7 +214,7 @@ function openRegisterDashboard(register=active){
   if(mode.value==='live'){
    result.append(dashboardAggregateExport_(register.formNumber+'-aggregate-'+report.from+'-'+report.to,()=>dashboardRegisterAggregateData_(report),isCurrent,async()=>{
     const all=await callRegisterBackend(register.tab,'registerDashboard',session,register.tab,{...input,filters:{}});return dashboardRegisterAggregateData_(all);
-   },[{id:'charts',label:'Filtered chart data',getData:()=>dashboardRegisterAggregateData_(report,true)}]));
+   },[{id:'coarse',label:'Period ranges · omit counts below 10',getData:()=>dvCoarseTrend_(report)},{id:'charts',label:'Filtered chart data',getData:()=>dashboardRegisterAggregateData_(report,true)}]));
    if(centralClinical||!iycfTabs.has(register.tab))result.append(masterRecordWorkspace_(register.tab,input,session,isCurrent,'live',[],register));
    else result.append(node('p','Full-field dashboard records require the centralized clinical backend. Open the original register records for legacy IYCF.','muted'));
   }

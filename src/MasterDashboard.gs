@@ -30,6 +30,7 @@ function mdSourceDate_(value){
 // patient names, clinical notes or addresses are loaded by this projection.
 function* masterDashboardRows_(sheet,register,actor,budget){
  if(!sheet||sheet.getLastRow()<2)return;
+ const excluded=typeof dvJournal_==='function'?dvJournal_(sheet,register):new Set();
  const heads=headers_(register),fields=sheetFields_(register),p=mdProjection_(register);verifyHeaders_(sheet,heads,register);
  const width=Math.min(heads.length,sheet.getLastColumn()),selected=new Map([[0,'@receipt'],[2,'@author'],[3,'@flags']]);
  for(const id of [p.date,'patientId','serviceFacility',p.sex?.id,p.age?.id,p.community,'dob','dobSource'].filter(Boolean)){
@@ -50,7 +51,7 @@ function* masterDashboardRows_(sheet,register,actor,budget){
     if(key==='@receipt')receipt=String(raw??'');else if(key==='@author')author=String(raw??'');else if(key==='@flags')flags=String(raw??'');
     else values[key]=(key===p.date||key==='dob')?mdSourceDate_(raw):String(raw??'');
    }
-   if(!receipt||actor.readScope!=='all'&&author!==actor.userId)continue;
+   if(!receipt||excluded.has(receipt)||actor.readScope!=='all'&&author!==actor.userId)continue;
    yield {projection:p,row:{receipt,flags,values}};
   }
  }

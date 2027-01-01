@@ -221,6 +221,8 @@ function rdSelectedFailures_(values,date,query,dimensions,rowValues){
 function registerDashboardAggregation_(register,rows,query,dimensions){
  const totals={rows:0,linkedRows:0,unlinkedRows:0,flaggedRows:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRows:0,unique:0};
  const unique=new Set(),receipts=new Set(),specific=rdSpecificTotals_(register),specificSets={needs:new Set(),allowed:new Set(register.department==='chw'?fieldsFor(register).find(f=>f.id==='chwServices')?.multiChoices||[]:[])};
+ const quality={required:0,present:0,checked:0,valid:0,timed:0,onTime:0};
+ const checks=register.sensitive?[]:fieldsFor(register).filter(f=>!f.fixed&&f.type!=='calculated'&&(f.required||f.type==='number'||f.type==='date'||dimensions.has(f.id)));
  const hasSpecific=Object.keys(specific).length>0;
  const facetCounts=new Map([...dimensions.keys()].map(k=>[k,new Map()]));
  const groups=new Map(),periods=new Map(),locations=new Map();
@@ -249,6 +251,19 @@ function registerDashboardAggregation_(register,rows,query,dimensions){
   const patient=patientIdValid(values.patientId)?values.patientId:'';
   totals.rows++;if(patient){totals.linkedRows++;unique.add(patient);}else totals.unlinkedRows++;
   if(row.flags)totals.flaggedRows++;
+  if(validDate(row.submitted)){
+   quality.timed++;const lag=Date.parse(row.submitted)-Date.parse(date);if(lag>=0&&lag<=2*86400000)quality.onTime++;
+  }
+  for(const f of checks){
+   if(!rdFieldActive_(register,f,values))continue;
+   const v=String(values[f.id]??'').trim();
+   if(f.required){quality.required++;if(v)quality.present++;}
+   if(!v)continue;
+   const categories=rowValues.get(f.id);
+   if(f.type!=='number'&&f.type!=='date'&&!categories)continue;
+   quality.checked++;
+   if(f.type==='number'?Number.isFinite(Number(v))&&Number(v)>=(f.min??-Infinity)&&Number(v)<=(f.max??Infinity):f.type==='date'?validDate(v):!categories.includes(rdOther_))quality.valid++;
+  }
   if(!rdReceiptValid_(row.receipt))totals.unverifiedReceipts++;
   else if(receipts.has(row.receipt))totals.duplicateReceipts++;
   else {receipts.add(row.receipt);if(hasSpecific)rdSpecific_(register,values,patient,row.receipt,specific,specificSets);}
@@ -274,7 +289,7 @@ function registerDashboardAggregation_(register,rows,query,dimensions){
  const labels=[query.groupBy,...(query.splitBy?[query.splitBy]:[])];
  const table=[...groups.values()].map(({categories,unique,...g})=>({...g,values:categories,labels:categories.map((v,i)=>label(labels[i],v)),unique:unique.size}))
    .sort((a,b)=>b.rows-a.rows||a.labels.join(' ').localeCompare(b.labels.join(' ')));
- return {sensitive:false,totals,specific,facets,table,groupBy:query.groupBy,splitBy:query.splitBy,
+ return {sensitive:false,totals,quality,specific,facets,table,groupBy:query.groupBy,splitBy:query.splitBy,
   breakdowns:[...breakdowns].map(([key,map])=>({key,label:dimensions.get(key).label,multi:dimensions.get(key).multi,rows:[...map].map(([value,count])=>({value,label:label(key,value),count})).sort((a,b)=>b.count-a.count)})),
   trend:[...periods].sort(([a],[b])=>a.localeCompare(b)).map(([value,count])=>({value,count})),
   locations:[...locations].map(([value,count])=>({value,label:label('location',value),count})).sort((a,b)=>b.count-a.count)};

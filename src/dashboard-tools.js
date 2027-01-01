@@ -44,7 +44,10 @@ function dashboardTools_({session,key,input,report,restore,compare,current,live,
    doc.body.append(grid);w.print();
   }));
  }
- box.append(bar,status,dictionary);
+ const guide=node('details');guide.lang='bn';
+ guide.append(node('summary','বাংলা ব্যবহার নির্দেশিকা'));
+ for(const text of ['সময় ও সেবা বেছে নিন। একই ফিল্টারে একাধিক মান দিলে যেকোনো একটি মিললেই চলবে। আলাদা ফিল্টারের সব শর্ত একসঙ্গে মিলতে হবে।','আগের সমান সময়ের সঙ্গে তুলনা করতে Compare previous period চাপুন। একই ব্যক্তি একাধিক সেবা নিতে পারেন। তাই রেকর্ডের সংখ্যা ও ব্যক্তির সংখ্যা আলাদা।','টেবিলের সার্চ শুধু টেবিল ও তার ফিল্টার করা ডাউনলোডে প্রযোজ্য। Full বাছলে সময় ও অন্যান্য ফিল্টার বাদ যাবে। রিপোর্ট থেকে বাদ দেওয়া রেকর্ড এই ডাউনলোডেও আসবে না।','সবার সামনে উপস্থাপনের আগে Period ranges থেকে সারসংক্ষেপ নিয়ে অনুমোদন নিন। এতে দশটির কম রেকর্ডের সময়কাল দেখানো হয় না। রোগীর তথ্য প্রকাশ করবেন না।'])guide.append(node('p',text));
+ box.append(bar,status,dictionary,guide);
  const series=report.byMonth||report.trend||[];
  if(series.length>1){
   const svg=(tag,attrs)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};

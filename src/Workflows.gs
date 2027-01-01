@@ -516,7 +516,7 @@ function writeEditHistory_(queue, request, fields, original, values, updated) {
       const after = String(values[field.id] ?? '');
       return before === after ? [] : [{ field: field.id, before, after }];
     });
-  const json = JSON.stringify({ at: new Date().toISOString(), changes })
+  const json = JSON.stringify({ at: new Date().toISOString(), changes, reason:request.correctionReason })
     .replace(/[\uD800-\uDFFF]/g, character => '\\u' + character.charCodeAt(0).toString(16));
   const size = 40000;
   if (json.length > size * editHistoryHeaders.length) throw new Error('The edit history is too large to save.');
@@ -560,7 +560,7 @@ function editRecordHistory(token, tab, receipt) {
       for (const change of entry.changes) {
         if (!groups.has(change.field)) groups.set(change.field, []);
         groups.get(change.field).push({ before: change.before, after: change.after, at: entry.at,
-          editor: request.editorName || request.user });
+          reason:entry.reason||request.reason||'',editor: request.editorName || request.user });
       }
     }
     return { fields: [...groups].map(([id, changes]) => ({ id, label: labels.get(id) || id,
@@ -570,7 +570,8 @@ function editRecordHistory(token, tab, receipt) {
   }
 }
 
-function saveApprovedEdit(token, id, input, revision) {
+function saveApprovedEdit(token,id,input,revision){return dvSaveEdit_(token,id,input,revision,null);}
+function dvSaveEdit_(token, id, input, revision, guard) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -636,6 +637,11 @@ function saveApprovedEdit(token, id, input, revision) {
       }
     }
     Object.assign(result.values, { c1: serial, patientId: original.patientId, lastEditRequest: id, entrySignature: original.entrySignature });
+    if(guard){
+      const permitted=new Set([guard.field,...fields.filter(f=>f.type==='calculated'&&f.derivedFrom?.includes(guard.field)).map(f=>f.id)]);
+      if(!direct||result.values[guard.field]!==guard.value||fields.some(f=>f.id!=='lastEditRequest'&&!permitted.has(f.id)&&String(original[f.id]??'')!==String(result.values[f.id]??'')))return {error:'Additional fields would change. Review this row in its original form.'};
+      request.correctionReason=guard.reason;
+    }
     const currentFields = direct ? null : sheet.getRange(number, 6, 1, fields.length);
     const preserved = currentFields?.getValues()[0];
     const formulas = currentFields?.getFormulas()[0];

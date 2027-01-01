@@ -44,7 +44,7 @@ function dashboardExportAuthorize_(token){
 }
 function dashboardExportRecords(token,kind,target,scope,format,input){
  const actor=dashboardExportAuthorize_(token);
- if(!['master','register'].includes(kind)||!['filtered','full','current','selected'].includes(scope)||!['xlsx','csv','json','python','r','zip'].includes(format)||!input||typeof input!=='object'||Array.isArray(input))throw Error(masterRecordsError_);
+ if(!['master','register'].includes(kind)||!['filtered','full','current','selected'].includes(scope)||!['xlsx','csv','json','python','r','zip','rds','parquet'].includes(format)||!input||typeof input!=='object'||Array.isArray(input))throw Error(masterRecordsError_);
  const full=scope==='full';
  // Full history deliberately includes legacy rows with invalid/missing event
  // dates. It uses the same authorization, source reader and bounded cursor.

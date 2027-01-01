@@ -230,7 +230,7 @@ function openMasterDashboard(target='ALL'){
    const report=payload,input=query(),rev=request;
    results.append(dashboardAggregateExport_(target+'-aggregate-'+report.from+'-'+report.to,()=>dashboardMasterAggregateData_(report),()=>current()&&request===rev,async()=>{
     const raw=await callBackend('masterTrackerDashboard',session.token,target,{from:input.from,to:input.to});return dashboardMasterAggregateData_(raw);
-   },[{id:'charts',label:'Filtered chart data',getData:()=>dashboardMasterAggregateData_(report,true)}]));
+   },[{id:'coarse',label:'Period ranges · omit counts below 10',getData:()=>dvCoarseTrend_(report)},{id:'charts',label:'Filtered chart data',getData:()=>dashboardMasterAggregateData_(report,true)}]));
   }
   const brief=node('div','','md-brief');brief.append(node('strong','At a glance'));
   const topService=[...(payload.byService||[])].filter(x=>x.records>0).sort((a,b)=>b.records-a.records)[0],topFacility=[...(payload.byFacility||[])].filter(x=>x.records>0&&mdKnownFacilities_.includes(x.facility)).sort((a,b)=>b.records-a.records)[0];

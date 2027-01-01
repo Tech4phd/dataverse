@@ -103,6 +103,7 @@ function dashboardRecordPage_(token,target,profile,opts,project,recheck){
    if(!sheet||sheet.getLastRow()<2){row=null;continue;}
    heads=headers_(register);verifyHeaders_(sheet,heads,register);last=sheet.getLastRow();width=Math.min(heads.length,sheet.getLastColumn());
   }catch{unavailable.push(service.code);row=null;continue;}
+  const excluded=typeof dvJournal_==='function'?dvJournal_(sheet,register):new Set();
   const projectRow=project(register);
   let end=Math.min(row===null?last:row,last);row=null;
   while(end>=2){
@@ -113,7 +114,7 @@ function dashboardRecordPage_(token,target,profile,opts,project,recheck){
    for(let i=length-1;i>=0;i--){
     const raw=rows[i],number=begin+i;
     // Scope check occurs before mapping, search, column filtering or output.
-    if(raw[0]===null||raw[0]===undefined||String(raw[0])===''||actor.readScope!=='all'&&String(raw[2])!==actor.userId)continue;
+    if(excluded.has(String(raw[0]))||raw[0]===null||raw[0]===undefined||String(raw[0])===''||actor.readScope!=='all'&&String(raw[2])!==actor.userId)continue;
     scanned++;
     const map=projectRow(raw);
     if(!map||!dashboardRecordMatches_(opts,map))continue;

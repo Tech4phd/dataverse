@@ -1,6 +1,6 @@
 // Shared dashboard export formats. No additional dependency: use the existing
 // workbook and fflate ZIP writers. Clinical content stays in memory only.
-const dashboardFormats_=[['xlsx','Excel (.xlsx)'],['csv','CSV (.csv)'],['json','JSON (.json)'],['python','Python package (.zip + .py)'],['r','R package (.zip + .R)'],['zip','Research package (.zip)']];
+const dashboardFormats_=[['parquet','Parquet (.parquet)'],['rds','R data frame (.rds)'],['xlsx','Excel (.xlsx)'],['csv','CSV (.csv)'],['json','JSON (.json)'],['python','Python package (.zip + .py)'],['r','R package (.zip + .R)'],['zip','Research package (.zip)']];
 const dashboardExportLimits_=Object.freeze({cells:450000,bytes:12000000,pages:100});
 function dashboardCsv_(headers,rows){
  const cell=v=>'"'+String(v??'').replace(/^\s*[=+\-@]/,"'$&").replaceAll('"','""')+'"';
@@ -22,9 +22,10 @@ function dashboardPackage_(columns,rows,metadata,format){
 }
 function dashboardExportDownload_(format,columns,rows,name,metadata={}){
  const safe=dashboardFileName_(name),headers=columns.map(c=>c.label),meta={...metadata,exportedAt:new Date().toISOString(),rowCount:rows.length};
+ if(['parquet','rds'].includes(format)){dashboardDownloadBlob_(dvBinary_(columns,rows,format),safe+'.'+format,'application/octet-stream');return;}
  if(format==='xlsx'){
   if(rows.some(row=>row.some(v=>typeof v==='string'&&v.length>32767)))throw Error('A cell exceeds the Excel text limit. Choose JSON, CSV or a research package.');
-  downloadSimpleWorkbook(headers,rows,'Data',safe+'.xlsx');return;
+  downloadSimpleWorkbook(headers,rows,'Data',safe+'.xlsx',columns.findIndex(c=>c.id==='@form'));return;
  }
  if(format==='csv'){dashboardDownloadBlob_(dashboardCsv_(headers,rows),safe+'.csv','text/csv;charset=utf-8');return;}
  if(format==='json'){dashboardDownloadBlob_(JSON.stringify({metadata:meta,columns,rows}),safe+'.json','application/json;charset=utf-8');return;}
@@ -113,4 +114,18 @@ function dashboardRegisterAggregateData_(report,chartOnly=false){
  for(const b of report.breakdowns||[])for(const r of b.rows)rows.push([b.label,r.label,'',r.count,null,null,null]);
  for(const r of report.table||[])rows.push(['Cross-tab',r.labels[0],r.labels[1]||'',r.rows,r.unique,r.linkedRows,r.unlinkedRows]);
  return {columns,rows,metadata:{register:report.register,from:report.from,to:report.to,scope:report.scope,unit:report.unitLabel,groupBy:report.groupBy,splitBy:report.splitBy,notes:'Operational counts, not approved donor actuals; categories may overlap.'}};
+}
+
+// Only regular periods and coarse count buckets. No identifiers, locations,
+// free text, source labels, query metadata or complementary totals.
+function dvCoarseTrend_(report){
+ const rows=[];
+ for(const r of report.byMonth||report.trend||[]){
+  const period=r.month||r.value,n=r.records??r.count;
+  if(!/^\d{4}-\d{2}(-\d{2})?$/.test(period)||!Number.isSafeInteger(n)||n<10)continue;
+  const low=Math.floor(n/10)*10;
+  rows.push([period,low,low+9]);
+ }
+ if(!rows.length)throw Error('No period has at least ten matching records.');
+ return {columns:[{id:'period',label:'Period start'},{id:'min',label:'Minimum rows'},{id:'max',label:'Maximum rows'}],rows,metadata:{notes:'Filtered counts in bands of ten. Small periods omitted. Review before sharing.'}};
 }

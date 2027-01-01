@@ -4,9 +4,9 @@
 
 Open Clinical Registers → Master Tracker Architecture. The catalogue has a form link and a separate Dashboard action for readable clinical registers. T1–T4 and ALL open their authorized reports. T5 and MHPSS keep their restricted reporting workflows. Use the Live or Demo selector before filtering. Demo uses synthetic data. Save filters retains one preset per view and mode until sign-out. Previous period uses the immediately preceding equal number of days. A working target is a local, temporary row-count scenario. Use approved programme definitions for donor reports.
 
-Global filters affect the report and its source table. Search and exact column filters narrow the table and its exports only. Page sorting is local. Select View for all fields and Edit for authorized corrections via the existing register form. Dashboard rows remain in the original clinical workbooks. Full export includes undated rows and ignores the dashboard and table filters. Current and selected exports validate receipt membership on the reloaded page. A multi-part export is a sequence of reads, not a frozen database snapshot. Avoid concurrent sheet edits during extraction. If a source changes or fails, discard earlier parts and restart.
+Global filters affect the report and its source table. Search and exact column filters narrow the table and its exports only. Choose primary and secondary keys for page sorting. Sort all matches opens a read-only result limited to one export-sized batch. Narrow results when it cannot fit. Move or hide the primary column for this session. Show all fields resets the layout. Exports use source row order. Select View for all fields and Edit for authorized corrections via the existing register form. Dashboard rows remain in the original clinical workbooks. Full export omits reporting exclusions, includes undated rows and ignores the dashboard and table filters. Current and selected exports validate receipt membership on the reloaded page. A multi-part export is a sequence of reads, not a frozen database snapshot. Avoid concurrent sheet edits during extraction. If a source changes or fails, discard earlier parts and restart.
 
-The aggregate centre supports XLSX, CSV, JSON and Python/R/combined packages. Use Print / PDF to print a separate aggregate-only document. The trend supports SVG and PNG. Extract a research ZIP to a restricted directory. Run python analysis.py with pandas, or python analysis.py --parquet with pyarrow. Run Rscript analysis.R from the extracted folder with jsonlite to create dataset.rds. JSON retains original values. CSV prefixes spreadsheet formula triggers with an apostrophe. Preserve text identifiers when importing. A restricted clinical export can contain patient identifiers and notes. It is unsuitable for public sharing.
+The aggregate centre supports XLSX, CSV, JSON, direct text-column Parquet and RDS and Python/R/combined packages. Use Print / PDF to print a separate aggregate-only document. The trend supports SVG and PNG. Extract a research ZIP to a restricted directory. Run python analysis.py with pandas, or python analysis.py --parquet with pyarrow. Run Rscript analysis.R from the extracted folder with jsonlite to create dataset.rds. JSON retains original values. CSV prefixes spreadsheet formula triggers with an apostrophe. Preserve text identifiers when importing. A restricted clinical export can contain patient identifiers and notes. It is unsuitable for public sharing.
 
 ## Owner rollout
 
@@ -15,19 +15,43 @@ The aggregate centre supports XLSX, CSV, JSON and Python/R/combined packages. Us
 3. Optionally set DASHBOARD_CLOSED_THROUGH_CR-001 to an inclusive YYYY-MM-DD, replacing CR-001 with an ordinary form number. The cutoff applies to app submissions and original and corrected dates in edits. Remove that property to reopen. Separate confidential workflows and direct spreadsheet changes are outside this control.
 4. Run the tests below and reconcile operational counts with authorized source samples. Test sign-out, denied users, unavailable sources, simultaneous edits, restricted reporting and rollback. Have Programme, MIS and enumerators sign off in staging before production. To roll back restore the previous matching private deployment and Pages revision and review the property settings.
 
-## Plan coverage and remaining work
+## Reporting administration
 
-| Plan | Scope and status |
+Under an ordinary live register, load records and select distinct receipts. An administrator with full read access can preview corrections to a controlled option. Supply a non-identifying reason. Each save uses existing validation, revision and history. Stop on the first error and reconcile earlier saves. This is not an atomic multi-row transaction. Review changes involving derived fields in the original form.
+
+Exclude and restore write a hidden _Report_CR-001 journal in the relevant register workbook. Backup the journal with the workbook. Hiding is not access control. Restrict direct workbook access. Exclusion affects dashboard analytics, grids and their downloads only. Source data, care workflows, mirror tables and other reporting pipelines retain the original. Reconcile these differences before reporting. For rollback, previous code ignores exclusions. Suspend reporting until reviewed.
+
+An owner may set DASHBOARD_INDICATORS_CR-001 to a JSON array like the synthetic example below. Use reviewed totals or specific metric keys only. Targets display for exact date ranges without category filters and with full read permission.
+
+    [{"code":"EXAMPLE","definition":"Saved rows","version":"1","from":"2026-12-01","to":"2026-12-31","metric":"rows","target":100}]
+
+## Plan coverage
+
+| Step | Implementation and limits |
 | --- | --- |
-| 1–4 | Existing 48-service architecture and 5 groups reused. Schema-driven category priority and filtered breakdowns added. Dedicated clinical outcome metrics and approved targets still need indicator definitions. |
-| 5–6 | Shared multi-select, cross-filtering, session preset, period comparison, trend and chart data. Arbitrary Boolean expressions and the full chart catalogue remain open. |
-| 7–8 | Shared cursor grid, details, search, selection, column-title filtering, source editing and numbered downloads. Native direct Parquet/RDS, per-register worksheets, automatic anonymization, background jobs, global multi-sort and persistent column layouts remain open. |
-| 9–12 | Existing role checks, revision checks, edit history and protected reporting retained. Added raw export gate, audit and period close. DQA ratios cover ID linkage, flags and receipts. Full DQA scoring, batch edits, deletion/restoration and approved indicator repository remain open. |
-| 13–16 | Existing Apps Script and Sheets architecture, bounded scans and session cleanup. No external analytics dependencies in the web application. Separate security review, backup restore drill, accessibility review, Bengali UI and production benchmarks remain open. |
-| 17–20 | Source integration, synthetic suites, rollout guide and shared modules. Browser regression, real user acceptance and private deployment remain pending. |
+| 1 | Existing 48-service catalogue and five master groups |
+| 2 | Shared schema-driven register and master rendering |
+| 3 | Controlled dimensions prioritized by service |
+| 4 | Existing clinical KPIs and versioned target configuration. Programme definitions require approval |
+| 5 | Multi-select OR within fields and AND across fields, drill-down and session preset. No arbitrary nested expressions |
+| 6 | Period comparison, maps, trend SVG and PNG, chart data. Additional chart types require specifications |
+| 7 | Full-field grid, column layout for session, multi-key sort within memory budget |
+| 8 | Full, filtered, page and selection downloads. Master XLSX splits rows by form when Form ID is included. Coarse period export omits counts under ten and buckets others by ten. This does not guarantee anonymity. No unattended server jobs |
+| 9 | Access checks, restricted reporting and raw export allowlist |
+| 10 | Five equally weighted operational quality ratios in ordinary registers. Excludes missing denominators. Two-day timeliness is a provisional convention |
+| 11 | Administrator correction preview, independent revision-checked saves, history and reversible reporting exclusions |
+| 12 | Inclusive date cutoff with owner-controlled reopening |
+| 13 | Shared source projections, bounded reads and session cleanup |
+| 14 | Backup and rollback instructions. Private restore drill and independent security review remain pending |
+| 15 | Bengali field guide, keyboard controls and responsive tests. Full translation and accessibility audit remain pending |
+| 16 | Synthetic load checks. Benchmark private Sheets latency before rollout |
+| 17 | Browser and Apps Script build integration |
+| 18 | Synthetic model, policy, export and browser tests |
+| 19 | Staging acceptance by Programme, MIS and field staff pending |
+| 20 | Owner rollout and monitoring pending |
 
 ## Engineering checks
 
-Run node tests/dashboard-platform.mjs, node tests/register-dashboard.mjs, node tests/master-dashboard.mjs, node tests/master-records.mjs and node tests/live-audit.mjs after building. With Playwright and Chromium installed, set CHROMIUM to the executable and run node tests/register-dashboard-browser.cjs and node tests/master-dashboard-browser.cjs. The new export and comparison UI also needs browser acceptance testing.
+Run node tests/dashboard-binary.mjs, node tests/dashboard-platform.mjs, node tests/register-dashboard.mjs, node tests/master-dashboard.mjs, node tests/master-records.mjs and node tests/live-audit.mjs after building. With Playwright and Chromium installed, set CHROMIUM to the executable and run node tests/register-dashboard-browser.cjs and node tests/master-dashboard-browser.cjs. The new export and comparison UI also needs browser acceptance testing.
 
-Register analysis scans source rows once, with work proportional to row width, controlled dimensions and emitted category combinations. Exact distinct IDs and receipt tracking need memory proportional to distinct keys and group memberships. Record pages have at most 50 rows. Source reads use at most 150 rows per batch in the grid. Rendered cells scale with page size times visible columns. Export parts use at most 100 requests, 450,000 projected cells or an estimated 12 MB of row text, whichever comes first. Workbook XML, ZIP compression and DOM overhead need additional memory. A failed page is never silently reported as complete. Source row inserts or deletions during pagination can change results.
+The reporting journal adds a linear scan per source per request with memory proportional to outstanding exclusions. Multi-key sorting costs O(n log n) comparisons within one bounded batch. Register analysis scans source rows once, with work proportional to row width, controlled dimensions and emitted category combinations. Exact distinct IDs and receipt tracking need memory proportional to distinct keys and group memberships. Record pages have at most 50 rows. Source reads use at most 150 rows per batch in the grid. Rendered cells scale with page size times visible columns. Export parts use at most 100 requests, 450,000 projected cells or an estimated 12 MB of row text, whichever comes first. Workbook XML, ZIP compression and DOM overhead need additional memory. A failed page is never silently reported as complete. Source row inserts or deletions during pagination can change results.
