@@ -23,9 +23,9 @@ function masterLayout_(target){
  const cols=[...masterBase_,...masterColumnMap_.columns.filter(c=>ids.has(c.id)).map(c=>[c.id,c.label+' ['+c.id+']'])];
  return {headers:cols.map(c=>c[1]),keys:cols.map(c=>c[0]),positions:new Map(cols.map((c,i)=>[c[0],i]))};
 }
-function masterOrdinary_(register,row){
+function masterOrdinary_(register,row,fields=sheetFields_(register)){
  if(register.sensitive||masterTrackerFor(register.formNumber)==='T5')throw Error('Confidential row excluded.');
- const m=masterColumnMap_.forms[register.formNumber],fields=sheetFields_(register);
+ const m=masterColumnMap_.forms[register.formNumber];
  if(!m||!row[0])throw Error('Missing source receipt or field map.');
  const map=new Map([['@key',register.formNumber+'|'+String(row[0])],['@form',register.formNumber],['@service',register.tab],['@tracker',masterTrackerFor(register.formNumber)],['@kind','Register record'],['@receipt',row[0]],['@submitted',row[1]],['@by',row[2]],['@flags',row[3]],['@serialkey',row[4]]]);
  const system={dobSource:'@dobsource',lastEditRequest:'@edit',entrySignature:'@fingerprint'};
@@ -312,6 +312,23 @@ function masterMirrorCommitted_(register,sheet,start,count,width,knownNew,prior)
  catch(e){masterDirty_(masterTrackerFor(register.formNumber));masterDirty_('ALL');status='pending';}
  masterAfterWrite_(prior,status);return status;
 }
+// Shared aggregate-only import checks. No invented dates or identifiers.
+function dvGapCounters_(){return {receiptless:0,unallocatedYear:0,unallocatedFacility:0,unavailableSources:0};}
+function dvSourceProbe_(register){
+ const fields=sheetFields_(register),dateCol=fields.findIndex(f=>f.id===register.serviceDateField)+5,siteCol=fields.findIndex(f=>f.id==='serviceFacility')+5;
+ if(dateCol<5)throw Error('Missing service date column.');
+ const sites=new Set(schema.options.serviceFacilities.map(o=>o.value));
+ return (row,counts,scopeYear='')=>{
+  if(!row.some(v=>v!=null&&v!==''))return null;
+  const raw=row[dateCol],date=raw instanceof Date?Utilities.formatDate(raw,'Asia/Dhaka','yyyy-MM-dd'):String(raw??'');
+  const year=validDate(date)?date.slice(0,4):'Unallocated';
+  if(scopeYear&&year!==scopeYear)return null;
+  if(year==='Unallocated')counts.unallocatedYear++;
+  if(siteCol<5||!sites.has(String(row[siteCol]??'')))counts.unallocatedFacility++;
+  if(!row[0]||!String(row[0]).trim()){counts.receiptless++;return null;}
+  return year;
+ };
+}
 function masterSourceActor_(){return {spreadsheetId:masterProperties_().getProperty('SPREADSHEET_ID'),stagedIycf:false};}
 // One bounded chunk per editor run, with a durable cursor. No source cells or
 // source permissions are changed. Retrying a chunk upserts the same keys.
@@ -321,22 +338,30 @@ function reconcileMasterTrackers_(){
   if(!masterConfigured_()||!centralClinicalEnabled_())throw Error('Initialize master trackers and central routing first.');
   const props=masterProperties_(),ordinary=schema.registers.filter(r=>!r.sensitive).sort((a,b)=>a.formNumber.localeCompare(b.formNumber));
   const state=JSON.parse(props.getProperty('MASTER_TRACKER_SWEEP')||'{"index":0,"row":2}');
+  if(!state.gaps){
+   state.gaps=dvGapCounters_();
+   if(state.index||state.row>2)state.gaps.incompletePriorSweep=1;
+  }
   if(!state.epochs)state.epochs=Object.fromEntries(['T1','T2','T3','T4','ALL'].map(k=>[k,props.getProperty('MASTER_TRACKER_DIRTY_'+k)||'']));
   const started=Date.now(),cache=new Map();let checked=0;
   while(state.index<ordinary.length&&Date.now()-started<170000){
    const r=ordinary[state.index],sheet=requiredRegisterBook_(clinicalBooks_(masterSourceActor_(),r),r).getSheetByName(r.tab);
+   if(!sheet||!sheet.getLastRow())state.gaps.unavailableSources++;
    if(!sheet||sheet.getLastRow()<state.row){state.index++;state.row=2;props.setProperty('MASTER_TRACKER_SWEEP',JSON.stringify(state));continue;}
    const heads=headers_(r);verifyHeaders_(sheet,heads,r);
    const count=Math.min(100,sheet.getLastRow()-state.row+1),width=Math.min(sheet.getLastColumn(),heads.length);
-   const rows=sheet.getRange(state.row,1,count,width).getValues().filter(row=>row[0]);
+   const probe=dvSourceProbe_(r);
+   const rows=sheet.getRange(state.row,1,count,width).getValues().filter(row=>probe(row,state.gaps));
    const result=masterMirror_(r,rows,false,cache);if(result!=='synced')throw Error('Master sync pending: '+r.formNumber+'. Check sheet access or capacity, then retry.');
    checked+=rows.length;state.row+=count;props.setProperty('MASTER_TRACKER_SWEEP',JSON.stringify(state));
   }
   const done=state.index===ordinary.length;
   if(done){props.setProperty('MASTER_TRACKER_SWEEP','{"index":0,"row":2}');props.setProperty('MASTER_TRACKER_LAST_SWEEP',new Date().toISOString());
+   props.setProperty('MASTER_TRACKER_LAST_GAPS',JSON.stringify(state.gaps));
+   if(!Object.values(state.gaps).some(Boolean))
    for(const k of ['T1','T2','T3','T4','ALL'])if((props.getProperty('MASTER_TRACKER_DIRTY_'+k)||'')===state.epochs[k]&&(k!=='ALL'||!props.getProperty('MASTER_TRACKER_DIRTY_T5')))props.setProperty('MASTER_TRACKER_DIRTY_'+k,'');
   }
-  const result={checked,done,next:done?'Complete ordinary source sweep':ordinary[state.index].formNumber,nextRow:state.row,warning:'Sources remain authoritative. Review out-of-band changes and confidential aggregates separately.'};
+  const result={checked,done,gaps:state.gaps,provisional:!done||Object.values(state.gaps).some(Boolean),next:done?'Complete ordinary source sweep':ordinary[state.index].formNumber,nextRow:state.row,warning:'Sources remain authoritative. Review out-of-band changes and confidential aggregates separately.'};
   console.info(JSON.stringify(result));return result;
  }finally{lock.releaseLock();}
 }
@@ -377,7 +402,7 @@ function refreshConfidentialMaster_(){
  return refreshConfidentialMasterMonth_(masterProperties_().getProperty('MASTER_REPORT_MONTH')||Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy-MM'));
 }
 function masterTrackerStatus_(){
- const p=masterProperties_();return Object.keys(masterTrackerNames).map(k=>({tracker:k,configured:masterConfigured_(),partitions:masterPartList_(k,new Map()).length,requiresReconciliation:Boolean(p.getProperty('MASTER_TRACKER_DIRTY_'+k)),lastOrdinarySweep:p.getProperty('MASTER_TRACKER_LAST_SWEEP')||''}));
+ const p=masterProperties_(),gaps=JSON.parse(p.getProperty('MASTER_TRACKER_LAST_GAPS')||'{}');return Object.keys(masterTrackerNames).map(k=>({tracker:k,configured:masterConfigured_(),partitions:masterPartList_(k,new Map()).length,ordinarySweepGaps:gaps,requiresReconciliation:Boolean(p.getProperty('MASTER_TRACKER_DIRTY_'+k))||(k!=='T5'&&Object.values(gaps).some(Boolean)),lastOrdinarySweep:p.getProperty('MASTER_TRACKER_LAST_SWEEP')||''}));
 }
 
 function masterConfidentialMonths_(){
@@ -421,11 +446,21 @@ function runMasterTrackerMaintenance_(){
  // even if there has not yet been a clinical submission. The same lock
  // serializes creation against a simultaneous save.
  const yearLock=LockService.getScriptLock();if(!yearLock.tryLock(1500))return {configured:true,busy:true};
- try{masterYearFolder_(Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy'),new Map(),true);}finally{yearLock.releaseLock();}
- const p=masterProperties_(),ordinary=['T1','T2','T3','T4'].some(k=>p.getProperty('MASTER_TRACKER_DIRTY_'+k));
- if(ordinary)return reconcileMasterTrackers_();
- if(p.getProperty('MASTER_TRACKER_DIRTY_T5'))return reconcileConfidentialMasters_();
- if(p.getProperty('MASTER_TRACKER_DIRTY_ALL'))return reconcileMasterTrackers_();
+ let lane=null;
+ try{
+  masterYearFolder_(Utilities.formatDate(new Date(),'Asia/Dhaka','yyyy'),new Map(),true);
+  const p=masterProperties_(),sweep=JSON.parse(p.getProperty('MASTER_TRACKER_SWEEP')||'{"index":0,"row":2}');
+  const ordinary=['T1','T2','T3','T4','ALL'].some(k=>p.getProperty('MASTER_TRACKER_DIRTY_'+k))||sweep.row>2||sweep.index>0;
+  const confidential=!!p.getProperty('MASTER_TRACKER_DIRTY_T5')||!!JSON.parse(p.getProperty('MASTER_CONFIDENTIAL_SWEEP')||'null');
+  // Reserve the next turn under the lock before executing work. Even repeated
+  // failures cannot monopolize maintenance. Both sweep cursors stay independent.
+  if(confidential&&(!ordinary||p.getProperty('MASTER_MAINTENANCE_NEXT')!=='ordinary')){
+   p.setProperty('MASTER_MAINTENANCE_NEXT','ordinary');lane='confidential';
+  }else if(ordinary){p.setProperty('MASTER_MAINTENANCE_NEXT','confidential');lane='ordinary';}
+ }finally{yearLock.releaseLock();}
+ if(lane==='confidential')return reconcileConfidentialMasters_();
+ if(lane==='ordinary')return reconcileMasterTrackers_();
+
  return {configured:true,pending:false};
 }
 
@@ -437,17 +472,21 @@ function verifyMasterTrackerCoverage_(){
  try{
   if(!masterConfigured_())throw Error('Initialize master trackers first.');
   const expected={T1:new Map(),T2:new Map(),T3:new Map(),T4:new Map(),ALL:new Map()},duplicate={T1:0,T2:0,T3:0,T4:0,ALL:0},cache=new Map();
-  for(const r of schema.registers.filter(r=>!r.sensitive)){
+  const gaps=Object.fromEntries(Object.keys(expected).map(k=>[k,dvGapCounters_()]));
+  for(const r of schema.registers.filter(r=>!r.sensitive&&masterTrackerFor(r.formNumber)!=='T5')){
    const k=masterTrackerFor(r.formNumber),sh=requiredRegisterBook_(clinicalBooks_(masterSourceActor_(),r),r).getSheetByName(r.tab);
-   if(!sh||sh.getLastRow()<2)continue;
-   verifyHeaders_(sh,headers_(r),r);const col=sheetFields_(r).findIndex(f=>String(f.id)===r.serviceDateField)+6;if(col<6)throw Error('Missing authoritative date column.');
-   for(let i=2;i<=sh.getLastRow();i+=2000){
-    const n=Math.min(2000,sh.getLastRow()-i+1),keys=sh.getRange(i,1,n,1).getDisplayValues(),dates=sh.getRange(i,col,n,1).getValues();
-    keys.forEach(([receipt],j)=>{if(!receipt)return;const v=dates[j][0],date=v instanceof Date?Utilities.formatDate(v,'Asia/Dhaka','yyyy-MM-dd'):String(v||''),year=validDate(date)?date.slice(0,4):'Unallocated',key=r.formNumber+'|'+receipt;
+   if(!sh||!sh.getLastRow()){gaps[k].unavailableSources++;continue;}
+   const heads=headers_(r),probe=dvSourceProbe_(r);verifyHeaders_(sh,heads,r);
+   const width=Math.min(heads.length,sh.getLastColumn()),step=Math.max(1,Math.floor(40000/width));
+   for(let i=2,last=sh.getLastRow();i<=last;i+=step){
+    for(const row of sh.getRange(i,1,Math.min(step,last-i+1),width).getValues()){
+     const year=probe(row,gaps[k]);if(!year)continue;
+     const key=r.formNumber+'|'+row[0];
      for(const group of [k,'ALL']){if(expected[group].has(key))duplicate[group]++;expected[group].set(key,year);}
-    });
+    }
    }
   }
+  for(const key of Object.keys(gaps.ALL))for(const k of ['T1','T2','T3','T4'])gaps.ALL[key]+=gaps[k][key];
   const result=[];
   for(const k of Object.keys(expected)){
    const actual=new Map();let duplicates=0,wrongYear=0;
@@ -462,7 +501,8 @@ function verifyMasterTrackerCoverage_(){
    }
    const missing=[...expected[k].keys()].filter(x=>!actual.has(x)).length,extra=[...actual.keys()].filter(x=>!expected[k].has(x)).length;
    const correct=!missing&&!extra&&!duplicates&&!duplicate[k]&&!wrongYear;if(!correct)masterDirty_(k);
-   result.push({tracker:k,sourceCount:expected[k].size,masterCount:actual.size,missing,extra,wrongYear,duplicateSourceKeys:duplicate[k],duplicateMasterKeys:duplicates,correct});
+   const provisional=Object.values(gaps[k]).some(Boolean);
+   result.push({tracker:k,gaps:gaps[k],provisional,sourceCount:expected[k].size,masterCount:actual.size,missing,extra,wrongYear,duplicateSourceKeys:duplicate[k],duplicateMasterKeys:duplicates,keysMatch:correct,correct:correct&&!provisional});
   }
   console.info(JSON.stringify(result));return result;
  }finally{lock.releaseLock();}
@@ -505,3 +545,4 @@ function masterMaintenanceTrigger_(event){
  // Do not return record values or URLs to an external caller.
  runMasterTrackerMaintenance_();
 }
+

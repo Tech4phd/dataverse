@@ -87,3 +87,11 @@ html[data-dv-theme=light] #master-architecture [data-ma-group="T5"]{--ma-group-c
 #master-architecture .ma-catalog-arrow{color:var(--ma-group-color);font-weight:800}
 #master-architecture .ma-catalog-register:hover,#master-architecture .ma-catalog-register:focus-visible{border-color:var(--ma-group-color);background:var(--dv-hover,#244858)}
 @media(max-width:850px){#master-architecture .ma-catalog-grid{grid-template-columns:minmax(0,1fr)}}
+#master-architecture .ma-catalog-list li:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+#master-architecture .ma-catalog-card[hidden],#master-architecture .ma-catalog-list li[hidden]{display:none}
+#master-architecture .ma-compact{white-space:nowrap;max-width:100%;overflow-x:auto}
+#master-architecture .ma-catalog-register-title{word-break:normal;overflow-wrap:normal;white-space:normal}
+@media(max-width:600px){
+ #master-architecture .ma-catalog-list li:not([hidden]){grid-template-columns:minmax(0,1fr);border-bottom:1px solid var(--dv-border,#678);padding-block:6px}
+ #master-architecture .ma-catalog-list .ma-compact{justify-self:end}
+}

@@ -84,3 +84,46 @@ html[data-dv-theme=dark] .md-popup{--md-text:#f2f8fc;--md-muted:#b0c6d8;--md-blu
 .md-matrix th:not(:first-child){white-space:normal;min-width:90px;max-width:200px}
 .md-toolbar .md-field:first-child{flex:1 1 180px;max-width:370px}
 .md-stack-track .md-stack-part{min-width:0}
+
+
+/* Common quality, export and record components also appear in register dialogs. */
+.register-dashboard{--md-text:var(--dv-text,#203247);--md-card:var(--dv-surface,#fff);--md-subtle:var(--dv-surface-muted,#f3f6f9);--md-line:var(--dv-border,#b9c6d2);--md-hair:var(--dv-border,#d7e0e8);--md-blue:var(--dv-accent,#176b82);--md-teal:var(--dv-accent,#08786c);--md-track:var(--dv-border,#e2e8f0)}
+.dashboard-quality-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.dashboard-quality-track{height:6px;background:var(--md-track,#e3e8ee);border-radius:8px;overflow:hidden;margin-top:4px}
+.dashboard-quality-track>span{height:100%;display:block;background:var(--md-teal,#08786c)}
+.dashboard-record-details{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:8px 15px;max-height:65vh;overflow:auto}
+.dashboard-record-details dt{font-weight:600;overflow-wrap:anywhere}
+.dashboard-record-details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.md-record-action input[type=checkbox],.md-card>label.md-check input[type=checkbox]{height:17px;width:17px;min-width:17px}
+.md-record-action .button,.md-actions button,.md-record-tools button{white-space:nowrap}
+.register-dashboard .md-card{min-width:0;max-width:100%;margin-block:10px}
+@media(max-width:520px){.dashboard-record-details{grid-template-columns:1fr;gap:5px}.dashboard-record-details dd{margin-bottom:8px}.md-actions button{max-width:100%;font-size:.78rem}}
+
+html[data-dv-theme=dark] .register-dashboard{--md-text:#f2f8fc;--md-muted:#b0c6d8;--md-blue:#8bd3ff;--md-teal:#87e2d3;--md-line:#355367;--md-hair:#2b485d;--md-card:#102b40;--md-subtle:#0b2236;--md-tint:#1d3d54;--md-track:#2d4a60}
+.register-dashboard{--md-muted:#526b80;--md-tint:#e4f1f9}
+.register-dashboard .md-quiet,.register-dashboard .md-chip{border:1px solid var(--md-line);background:var(--md-subtle);color:var(--md-text);padding:.3rem .5rem;border-radius:5px;font-size:.83rem}
+:is(.register-dashboard,#master-dashboard) .md-card>label.md-check{display:flex;align-items:flex-start;gap:8px;max-width:100%;font-size:.85rem}
+:is(.register-dashboard,#master-dashboard) .md-card>label.md-check input{flex:0 0 17px;padding:0;min-height:17px}
+
+/* Keep translated controls readable and keyboard focus visible. */
+:is(#master-dashboard-content,.register-dashboard) :is(button,select,input,summary):focus-visible{outline:3px solid #118f93;outline-offset:3px}
+:is(#master-dashboard-content,.register-dashboard):lang(bn) button{white-space:nowrap;line-height:1.55;max-width:100%;overflow-x:auto}
+:is(#master-dashboard-content,.register-dashboard) .md-chips details{max-width:100%;overflow-wrap:anywhere}
+dialog.dv-projection{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;border:0;margin:0;color:#e2f1ff;background:#0d2238;padding:clamp(18px,6vw,100px);overflow:auto;font:1rem/1.6 system-ui}
+.dv-projection::backdrop{background:#0d2238}
+.dv-projection .md-actions{display:flex;justify-content:space-between;color:#68ddcc;letter-spacing:.12em}
+.dv-projection h2{font-size:clamp(1.5rem,4vw,3.6rem);color:#fff;margin:4vh 0 0}
+.dv-projection p{color:#bdd1e3}
+.dv-projection .dv-band{display:grid;grid-template-columns:7em 1fr auto;align-items:center;gap:2vw;padding:.8em 0;border-bottom:1px solid #354f64;font-variant-numeric:tabular-nums}
+.dv-band progress{width:100%;accent-color:#59d6c3;min-width:0}
+.dv-projection button{background:white;color:#0d2238;border:0;padding:.7em 1.3em;border-radius:.5em}
+.md-record-tools output{font-variant-numeric:tabular-nums;align-self:center;font-size:.84rem}
+.md-record-card [inert]{opacity:.55}
+.md-record-card .md-record-action input{vertical-align:middle;margin-right:6px}
+.md-record-card .md-record-tools>*{min-width:0;max-width:100%}
+.md-record-card .md-record-tools select{max-width:100%}
+.md-record-card .md-record-table th .md-quiet{white-space:nowrap;overflow:auto;max-width:320px}
+/* Neutralize the clinical text-input minimum in table headers and cells. */
+:is(#master-dashboard,.register-dashboard) .md-record-card :is(.md-record-action,.md-check) input[type=checkbox]{
+ box-sizing:border-box;display:inline-block;appearance:auto;width:18px;height:18px;min-width:18px;min-height:18px;max-width:18px;max-height:18px;padding:0;flex:0 0 18px;align-self:center;vertical-align:middle
+}

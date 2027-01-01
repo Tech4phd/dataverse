@@ -16,12 +16,18 @@ function doPost(event) {
     if (!Array.isArray(args)) throw new Error('Invalid request.');
     let data;
     switch (action) {
-      case 'status': data = { version: 3, clinicalEntry: true, cvdChart2019: true, donorCoverage: true, multiFacility: true, masterDashboard:true, masterRecords:true, masterTrackers:typeof masterConfigured_==='function'&&masterConfigured_(), ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
+      case 'status': data = { version: 3, dashboardRelease:9, clinicalEntry: true, cvdChart2019: true, donorCoverage: true, multiFacility: true, masterDashboard:true, masterRecords:true, dashboardExport:true, registerRecords:true, masterTrackers:typeof masterConfigured_==='function'&&masterConfigured_(), ...clinicalRoutingStatus(), patientIdLength: 10, patientPrefixSearch: true, patientWorkflow: true, adminWorkflow: true, scopedRecordEdits: true, recordEditHistory: true, campHierarchy: true, separatedClinicalLocations: true, refugeeUpazila: true, communityIdentifiers: true, hostHoldingNumber: true, accessRemoval: true, accountManagement: true, liveAudit: true }; break;
       case 'donorCoverageList': data=donorCoverageList(args[0],args[1]); break;
       case 'chwReport': data=chwReport(args[0],args[1]); break;
       case 'registerDashboard': data=registerDashboard(args[0],args[1],args[2]); break;
       case 'masterTrackerDashboard': data=masterTrackerDashboard(args[0],args[1],args[2]); break;
       case 'masterTrackerRecords': data=masterTrackerRecords(args[0],args[1],args[2]); break;
+      case 'registerDashboardRecords': data=registerDashboardRecords(args[0],args[1],args[2]); break;
+      case 'dashboardSettings': data=dashboardSettings(args[0],args[1],args[2]); break;
+      case 'dashboardCorrect': data=dashboardCorrect(args[0],args[1],args[2]); break;
+      case 'dashboardReview': data=dashboardReview(...args); break;
+      case 'dashboardExportConfirm': data=dashboardExportConfirm(args[0],args[1]); break;
+      case 'dashboardExportRecords': data=dashboardExportRecords(args[0],args[1],args[2],args[3],args[4],args[5]); break;
       case 'workflowStages': data=workflowStages(args[0],args[1],args[2]); break;
       case 'mhpssWorkspace': data=mhpssWorkspace(args[0],args[1],args[2],args[3]); break;
       case 'livePresence': data = livePresence(args[0],args[1]); break;
@@ -84,7 +90,7 @@ function doPost(event) {
     }
     result = { ok: true, data };
   } catch (error) {
-    const readable = [...(typeof masterRecordsError_==='undefined'?[]:[masterRecordsError_,masterRecordsPageError_,masterRecordsResponseError_]), ...(typeof masterDashboardError_==='undefined'?[]:[masterDashboardError_,masterDashboardLimitError_]), ...(typeof owErrors_==='undefined'?[]:owErrors_), ...(typeof registerDashboardErrors_==='undefined'?[]:registerDashboardErrors_), ...(typeof mhpssSafeErrors_==='undefined'?[]:mhpssSafeErrors_), ...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, chwConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
+    const readable = [...(typeof dashboardExportError_==='undefined'?[]:[dashboardExportError_,dashboardExportUnavailable_,dashboardClosedError_]), ...(typeof masterRecordsError_==='undefined'?[]:[masterRecordsError_,masterRecordsPageError_,masterRecordsResponseError_]), ...(typeof masterDashboardError_==='undefined'?[]:[masterDashboardError_,masterDashboardLimitError_]), ...(typeof owErrors_==='undefined'?[]:owErrors_), ...(typeof registerDashboardErrors_==='undefined'?[]:registerDashboardErrors_), ...(typeof mhpssSafeErrors_==='undefined'?[]:mhpssSafeErrors_), ...entryErrors_, ...staffDirectoryErrors, ...formsErrors, ...accountCreatorErrors, ...Object.values(accessRemovalErrors_), ...Object.values(accountManagementErrors_), ...Object.values(adminOtpErrors_), ...sheetConnectorErrors, scanuConfigurationError_, rehabConfigurationError_, chwConfigurationError_, emergencyWorkbookError, iycfConfigurationError, ipdConfigurationError_, srhConfigurationError_, epiConfigurationError_, labConfigurationError_, 'Invalid request.', 'Invalid register.', 'Staff access has not been configured.', 'Sign in again.', 'IYCF-E access is not configured.',
       'IYCF-E could not verify the Dataverse ticket. Ask the administrator to check the bridge configuration.',
       'The IYCF-E access ticket expired. Open the register again.',
       'IYCF-E could not start a session. Ask the administrator to check Apps Script Executions.',
@@ -508,3 +514,4 @@ function findPatientRecords(token, patientId, cursor, facility='') {
   }
   return { records, next: null };
 }
+

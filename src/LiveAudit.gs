@@ -6,7 +6,7 @@ const liveAuditSheetName_ = 'Activity metadata';
 const liveAuditBookProperty_ = 'LIVE_AUDIT_SPREADSHEET_ID';
 const liveAuditHeader_ = ['UTC time','Account','Action','Register','Records','Receipts','Changed field IDs','Target account/role'];
 const liveAuditAdminFields_={loginId:'Login User ID',role:'Role',enabled:'Sign-in status',fullName:'Full name',email:'Email',phone:'Contact number',designation:'Designation',station:'Work station',supervisorName:'Supervisor name',supervisorPhone:'Supervisor contact',profile:'Account profile',tools:'Tool permissions',registers:'Register permissions',label:'Role name'};
-const liveAuditActions_ = ['record saved','batch saved','record edited','account created','account updated','account enabled','account disabled','password reset','account removed','authenticator enrolled','authenticator replaced','role created','role updated','role removed'];
+const liveAuditActions_ = ['record saved','batch saved','record edited','account created','account updated','account enabled','account disabled','password reset','account removed','authenticator enrolled','authenticator replaced','role created','role updated','role removed','dashboard export'];
 const liveAreas_ = {
   workspace:'Dataverse workspace', guide:'Guide', clinical:'Clinical register',
   bulk:'Bulk entry', quality:'Clinical dashboard', records:'Saved records',
@@ -107,9 +107,11 @@ function liveAuditBook_(create) {
   return book;
 }
 
-function liveAuditRecord_(actor,action,register,count,receipts,fieldIds,target) {
+function liveAuditRecord_(actor,action,register,count,receipts,fieldIds,target,strict=false) {
   if(!actor?.userId||actor.iycfBridge||!liveAuditActions_.includes(action))return;
+  let lock,locked=false;
   try {
+    if(strict){lock=LockService.getScriptLock();locked=lock.tryLock(5000);if(!locked)throw Error('Audit lock unavailable.');}
     const tab=register?.tab||'';
     const permitted=new Set(register?fieldsFor(register).map(f=>f.id):Object.keys(liveAuditAdminFields_));
     const fields=(Array.isArray(fieldIds)?fieldIds:[]).filter(id=>permitted.has(id));
@@ -122,14 +124,15 @@ function liveAuditRecord_(actor,action,register,count,receipts,fieldIds,target) 
     if(last+1>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),Math.min(100,last+1-sheet.getMaxRows()+99));
     const row=[new Date().toISOString(),actor.userId,action,tab,String(Math.max(0,Math.min(100,Number(count)||0))),
       JSON.stringify(safeReceipts),JSON.stringify([...new Set(fields)]),
-      !register&&typeof target==='string'&&(/^(account|password) /.test(action)?accessUserIdPattern_.test(target):accessRoleKeyPattern_.test(target))?target:''];
+      !register&&typeof target==='string'&&(action==='dashboard export'?/^(ALL|T[1-4])$/.test(target):/^(account|password) /.test(action)?accessUserIdPattern_.test(target):accessRoleKeyPattern_.test(target))?target:''];
     sheet.getRange(last+1,1,1,row.length).setNumberFormat('@').setValues([row.map(sheetText_)]);
   } catch {
     // The actual committed clinical record and authorized edit history retain their
     // existing immutable receipt/operator metadata even if the supplementary log fails.
     try{PropertiesService.getScriptProperties().setProperty('LIVE_AUDIT_LAST_FAILURE',new Date().toISOString());}catch{}
     console.warn('Dataverse activity metadata could not be written.');
-  }
+    if(strict)throw Error(dashboardExportError_);
+  }finally{if(locked)lock.releaseLock();}
 }
 
 function liveAuditEvents(token,before) {
@@ -158,7 +161,7 @@ function liveAuditEvents(token,before) {
       changes=register?JSON.parse(fieldsJson).map(id=>fields.find(f=>f.id===id)).filter(Boolean).map(f=>f.displayLabel||f.label):JSON.parse(fieldsJson).filter(id=>Object.prototype.hasOwnProperty.call(liveAuditAdminFields_,id)).map(id=>liveAuditAdminFields_[id]);
     }catch{}
     rows.push({at,userId,action,tab:register?.tab||'',register:register?(register.displayTitle||register.title||register.tab):'',
-      count:Number(count)||0,receipts,fields:changes,restricted:Boolean(register?.sensitive),target:!register&&typeof target==='string'&&(/^(account|password) /.test(action)?accessUserIdPattern_.test(target):accessRoleKeyPattern_.test(target))?target:''});
+      count:Number(count)||0,receipts,fields:changes,restricted:Boolean(register?.sensitive),target:!register&&typeof target==='string'&&(action==='dashboard export'?/^(ALL|T[1-4])$/.test(target):/^(account|password) /.test(action)?accessUserIdPattern_.test(target):accessRoleKeyPattern_.test(target))?target:''});
   }
   return {rows,next:start>2?start:null,failureAt,initialized:true};
 }

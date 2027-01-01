@@ -99,7 +99,12 @@ function maRenderCatalog(groups){
       const b=maButton('ma-catalog-register',[node('span',entry.code,'ma-catalog-code'),node('span',entry.title,'ma-catalog-register-title'),node('span','↗','ma-catalog-arrow')],()=>maOpenRegister(entry,b));
       b.dataset.maCatalogCode=entry.code;
       b.setAttribute('aria-label','Open '+entry.code+' '+entry.title);
-      const li=node('li');li.append(b);list.append(li);
+      const li=node('li');li.append(b);
+      if(entry.read&&!entry.mhpss){
+       const view=maButton('button ma-compact',[document.createTextNode('Dashboard')],()=>{if(operator===maSession&&!saving&&!restoringDraft)openRegisterDashboard(registers.get(entry.tab));});
+       view.setAttribute('aria-label',entry.code+' dashboard');li.append(view);
+      }
+      list.append(li);
     }
     details.append(list);card.append(header,purpose,details);catalog.append(card);
   }
@@ -191,6 +196,19 @@ function maFind(reset=true){
     for(const e of graph.querySelectorAll('.ma-match'))e.classList.remove('ma-match','ma-match-current');
     maMatches=value?[...graph.querySelectorAll('.ma-service,.ma-target')].filter(e=>!e.disabled&&e.textContent.toLowerCase().includes(value)):[];
     maMatches.forEach(e=>e.classList.add('ma-match'));maMatchIndex=-1;
+    for(const card of byId('master-architecture-catalog').querySelectorAll('.ma-catalog-card')){
+      const groupMatch=card.querySelector('.ma-catalog-card-head').textContent.toLowerCase().includes(value);
+      let found=0;
+      for(const line of card.querySelectorAll('li')){
+        line.hidden=Boolean(value&&!groupMatch&&!line.querySelector('.ma-catalog-register').getAttribute('aria-label').toLowerCase().includes(value));
+        if(!line.hidden)found++;
+      }
+      const details=card.querySelector('details');
+      if(value&&found)details.open=true;
+      const total=card.querySelectorAll('li').length;
+      details.querySelector('summary').textContent=(value?found+' / ':'')+total+' authorized register'+(total===1?'':'s');
+      card.hidden=!found;
+    }
   }
   byId('master-architecture-find').disabled=!maMatches.length;
   if(!value){maStatus('Scroll in both directions to explore the complete data flow.');return;}

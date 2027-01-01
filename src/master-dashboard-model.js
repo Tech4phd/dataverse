@@ -19,13 +19,15 @@ function masterDashboardQuery_(target,input,allowedCodes){
  const services=masterDashboardServices_(target).filter(s=>allowedCodes.includes(s.code)),options={services:services.map(s=>({value:s.code,label:s.label,tracker:s.tracker,confidential:s.confidential})),...mdOptions_};
  const q=input||{};
  if(!q||typeof q!=='object'||Array.isArray(q)||!validDate(q.from)||!validDate(q.to)||q.from>q.to||
-   (Date.parse(q.to)-Date.parse(q.from))/86400000>1096||Object.keys(q).some(k=>!['from','to',...Object.keys(options)].includes(k)))throw Error(masterDashboardError_);
+   (Date.parse(q.to)-Date.parse(q.from))/86400000>1096||Object.keys(q).some(k=>!['from','to','rule',...Object.keys(options)].includes(k)))throw Error(masterDashboardError_);
  const filters={};for(const [key,list] of Object.entries(options)){
   const values=q[key]===undefined?[]:q[key],valid=new Set(list.map(o=>o.value));
   if(!Array.isArray(values)||values.length>list.length||values.some(v=>typeof v!=='string'||!valid.has(v)))throw Error(masterDashboardError_);
   filters[key]=new Set(values);
  }
- return {target,from:q.from,to:q.to,services,options,filters};
+ if(target==='T5'&&q.rule!=null)throw Error(masterDashboardError_);
+ const logic=dvLogic_(q.rule,dvLogicKeys_(Object.keys(filters).filter(k=>filters[k].size)));
+ return {target,from:q.from,to:q.to,services,options,filters,logic};
 }
 function mdDateMonths_(from,to,wholeOnly=false){
  const list=[];let date=new Date(from.slice(0,7)+'-01T00:00:00Z');
@@ -51,7 +53,7 @@ function mdCategoricalRow_(projection,row){
 function masterDashboardAggregate_(query,source,meta={}){
  // Intern valid recorded IDs as numbers. A distinct ID is counted independently
  // in each bucket and in the whole report; never add distinct subtotals.
- const patients=new Map(),receiptKeys=new Set(),summary={records:0,uniquePatients:0,unverifiedRecords:0,flaggedRecords:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRecords:0,facilities:0,activeServices:0};
+ const patients=new Map(),receiptKeys=new Set(),summary={records:0,excludedRows:0,uniquePatients:0,unverifiedRecords:0,flaggedRecords:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRecords:0,facilities:0,activeServices:0};
  const dimensionKeys=['services','facilities','sexes','ageBands','communities'];
  const buckets={service:new Map(),group:new Map(),facility:new Map(),month:new Map(),sex:new Map(),age:new Map(),community:new Map(),pivot:new Map()};
  const facetCounts=Object.fromEntries(dimensionKeys.map(k=>[k,new Map()]));
@@ -71,9 +73,10 @@ function masterDashboardAggregate_(query,source,meta={}){
  for(const item of source){
   const s=available.get(item.projection.code);if(!s)continue;
   const r=mdCategoricalRow_(item.projection,item.row),date=r.date;
-  if(!validDate(date)){if(match('services',s.code))summary.undatedRecords++;continue;}
+  if(!validDate(date)){if(!item.row.excluded&&match('services',s.code))summary.undatedRecords++;continue;}
   if(date<query.from||date>query.to)continue;
-  const misses=dimensionKeys.filter(k=>!match(k,r[k]));
+  const misses=dvFailures_(query,dimensionKeys.filter(k=>!match(k,r[k])));
+  if(item.row.excluded){if(!misses.length)summary.excludedRows++;continue;}
   // Facets are self excluding, as in the staff and form reports.
   if(misses.length<=1)for(const key of dimensionKeys)if(!misses.length||misses[0]===key){
    const counts=facetCounts[key];counts.set(r[key],(counts.get(r[key])||0)+1);
@@ -147,3 +150,4 @@ function masterDashboardDemo(target,input,today,allowedCodes){
  const confidential={state:plan.state==='available'?'demo':plan.state,rows};
  return masterDashboardAggregate_(query,examples(),{demo:true,confidential,storage:{state:'demo'},permissions:Object.fromEntries(query.services.map(s=>[s.code,'demo'])),partial:query.services.length<all.length,warnings:['Synthetic examples only — not saved, not donor reporting, never mixed with live data.']});
 }
+

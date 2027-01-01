@@ -604,6 +604,7 @@ function processClinicalEntries_(token,tab,entries,mode,bulk) {
     const index = entryIndex_(books,register);
     const ready = prepareEntries_(register,items,index,mode==='submit');
     if (mode==='submit' && ready.length) {
+      if(typeof dashboardCheckPeriod_==='function')dashboardCheckPeriod_(register,...ready.map(item=>item.values[register.serviceDateField]));
       commitEntries_(books,index,register,ready);
       if(typeof liveAuditRecord_==='function'){
         const submittedFields=fieldsFor(register).filter(field=>!field.fixed&&field.type!=='calculated'&&ready.some(item=>String(item.values?.[field.id]??'')!=='')).map(field=>field.id);

@@ -1,7 +1,7 @@
 // Aggregate clinical reporting. Read only the register authorized by the
 // existing operator_ scope. Never return patient identifiers, free text,
 // receipts, submitters, addresses, exact age or individual clinical rows.
-const registerDashboardErrors_=['Choose a valid dashboard period and filters.','Use a weekly or monthly interval for periods longer than one year.','This restricted register supports whole-month aggregate reporting only.'];
+const registerDashboardErrors_=['Choose a valid dashboard period and filters.','Use a weekly or monthly interval for periods longer than one year.','This restricted register supports whole-month aggregate reporting only.','Register report exceeds the safe scan budget. Ask MIS to prepare an authorized reporting snapshot.'];
 const rdReceiptValid_=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 const rdBlank_='@blank',rdOther_='@unverified',rdNa_='@not-applicable';
 const rdUnits_={
@@ -149,13 +149,21 @@ function rdPeriodValid_(value,from,to,interval){
  if(interval==='month')return /^\d{4}-\d{2}$/.test(value)&&value>=from.slice(0,7)&&value<=to.slice(0,7);
  return validDate(value)&&value>=rdPeriod_(from,interval)&&value<=to&&rdPeriod_(value,interval)===value;
 }
+// Prioritize the actual controlled clinical categories of each register;
+// never use notes, names or arbitrary free-text as analytical dimensions.
+function rdPreferredDimensions_(register,dimensions){
+ const labels=[/diagnos|morbidity|condition|disease/i,/outcome|discharge|test result|result status/i,/referral reason|reason for referral|referral status/i,/service type|procedure|consultation type|visit type|test type/i,/admission reason|birth outcome|vaccine|immunization|feeding|nutritional|assessment/i];
+ const score=d=>{const i=labels.findIndex(re=>re.test(d.label));return i<0?99:i;};
+ const controlled=[...dimensions.values()].filter(d=>!['servicePeriod','recordLink','location','ageBand'].includes(d.key)&&score(d)!==99).sort((a,b)=>score(a)-score(b));
+ return [...new Set([...controlled.map(d=>d.key),'ageBand',...dimensions.keys()])].filter(k=>dimensions.has(k)&&!['servicePeriod','recordLink','location'].includes(k));
+}
 function rdQuery_(register,input,dimensions){
  const {from,to,interval='month',filters={},groupBy='',splitBy=''}=input||{};
  if(!validDate(from)||!validDate(to)||from>to||!['day','week','month'].includes(interval)||!filters||typeof filters!=='object'||Array.isArray(filters)||
     typeof groupBy!=='string'||typeof splitBy!=='string')throw Error(registerDashboardErrors_[0]);
  if(register.sensitive){
   const [year,month]=from.split('-').map(Number),last=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
-  if(interval!=='month'||from.slice(-2)!=='01'||to!==last||Object.keys(filters).length||groupBy||splitBy)throw Error(registerDashboardErrors_[2]);
+  if(input.rule!=null||interval!=='month'||from.slice(-2)!=='01'||to!==last||Object.keys(filters).length||groupBy||splitBy)throw Error(registerDashboardErrors_[2]);
   return {from,to,interval,selected:new Map(),groupBy:'',splitBy:''};
  }
  if(interval==='day'&&(Date.parse(to)-Date.parse(from))/86400000>366)throw Error(registerDashboardErrors_[1]);
@@ -166,7 +174,7 @@ function rdQuery_(register,input,dimensions){
   selected.set(key,new Set(values));
  }
  if(groupBy&&!dimensions.has(groupBy)||splitBy&&(!groupBy||!dimensions.has(splitBy)||groupBy===splitBy))throw Error(registerDashboardErrors_[0]);
- return {from,to,interval,selected,groupBy:groupBy||[...dimensions.keys()].find(k=>k!=='servicePeriod'&&k!=='recordLink')||'servicePeriod',splitBy};
+ return {from,to,interval,selected,logic:dvLogic_(input.rule,dvLogicKeys_(selected.keys())),groupBy:groupBy||rdPreferredDimensions_(register,dimensions)[0]||'servicePeriod',splitBy};
 }
 function rdSpecificTotals_(register){
  if(register.tab==='EPI Immunization')return {currentServiceRecords:0,historyRecords:0,recordedCurrentDoses:0};
@@ -177,8 +185,7 @@ function rdSpecificTotals_(register){
 function rdSpecific_(register,values,patient,receipt,summary,sets){
  // Additional service-count metrics require a verified submission receipt,
  // and count once per receipt, not once per repeated spreadsheet row.
- if(!rdReceiptValid_(receipt)||sets.receipts.has(receipt))return;
- sets.receipts.add(receipt);
+
  if(register.tab==='EPI Immunization'){
   if(values.epiScope==='Verified cumulative vaccination history')summary.historyRecords++;
   if(values.epiScope==='Current service only'){
@@ -194,7 +201,7 @@ function rdSpecific_(register,values,patient,receipt,summary,sets){
  }else if(register.department==='chw'){
   if(values.chwReferralIssued==='Yes'){
    summary.referralEvents++;
-   const allowed=new Set(fieldsFor(register).find(f=>f.id==='chwServices')?.multiChoices||[]);
+   const allowed=sets.allowed;
    summary.serviceTargets+=new Set(String(values.chwServices||'').split(';').map(v=>v.trim()).filter(v=>allowed.has(v))).size;
   }
   if(patient&&values.chwAction==='Household / individual outreach'&&['Household visit','Community contact'].includes(values.chwContactMode)&&values.chwSpecificNeed==='Yes'){
@@ -203,11 +210,24 @@ function rdSpecific_(register,values,patient,receipt,summary,sets){
  }
 }
 
+function rdSelectedFailures_(values,date,query,dimensions,rowValues){
+ const failed=[];
+ for(const [key,selected] of query.selected){
+  const vals=rowValues?rowValues.get(key):dimensions.get(key).get(values,date,rdPeriod_(date,query.interval));
+  if(!vals.some(v=>selected.has(v)))failed.push(key);
+ }
+ return dvFailures_(query,failed);
+}
 function registerDashboardAggregation_(register,rows,query,dimensions){
- const totals={rows:0,linkedRows:0,unlinkedRows:0,flaggedRows:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRows:0,unique:0};
- const unique=new Set(),receipts=new Set(),specific=rdSpecificTotals_(register),specificSets={receipts:new Set(),needs:new Set()};
+ const totals={rows:0,excludedRows:0,linkedRows:0,unlinkedRows:0,flaggedRows:0,duplicateReceipts:0,unverifiedReceipts:0,undatedRows:0,unique:0};
+ const unique=new Set(),receipts=new Set(),specific=rdSpecificTotals_(register),specificSets={needs:new Set(),allowed:new Set(register.department==='chw'?fieldsFor(register).find(f=>f.id==='chwServices')?.multiChoices||[]:[])};
+ const quality={required:0,present:0,checked:0,valid:0,timed:0,onTime:0};
+ const checks=register.sensitive?[]:fieldsFor(register).filter(f=>!f.fixed&&f.type!=='calculated'&&(f.required||f.type==='number'||f.type==='date'||dimensions.has(f.id)));
+ const hasSpecific=Object.keys(specific).length>0;
  const facetCounts=new Map([...dimensions.keys()].map(k=>[k,new Map()]));
  const groups=new Map(),periods=new Map(),locations=new Map();
+ const breakdownKeys=[...new Set([...rdPreferredDimensions_(register,dimensions).slice(0,3),'ageBand','serviceFacility',...[...dimensions.values()].filter(d=>/^(sex|gender)(\b|$)/i.test(d.label)).map(d=>d.key)])].filter(k=>dimensions.has(k));
+ const breakdowns=new Map(breakdownKeys.map(k=>[k,new Map()]));
  const addCount=(map,k,n=1)=>map.set(k,(map.get(k)||0)+n);
  function addGroup(map,key,categories,patient){
   let bucket=map.get(key);
@@ -217,13 +237,13 @@ function registerDashboardAggregation_(register,rows,query,dimensions){
  const dateField=register.serviceDateField;
  for(const row of rows){
   const values=row.values,date=values[dateField];
-  if(!validDate(date)){totals.undatedRows++;continue;}
+  if(!validDate(date)){if(!row.excluded)totals.undatedRows++;continue;}
   if(date<query.from||date>query.to)continue;
   if(register.sensitive){totals.rows++;continue;}
   const period=rdPeriod_(date,query.interval),rowValues=new Map();
   for(const [key,dimension] of dimensions)rowValues.set(key,dimension.get(values,date,period));
-  const failed=[];
-  for(const [key,selected] of query.selected)if(!rowValues.get(key).some(v=>selected.has(v)))failed.push(key);
+  const failed=rdSelectedFailures_(values,date,query,dimensions,rowValues);
+  if(row.excluded){if(!failed.length)totals.excludedRows++;continue;}
   // Excel-style self-excluding facets: show options still possible when their
   // own current filter is removed, without returning any individual values.
   if(failed.length<=1)for(const [key,vals] of rowValues)
@@ -232,10 +252,24 @@ function registerDashboardAggregation_(register,rows,query,dimensions){
   const patient=patientIdValid(values.patientId)?values.patientId:'';
   totals.rows++;if(patient){totals.linkedRows++;unique.add(patient);}else totals.unlinkedRows++;
   if(row.flags)totals.flaggedRows++;
+  if(validDate(row.submitted)){
+   quality.timed++;const lag=Date.parse(row.submitted)-Date.parse(date);if(lag>=0&&lag<=2*86400000)quality.onTime++;
+  }
+  for(const f of checks){
+   if(!rdFieldActive_(register,f,values))continue;
+   const v=String(values[f.id]??'').trim();
+   if(f.required){quality.required++;if(v)quality.present++;}
+   if(!v)continue;
+   const categories=rowValues.get(f.id);
+   if(f.type!=='number'&&f.type!=='date'&&!categories)continue;
+   quality.checked++;
+   if(f.type==='number'?Number.isFinite(Number(v))&&Number(v)>=(f.min??-Infinity)&&Number(v)<=(f.max??Infinity):f.type==='date'?validDate(v):!categories.includes(rdOther_))quality.valid++;
+  }
   if(!rdReceiptValid_(row.receipt))totals.unverifiedReceipts++;
-  else if(receipts.has(row.receipt))totals.duplicateReceipts++;else receipts.add(row.receipt);
-  rdSpecific_(register,values,patient,row.receipt,specific,specificSets);
+  else if(receipts.has(row.receipt))totals.duplicateReceipts++;
+  else {receipts.add(row.receipt);if(hasSpecific)rdSpecific_(register,values,patient,row.receipt,specific,specificSets);}
   addCount(periods,period);
+  for(const [key,map] of breakdowns)for(const value of rowValues.get(key))addCount(map,value);
   if(rowValues.has('location'))addCount(locations,rowValues.get('location')[0]);
   const first=rowValues.get(query.groupBy),second=query.splitBy?rowValues.get(query.splitBy):[''];
   for(const one of first)for(const two of second)addGroup(groups,JSON.stringify([one,two]),query.splitBy?[one,two]:[one],patient);
@@ -256,7 +290,8 @@ function registerDashboardAggregation_(register,rows,query,dimensions){
  const labels=[query.groupBy,...(query.splitBy?[query.splitBy]:[])];
  const table=[...groups.values()].map(({categories,unique,...g})=>({...g,values:categories,labels:categories.map((v,i)=>label(labels[i],v)),unique:unique.size}))
    .sort((a,b)=>b.rows-a.rows||a.labels.join(' ').localeCompare(b.labels.join(' ')));
- return {sensitive:false,totals,specific,facets,table,groupBy:query.groupBy,splitBy:query.splitBy,
+ return {sensitive:false,totals,quality,specific,facets,table,groupBy:query.groupBy,splitBy:query.splitBy,
+  breakdowns:[...breakdowns].map(([key,map])=>({key,label:dimensions.get(key).label,multi:dimensions.get(key).multi,rows:[...map].map(([value,count])=>({value,label:label(key,value),count})).sort((a,b)=>b.count-a.count)})),
   trend:[...periods].sort(([a],[b])=>a.localeCompare(b)).map(([value,count])=>({value,count})),
   locations:[...locations].map(([value,count])=>({value,label:label('location',value),count})).sort((a,b)=>b.count-a.count)};
 }
@@ -342,4 +377,43 @@ function registerDashboardDemo_(register,input,today){
  const query=rdQuery_(register,input,dimensions);
  const data=registerDashboardAggregation_(register,registerDashboardDemoRows_(register,today),query,dimensions);
  return {...data,demo:true,register:register.tab,unitLabel:rdUnits_[register.tab]||'Saved register rows',from:query.from,to:query.to,scope:'demo'};
+}
+
+
+// Compile a bounded expression over selected controlled dimensions once.
+// Values and service permissions never become executable source.
+function dvLogic_(rule,keys){
+ if(rule===undefined||rule===null)return null;
+ const bad=()=>{throw Error('Invalid request.');};
+ if(!keys.length||typeof rule!=='object'||typeof rule.text!=='string'||rule.text.length>256||
+    JSON.stringify(rule.keys)!==JSON.stringify(keys))bad();
+ const tokens=rule.text.toUpperCase().match(/\d+|[A-Z]+|[^\s]/g)||[],used=new Set();
+ if(tokens.length>80)bad();
+ let pos=0;
+ function atom(depth){
+  if(depth>10)bad();
+  const t=tokens[pos++];
+  if(t==='NOT'){const child=atom(depth+1);return failed=>!child(failed);}
+  if(t==='('){const inner=or(depth+1);if(tokens[pos++]!==')')bad();return inner;}
+  if(!/^[1-9]\d?$/.test(t)||Number(t)>keys.length)bad();
+  const key=keys[Number(t)-1];used.add(key);return failed=>!failed.has(key);
+ }
+ function and(depth){
+  const items=[atom(depth)];
+  while(tokens[pos]==='AND'){pos++;items.push(atom(depth));}
+  return items.length===1?items[0]:failed=>items.every(fn=>fn(failed));
+ }
+ function or(depth){
+  const items=[and(depth)];
+  while(tokens[pos]==='OR'){pos++;items.push(and(depth));}
+  return items.length===1?items[0]:failed=>items.some(fn=>fn(failed));
+ }
+ const run=or(0);
+ if(pos!==tokens.length||used.size!==keys.length)bad();
+ return failed=>run(new Set(failed))?[]:['#expression'];
+}
+function dvLogicKeys_(keys){return [...keys].filter(k=>k!=='services'&&k!=='servicePeriod').sort();}
+function dvFailures_(query,failed){
+ if(!query.logic)return failed;
+ return failed.includes('services')||failed.includes('servicePeriod')?['#scope']:query.logic(failed);
 }

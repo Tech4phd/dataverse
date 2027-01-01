@@ -18,7 +18,9 @@ function mdAuthorizedServices_(target,session=operator){
  return list;
 }
 function canOpenMasterDashboard(target,session=operator){return mdAuthorizedServices_(target,session).length>0;}
+let dvDisconnect_;
 function clearMasterDashboard(){
+ dvDisconnect_?.();dvDisconnect_=null;
  masterDashboardEpoch++;
  if(typeof closeMasterRecordFilter_==='function')closeMasterRecordFilter_();
  if(masterDashboardPopup?.open)masterDashboardPopup.close();
@@ -117,10 +119,13 @@ function openMasterDashboard(target='ALL'){
  const filterbar=node('div','','md-filterbar'),chips=node('div','','md-chips'),chooser=node('div','','md-picker');chooser.hidden=true;
  const status=node('p','','md-status');status.setAttribute('role','status');const banner=node('p','','md-demo');banner.hidden=true;
  const recordsHost=node('div','','md-record-host'),results=node('div','','md-results');host.append(filterbar,chips,chooser,banner,status,recordsHost,results);
+ dvDisconnect_=dvLocalize_(host,topActions,session);
  show('master-dashboard');title.focus({preventScroll:true});
  function current(){return session===operator&&ticket===masterDashboardEpoch&&currentSection==='master-dashboard';}
+ let rule=pref?.rule||null;
  function query(){
-  const input={from:from.value,to:to.value};
+  if(rule&&JSON.stringify(rule.keys)!==JSON.stringify(dvLogicKeys_(filters.keys())))rule=null;
+  const input={...(rule?{rule}:{}),from:from.value,to:to.value};
   for(const key of Object.keys(mdFilterLabels_))input[key]=filters.has(key)?[...filters.get(key)]:[];
   // Demo must never expose extra restricted register labels.
   if(mode.value==='demo'){const permitted=new Set(authorized.map(s=>s.value));input.services=(input.services.length?input.services:authorized.map(s=>s.value)).filter(x=>permitted.has(x));}
@@ -131,29 +136,17 @@ function openMasterDashboard(target='ALL'){
  function apply(key,values){if(values.length)filters.set(key,new Set(values));else filters.delete(key);load();}
  function groupSelect(group){const codes=payload?.scope?.registers?.length?payload.scope.registers.map(r=>({value:r.code,tracker:r.tracker})):authorized;const values=codes.filter(r=>r.tracker===group).map(r=>r.value);if(values.length)apply('services',values);}
  function filterDialog(key){
-  const opts=activeOptions(key);if(!opts.length)return;chooser.hidden=false;chooser.replaceChildren();
-  const selected=new Set(filters.get(key)||opts.map(o=>o.value)),search=node('input');search.type='search';search.placeholder='Search '+mdFilterLabels_[key].toLowerCase();search.autocomplete='off';
-  const list=node('div','','md-options'),all=node('input');all.type='checkbox';const allLabel=node('label','','md-check');allLabel.append(all,node('span','Select all matching'));
-  const error=node('p','','md-caption');error.setAttribute('role','status');
-  chooser.append(node('h3',mdFilterLabels_[key]+' filter'),search,allLabel,list,error);
-  let visible=[];
-  function paint(){
-   visible=opts.filter(o=>o.label.toLowerCase().includes(search.value.toLowerCase()));list.replaceChildren();
-   for(const o of visible){const c=node('input');c.type='checkbox';c.checked=selected.has(o.value);c.onchange=()=>{if(c.checked)selected.add(o.value);else selected.delete(o.value);checkAll();};const l=node('label','','md-check');l.append(c,node('span',o.label));list.append(l);}
-   checkAll();
-  }
-  function checkAll(){const n=visible.filter(o=>selected.has(o.value)).length;all.checked=visible.length>0&&n===visible.length;all.indeterminate=n>0&&n<visible.length;all.disabled=!visible.length;}
-  search.oninput=paint;all.onchange=()=>{visible.forEach(o=>all.checked?selected.add(o.value):selected.delete(o.value));paint();};
-  const a=node('div','','md-actions');a.append(mdButton_('Apply',()=>{if(!selected.size){error.textContent='Select at least one option, or clear this filter.';return;}apply(key,opts.every(o=>selected.has(o.value))?[]:[...selected]);},'button primary'),mdButton_('Clear filter',()=>apply(key,[])),mdButton_('Cancel',()=>{chooser.hidden=true;chooser.replaceChildren();}));chooser.append(a);paint();search.focus({preventScroll:true});
+  const opts=activeOptions(key);if(opts.length)dashboardPicker_(chooser,mdFilterLabels_[key],opts,filters.get(key),values=>apply(key,values));
  }
  function filterButtons(){
   filterbar.replaceChildren(node('strong','Filter by'));chips.replaceChildren();
   for(const [key,name] of Object.entries(mdFilterLabels_)){if(target==='T5'&&key!=='services'||!activeOptions(key).length)continue;const b=mdButton_(name+(filters.has(key)?' · '+filters.get(key).size:''),()=>filterDialog(key));b.dataset.filterKey=key;b.setAttribute('aria-pressed',String(filters.has(key)));filterbar.append(b);}
   for(const [key,set] of filters){const values=[...set],text=values.length>2?values.length+' selected':values.map(v=>label(key,v)).join(', ');chips.append(mdButton_(mdFilterLabels_[key]+': '+text+' ×',()=>apply(key,[]),'md-chip'));}
+  dvRuleEditor_(chips,filters,rule,key=>mdFilterLabels_[key],next=>{rule=next;load();});
   if(filters.size)chips.append(mdButton_('Clear all filters',()=>{filters.clear();load();}));
  }
  function periodChanged(){if(period.value==='custom')return;from.value=period.value+'-01-01';to.value=period.value===year?today:period.value+'-12-31';load();}
- period.onchange=periodChanged;mode.onchange=()=>{filters.clear();if(mode.value==='demo'&&Date.parse(to.value)-Date.parse(from.value)<30*86400000&&Number(year)>2026){const prior=String(Number(year)-1);period.value=prior;from.value=prior+'-01-01';to.value=prior+'-12-31';}load();};from.onchange=to.onchange=()=>{period.value='custom';};
+ period.onchange=periodChanged;mode.onchange=()=>{rule=null;filters.clear();if(mode.value==='demo'&&Date.parse(to.value)-Date.parse(from.value)<30*86400000&&Number(year)>2026){const prior=String(Number(year)-1);period.value=prior;from.value=prior+'-01-01';to.value=prior+'-12-31';}load();};from.onchange=to.onchange=()=>{period.value='custom';if(validDate(from.value)&&validDate(to.value)&&from.value<=to.value)load();};
  toolbar.onsubmit=e=>{e.preventDefault();load();};
  async function load(){
   if(!current())return;const rev=++request;payload=null;page=1;results.replaceChildren();recordsHost.replaceChildren();if(typeof closeMasterRecordFilter_==='function')closeMasterRecordFilter_();chooser.hidden=true;chooser.replaceChildren();refresh.disabled=true;filterButtons();
@@ -161,7 +154,7 @@ function openMasterDashboard(target='ALL'){
   status.textContent=mode.value==='demo'?'Calculating synthetic examples…':'Calculating authorized service aggregates…';
   try{
    if(!validDate(from.value)||!validDate(to.value)||from.value>to.value)throw Error('Choose a valid reporting date range.');
-   const input=query();masterDashboardPreferences.set(target,{period:period.value,mode:mode.value,from:from.value,to:to.value,filters:[...filters].map(([k,v])=>[k,[...v]])});if(typeof masterRecordWorkspace_==='function')recordsHost.replaceChildren(masterRecordWorkspace_(target,input,session,()=>current()&&rev===request,mode.value,authorized));const raw=mode.value==='demo'?masterDashboardDemo(target,input,today,authorized.map(x=>x.value)):await callBackend('masterTrackerDashboard',session.token,target,input);
+   const input=query();masterDashboardPreferences.set(target,{rule,period:period.value,mode:mode.value,from:from.value,to:to.value,filters:[...filters].map(([k,v])=>[k,[...v]])});if(typeof masterRecordWorkspace_==='function')recordsHost.replaceChildren(masterRecordWorkspace_(target,input,session,()=>current()&&rev===request,mode.value,authorized));const raw=mode.value==='demo'?masterDashboardDemo(target,input,today,authorized.map(x=>x.value)):await callBackend('masterTrackerDashboard',session.token,target,input);
    if(!current()||rev!==request)return;
    if(!raw||raw.target!==target||!raw.summary)throw Error('Update the Main Dataverse Apps Script to enable live Master Tracker dashboards.');
    payload=raw;status.textContent=(mode.value==='demo'?'Synthetic demonstration':raw.scope?.registers?.some(r=>r.permission==='own')?'Authorized scope · includes own-submission-only registers':raw.scope?.partial?'Authorized records only · partial scope':'Authorized clinical source aggregates')+' · '+raw.from+' to '+raw.to;
@@ -192,7 +185,7 @@ function openMasterDashboard(target='ALL'){
    pageStatus.textContent=all.length?'Showing '+((page-1)*pageSize+1)+'–'+Math.min(page*pageSize,all.length)+' of '+all.length:'0 groups';prev.disabled=page===1;next.disabled=page*pageSize>=all.length;
   }
   const actions=node('div','','md-table-actions');actions.append(pageStatus,mdField_('Rows per page',size),prev,next);
-  if(mode.value==='live'&&(payload.pivot||[]).length)actions.append(mdButton_('Export aggregate Excel',()=>{const data=rows().map(r=>[target,payload.from,payload.to,r.tracker,r.code,mdServiceLabel_(r),label('facilities',r.facility),r.records,r.uniquePatients??'',r.flaggedRecords??'']);downloadSimpleWorkbook(['Master','From','To','Group','Form ID','Service','Service facility','Register records','Distinct recorded IDs','Quality flags'],data,'Aggregate',target+'-aggregate-'+payload.from+'-'+payload.to+'.xlsx');}));
+  if(mode.value==='live'&&(payload.pivot||[]).length)actions.append(mdButton_('Export aggregate Excel',()=>{const dataset=dashboardMasterAggregateData_(payload);dashboardExportDownload_('xlsx',dataset.columns,dataset.rows,target+'-aggregate-'+payload.from+'-'+payload.to,dataset.metadata);}));
   card.append(scroll,actions);paint();return card;
  }
  function matrix(){
@@ -227,6 +220,24 @@ function openMasterDashboard(target='ALL'){
   results.replaceChildren();const s=payload.summary;
   if(target==='T5'){const a=payload.confidential?.rows||[],metrics=node('div','','md-kpis');metrics.append(mdStat_('Reporting months',new Set(a.map(x=>x.month)).size,'Returned protected summaries'),mdStat_('Released measure rows',a.filter(x=>typeof x.count==='number').length,'Above disclosure threshold'),mdStat_('Suppressed measure rows',a.filter(x=>x.count===null).length,'Threshold protected'),mdStat_('Protected services',new Set(a.map(x=>x.code)).size,'No patient-level reporting'));results.append(metrics);renderConfidential();if(payload.warnings?.length)results.append(node('p',payload.warnings.join(' '),'md-caption'));return;}
   const metrics=node('div','','md-kpis');metrics.append(mdStat_('Register records',s.records,'Authorized ordinary records'),mdStat_('Distinct recorded Patient IDs',s.uniquePatients,'Deduplicated across selected registers'),mdStat_('Service types',s.activeServices,'Matching clinical registers'),mdStat_('Facilities',s.facilities,'Verified service locations'),mdStat_('Rows with quality flags',s.flaggedRecords,'Saved flags'));results.append(metrics);
+  const activeRequest=request;
+  results.append(dashboardTools_({session,key:target,input:query(),report:payload,current:()=>current()&&activeRequest===request,live:mode.value==='live',
+   compare:q=>callBackend('masterTrackerDashboard',session.token,target,q),
+   restore:q=>{rule=q.rule||null;period.value='custom';from.value=q.from;to.value=q.to;filters.clear();for(const k of Object.keys(mdFilterLabels_))if(q[k]?.length)filters.set(k,new Set(q[k]));load();},
+   drill:month=>{period.value='custom';from.value=month+'-01';const [y,m]=month.split('-').map(Number);to.value=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);load();}
+  }));
+  results.append(dashboardQualityPanel_([
+   {label:'Recorded ID linkage',good:s.records-s.unverifiedRecords,total:s.records,note:'Valid recorded ID rows / ordinary filtered rows'},
+   {label:'No saved quality flags',good:s.records-s.flaggedRecords,total:s.records,note:'Not evidence of verified clinical accuracy'},
+   {label:'Valid receipt format',good:s.records-s.unverifiedReceipts,total:s.records,note:'Valid submission receipt format'},
+   {label:'No repeated receipts',good:s.records-s.duplicateReceipts,total:s.records,note:'Duplicate receipt count within form'}
+  ]));
+  if(mode.value==='live'){
+   const report=payload,input=query(),rev=request;
+   results.append(dashboardAggregateExport_(target+'-aggregate-'+report.from+'-'+report.to,()=>dashboardMasterAggregateData_(report),()=>current()&&request===rev,async()=>{
+    const raw=await callBackend('masterTrackerDashboard',session.token,target,{from:input.from,to:input.to});return dashboardMasterAggregateData_(raw);
+   },[{id:'coarse',label:'Period ranges · omit counts below 10',getData:()=>dvCoarseTrend_(report)},{id:'charts',label:'Filtered chart data',getData:()=>dashboardMasterAggregateData_(report,true)}]));
+  }
   const brief=node('div','','md-brief');brief.append(node('strong','At a glance'));
   const topService=[...(payload.byService||[])].filter(x=>x.records>0).sort((a,b)=>b.records-a.records)[0],topFacility=[...(payload.byFacility||[])].filter(x=>x.records>0&&mdKnownFacilities_.includes(x.facility)).sort((a,b)=>b.records-a.records)[0];
   const items=node('div','','md-brief-items');items.append(node('div',topService?'Highest recorded service volume: '+(topService.label||topService.code)+' · '+mdFormat_(topService.records):'No matching ordinary service records.'),node('div',topFacility?'Highest facility volume: '+topFacility.facility+' · '+mdFormat_(topFacility.records):'No matching verified facility counts.'),node('div','Missing or invalid ID rows: '+mdFormat_(s.unverifiedRecords)+' · undated excluded: '+mdFormat_(s.undatedRecords)+' · repeat receipts: '+mdFormat_(s.duplicateReceipts)),node('div','Master synchronization: '+(payload.storage?.state||'Unavailable')+' · this report uses authorized source records.'));brief.append(items);results.append(brief);
@@ -246,7 +257,7 @@ function openMasterDashboard(target='ALL'){
      for(const r of groups.values()){used.add(r.key);const b=mdButton_(facility.records&&r.records/facility.records>=.09?mdFormat_(r.records):'',()=>{filters.set('facilities',new Set([facility.facility]));if(byGroup)groupSelect(r.key);else apply('services',[r.key]);},'md-stack-part');b.style.flexGrow=String(r.records);b.style.background=colors.get(r.key)||mdColors_[0];b.title=r.label+' · '+r.records;b.setAttribute('aria-label',b.title);track.append(b);}p.append(track);stackBody.append(p);}
     for(const r of catalogue.filter(r=>used.has(r.key))){const l=node('span',r.label);l.style.setProperty('--swatch',colors.get(r.key));legend.append(l);}
    }stackDimension.onchange=paintStack;paintStack();
-   const cat=mdCard_('Records by category','Change the analytical dimension, then select a bar to filter.');const category=mdSelect_([['sexes','Sex'],['ageBands','Age group'],['communities','Community'],['services','Service']], 'sexes'),plot=node('div');cat.append(category,plot);
+   const cat=mdCard_('Records by category','Change the analytical dimension, then select a bar to filter.');const category=mdSelect_([['sexes','Sex'],['ageBands','Age group'],['communities','Community'],['services','Service']], 'sexes'),plot=node('div');cat.append(mdField_('Category',category),plot);
    function categoryPaint(){const k=category.value,a=({sexes:payload.bySex,ageBands:payload.byAge,communities:payload.byCommunity,services})[k]||[];plot.replaceChildren(mdBars_(a.map(r=>({...r,label:r.label||r.value})),r=>apply(k,[r.value||r.code]),s.records));}category.onchange=categoryPaint;categoryPaint();
    const trend=mdCard_('Monthly service trend','Click a month to constrain the service-date range.');trend.append(mdBars_((payload.byMonth||[]).map(r=>({...r,label:r.month})),r=>{period.value='custom';from.value=r.month+'-01';const [y,m]=r.month.split('-').map(Number);to.value=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);load();},s.records,false));
    layout.append(distribution,stack,cat,trend,mdMap_(payload,facilityPopup,v=>apply('facilities',[v])));results.append(layout,matrix(),compareFacilities(),aggregateTable());
@@ -256,3 +267,4 @@ function openMasterDashboard(target='ALL'){
  }
  load();
 }
+

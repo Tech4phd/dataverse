@@ -40,10 +40,22 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   await p.goto(base);await p.waitForFunction(()=>typeof signInReady!=='undefined'&&signInReady);await login();
   await get('master-tracker-architecture').click();await get('master-architecture').waitFor();
   assert.equal(await get('master-architecture-catalog').locator('[data-ma-catalog-code]').count(),48);
+  const catalogue=get('master-architecture-catalog'),find=get('master-architecture-search');
+  await find.fill('CR-001');
+  assert.equal(await catalogue.locator('[data-ma-catalog-code]:visible').count(),1);
+  assert.equal(await catalogue.locator('.ma-catalog-card:visible').count(),1);
+  await find.fill('');
+  assert.equal(await catalogue.locator('[data-ma-catalog-code]:visible').count(),48);
+  await p.setViewportSize({width:390,height:844});
+  const geometry=await get('master-architecture-viewport').evaluate(el=>[el.scrollWidth>el.clientWidth,el.scrollHeight>el.clientHeight]);
+  assert.deepEqual(geometry,[true,true]);
+  assert.equal(await catalogue.locator('.ma-compact:visible').evaluateAll(els=>els.filter(e=>e.scrollWidth>e.clientWidth+2).length),0);
+  await p.setViewportSize({width:1440,height:1000});
   await get('master-architecture-graph').locator('[data-target="ALL"]').click();await dash.waitFor();
   await dash.locator('.md-kpis').first().waitFor();assert.match(await get('master-dashboard-title').innerText(),/Grand Master/);
   assert.equal(await dash.locator('.md-kpis').first().locator('.md-stat').count(),5);
   assert.ok(calls.some(c=>c.action==='masterTrackerDashboard'&&c.args[1]==='ALL'));
+  await require('./dashboard-accessibility.cjs')(p,'#master-dashboard-content');
   // Select 2026 and filter by multiple services.
   await dash.locator('.md-toolbar').getByLabel('Reporting year').selectOption('2026');
   await p.waitForFunction(()=>document.querySelector('#master-dashboard .md-status')?.textContent.includes('2026-01-01'));
@@ -71,6 +83,21 @@ const root=path.resolve(__dirname,'..'),base='https://tech4phd.github.io/dataver
   // All 780 fields, server-side column filter, pagination and admin edit.
   await dash.getByText('Load record table',{exact:true}).click();
   const recordTable=dash.locator('.md-record-table');await recordTable.waitFor();assert.equal(await recordTable.locator('thead th').count(),781);
+  await require('./dashboard-accessibility.cjs').recordGeometry(p,dash);
+  const fields=dash.getByLabel('Fields per view'),choose=recordTable.getByRole('checkbox',{name:'Select all records on this page'});
+  await fields.selectOption('12');
+  assert.equal(await recordTable.locator('thead th').count(),13);
+  await choose.check();
+  await dash.getByRole('button',{name:'Next fields',exact:true}).click();
+  assert.ok(await choose.isChecked());
+  await choose.uncheck();
+  await fields.selectOption('0');
+  assert.equal(await recordTable.locator('thead th').count(),781);
+  const search=dash.getByPlaceholder('Search across authorized record fields');
+  await search.fill('unapplied');
+  assert.equal(await dash.locator('.md-record-scroll[inert]').count(),1);
+  await search.fill('');
+  assert.equal(await dash.locator('.md-record-scroll[inert]').count(),0);
   await recordTable.locator('thead th').filter({hasText:'Form ID'}).first().locator('button').click();await p.locator('.md-column-filter[open]').waitFor();
   for(const width of [320,768,1440,1920]){
    await p.setViewportSize({width,height:900});await checkFilterGeometry(p.locator('.md-column-filter[open]'));
