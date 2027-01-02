@@ -11491,6 +11491,7 @@ function openRegisterDashboard(register=active){
  head.append(node('p','Clinical registers · aggregate reporting','eyebrow'),node('h2',dataverseRegisterTitle(register)+' Dashboard'));
  const headerActions=node('div','','actions');
  if(typeof openDonorReportingCoverage==='function')headerActions.append(rdButton_('Donor reporting coverage',()=>{dialog.close();openDonorReportingCoverage();}));
+ if(register.department==='epi'&&session.permissions[register.tab]?.read==='all')headerActions.append(rdButton_('EPI historical & live reports',()=>{dialog.close();openEpiAggregateReport(session);}));
  headerActions.append(rdButton_('Close',()=>dialog.close()));header.append(head,headerActions);dialog.append(header);
  const note=node('p','Register-specific record counts are not automatically completed services, unique people or donor actuals. Unique Patient IDs are deduplicated inside the selected register and period; do not sum them across registers. Filter by Service facility separately from patient residence; historical records without a verified facility remain Not recorded.','muted');
  dialog.append(note);
@@ -11706,6 +11707,50 @@ function openRegisterDashboard(register=active){
  }
  load();
 }
+
+
+// EPI reporting is deliberately separate from the clinical encounter dashboard.
+function openEpiAggregateReport(session=operator){
+ if(!session||session.permissions['EPI Immunization']?.read!=='all')return;
+ const dialog=node('dialog','','panel records-dialog epi-aggregate-dialog');
+ const head=node('div','','records-dialog-header'),title=node('div');
+ title.append(node('p','EPI · Historical and prospective aggregate reporting','eyebrow'),node('h2','EPI reporting profile'));
+ head.append(title,rdButton_('Close',()=>dialog.close()));dialog.append(head);
+ dialog.append(node('p','Two independent data sources. Historical tally counts and prospective clinical service counts are never added. Use exact service-date and service-facility filters below. No individual patient records are exposed in these aggregate reports.','muted'));
+ const toolbar=node('form','','fields rd-toolbar epi-agg-toolbar'),from=rdDate_('2026-06-01'),to=rdDate_(clinicalToday()),site=rdSelect_([['','All authorized facilities']],'');
+ const refresh=node('button','Refresh reports','button primary');refresh.type='submit';
+ toolbar.append(rdField_('From (service date)',from),rdField_('To (service date)',to),rdField_('Service facility',site),refresh);dialog.append(toolbar);
+ const status=node('p','Loading cached EPI reporting…','muted');status.setAttribute('role','status');dialog.append(status);const body=node('div','','epi-agg-grid');dialog.append(body);
+ let sequence=0,poll=null;dialog.addEventListener('close',()=>{sequence++;if(poll)clearInterval(poll);dialog.remove();},{once:true});document.body.append(dialog);dialog.showModal();
+ const n=v=>v===undefined||v===null?'Not recorded':rdNumber_.format(v),family={profile:'Service contacts',vaccine_dose:'Vaccine doses',history_record:'Cumulative history records',disability_screening:'Disability screenings (reported)',vaccination_completion:'Reported vaccination completion'};
+ function table(columns,rows){const wrap=node('div','','dq-table-scroll'),t=node('table','','dq-table'),h=node('thead'),hr=node('tr');for(const c of columns){const th=node('th',c);th.scope='col';hr.append(th);}h.append(hr);const b=node('tbody');
+  if(!rows.length){const tr=node('tr'),td=node('td','No recorded categories in this selection.');td.colSpan=columns.length;tr.append(td);b.append(tr);}
+  else for(const r of rows){const tr=node('tr');for(const x of r)tr.append(node('td',String(x??'Not recorded')));b.append(tr);}
+  t.append(h,b);wrap.append(t);return wrap;
+ }
+ function bars(caption,rows){const wrap=node('section','','epi-agg-chart');wrap.append(node('h4',caption));const max=Math.max(1,...rows.map(r=>r.count));for(const r of rows){const line=node('div','','epi-agg-bar-row');line.append(node('span',r.label));const track=node('span','','epi-agg-track'),bar=node('span','','epi-agg-bar');bar.style.width=(100*r.count/max)+'%';track.append(bar);line.append(track,node('strong',n(r.count)));wrap.append(line);}if(!rows.length)wrap.append(node('p','No documented values for this selection.','muted'));return wrap;}
+ function section(name,src,history){
+  const s=node('section','','panel epi-agg-card');s.append(node('h3',name));const state=src.status==='verified'?'Recorded aggregate snapshot':src.status==='outside-facility-scope'?'No historical report for your authorized facility scope':src.status==='duplicate-receipts'?'Prospective totals withheld: duplicate source receipts require review':src.status==='capacity-unavailable'?'Reporting size limit reached; no partial totals shown':'Unavailable / not yet verified ('+src.status+')';s.append(node('p',state,src.status==='verified'?'muted':'error'));
+  s.append(node('p',history?'Daily tally source · Camp 21, Jun–Nov 2026. Blank counts are not converted into zero.':'Saved clinical source · Current-service doses with received status only. Cumulative-history counts are separate. TCV/HPV, historical screening and completion indicators are not captured by this clinical form.','muted'));
+  if(!history){s.append(node('p','Excluded from the selected date/facility scope: '+n(src.excludedInScope)+'; remain in the original register for review. Invalid/missing dates or sites cannot be assigned to a selected scope.'+(src.unattributedExclusions!==null&&src.unattributedExclusions!==undefined?' Across the register, unassignable exclusions: '+n(src.unattributedExclusions)+'.':''),'muted'));}
+  if(!src.data)return s;
+  const d=src.data,kpis=node('div','','dq-kpis');for(const key of history?['profile','vaccine_dose','vaccination_completion','disability_screening']:['profile','vaccine_dose','history_record']){const box=node('div','','dq-kpi');box.append(node('small',family[key]),node('strong',n(d.totals[key])));kpis.append(box);}s.append(kpis);
+  s.append(node('h4','Monthly by facility'),table(['Month','Facility','Measure','Reported count'],d.monthly.map(r=>[r[0],r[1],family[r[2]]||r[2],n(r[3])])));
+  s.append(bars('Vaccine doses by vaccine / dose',d.vaccines.map(r=>({label:r[0]+' · '+r[1],count:r[2]})).sort((a,b)=>b.count-a.count)),node('h4','Age and sex'),table(['Measure','Age band','Sex','Reported count'],d.ageSex.map(r=>[family[r[0]],r[1],r[2],n(r[3])])));
+  s.append(node('h4','Community groups'),table(['Measure','Community','Count'],d.communities.map(r=>[family[r[0]],r[1],n(r[2])])),node('h4','Service type'),table(['Measure','Type','Count'],d.visits.map(r=>[family[r[0]],r[1],n(r[2])])));
+  return s;
+ }
+ async function load(background=false){const ticket=++sequence;refresh.disabled=true;if(!background){status.textContent='Reading authorized cached aggregate reports…';body.replaceChildren();}
+  try{const r=await callBackend('epiAggregateReport',session.token,{from:from.value,to:to.value,site:site.value});if(ticket!==sequence||!dialog.open||operator!==session)return;
+   const current=site.value;site.replaceChildren(new Option('All authorized facilities',''),...r.sites.map(x=>new Option(x,x)));site.value=r.sites.includes(current)?current:'';
+   status.textContent=(r.pending?'Verification pending; showing previous verified snapshot, not current live totals. ':'Snapshot verified. ')+(r.verifiedAt?'Updated '+new Date(r.verifiedAt).toLocaleString()+'. ':'')+(r.overlap?'Historical and clinical periods overlap; DO NOT add these totals.':'Two sources remain independent.');
+   body.replaceChildren(section('Historical · reported tallies',r.historical,true),section('Prospective · clinical register',r.live,false));
+   if(r.derived)body.append(node('p','System-generated live reporting sheet: '+r.derived.status+(r.derived.updatedAt?' · '+new Date(r.derived.updatedAt).toLocaleString():''),'muted'));
+   for(const note of r.notes||[])body.append(node('p',note,'muted'));
+  }catch(e){if(dialog.open&&ticket===sequence&&operator===session&&!handleExpired(e))status.textContent=e.message||'EPI aggregate report unavailable.';}finally{if(ticket===sequence)refresh.disabled=false;}}
+ toolbar.onsubmit=e=>{e.preventDefault();load();};site.onchange=()=>load();from.onchange=to.onchange=()=>load();load();poll=setInterval(()=>{if(dialog.open&&operator===session&&!refresh.disabled&&document.visibilityState==='visible')load(true);},30000);
+}
+
 
 function updateRegisterDashboardButton(register,permission,edit){
  for(const id of ['open-register-dashboard','open-register-dashboard-records']){
