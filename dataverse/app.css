@@ -1718,3 +1718,18 @@ html[data-dv-theme=dark] .dq-banner[data-state="ok"]{color:#b5f5d3;background:#1
 
 .dq-month-status[data-state=absent] .dq-month-label{color:var(--dv-error,#ffd0d5)}.dq-month-status[data-state=received] .dq-month-label{color:var(--dv-success,#b0f6cc)}
 .dq-coverage-table thead th{position:sticky;top:0;z-index:2;background:var(--dv-panel,var(--surface))}.dq-coverage-table tbody th{position:sticky;left:0;z-index:1;background:var(--dv-panel,var(--surface))}.dq-coverage-table thead th:first-child{left:0;z-index:3}
+
+
+/* Independent historical and prospective EPI reporting panels. */
+.epi-aggregate-dialog{max-width:min(1250px,calc(100vw - 2rem));}
+.epi-agg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start;}
+.epi-agg-card{min-width:0;padding:clamp(.75rem,1.5vw,1.2rem);}
+.epi-agg-card h4{margin:1.2rem 0 .4rem;}
+.epi-agg-card .dq-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+.epi-agg-chart{min-width:0;margin-top:1rem;}
+.epi-agg-bar-row{display:grid;grid-template-columns:minmax(7rem,1fr) minmax(3rem,1fr) auto;align-items:center;gap:.5rem;margin:.4rem 0;font-size:.83rem;}
+.epi-agg-track{display:block;height:.75rem;border-radius:1rem;background:rgba(128,128,128,.27);overflow:hidden;}
+.epi-agg-bar{height:100%;display:block;background:#00897b;border-radius:1rem;}
+.epi-agg-grid>.muted{grid-column:1/-1;margin:.15rem 0;}
+@media(max-width:800px){.epi-agg-grid{grid-template-columns:1fr;}.epi-agg-card .dq-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
