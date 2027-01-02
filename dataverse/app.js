@@ -3688,6 +3688,89 @@ function startBackgroundWhenIdle(){
 syncBackground();
 
 const staffSessionKey = 'phd.dataverse.staff-session';
+// Real, trusted interaction only. Never renew on dashboard polling or visibility.
+let dvIdleReady=false,dvIdleTimer=null,dvIdleSendTimer=null,dvIdleBusy=false,dvIdleSent=0,dvIdleGeneration=0;
+const dvIdleDuration=900000,dvIdleGap=45000,dvIdleStatePrefix='phd.dv.idle.';
+let dvIdleChannel=null;try{dvIdleChannel=new BroadcastChannel('phd-dataverse-idle-v1');}catch{}
+function dvIdleBinding_(s){return Number(s.draftBindingExpires||s.expires);}
+function dvIdleKey_(s){return dvIdleStatePrefix+s.idleId;}
+function dvIdleSync_(s){
+ if(!s?.idleId)return;
+ try{const v=JSON.parse(localStorage.getItem(dvIdleKey_(s))||'null');
+  if(v?.closed===true&&v.at>=s.lastActivity)return endSession('You are signed out.');
+  if(v&&!v.closed){if(Number.isFinite(v.at)&&v.at<=Date.now()+5000)s.lastActivity=Math.max(s.lastActivity||0,v.at);if(v.policy===1&&Number.isFinite(v.expires)&&v.expires<=Date.now()+dvIdleDuration+5000)s.expires=Math.max(s.expires,v.expires);}
+ }catch{}
+}
+function dvIdlePersist_(s,shared=true){
+ if(operator!==s)return;
+ try{sessionStorage.setItem(staffSessionKey,JSON.stringify(s));
+  if(shared&&s.idleId)localStorage.setItem(dvIdleKey_(s),JSON.stringify({at:s.lastActivity,expires:s.expires,policy:s.idlePolicy}));
+ }catch{}
+ if(shared&&s.idleId)try{dvIdleChannel?.postMessage({id:s.idleId,at:s.lastActivity,expires:s.expires});}catch{}
+}
+function dvIdleStop_(s){
+ dvIdleGeneration++;clearTimeout(dvIdleTimer);clearTimeout(dvIdleSendTimer);
+ dvIdleTimer=dvIdleSendTimer=null;dvIdleBusy=false;dvIdleSent=0;
+ if(s?.idleId){try{localStorage.setItem(dvIdleKey_(s),JSON.stringify({closed:true,at:Date.now()}));}catch{}try{dvIdleChannel?.postMessage({id:s.idleId,closed:true,at:Date.now()});}catch{}}
+}
+function dvIdleCheck_(){
+ const s=operator;if(!s)return false;
+ dvIdleSync_(s);if(operator!==s)return false;
+ if(!dvIdleReady){if(s.expires<=Date.now())endSession('Your session ended. Sign in again.');return operator===s;}
+ if(Date.now()>=Math.min(Number(s.expires),Number(s.lastActivity)+dvIdleDuration)){endSession('You were signed out after 15 minutes of inactivity or session expiry. Sign in again.');return false;}
+ return true;
+}
+function dvIdleArm_(){
+ clearTimeout(dvIdleTimer);if(!operator||!dvIdleCheck_())return;
+ const s=operator,deadline=dvIdleReady?Math.min(s.expires,s.lastActivity+dvIdleDuration):s.expires;
+ dvIdleTimer=setTimeout(()=>{if(dvIdleCheck_())dvIdleArm_();},Math.max(10,deadline-Date.now()));
+}
+function dvIdleScheduleSend_(){
+ if(!operator||!dvIdleReady||dvIdleBusy||dvIdleSendTimer)return;
+ const wait=Math.max(0,dvIdleGap-(Date.now()-dvIdleSent));
+ dvIdleSendTimer=setTimeout(()=>{dvIdleSendTimer=null;dvIdleSend_();},wait);
+}
+async function dvIdleSend_(){
+ const s=operator,gen=dvIdleGeneration;if(!s||!dvIdleReady||dvIdleBusy||!dvIdleCheck_())return;
+ const activity=s.lastActivity,lag=Math.max(0,Date.now()-activity);
+ // Delayed/background timers cannot resurrect an old interaction.
+ if(lag>60000)return;
+ dvIdleBusy=true;dvIdleSent=Date.now();let retry=false;
+ try{
+  const r=await callBackend('sessionActivity',s.token,Math.floor(lag));
+  if(operator!==s||gen!==dvIdleGeneration)return;
+  if(!r||r.idlePolicy!==1||!Number.isFinite(r.expires))throw Error('Sign in again.');
+  s.idlePolicy=1;s.expires=r.expires;dvIdleSync_(s);
+  if(operator===s){dvIdlePersist_(s);dvIdleArm_();}
+ }catch(e){if(operator===s&&gen===dvIdleGeneration){if(String(e.message).includes('Sign in again.'))endSession('Your session ended. Sign in again.');else if(Date.now()-s.lastActivity<60000){retry=true;dvIdleSent=Date.now()-dvIdleGap+5000;}}}
+ finally{if(operator===s&&gen===dvIdleGeneration){dvIdleBusy=false;if(s.lastActivity>activity||retry)dvIdleScheduleSend_();}}
+}
+function dvIdleTouch_(event){
+ if(!event?.isTrusted||document.hidden||!operator||!dvIdleReady||!dvIdleCheck_())return;
+ const s=operator,now=Date.now();
+ if(event.type==='pointermove'&&now-(s.lastActivity||0)<1000)return;
+ s.lastActivity=now;dvIdlePersist_(s);dvIdleArm_();dvIdleScheduleSend_();
+}
+function dvIdleActivate_(s){
+ dvIdleGeneration++;clearTimeout(dvIdleTimer);clearTimeout(dvIdleSendTimer);dvIdleSendTimer=null;dvIdleBusy=false;dvIdleSent=0;
+ if(!dvIdleReady){dvIdleArm_();return;}
+ s.draftBindingExpires=Number(s.draftBindingExpires||s.expires);
+ s.idleId=s.idleId||crypto.randomUUID();
+ s.lastActivity=Number.isFinite(s.lastActivity)?s.lastActivity:Math.min(Date.now(),s.expires-(s.idlePolicy===1?dvIdleDuration:1800000));
+ dvIdleSync_(s);if(operator!==s)return;
+ // A restored document is not itself user activity.
+ if(!dvIdleCheck_())return;
+ dvIdlePersist_(s);dvIdleArm_();
+}
+const dvIdleEvents_=['pointerdown','pointermove','keydown','wheel','touchstart','input'];
+const dvIdleDocs_=new WeakSet();
+function dvIdleWatchDoc_(doc){if(!doc||dvIdleDocs_.has(doc))return;dvIdleDocs_.add(doc);for(const name of dvIdleEvents_)doc.addEventListener(name,dvIdleTouch_,{capture:true,passive:true});}
+dvIdleWatchDoc_(document);
+document.addEventListener('load',e=>{if(e.target?.tagName==='IFRAME')try{dvIdleWatchDoc_(e.target.contentDocument);}catch{}},true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){dvIdleCheck_();dvIdleArm_();}});
+window.addEventListener('storage',e=>{const s=operator;if(s?.idleId&&e.key===dvIdleKey_(s)){dvIdleSync_(s);if(operator===s){dvIdlePersist_(s,false);dvIdleArm_();}}});
+if(dvIdleChannel)dvIdleChannel.onmessage=e=>{const s=operator,v=e.data;if(!s||v?.id!==s.idleId)return;if(v.closed){endSession('You are signed out.');return;}dvIdleSync_(s);if(operator===s){dvIdlePersist_(s,false);dvIdleArm_();}};
+
 const navigationKey = 'phd.dataverse.navigation';
 let furthestPage = 0;
 let applyingHistory = false;
@@ -4289,7 +4372,7 @@ function textToBytes(value) {
 // session token. Only the authenticated, expiring session can unseal it.
 // No password or unwrapped key is stored in localStorage/sessionStorage.
 const draftUnlockSessionKey='phd.dataverse.draft-unlock-v1';
-function sessionWrapBinding(session){return encoder.encode(JSON.stringify(['phd-draft-unlock-v1',session.userId,session.expires]));}
+function sessionWrapBinding(session){return encoder.encode(JSON.stringify(['phd-draft-unlock-v1',session.userId,dvIdleBinding_(session)]));}
 async function sessionWrapKey(session){
   if(!/^[A-Za-z0-9_-]{43}$/.test(session?.token||'')||!(session.expires>Date.now()))throw Error('Invalid draft session');
   const material=await crypto.subtle.digest('SHA-256',encoder.encode('phd-draft-wrap-v1\0'+session.token));
@@ -4298,7 +4381,7 @@ async function sessionWrapKey(session){
 async function restoreSessionDraftKey(session){
   try{
     const sealed=JSON.parse(sessionStorage.getItem(draftUnlockSessionKey)||'null');
-    if(!sealed||sealed.userId!==session.userId||sealed.expires!==session.expires||session.expires<=Date.now())return null;
+    if(!sealed||sealed.userId!==session.userId||sealed.expires!==dvIdleBinding_(session)||session.expires<=Date.now())return null;
     const raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:textToBytes(sealed.iv),additionalData:sessionWrapBinding(session)},await sessionWrapKey(session),textToBytes(sealed.ciphertext)));
     try{return await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);}finally{raw.fill(0);}
   }catch{return null;}
@@ -4314,7 +4397,7 @@ async function unlockDrafts(userId,password,session) {
     try{
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:sessionWrapBinding(session)},await sessionWrapKey(session),raw);
-      sessionStorage.setItem(draftUnlockSessionKey,JSON.stringify({userId,expires:session.expires,iv:bytesToText(iv),ciphertext:bytesToText(new Uint8Array(cipher))}));
+      sessionStorage.setItem(draftUnlockSessionKey,JSON.stringify({userId,expires:dvIdleBinding_(session),iv:bytesToText(iv),ciphertext:bytesToText(new Uint8Array(cipher))}));
     }catch{/* Storage restrictions still permit in-document encrypted drafts. */}
     return key;
   }finally{raw.fill(0);}
@@ -5322,6 +5405,8 @@ window.addEventListener('message', async event => {
 });
 
 function endSession(message) {
+  dvIdleStop_(operator);
+  for(const dialog of document.querySelectorAll('dialog.epi-aggregate-dialog[open]'))dialog.close();
   if(typeof window.closeDqDashboard==='function')window.closeDqDashboard();
   byId('open-reconciliation').hidden=true;
   if(typeof clearMasterDashboard==='function')clearMasterDashboard();
@@ -5423,6 +5508,7 @@ if (signInReady) {
   signInReady = false;
   callBackend('clinicalRoutingStatus').then(status => {
     centralClinical = status?.centralClinical === true;
+    dvIdleReady=status?.slidingSession===true;
     signInReady = true;
     if(!restoreStaffSession())byId('login-form').hidden=false;
     startBackgroundWhenIdle();
@@ -5438,6 +5524,7 @@ else {
   }).then(status => {
     if (![2, 3].includes(status?.version)) throw new Error('Backend update required.');
     backendVersion = status.version;
+    dvIdleReady=status.slidingSession===true;
     masterTrackerReady = typeof status.masterTrackers === 'boolean' ? status.masterTrackers : null;
     dqReady=status.reconciliationDashboard===true;
     clinicalEntryReady = status.clinicalEntry === true;
@@ -5551,7 +5638,7 @@ function activateStaffSession(session) {
   byId('master-setup-notice').hidden=!(session.canManageRecords === true && masterTrackerReady === false);
   clearTimeout(expiresTimer);
   byId('landing').removeAttribute('data-restoring');
-  expiresTimer = setTimeout(() => endSession('Your session ended. Sign in again.'), Math.max(0, session.expires - Date.now()));
+  dvIdleActivate_(session);if(operator!==session)return false;
   byId('login-form').hidden = true;
   byId('login-status').textContent = 'Signed in as ' + (session.loginId||session.userId) + ' · ' + session.role;
   byId('logout').hidden = false;
@@ -5581,7 +5668,7 @@ function activateStaffSession(session) {
   byId('review-edits').hidden = hr || !patientWorkflowReady || session.canReviewEdits !== true;
   byId('open-quality').hidden = hr || !Object.values(session.permissions).some(rule=>['own','all'].includes(rule.read));
   renderRegisterSections(session);
-  updateNavigation();
+  updateNavigation();return true;
 }
 
 function restoreStaffSession() {
@@ -5592,7 +5679,9 @@ function restoreStaffSession() {
     furthestPage=Number(sessionStorage.getItem(navigationKey))||0;
     navigationSessionId=sessionStorage.getItem(navigationSessionKey);
   }catch{return false;}
-  if(!session?.token||!session.permissions||!(session.expires>Date.now()))return false;
+  if(!session?.token||!session.permissions)return false;
+  if(dvIdleReady&&session.idlePolicy===1){try{const shared=JSON.parse(localStorage.getItem(dvIdleKey_(session))||'null');if(shared?.closed)return false;if(shared?.policy===1&&Number.isFinite(shared.expires)&&shared.expires>Date.now()&&shared.expires<=Date.now()+dvIdleDuration+5000){session.expires=Math.max(session.expires,shared.expires);session.lastActivity=Math.max(session.lastActivity||0,shared.at||0);}}catch{}}
+  if(!(session.expires>Date.now()))return false;
   let entry=history.state?.dataverse;
   if(!navigationSessionId){
     navigationSessionId=crypto.randomUUID();
@@ -5601,7 +5690,7 @@ function restoreStaffSession() {
   }
   if(!entry||entry.sessionId!==navigationSessionId)entry={page:'landing',position:0,sessionId:navigationSessionId};
   history.replaceState({...history.state,dataverse:entry},'');
-  activateStaffSession(session);
+  if(activateStaffSession(session)===false)return false;
   const pending=restoreSessionDraftKey(session).then(key=>{if(operator===session)draftKey=key;}).finally(()=>{if(draftKeyRestore===pending)draftKeyRestore=null;});
   draftKeyRestore=pending;
   restorePage(entry);
@@ -5618,7 +5707,8 @@ window.addEventListener('pageshow', event => {
       // Do not clear or revoke a newer session from an older cached document.
       byId('dataverse-shell')?.setAttribute('inert','');location.reload();return;
     }
-    if(operator.expires<=Date.now())endSession('Your session ended. Sign in again.');
+    if(dvIdleReady){if(cached?.idleId===operator.idleId){operator.expires=Math.max(operator.expires,cached.expires||0);operator.lastActivity=Math.max(operator.lastActivity||0,cached.lastActivity||0);}if(dvIdleCheck_()){dvIdleArm_();updateNavigation();syncBackground();}}
+    else if(operator.expires<=Date.now())endSession('Your session ended. Sign in again.');
     else{updateNavigation();syncBackground();}
     return;
   }
@@ -5657,7 +5747,7 @@ staffLoginForm.addEventListener('submit', event => {
       sessionStorage.removeItem(navigationKey);
     } catch {}
     beginNavigationSession();
-    activateStaffSession(session);
+    if(activateStaffSession(session)===false)return;
     goToRegisters();
     byId(session.role === 'hr' ? 'staff-database' : 'register-collection').querySelector('summary').focus({ preventScroll: true });
   }).catch(() => {
