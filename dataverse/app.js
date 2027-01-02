@@ -3541,7 +3541,7 @@ async function callDeployment(url, action, ...args) {
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
     body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','masterTrackerDashboard','masterTrackerRecords','registerDashboardRecords','dashboardExportRecords','workflowStages','reconciliationDashboard'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? (action==='reconciliationDashboard'?300000:['masterTrackerDashboard','registerDashboard'].includes(action)?210000:90000) : 30000)
+    signal: AbortSignal.timeout((['clinicalBatch','clinicalQuality','chwReport','registerDashboard','masterTrackerDashboard','masterTrackerRecords','registerDashboardRecords','dashboardExportRecords','workflowStages','reconciliationDashboard'].includes(action)||action==='mhpssWorkspace'&&args[1]==='bulk') ? (action==='reconciliationDashboard'?30000:['masterTrackerDashboard','registerDashboard'].includes(action)?210000:90000) : 30000)
   });
   if (!response.ok) throw new Error('Dataverse is unavailable.');
   const result = await response.json();
@@ -13392,14 +13392,37 @@ const dqFormat=n=>n===undefined||n===null?'—':Number(n).toLocaleString('en-US'
 const dqStatusLabel={ok:'Matched',review:'Review required',error:'Data not OK',empty:'No records',pending:'Pending',restricted:'Restricted'};
 const dqNum=(r,keys)=>keys.reduce((n,k)=>n+Number(r[k]||0),0);
 function dqPill(status){const span=node('span',dqStatusLabel[status]||status,'dq-pill');span.dataset.state=status;return span;}
-function dqClose(){dqGeneration++;dqLoop=false;dqPayload=null;if(dqDialog.open)dqDialog.close();byId('dq-kpis').replaceChildren();byId('dq-groups').replaceChildren();byId('dq-rows').replaceChildren();byId('dq-detail').textContent='';}
+let dqPollTimer=null,dqReq=0,dqCoverageCode='',dqNotifyTouched=false;
+const dqMonths_=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dqMonthLabels_={received:'Received',absent:'Absent',pending:'Pending',unverified:'Unverified',future:'Future',review:'Review'};
+const dqMonthIcons_={received:'✓',absent:'×',pending:'•',unverified:'?',future:'—',review:'!'};
+function dqClose(){dqGeneration++;dqReq++;clearTimeout(dqPollTimer);dqPollTimer=null;dqPayload=null;if(dqDialog.open)dqDialog.close();byId('dq-kpis').replaceChildren();byId('dq-groups').replaceChildren();byId('dq-rows').replaceChildren();byId('dq-month-cards').replaceChildren();byId('dq-coverage-body').replaceChildren();byId('dq-detail').textContent='';}
+function dqMonthCell_(x,detail){
+ const b=node('span','','dq-month-status');b.dataset.state=x.status;
+ const label=dqMonthLabels_[x.status]||'Unverified',icon=node('span',dqMonthIcons_[x.status]||'?','dq-month-icon');
+ icon.setAttribute('aria-hidden','true');b.append(icon);if(detail)b.append(node('span',label,'dq-month-label'));
+ if(x.count!==null&&x.count!==undefined&&x.status!=='future'&&x.status!=='unverified')b.append(node('small',dqFormat(x.count),'dq-month-count'));
+ b.title=label+(x.count===null?'':' · '+dqFormat(x.count)+' source row(s)')+(x.status==='pending'?' · current verification not final':'');
+ if(x.aggregate){const a=node('small',detail?'Aggregate: '+dqFormat(x.aggregate.contacts)+' contacts / '+dqFormat(x.aggregate.doses)+' doses':'AGG','dq-aggregate-badge');a.title='Separate approved aggregate history · '+dqFormat(x.aggregate.contacts)+' contacts / '+dqFormat(x.aggregate.doses)+' doses; not individual register rows';a.dataset.state=x.aggregate.status;b.append(a);b.title+=' · '+a.title;}
+ b.setAttribute('aria-label',b.title);return b;
+}
+function dqCoverageRender_(){
+ const c=dqPayload?.coverage,sel=byId('dq-coverage-service'),cards=byId('dq-month-cards'),thead=byId('dq-coverage-head'),body=byId('dq-coverage-body'),time=byId('dq-coverage-time');cards.replaceChildren();thead.replaceChildren();body.replaceChildren();
+ if(!c){sel.replaceChildren();time.textContent='Monthly availability is not yet verified.';return;}
+ const rows=c.rows||[],before=dqCoverageCode||sel.value;sel.replaceChildren(...rows.map(r=>{const o=node('option',r.code+' · '+r.label);o.value=r.code;return o;}));
+ if(rows.some(r=>r.code===before))sel.value=before;dqCoverageCode=sel.value;
+ const head=node('tr');head.append(node('th','Service'));for(const m of dqMonths_)head.append(node('th',m));thead.append(head);
+ for(const r of rows){const tr=node('tr'),name=node('th',r.code+' · '+r.label);name.scope='row';tr.append(name);for(const m of r.months||[]){const td=node('td');td.append(dqMonthCell_(m,false));tr.append(td);}body.append(tr);}
+ const row=rows.find(r=>r.code===sel.value)||rows[0];if(row)for(const m of row.months){const card=node('div','','dq-month-card');card.setAttribute('role','listitem');card.append(node('strong',dqMonths_[m.month-1]),dqMonthCell_(m,true));cards.append(card);}
+ time.textContent=c.year+' · '+(c.verifiedAt?'Last verified snapshot: '+new Date(c.verifiedAt).toLocaleString():'Awaiting first automatic verification');
+}
 function dqRenderRows(){
  const target=byId('dq-rows');target.replaceChildren();const data=dqPayload;if(!data||!data.rows)return;
  const q=byId('dq-search').value.trim().toLowerCase(),g=byId('dq-group').value,f=byId('dq-filter').value;
- const list=data.rows.filter(r=>(!q||(r.code+' '+r.label).toLowerCase().includes(q))&&(!g||r.group===g)&&(!f||r.status===f));
+ const list=data.rows.filter(r=>(!q||(r.code+' '+r.label).toLowerCase().includes(q))&&(!g||r.group===g)&&(!f||(data.complete?r.status:'pending')===f));
  for(const r of list){
   const tr=node('tr'),td=node('td'),b=node('button',r.code+' · '+r.label,'button');b.type='button';
-  b.onclick=()=>{byId('dq-detail').textContent=r.code+' · '+r.label+' | Missing receipt: '+dqFormat(r.receiptless)+' | Invalid receipt: '+dqFormat(r.invalidReceipt)+' | Incorrect date: '+dqFormat(r.missingDate)+' | Unverified facility: '+dqFormat(r.missingFacility)+' | Missing serial: '+dqFormat(r.missingSerial)+' | Flags: '+dqFormat(r.flagged)+' | Excluded from dashboard reporting: '+dqFormat(r.excluded)+' | Sub missing/extra: '+dqFormat(r.subMissing)+' / '+dqFormat(r.subExtra)+' | Grand missing/extra: '+dqFormat(r.grandMissing)+' / '+dqFormat(r.grandExtra)+' | Wrong partition: '+dqFormat(r.wrongPartition)+' | Invalid mirror metadata: '+dqFormat(r.invalidMaster)+' | Unavailable: '+dqFormat(r.unavailable);};
+  b.onclick=()=>{byId('dq-detail').textContent=r.code+' · '+r.label+' | Missing receipt: '+dqFormat(r.receiptless)+' | Invalid receipt: '+dqFormat(r.invalidReceipt)+' | Incorrect date: '+dqFormat(r.missingDate)+' | Unverified facility: '+dqFormat(r.missingFacility)+' | Missing serial: '+dqFormat(r.missingSerial)+' | Flags: '+dqFormat(r.flagged)+' | Excluded from dashboard: '+dqFormat(r.excluded)+' | Sub missing/extra: '+dqFormat(r.subMissing)+' / '+dqFormat(r.subExtra)+' | Grand missing/extra: '+dqFormat(r.grandMissing)+' / '+dqFormat(r.grandExtra)+' | Wrong partition: '+dqFormat(r.wrongPartition)+' | Invalid mirror metadata: '+dqFormat(r.invalidMaster)+' | Unavailable: '+dqFormat(r.unavailable);};
   td.append(b);tr.append(td,node('td',r.group));
   for(const n of [r.source,r.sub,r.grand,dqNum(r,['subMissing','grandMissing','subExtra','grandExtra']),dqNum(r,['sourceDuplicate','subDuplicate','grandDuplicate']),dqNum(r,['subChanged','grandChanged','wrongPartition','invalidMaster']),dqNum(r,['receiptless','invalidReceipt','missingDate','missingFacility','missingSerial','flagged','excluded']),r.unlinked])tr.append(node('td',dqFormat(n)));
   const state=node('td');state.append(dqPill(data.complete?r.status:'pending'));tr.append(state);target.append(tr);
@@ -13407,35 +13430,36 @@ function dqRenderRows(){
 }
 function dqRender(data){
  dqPayload=data;const banner=byId('dq-status'),kpis=byId('dq-kpis'),groups=byId('dq-groups');kpis.replaceChildren();groups.replaceChildren();
- const admin=data.canRun===true;byId('dq-run').hidden=!admin;byId('dq-notification-section').hidden=!admin;byId('dq-export').disabled=!data.complete;
- byId('dq-run').textContent=['scan','sort','compare','finish'].includes(data.phase)?'Resume verification':'Run verification';
- const checked=data.finished?new Date(data.finished).toLocaleString():'';
- const status=data.phase==='stale'?'Source changed; rerun verification. Previous counts are not current.':data.phase==='failed'?'Audit failed. Restart after checking access.':data.phase==='not-run'?'No completed reconciliation yet. Run a verification first.':!data.complete?'Verification in progress · '+dqFormat(data.progress?.indexed)+' source/mirror rows inspected · '+dqFormat(data.progress?.compared)+' ledger rows compared.':data.health==='error'?'DATA IS NOT OK · discrepancies or incomplete source coverage detected.':data.health==='review'?'DATA SYNC OK · review flagged or unlinked source data.':data.health==='empty'?'No records in this scope.': 'DATA IS OK · all audited receipt sets and control fields match.';
- banner.textContent=(data.scopeRestricted?'Your authorized camp/form scope only · '+(data.scopeSites||[]).join(', ')+' · ':'')+status+(checked?' Last checked: '+checked:'');banner.dataset.state=data.complete?data.health:data.phase==='failed'?'error':'pending';
- if(data.year&&[...byId('dq-year').options].some(o=>o.value===data.year))byId('dq-year').value=data.year;
+ const admin=!!operator?.canManageRecords;byId('dq-run').hidden=true;byId('dq-notification-section').hidden=!admin;byId('dq-export').disabled=!data.complete;
+ const stamp=data.verifiedAt||data.finished,when=stamp?new Date(stamp).toLocaleString():'',p=data.liveProgress||{};
+ const status=!data.live?'Update the Apps Script to the matching automatic reconciliation release.':!data.automaticInstalled?'Automatic maintenance has not been installed. Ask the Apps Script owner to run installReconciliationMaintenance once.':!data.complete?(stamp?'UPDATE PENDING · Previous verified snapshot is shown; the system is checking changes automatically.':'First verification is running automatically in the background.'):(data.health==='error'?'DATA IS NOT OK · discrepancies or incomplete source coverage detected.':data.health==='review'?'DATA SYNC OK · review flagged or unlinked source data.':data.health==='empty'?'No records in this scope.':'DATA IS OK · all audited receipt sets and control fields match.');
+ banner.textContent=(data.scopeRestricted?'Your authorized camp/form scope only · '+(data.scopeSites||[]).join(', ')+' · ':'')+status+(when?' Last verified: '+when:'')+(data.complete&&p.lastProbe?' · Change check: '+new Date(p.lastProbe).toLocaleString():'')+(!data.complete&&p.processed!==undefined?' · Background inputs: '+p.processed+' / '+p.inputs:'');
+ banner.dataset.state=data.complete?data.health:'pending';dqCoverageRender_();
  const t=data.totals||{};
  for(const [label,value,detail] of [['Original registers',t.source,'Ordinary service encounters'],['Sub-Master total',t.sub,'T1–T4 ordinary rows'],['Grand Master total',t.grand,'Ordinary rows only'],['Missing / extra',dqNum(t,['subMissing','grandMissing','subExtra','grandExtra']),'Receipt set differences'],['Duplicate receipts',dqNum(t,['sourceDuplicate','subDuplicate','grandDuplicate']),'Repeated receipt keys'],['Control differences',dqNum(t,['subChanged','grandChanged','wrongPartition','invalidMaster']),'Date, facility, identity & metadata'],['Flagged source rows',t.flagged,'Review documented DQA flags'],['Unlinked Patient IDs',t.unlinked,'Not verified unique patients'],['Missing receipt / date / facility',dqNum(t,['receiptless','invalidReceipt','missingDate','missingFacility']),'Structural quality issues']]){const box=node('div','','dq-kpi');box.append(node('small',label),node('strong',data.totals?dqFormat(value):'—'),node('small',detail,'muted'));kpis.append(box);}
  for(const g of data.groups||[]){const card=node('div','','dq-group-card');card.append(node('h4',g.group),node('strong',dqFormat(g.source)+' / '+dqFormat(g.sub)+' / '+dqFormat(g.grand)),node('small','Source / Sub / Grand'),dqPill(data.complete?g.status:'pending'));groups.append(card);}
- const protectedData=data.protected||{};byId('dq-protected').textContent='T5 ↔ Grand Master protected aggregate replica: '+(dqStatusLabel[protectedData.status]||'Pending')+(admin&&protectedData.sub!==undefined?' · '+dqFormat(protectedData.sub)+' / '+dqFormat(protectedData.grand)+' aggregate rows':'')+'. Confidential source records are not counted as ordinary encounters.';
+ const protectedData=data.protected||{};byId('dq-protected').textContent='T5 ↔ Grand Master protected aggregate replica: '+(dqStatusLabel[protectedData.status]||'Pending')+(admin&&protectedData.sub!==undefined?' · '+dqFormat(protectedData.sub)+' / '+dqFormat(protectedData.grand)+' aggregate rows':'')+'. Protected reporting handled separately; ordinary monthly availability does not assert whether confidential case data are absent.';
  dqRenderRows();
- const n=data.notification||{};if(admin){byId('dq-schedule').checked=!!n.scheduled;byId('dq-notify').checked=!!(n.enabled??n.notify);byId('dq-mail-preview').replaceChildren(...(n.details||[]).slice(0,100).map(a=>{const row=node('div','','dq-mail-topic');row.append(node('strong',a.account+(a.supervisorConfigured?'':' · supervisor email missing')),node('p',a.topics.map(t=>t.register+' · '+t.topic+' ('+dqFormat(t.count)+')').join(' | '),'muted'));return row;}));byId('dq-mail-status').textContent='Eligible account topics: '+dqFormat(n.accounts)+' · Missing supervisor email: '+dqFormat(n.accountsMissingSupervisor)+' · Sent: '+dqFormat(n.sent)+' · Deferred: '+dqFormat(n.deferred)+' · Failed: '+dqFormat(n.failed)+'. No notification is sent during incomplete verification.';}
+ const n=data.notification||{};if(admin){byId('dq-schedule').checked=true;if(!dqNotifyTouched&&!byId('dq-notify').matches(':focus'))byId('dq-notify').checked=!!(n.enabled??n.notify);byId('dq-mail-preview').replaceChildren(...(n.details||[]).slice(0,100).map(a=>{const row=node('div','','dq-mail-topic');row.append(node('strong',a.account+(a.supervisorConfigured?'':' · supervisor email missing')),node('p',a.topics.map(t=>t.register+' · '+t.topic+' ('+dqFormat(t.count)+')').join(' | '),'muted'));return row;}));byId('dq-mail-status').textContent='Eligible account topics: '+dqFormat(n.accounts)+' · Missing supervisor email: '+dqFormat(n.accountsMissingSupervisor)+' · Sent: '+dqFormat(n.sent)+' · Deferred: '+dqFormat(n.deferred)+' · Failed: '+dqFormat(n.failed)+'. No notification is sent during incomplete verification.';}
 }
-async function dqQuery(action,input){
- const session=operator,epoch=dqGeneration;if(!session||!dqDialog.open)return null;
- try{const data=await callBackend('reconciliationDashboard',session.token,action,input);if(session!==operator||epoch!==dqGeneration||!dqDialog.open)return null;dqRender(data);return data;}
- catch(e){if(session===operator&&epoch===dqGeneration&&dqDialog.open){dqPayload=null;byId('dq-status').textContent=(/timed? ?out|timeout|abort/i.test(String(e.message||e.name))?'The server may still be processing. Wait briefly, then Refresh status and Resume verification; do not start another audit.':e.message||'Reconciliation unavailable. Try again.')+' No verified counts available.';byId('dq-status').dataset.state='error';byId('dq-kpis').replaceChildren();byId('dq-groups').replaceChildren();byId('dq-rows').replaceChildren();byId('dq-export').disabled=true;}return null;}
+async function dqQuery(action='view',input={}){
+ const session=operator,epoch=dqGeneration,req=++dqReq;if(!session||!dqDialog.open)return null;
+ try{const data=await callBackend('reconciliationDashboard',session.token,action,{coverageYear:byId('dq-year').value,...input});if(session!==operator||epoch!==dqGeneration||req!==dqReq||!dqDialog.open)return null;dqRender(data);return data;}
+ catch(e){if(session===operator&&epoch===dqGeneration&&req===dqReq&&dqDialog.open){byId('dq-status').textContent='Status could not be refreshed. Automatic verification continues independently; previous counts are not current.';byId('dq-status').dataset.state='pending';byId('dq-export').disabled=true;if(dqPayload){dqPayload={...dqPayload,complete:false,coverage:dqPayload.coverage?{...dqPayload.coverage,rows:dqPayload.coverage.rows.map(r=>({...r,months:r.months.map(m=>({...m,status:m.status==='future'?'future':'pending'}))}))}:null};dqCoverageRender_();dqRenderRows();for(const p of byId('dq-groups').querySelectorAll('.dq-pill')){p.dataset.state='pending';p.textContent='Pending';}byId('dq-mail-preview').replaceChildren();byId('dq-mail-status').textContent='Notification details not current.';} }return null;}
 }
-async function dqContinue(action,input){
- if(dqLoop)return;dqLoop=true;const generation=dqGeneration;byId('dq-run').disabled=true;
- try{byId('dq-status').textContent='Verification is running on the server. Please keep this window open; this may take several minutes.';byId('dq-status').dataset.state='pending';let data=await dqQuery(action,input);while(data&&generation===dqGeneration&&dqDialog.open&&['scan','sort','compare','finish'].includes(data.phase)&&data.canRun){await new Promise(r=>setTimeout(r,500));data=await dqQuery('step',{job:data.job});}}
- finally{if(generation===dqGeneration){dqLoop=false;byId('dq-run').disabled=false;}}
+async function dqAutoRefresh_(generation){
+ if(generation!==dqGeneration||!dqDialog.open)return;
+ clearTimeout(dqPollTimer);await dqQuery();if(generation===dqGeneration&&dqDialog.open)dqPollTimer=setTimeout(()=>dqAutoRefresh_(generation),30000);
 }
-dqButton.onclick=()=>{if(!operator||!dqReady||!(operator.canManageRecords||staffToolAvailable(operator,'reconciliation')))return;dqGeneration++;dqDialog.showModal();dqQuery('view');};
-dqDialog.addEventListener('close',()=>{dqGeneration++;dqLoop=false;dqPayload=null;byId('dq-run').disabled=false;});
-byId('dq-refresh').onclick=()=>dqQuery('view');
-byId('dq-run').onclick=()=>{const data=dqPayload;if(data&&['scan','sort','compare','finish'].includes(data.phase)){dqContinue('step',{job:data.job});return;}dqContinue('start',{year:byId('dq-year').value});};
+dqButton.onclick=()=>{if(!operator||!dqReady||!(operator.canManageRecords||staffToolAvailable(operator,'reconciliation')))return;dqGeneration++;const year=byId('dq-year'),today=new Date(),current=today.getFullYear(),selected=year.value||String(current);year.replaceChildren(...Array.from({length:Math.max(2,current-2026+2)},(_,i)=>{const y=current+1-i,o=node('option',String(y));o.value=String(y);return o;}));if([...year.options].some(o=>o.value===selected))year.value=selected;else year.value=String(current);dqNotifyTouched=false;dqDialog.showModal();byId('dq-status').textContent='Loading latest verified status…';dqAutoRefresh_(dqGeneration);};
+dqDialog.addEventListener('close',()=>{dqGeneration++;dqReq++;clearTimeout(dqPollTimer);dqPollTimer=null;dqPayload=null;});
+byId('dq-refresh').onclick=()=>dqAutoRefresh_(dqGeneration);
+byId('dq-run').hidden=true;
+byId('dq-year').onchange=()=>dqAutoRefresh_(dqGeneration);
+byId('dq-coverage-service').onchange=()=>{dqCoverageCode=byId('dq-coverage-service').value;dqCoverageRender_();};
 for(const id of ['dq-search','dq-group','dq-filter'])byId(id).addEventListener(id==='dq-search'?'input':'change',dqRenderRows);
-byId('dq-save-settings').onclick=async()=>{const session=operator;if(!session?.canManageRecords)return;try{await callBackend('reconciliationDashboard',session.token,'settings',{scheduled:byId('dq-schedule').checked,notify:byId('dq-notify').checked});if(session===operator&&dqDialog.open){await dqQuery('view');byId('dq-mail-status').textContent+=' Settings saved.';}}catch(e){byId('dq-mail-status').textContent=e.message;}};
+byId('dq-notify').onchange=()=>{dqNotifyTouched=true;};
+byId('dq-save-settings').onclick=async()=>{const session=operator;if(!session?.canManageRecords)return;try{await callBackend('reconciliationDashboard',session.token,'settings',{scheduled:true,notify:byId('dq-notify').checked});if(session===operator&&dqDialog.open){dqNotifyTouched=false;await dqQuery();byId('dq-mail-status').textContent+=' Settings saved.';}}catch(e){byId('dq-mail-status').textContent=e.message;}};
 byId('dq-export').onclick=()=>{const d=dqPayload;if(!d?.complete)return;const fields=['code','label','group','source','sub','grand','receiptless','invalidReceipt','missingDate','missingFacility','missingSerial','flagged','unlinked','excluded','sourceDuplicate','subDuplicate','grandDuplicate','subMissing','grandMissing','subExtra','grandExtra','subChanged','grandChanged','wrongPartition','invalidMaster','unavailable','status'];const csv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const text=[fields.join(','),...d.rows.map(r=>fields.map(k=>csv(r[k])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Dataverse-reconciliation-'+d.year.replace(/[^\w-]/g,'-')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-
 window.closeDqDashboard=dqClose;
+
